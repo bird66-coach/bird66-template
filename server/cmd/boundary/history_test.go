@@ -66,7 +66,7 @@ func TestHistoryReadsEachCommit(t *testing.T) {
 		r.write("README.md", "still clean\n")
 		r.commit("a message naming " + phrase())
 		code, out := r.history("-history", "HEAD", "-exclude", base)
-		if code != 1 || !strings.Contains(out, "(commit message):1: boundary seed") {
+		if code != 1 || !strings.Contains(out, "(commit object):6: boundary seed") {
 			t.Errorf("exit %d, want 1 and the message hit:\n%s", code, out)
 		}
 	})
@@ -84,8 +84,8 @@ func TestHistoryReadsEachCommit(t *testing.T) {
 		}
 		// The counts: the add is one blob and one path, the deletion nothing (code
 		// review of 7 October 2026).
-		if !strings.Contains(out, "boundary: 2 commits, 1 blobs, 1 paths, 2 messages read,") {
-			t.Errorf("want 2 commits, 1 blob, 1 path and 2 messages read:\n%s", out)
+		if !strings.Contains(out, "boundary: 2 commits, 1 blobs, 1 paths, 2 commit objects read,") {
+			t.Errorf("want 2 commits, 1 blob, 1 path and 2 commit objects read:\n%s", out)
 		}
 	})
 
@@ -121,8 +121,8 @@ func TestHistoryReadsEachCommit(t *testing.T) {
 		// side, side planted, side cleaned, main, the merge, cleaned: six commits; the
 		// blobs are side's notes.md, side.md, main's notes.md, the merge's notes.md
 		// against its first parent, and cleaned's notes.md.
-		if !strings.Contains(out, "boundary: 6 commits, 5 blobs, 1 paths, 6 messages read,") {
-			t.Errorf("want 6 commits, 5 blobs, 1 path and 6 messages read:\n%s", out)
+		if !strings.Contains(out, "boundary: 6 commits, 5 blobs, 1 paths, 6 commit objects read,") {
+			t.Errorf("want 6 commits, 5 blobs, 1 path and 6 commit objects read:\n%s", out)
 		}
 	})
 
@@ -155,7 +155,7 @@ func TestHistoryReadsEachCommit(t *testing.T) {
 		}
 		r.git("update-ref", "HEAD", strings.TrimSpace(string(sha)))
 		code, out := r.history("-history", "HEAD", "-exclude", base)
-		if code != 1 || !strings.Contains(out, "(commit message):1: boundary seed") {
+		if code != 1 || !strings.Contains(out, "(commit object):6: boundary seed") {
 			t.Errorf("exit %d, want 1 and the message hit after the NUL:\n%s", code, out)
 		}
 	})
@@ -253,24 +253,45 @@ func TestAnAllowRowWithAnEmptyPathIsRefused(t *testing.T) {
 	}
 }
 
-// TestHistoryReadsIdentities (Story 2.10, decision 5): a commit whose author or
-// committer holds a seed or a refused pattern is refused by the history scan, and a
-// clean range reports two identities read per commit. The author is planted with
-// `--author`, the committer through git's environment, which the scratch repositories
-// take their fixed identity from.
-func TestHistoryReadsIdentities(t *testing.T) {
+// TestHistoryReadsTheCommitObject (Story 2.10, decision 5; code review of 7 October
+// 2026, Groups G to J): the history scan reads each commit object whole, so a seed or a
+// refused pattern in the author, the committer or any other header line is refused, and a clean range counts the objects it read.
+// An in-range commit with one parent has its author on line 3 and its committer on line
+// 4; the message starts on line 6. No case plants a seed split across two lines of the
+// header: the seed windows are runs of adjacent tokens, and an address and a date stand
+// between one name and the next. The author is planted with `--author`, the committer
+// through git's environment, which the scratch repositories take their fixed identity
+// from; the other headers are written by hand, as a hostile push could write them.
+func TestHistoryReadsTheCommitObject(t *testing.T) {
+	w := canaryWords()
+
+	// writeObject stores a commit object as given and points HEAD at it.
+	writeObject := func(t *testing.T, r *scratchRepo, object string) {
+		t.Helper()
+		cmd := exec.Command("git", "-C", r.dir, "hash-object", "-t", "commit", "-w", "--literally", "--stdin")
+		cmd.Stdin = strings.NewReader(object)
+		sha, err := cmd.Output()
+		if err != nil {
+			t.Fatalf("hash-object: %v", err)
+		}
+		r.git("update-ref", "HEAD", strings.TrimSpace(string(sha)))
+	}
+	// header is a hand-written commit's first lines, up to and including the committer.
+	header := func(r *scratchRepo, base string) string {
+		tree := strings.TrimSpace(r.git("rev-parse", "HEAD^{tree}"))
+		return "tree " + tree + "\nparent " + base + "\nauthor A <a@example.com> 1700000000 +0000\ncommitter A <a@example.com> 1700000000 +0000\n"
+	}
+	seedLines := func(out string) int { return strings.Count(out, "boundary seed") }
+
 	t.Run("a seed in the author", func(t *testing.T) {
 		r := plantRepo(t, map[string]string{"README.md": "clean\n"})
 		base := r.commit("base")
 		r.write("README.md", "still clean\n")
 		r.git("add", "-A")
-		r.git("commit", "-q", "-m", "a clean message", "--author="+titled(canaryWords())+" <someone@example.invalid>")
+		r.git("commit", "-q", "-m", "a clean message", "--author="+titled(w)+" <someone@example.invalid>")
 		code, out := r.history("-history", "HEAD", "-exclude", base)
-		if code != 1 || !strings.Contains(out, "(commit author):1: boundary seed") {
-			t.Errorf("exit %d, want 1 and the author hit:\n%s", code, out)
-		}
-		if strings.Contains(out, "(commit committer):1:") {
-			t.Errorf("the committer is clean and must not be reported:\n%s", out)
+		if code != 1 || !strings.Contains(out, "(commit object):3: boundary seed") || seedLines(out) != 1 {
+			t.Errorf("exit %d, want 1 and one hit, on the author's line:\n%s", code, out)
 		}
 	})
 
@@ -278,14 +299,11 @@ func TestHistoryReadsIdentities(t *testing.T) {
 		r := plantRepo(t, map[string]string{"README.md": "clean\n"})
 		base := r.commit("base")
 		r.write("README.md", "still clean\n")
-		t.Setenv("GIT_COMMITTER_NAME", titled(canaryWords()))
+		t.Setenv("GIT_COMMITTER_NAME", titled(w))
 		r.commit("a clean message")
 		code, out := r.history("-history", "HEAD", "-exclude", base)
-		if code != 1 || !strings.Contains(out, "(commit committer):1: boundary seed") {
-			t.Errorf("exit %d, want 1 and the committer hit:\n%s", code, out)
-		}
-		if strings.Contains(out, "(commit author):1:") {
-			t.Errorf("the author is clean and must not be reported:\n%s", out)
+		if code != 1 || !strings.Contains(out, "(commit object):4: boundary seed") || seedLines(out) != 1 {
+			t.Errorf("exit %d, want 1 and one hit, on the committer's line:\n%s", code, out)
 		}
 	})
 
@@ -297,12 +315,80 @@ func TestHistoryReadsIdentities(t *testing.T) {
 		// The short name, built from fragments so this file never holds it.
 		r.git("commit", "-q", "-m", "a clean message", "--author=Someone <"+"L"+"PG"+"@example.invalid>")
 		code, out := r.history("-history", "HEAD", "-exclude", base)
-		if code != 1 || !strings.Contains(out, "(commit author):1:") {
-			t.Errorf("exit %d, want 1 and a pattern hit on the author:\n%s", code, out)
+		if code != 1 || !strings.Contains(out, "(commit object):3: pattern rule 2 (short-name) hits") || seedLines(out) != 0 {
+			t.Errorf("exit %d, want 1, a pattern hit on the author's line and no seed hit:\n%s", code, out)
 		}
 	})
 
-	t.Run("a clean range counts two identities per commit", func(t *testing.T) {
+	t.Run("a seed in a mergetag block's tagger", func(t *testing.T) {
+		r := plantRepo(t, map[string]string{"README.md": "clean\n"})
+		base := r.commit("base")
+		object := header(r, base) + "mergetag object " + base + "\n type commit\n tag v1\n tagger " + titled(w) + " <t@example.invalid> 1700000000 +0000\n \n a tag\n\na clean message\n"
+		writeObject(t, r, object)
+		code, out := r.history("-history", "HEAD", "-exclude", base)
+		if code != 1 || !strings.Contains(out, "(commit object):8: boundary seed") {
+			t.Errorf("exit %d, want 1 and the tagger's line:\n%s", code, out)
+		}
+	})
+
+	t.Run("a seed in a gpgsig block's continuation line", func(t *testing.T) {
+		r := plantRepo(t, map[string]string{"README.md": "clean\n"})
+		base := r.commit("base")
+		object := header(r, base) + "gpgsig -----BEGIN PGP SIGNATURE-----\n Comment: " + titled(w) + "\n -----END PGP SIGNATURE-----\n\na clean message\n"
+		writeObject(t, r, object)
+		code, out := r.history("-history", "HEAD", "-exclude", base)
+		if code != 1 || !strings.Contains(out, "(commit object):6: boundary seed") {
+			t.Errorf("exit %d, want 1 and the signature's comment line:\n%s", code, out)
+		}
+	})
+
+	t.Run("a seed in a header line git does not know", func(t *testing.T) {
+		r := plantRepo(t, map[string]string{"README.md": "clean\n"})
+		base := r.commit("base")
+		object := header(r, base) + "note " + phrase() + "\n\na clean message\n"
+		writeObject(t, r, object)
+		code, out := r.history("-history", "HEAD", "-exclude", base)
+		if code != 1 || !strings.Contains(out, "(commit object):5: boundary seed") {
+			t.Errorf("exit %d, want 1 and the unknown line:\n%s", code, out)
+		}
+	})
+
+	t.Run("a seed in the first of two author lines", func(t *testing.T) {
+		r := plantRepo(t, map[string]string{"README.md": "clean\n"})
+		base := r.commit("base")
+		tree := strings.TrimSpace(r.git("rev-parse", "HEAD^{tree}"))
+		object := "tree " + tree + "\nparent " + base + "\nauthor " + titled(w) + " <first@example.invalid> 1700000000 +0000\nauthor B <b@example.com> 1700000000 +0000\ncommitter A <a@example.com> 1700000000 +0000\n\na clean message\n"
+		writeObject(t, r, object)
+		code, out := r.history("-history", "HEAD", "-exclude", base)
+		if code != 1 || !strings.Contains(out, "(commit object):3: boundary seed") {
+			t.Errorf("exit %d, want 1 and the first author line:\n%s", code, out)
+		}
+	})
+
+	t.Run("a seed after the address, where the date belongs", func(t *testing.T) {
+		r := plantRepo(t, map[string]string{"README.md": "clean\n"})
+		base := r.commit("base")
+		tree := strings.TrimSpace(r.git("rev-parse", "HEAD^{tree}"))
+		object := "tree " + tree + "\nparent " + base + "\nauthor A <a@example.com> " + phrase() + " 1700000000 +0000\ncommitter A <a@example.com> 1700000000 +0000\n\na clean message\n"
+		writeObject(t, r, object)
+		code, out := r.history("-history", "HEAD", "-exclude", base)
+		if code != 1 || !strings.Contains(out, "(commit object):3: boundary seed") {
+			t.Errorf("exit %d, want 1 and the text after the address:\n%s", code, out)
+		}
+	})
+
+	t.Run("a header lacking a committer line is refused", func(t *testing.T) {
+		r := plantRepo(t, map[string]string{"README.md": "clean\n"})
+		base := r.commit("base")
+		tree := strings.TrimSpace(r.git("rev-parse", "HEAD^{tree}"))
+		writeObject(t, r, "tree "+tree+"\nparent "+base+"\nauthor A <a@example.com> 1700000000 +0000\n\na clean message\n")
+		code, out := r.history("-history", "HEAD", "-exclude", base)
+		if code != 2 || !strings.Contains(out, "lacks an author or a committer line") {
+			t.Errorf("exit %d, want 2 and the refusal:\n%s", code, out)
+		}
+	})
+
+	t.Run("a clean range counts the commit objects it read", func(t *testing.T) {
 		r := plantRepo(t, map[string]string{"README.md": "clean\n"})
 		base := r.commit("base")
 		r.write("README.md", "still clean\n")
@@ -310,8 +396,8 @@ func TestHistoryReadsIdentities(t *testing.T) {
 		r.write("README.md", "clean again\n")
 		r.commit("two")
 		code, out := r.history("-history", "HEAD", "-exclude", base)
-		if code != 0 || !strings.Contains(out, "boundary: 2 commits, 2 blobs, 0 paths, 2 messages read, 4 identities read,") {
-			t.Errorf("exit %d, want 0 and 4 identities read:\n%s", code, out)
+		if code != 0 || !strings.Contains(out, "boundary: 2 commits, 2 blobs, 0 paths, 2 commit objects read,") {
+			t.Errorf("exit %d, want 0 and 2 commit objects read:\n%s", code, out)
 		}
 	})
 }

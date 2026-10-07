@@ -494,4 +494,5 @@ Row 1 never touches the repository: the scratch worktree is reset after it.
 ### Change Log
 
 - 7 October 2026: created on Fable 5.1 (claude-fable-5-1) against 55c7189; status `drafted`, four rulings and one endorsement batch for the owner's read.
+- 8 October 2026: main moved to 80c4328 during the read (PR #3, Story 2.10's code review of Groups G to J: the gate's history pass, its tests, the links test, the guide and the records); none of those files is one this story reads or edits, and the cites against 55c7189 stand; main merged into the branch.
 - 8 October 2026: the owner's read on PR #4: Ruling 1 A amended ("stage" freed), Ruling 2 A, Ruling 3 A with five edits, Ruling 4 D (the first operator option), both decisions endorsed; CHANGESET-approval-words-and-stage-2026-10-08 prepared; status `ready-for-dev`.

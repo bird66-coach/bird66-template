@@ -31,8 +31,8 @@
 // workflow files. A pattern hit is never allowed, and has its own self-test.
 //
 // With -history REV [-exclude REV] it reads, instead of the index, every commit a push
-// or pull request brings: each blob a commit adds or changes, each path it adds, and its
-// message (history.go).
+// or pull request brings: each blob a commit adds or changes, each path it adds, and the
+// commit object whole, its message and its identities among the rest (history.go).
 //
 // Exit status: 0 when no hit is unallowed, 1 when at least one is, and 2 on input the
 // gate cannot trust (a broken list, a failed self-test, an allow-list row that names an
@@ -89,7 +89,7 @@ func cli(args []string, stdout, stderr io.Writer) int {
 	archive := flags.String("archive", "", "with -generate: the archive commit of the cleartext, recorded in the header")
 	newSalt := flags.Bool("new-salt", false, "with -generate: draw a new salt, which changes every row")
 	remove := flags.Bool("remove", false, "with -generate: write the list although rows of the existing list would go (FR-81: the owner's approval, recorded)")
-	historyRev := flags.String("history", "", "scan every commit reachable from this revision, its files, paths and message, and nothing else")
+	historyRev := flags.String("history", "", "scan every commit reachable from this revision: its files, its paths and the commit object whole")
 	exclude := flags.String("exclude", "", "with -history: leave out the commits reachable from this revision")
 	flags.Usage = func() {
 		fmt.Fprintln(stderr, "usage: boundary ROOT")
@@ -534,7 +534,8 @@ func (c *catFile) read(blob string) ([]byte, error) {
 }
 
 // object reads one object of the given kind, whole. The history scan reads commit
-// objects this way for their messages, since `git log` stops a message at a NUL.
+// objects this way and scans them whole, since `git log` stops a message at a NUL and
+// shows nothing of a header line it does not know.
 func (c *catFile) object(sha, kind string) ([]byte, error) {
 	if _, err := fmt.Fprintln(c.in, sha); err != nil {
 		return nil, fmt.Errorf("git cat-file: %w", err)
