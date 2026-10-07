@@ -6,6 +6,10 @@ Railway's documentation is cited by page under https://docs.railway.com/, as rea
 
 ## The template
 
+The template is published on Railway's marketplace as `mentor-scaffold`, at https://railway.com/deploy/mentor-scaffold, from the supplier's workspace. It sources this repository, `bird66-coach/bird66-template`, on `main`.
+
+**Maintainer's note.** This repository is never moved or renamed once the template exists. A move or a rename changes the repository's id on GitHub, and every deploy's link to it breaks (Railway staff, 30 March 2026, station.railway.com).
+
 The template has three services: Postgres, the migrator and the instance. The migrator and the instance build from this repository's `Dockerfile`, one image holding both binaries. Nothing under `server/` depends on Railway: the same image runs with plain Docker against the official Postgres image, which CI's deploy check does on every push.
 
 ### Postgres
@@ -28,7 +32,7 @@ The one-shot migrator. It holds the only superuser URL, and runs as a service of
 | Setting | Value |
 | --- | --- |
 | Name | `migrate` |
-| Source | this repository, root directory `/`, built from `Dockerfile` |
+| Source | this repository, `bird66-coach/bird66-template` on `main`, root directory `/`, built from `Dockerfile` |
 | Start command | `/migrate` |
 | Restart policy | On Failure (Railway's default) |
 | Public networking | none |
@@ -48,7 +52,7 @@ The migrator does not retry its first connection. On a cold first deploy Postgre
 | Setting | Value |
 | --- | --- |
 | Name | `instance` |
-| Source | this repository, root directory `/`, built from `Dockerfile` |
+| Source | this repository, `bird66-coach/bird66-template` on `main`, root directory `/`, built from `Dockerfile` |
 | Start command | none: the image's own, `/instance` |
 | Health check path | `/readyz` |
 | Public networking | HTTP, on Railway's generated domain |
@@ -104,7 +108,7 @@ The README's "Configuration" gives the rotation's order: the instance first, the
 
 ## What Railway tells the template's author
 
-The template will be published under the supplier's Railway account. Railway shows a published template's author these, and nothing else (templates/metrics):
+The template is published from the supplier's Railway workspace, `bird66`, which the marketplace shows as its author. Railway shows a published template's author these, and nothing else (templates/metrics):
 
 | Railway shows the author | Per deploy? | Within what the supplier may hold (PRD §7.1)? |
 | --- | --- | --- |

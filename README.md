@@ -13,7 +13,9 @@ The planning documents in this tree are the architecture spine, the epics and th
 
 ## Deploy
 
-The instance deploys on Railway from a template with three services: Postgres 18, the one-shot migrator and the instance, both built from the `Dockerfile` at the root. `docs/setup-guide.md` records every setting and variable of the template, walks the first steps after a deploy (ejecting to your own GitHub, Wait for CI and the branch protection), and lists what Railway tells the template's author. The same image runs with plain Docker and Postgres; CI's deploy check does that on every push.
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/mentor-scaffold)
+
+The template is `mentor-scaffold` on Railway's marketplace, at https://railway.com/deploy/mentor-scaffold, published from the supplier's workspace. The instance deploys on Railway from a template with three services: Postgres 18, the one-shot migrator and the instance, both built from the `Dockerfile` at the root. `docs/setup-guide.md` records every setting and variable of the template, walks the first steps after a deploy (ejecting to your own GitHub, Wait for CI and the branch protection), and lists what Railway tells the template's author. The same image runs with plain Docker and Postgres; CI's deploy check does that on every push.
 
 ## Web
 
