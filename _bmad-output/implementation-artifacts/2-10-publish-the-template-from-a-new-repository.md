@@ -533,6 +533,7 @@ Row 18 never touches the public repository: a commit pushed there stays public f
 - **Story 12.5.** Its meta-test finds the gate's pattern self-test as well as its seed self-test.
 - **The owner.** The 2.9 test template and project on Railway, then the scratch branch `deploy-test-2-9` in this repository (dw:361), which stays private with it.
 - **Every later story.** It works in the new repository. This repository takes no further merges.
+- **A later epic, on the owner's word at I2 (7 October 2026).** A deploy wizard over Railway's API, so a customer fills a plain-words form on the supplier's pages and never opens Railway's composer, within the limits the record keeps: the customer's own Railway account and payment, and no service run by the supplier. Written out in `deferred-work.md` under this story; owed to the PRD's next revision.
 
 ## Dev Agent Record
 
