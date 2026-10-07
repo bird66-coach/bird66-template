@@ -1,0 +1,372 @@
+package console
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"mentor.example/server/identity/operator"
+)
+
+const (
+	host   = "console.example.test"
+	origin = "https://console.example.test"
+	live   = "live-session"
+)
+
+// fakeDoor answers every call, records that it was reached, and knows one live session.
+// err, when set, is what every ceremony call returns.
+type fakeDoor struct {
+	reached int
+	err     error
+}
+
+func (f *fakeDoor) State(context.Context) (operator.State, error) {
+	f.reached++
+	return operator.State{}, nil
+}
+func (f *fakeDoor) SendCode(context.Context) error    { f.reached++; return nil }
+func (f *fakeDoor) VerifyCode(string) (string, error) { f.reached++; return "ticket", nil }
+func (f *fakeDoor) TicketLive(t string) bool          { return t == "ticket" }
+func (f *fakeDoor) BeginRegistration(context.Context, string) (json.RawMessage, string, error) {
+	f.reached++
+	return json.RawMessage(`{}`), "c", f.err
+}
+func (f *fakeDoor) FinishRegistration(context.Context, string, string, []byte) (string, error) {
+	f.reached++
+	return "s", f.err
+}
+func (f *fakeDoor) BeginSignIn() (json.RawMessage, string, error) {
+	f.reached++
+	return json.RawMessage(`{}`), "c", f.err
+}
+func (f *fakeDoor) FinishSignIn(context.Context, string, []byte) (string, error) {
+	f.reached++
+	return "s", f.err
+}
+func (f *fakeDoor) Session(id string) (string, bool) { return "op0001", id == live }
+func (f *fakeDoor) SignOut(string)                   { f.reached++ }
+
+var site = fstest.MapFS{
+	"console/index.html":  {Data: []byte("<!doctype html><title>Console</title>")},
+	"assets/a.js":         {Data: []byte("x")},
+	"licences/bundled.md": {Data: []byte("x")},
+}
+
+// server returns the console's mux and its door, with the overview counted as reached.
+func server(t *testing.T) (*http.ServeMux, *fakeDoor, *int) {
+	t.Helper()
+	d := &fakeDoor{}
+	overviews := 0
+	mux := http.NewServeMux()
+	Register(mux, Settings{
+		Host: host, Origin: origin, Door: d, Site: site,
+		Log:      slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Overview: func(context.Context) Overview { overviews++; return Overview{} },
+	})
+	return mux, d, &overviews
+}
+
+// request builds a well-formed request for a route: on the console's host, with its
+// origin and a JSON body for a POST.
+func request(pattern string) *http.Request {
+	method, p, _ := strings.Cut(pattern, " ")
+	p = strings.ReplaceAll(p, "{$}", "")
+	p = strings.ReplaceAll(p, "{file}", "a.js")
+	if strings.HasPrefix(p, "/licences/") {
+		p = "/licences/bundled.md"
+	}
+	var body io.Reader
+	if method == http.MethodPost {
+		body = strings.NewReader(`{"code":"123456"}`)
+	}
+	r := httptest.NewRequest(method, "https://"+host+p, body)
+	if method == http.MethodPost {
+		r.Header.Set("Origin", origin)
+		r.Header.Set("Content-Type", "application/json")
+	}
+	return r
+}
+
+func serve(mux http.Handler, r *http.Request) *httptest.ResponseRecorder {
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, r)
+	return w
+}
+
+func errorCode(t *testing.T, w *httptest.ResponseRecorder) string {
+	t.Helper()
+	var e struct {
+		Error string `json:"error"`
+	}
+	_ = json.Unmarshal(w.Body.Bytes(), &e)
+	return e.Error
+}
+
+func TestEveryConsoleRouteRefusesAMemberCredential(t *testing.T) {
+	forms := map[string]func(*http.Request){
+		"the member header":       func(r *http.Request) { r.Header.Set("X-Member-ID", "m0001") },
+		"an authorization header": func(r *http.Request) { r.Header.Set("Authorization", "Bearer member-token") },
+		"a member cookie":         func(r *http.Request) { r.AddCookie(&http.Cookie{Name: "__Host-member-session", Value: "m"}) },
+	}
+	for _, route := range Routes {
+		for name, add := range forms {
+			t.Run(route.Pattern+" with "+name, func(t *testing.T) {
+				mux, d, overviews := server(t)
+				r := request(route.Pattern)
+				r.AddCookie(&http.Cookie{Name: SessionCookie, Value: live})
+				add(r)
+				w := serve(mux, r)
+				if w.Code != http.StatusForbidden || errorCode(t, w) != "wrong_audience" {
+					t.Fatalf("got %d %q, want 403 wrong_audience", w.Code, w.Body.String())
+				}
+				if d.reached != 0 || *overviews != 0 {
+					t.Fatal("the handler was reached")
+				}
+			})
+		}
+	}
+}
+
+func TestTheConsoleAnswersOnlyOnItsHost(t *testing.T) {
+	for _, route := range Routes {
+		t.Run(route.Pattern, func(t *testing.T) {
+			mux, d, overviews := server(t)
+			for _, other := range []string{"app.example.test", host + ":8443", "console.example.test.evil.test"} {
+				r := request(route.Pattern)
+				r.Host = other
+				r.AddCookie(&http.Cookie{Name: SessionCookie, Value: live})
+				if w := serve(mux, r); w.Code != http.StatusNotFound {
+					t.Fatalf("on %s: %d, want 404", other, w.Code)
+				}
+			}
+			if d.reached != 0 || *overviews != 0 {
+				t.Fatal("the handler was reached on another host")
+			}
+			// A proxy that names the origin's default port, or the host in another case,
+			// names the same host.
+			for _, same := range []string{host + ":443", "Console.Example.Test"} {
+				r := request(route.Pattern)
+				r.Host = same
+				r.AddCookie(&http.Cookie{Name: SessionCookie, Value: live})
+				if w := serve(mux, r); w.Code == http.StatusNotFound {
+					t.Fatalf("on %s: 404, want the route", same)
+				}
+			}
+		})
+	}
+	if HostMatches("localhost:80", "localhost", "http://localhost") != true || HostMatches("localhost:443", "localhost", "http://localhost") {
+		t.Error("HostMatches does not read the origin's scheme for the default port")
+	}
+}
+
+func TestOperatorRoutesNeedASession(t *testing.T) {
+	for _, route := range Routes {
+		if route.Audience != Operator {
+			continue
+		}
+		t.Run(route.Pattern, func(t *testing.T) {
+			mux, d, overviews := server(t)
+			for _, c := range []*http.Cookie{nil, {Name: SessionCookie, Value: "stale"}} {
+				r := request(route.Pattern)
+				if c != nil {
+					r.AddCookie(c)
+				}
+				if w := serve(mux, r); w.Code != http.StatusUnauthorized || errorCode(t, w) != "signed_out" {
+					t.Fatalf("with cookie %v: %d, want 401 signed_out", c, w.Code)
+				}
+			}
+			if d.reached != 0 || *overviews != 0 {
+				t.Fatal("the handler was reached without a session")
+			}
+			r := request(route.Pattern)
+			r.AddCookie(&http.Cookie{Name: SessionCookie, Value: live})
+			if w := serve(mux, r); w.Code >= 400 {
+				t.Fatalf("with a session: %d", w.Code)
+			}
+			if d.reached+*overviews == 0 {
+				t.Fatal("the handler was not reached with a session")
+			}
+		})
+	}
+}
+
+func TestPostsNeedTheConsoleOrigin(t *testing.T) {
+	for _, route := range Routes {
+		if !strings.HasPrefix(route.Pattern, "POST ") {
+			continue
+		}
+		t.Run(route.Pattern, func(t *testing.T) {
+			mux, d, _ := server(t)
+			for name, change := range map[string]func(*http.Request){
+				"no origin":       func(r *http.Request) { r.Header.Del("Origin") },
+				"another origin":  func(r *http.Request) { r.Header.Set("Origin", "https://app.example.test") },
+				"a null origin":   func(r *http.Request) { r.Header.Set("Origin", "null") },
+				"a form body":     func(r *http.Request) { r.Header.Set("Content-Type", "application/x-www-form-urlencoded") },
+				"no content type": func(r *http.Request) { r.Header.Del("Content-Type") },
+			} {
+				r := request(route.Pattern)
+				r.AddCookie(&http.Cookie{Name: SessionCookie, Value: live})
+				change(r)
+				if w := serve(mux, r); w.Code != http.StatusForbidden && w.Code != http.StatusUnsupportedMediaType {
+					t.Errorf("%s: %d, want a refusal", name, w.Code)
+				}
+			}
+			if d.reached != 0 {
+				t.Fatal("the handler was reached")
+			}
+		})
+	}
+}
+
+func TestTheContentTypeIsReadCaseInsensitively(t *testing.T) {
+	mux, d, _ := server(t)
+	r := request(CodePath)
+	r.Header.Set("Content-Type", "Application/JSON; charset=utf-8")
+	if w := serve(mux, r); w.Code != http.StatusAccepted || d.reached != 1 {
+		t.Fatalf("a JSON content type in another case: %d, reached %d", w.Code, d.reached)
+	}
+}
+
+func TestACodeThatIsNotSixDigitsSpendsNoAttempt(t *testing.T) {
+	for _, body := range []string{`{}`, `{"code":""}`, `{"code":"12345"}`, `{"code":"1234567"}`, `{"code":"12345a"}`, `{"code":"123 456"}`} {
+		mux, d, _ := server(t)
+		r := request(VerifyPath)
+		r.Body = io.NopCloser(strings.NewReader(body))
+		if w := serve(mux, r); w.Code != http.StatusBadRequest || errorCode(t, w) != "bad_request" || d.reached != 0 {
+			t.Errorf("%s: %d %q, reached %d; want 400 bad_request and the door not reached", body, w.Code, w.Body.String(), d.reached)
+		}
+	}
+	mux, d, _ := server(t)
+	r := request(VerifyPath)
+	r.Body = io.NopCloser(strings.NewReader(`{"code":" 123456 "}`))
+	if w := serve(mux, r); w.Code != http.StatusOK || d.reached != 1 {
+		t.Fatalf("a six-digit code with spaces around it: %d, reached %d", w.Code, d.reached)
+	}
+}
+
+func TestTheDoorsRefusalsHaveTheirStatus(t *testing.T) {
+	cases := []struct {
+		err      error
+		status   int
+		code     string
+		patterns []string
+	}{
+		// A begin is where the ceremonies are bounded; a finish is bounded by its begin.
+		{operator.ErrRateLimited, http.StatusTooManyRequests, "rate_limited", []string{PasskeyBeginPath, SignInBeginPath}},
+		// A registration's begin reads the store; a sign-in's begin does not.
+		{operator.ErrStore, http.StatusServiceUnavailable, "store_unavailable", []string{PasskeyBeginPath, PasskeyFinishPath, SignInFinishPath}},
+	}
+	for _, c := range cases {
+		for _, pattern := range c.patterns {
+			mux, d, _ := server(t)
+			d.err = c.err
+			r := request(pattern)
+			r.AddCookie(&http.Cookie{Name: EnrolCookie, Value: "ticket"})
+			if w := serve(mux, r); w.Code != c.status || errorCode(t, w) != c.code {
+				t.Errorf("%s with %v: %d %q, want %d %s", pattern, c.err, w.Code, w.Body.String(), c.status, c.code)
+			}
+		}
+	}
+	mux, d, _ := server(t)
+	d.err = operator.ErrUnknownCredential
+	if w := serve(mux, request(SignInFinishPath)); w.Code != http.StatusUnauthorized || errorCode(t, w) != "sign_in_refused" {
+		t.Errorf("an unknown credential: %d %q, want 401 sign_in_refused", w.Code, w.Body.String())
+	}
+}
+
+func TestEveryConsoleResponseCarriesItsHeaders(t *testing.T) {
+	want := map[string]string{
+		"Content-Security-Policy":      "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+		"X-Content-Type-Options":       "nosniff",
+		"Referrer-Policy":              "no-referrer",
+		"Cross-Origin-Opener-Policy":   "same-origin",
+		"Cross-Origin-Resource-Policy": "same-origin",
+		"Permissions-Policy":           "publickey-credentials-create=(self), publickey-credentials-get=(self), camera=(), microphone=(), geolocation=()",
+	}
+	for _, route := range Routes {
+		t.Run(route.Pattern, func(t *testing.T) {
+			mux, _, _ := server(t)
+			for _, r := range []*http.Request{request(route.Pattern), request(route.Pattern)} {
+				r.AddCookie(&http.Cookie{Name: SessionCookie, Value: live})
+				w := serve(mux, r)
+				for k, v := range want {
+					if got := w.Header().Get(k); got != v {
+						t.Errorf("%s = %q, want %q", k, got, v)
+					}
+				}
+				if strings.Contains(route.Pattern, " /v1/") && w.Header().Get("Cache-Control") != "no-store" {
+					t.Errorf("Cache-Control = %q, want no-store", w.Header().Get("Cache-Control"))
+				}
+				for _, line := range w.Header().Values("Set-Cookie") {
+					for _, attr := range []string{"Path=/", "HttpOnly", "Secure", "SameSite=Strict"} {
+						if !strings.Contains(line, attr) {
+							t.Errorf("Set-Cookie %q lacks %s", line, attr)
+						}
+					}
+					if !strings.HasPrefix(line, "__Host-") || strings.Contains(strings.ToLower(line), "domain=") {
+						t.Errorf("Set-Cookie %q is not a __Host- cookie", line)
+					}
+				}
+			}
+		})
+	}
+	// A refusal carries them too.
+	mux, _, _ := server(t)
+	r := request(OverviewPath)
+	w := serve(mux, r)
+	if w.Header().Get("Content-Security-Policy") != want["Content-Security-Policy"] {
+		t.Error("a refusal lacks the policy")
+	}
+}
+
+// unguarded returns every registration in src that does not pass its handler through guard.
+func unguarded(src string) []string {
+	var found []string
+	for _, line := range strings.Split(src, "\n") {
+		if strings.Contains(line, "mux.Handle") && !strings.Contains(line, "g.guard(") {
+			found = append(found, strings.TrimSpace(line))
+		}
+	}
+	return found
+}
+
+func TestEveryRouteIsGuarded(t *testing.T) {
+	if len(Routes) != 12 {
+		t.Fatalf("%d routes, want twelve", len(Routes))
+	}
+	// Every registration in the source passes through guard; a plant without it is found.
+	if got := unguarded("\tmux.Handle(StatePath, http.HandlerFunc(g.state))\n\tmux.HandleFunc(\"GET /x\", g.state)\n"); len(got) != 2 {
+		t.Fatalf("the scan missed an unguarded registration: %q", got)
+	}
+	src, err := os.ReadFile("console.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := unguarded(string(src)); len(got) > 0 {
+		t.Errorf("registered without guard: %q", got)
+	}
+	mux, _, _ := server(t)
+	seen := map[string]bool{}
+	for _, route := range Routes {
+		_, pattern := mux.Handler(request(route.Pattern))
+		if pattern != route.Pattern {
+			t.Errorf("%s resolves to %q", route.Pattern, pattern)
+		}
+		if seen[route.Pattern] {
+			t.Errorf("%s listed twice", route.Pattern)
+		}
+		seen[route.Pattern] = true
+	}
+	// Nothing else is registered: a path the table does not hold is not found.
+	if _, pattern := mux.Handler(httptest.NewRequest("GET", "https://"+host+"/v1/turn", nil)); pattern != "" {
+		t.Errorf("an unlisted path resolves to %q", pattern)
+	}
+}

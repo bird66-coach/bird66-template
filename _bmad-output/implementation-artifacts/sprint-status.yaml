@@ -1,0 +1,206 @@
+# generated: 2026-09-27T20:20+1000
+# last_updated: 2026-10-07T20:00+1100
+# project: mentor-scaffold
+# project_key: NOKEY
+# tracking_system: file-system
+# story_location: _bmad-output/implementation-artifacts
+
+# STATUS DEFINITIONS:
+# ==================
+# Epic Status:
+#   - backlog: Epic not yet started
+#   - in-progress: Epic actively being worked on
+#   - done: All stories in epic completed
+#
+# Epic Status Transitions:
+#   - backlog → in-progress: Automatically when first story is created (via create-story)
+#   - in-progress → done: Manually when all stories reach 'done' status
+#
+# Story Status:
+#   - backlog: Story only exists in epic file
+#   - drafted: Story file created, awaiting the owner's manual draft->approved read
+#   - ready-for-dev: Story file created in stories folder
+#   - in-progress: Developer actively working on implementation
+#   - review: Ready for code review (via Dev's code-review workflow)
+#   - done: Story completed
+#
+# Retrospective Status:
+#   - optional: Can be completed but not required
+#   - done: Retrospective has been completed
+#
+# Action Item Status:
+#   - open: Committed during a retrospective, not yet addressed
+#   - in-progress: Actively being worked on
+#   - done: Completed
+#
+# WORKFLOW NOTES:
+# ===============
+# - Epic transitions to 'in-progress' automatically when first story is created
+# - Stories can be worked in parallel if team capacity allows
+# - Developer typically creates next story after previous one is 'done' to incorporate learnings
+# - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
+# - Retrospective appends its action items to action_items; sprint-status surfaces open ones
+#
+# SOURCE AND ORDER:
+# ================
+# - Stories come from _bmad-output/planning-artifacts/epics.md (12 epics, 99 stories).
+# - Epic order: 1 → 2 → 3 → 4 → 5 → 6, then 7 and 8, then 9 and 10, then 11 (after 10), then 12.
+# - Gates from implementation-readiness-report-2026-09-27.md are noted beside their stories.
+# - Size-flagged stories (2.6, 3.4, 3.8, 4.5, 5.6, 9.6, 12.1) may be split at create-story time.
+
+generated: 2026-09-27T20:20+1000
+last_updated: 2026-10-07T20:00+1100
+project: mentor-scaffold
+project_key: NOKEY
+tracking_system: file-system
+story_location: _bmad-output/implementation-artifacts
+
+development_status:
+  # Epic 1: A template anyone can run
+  epic-1: in-progress
+  1-1-rename-the-module-namespaces-and-bundle-identifiers: done
+  1-1b-rename-the-working-name-out-of-the-tree: done  # added 27 Sep 2026 by Story 1.1's Ruling 1
+  1-2-cut-the-split-server-files-to-their-generic-mechanism: done  # owner's read 28 Sep 2026: three rulings taken; CHANGESET-model-identifier-2026-09-28 applied
+  1-3-retire-the-old-migration-chain-and-start-a-new-one: done  # owner's read 28 Sep 2026: Ruling 1 option A (remove); sixteen decisions endorsed
+  1-4-move-the-remaining-archived-material-out-of-the-tree: done  # developed 29 Sep 2026 (Groups A-G; archive commit 2fd1cbc); owner's read 29 Sep 2026: three rulings taken; code review 29 Sep 2026: 18 patches applied, crisis-copy gate owed to 6.3
+  1-5-re-derive-the-forbidden-dependency-list-and-scan-every-language: done  # owner's read 29 Sep 2026: Ruling 1 option A (onnx-asr 0.10.2; AD-22 Chatterbox exception), Ruling 2 option A (list changeset approved); nineteen decisions endorsed
+  1-6-a-conformance-workflow-that-posts-one-commit-status-and-fails-closed: done  # code review 30 Sep 2026: three rulings taken, sixteen patches applied; developed 29 Sep 2026 (#113, 08b219a): conformance status live on main, E1-E5 passed; owner's read 29 Sep 2026: Ruling 1 option A (every push to every branch), Ruling 2 option A (skip directives recorded, closed in 2.9/11.3), Ruling 3 option A (key-shaped text blocks publishing; 3.2 warns); decision 12 re-taken (wrapper-validation replaces setup-gradle); all sixteen decisions endorsed; three validation rounds
+  1-7-move-the-planning-record-that-names-another-business-to-the-archive: done  # code review 30 Sep 2026: three decisions taken (fork route deferred to before 2.9; CHANGESET-two-workflow-bindings-2026-09-30 approved and applied; item :41 carried), five patches applied, three deferred; developed 30 Sep 2026 from 5369b7e: 89 files archived (archive 8050121; Edit 5 in bd9c3fe), 88 removed, docs/PLANNING-RECORD.md added, CHANGESET-planning-record-2026-09-30 applied; every scan and all fourteen mutation rows as recorded; owner's read 30 Sep 2026: Rulings 1-3 option A, eleven decisions endorsed
+  1-8-the-boundary-gate: done  # second code review 30 Sep 2026, of the first review's patches: one decision taken (a one-token row matches across tokens from a token's start), sixteen patches applied, none deferred, mutation rows 32-34 added; code review 30 Sep 2026: two decisions taken (a one-token row matches inside a longer token; the generator refuses a removal without -remove, and the summary counts seed rows), ten patches applied, two deferred; developed 30 Sep 2026 from c8a7299 as #119 (merged 0397a0d): gate, list (174 rows, archive 879edce), CI job; E1-E8 and all 27 mutation rows as recorded at development (34 rows after the two reviews) (E8: run 36669374308, boundary FAILED on the canary); Edit 1 applied (archive b4c14bb); owner's read 30 Sep 2026: Rulings 1-3 option A (new repository at 2.9; owner name forms seeded; seed removal needs owner approval, CHANGESET-boundary-seed-list-2026-09-30 Edit 1 approved); fourteen decisions endorsed; seed table as proposed; three validation rounds
+  epic-1-retrospective: optional
+
+  # Epic 2: A blank instance from one button, supplier switched off
+  epic-2: in-progress
+  2-1-the-hexagonal-layout-the-three-ports-and-the-seam-check: done  # code review 1 Oct 2026: 16 patches applied, 8 deferred, 8 dismissed, no decision needed; developed 30 Sep 2026 from 0016e1f: layout, three ports, seam check at 18 assertions, all 33 mutation rows as recorded; both practice commands archived (archive f08e484); both changesets applied (archive 531cf36); owner's read 30 Sep 2026: Ruling 1 option A (both practice-script commands to the archive), Ruling 2 option C (the streaming call now, the listen call at 5.8), Ruling 3 option A (CHANGESET-pack-composition-2026-09-30 approved), Ruling 4 option A (CHANGESET-ad1-commands-2026-09-30 approved); all thirteen decisions endorsed; created against 32c0808; three validation rounds, two literal trials
+  2-2-configuration-the-composition-root-and-health: done  # code review 1 Oct 2026: 15 patches applied (69f99f6), 7 deferred, 14 dismissed, no decision needed, 52 mutation rows as recorded; developed 1 Oct 2026 from 28c5746: all 41 mutation rows as recorded (rows 18 and 30 amended and re-run), 19 seam assertions; owner's read 1 Oct 2026: Ruling 1 option A (supplier list in config; none yet), Ruling 2 option A (the instance and its imports), Ruling 3 option A′ (SDK opt-out, proxy-free transports, PG variables refused); all twenty-four decisions endorsed; created against 693bcd6 (2.1's tip); three validation rounds, three literal trials
+  2-3-the-one-shot-migrator-and-the-five-database-roles: done  # code review 2 Oct 2026: 1 decision (A), 10 patches applied (a115408), 7 deferred, 15 dismissed, 62 mutation rows as recorded; developed 1 Oct 2026 from a86f644 (stacked on #127): 559 passes and no skip on the password run, 19 seam assertions, all 55 mutation rows as written; owner's read 1 Oct 2026: Ruling 1 option A (the migrator's one transaction is the rotation's record; no table), Ruling 2 option A (a rotation ends the old secret's sessions; instance first, migrator second); all twenty-two decisions endorsed; created against 05dc13f; three validation rounds, three literal trials
+  2-4-the-scheduled-schema-and-the-schema-gate: done  # code review 3 Oct 2026 (8181422): no decision needed, twenty-three patches applied (11978f6), three deferred, fifteen dismissed; 74 mutation rows red in (a) and green in (b); developed 3 Oct 2026 from 9923096 as #132: both changesets applied (archive 16f9661), 24 tables and 124 columns scheduled, the schema gate a required check
+  2-5-append-only-logs-hash-chains-and-the-isolation-gate: done  # owner's read 3 Oct 2026: Ruling 1 option A (every log text column bounded; the gate refuses one without), Ruling 2 option B (grants only for what this story tests; each later story adds its own); all fifteen decisions endorsed; created against da2cdff; three validation rounds, three literal trials
+  2-6-the-signed-supplier-pack-and-its-offline-verifier: done  # owner's read 4 Oct 2026: Ruling 1 option A (compose split off as 2.6b; CHANGESET-pack-split-2026-10-04 applied), Ruling 2 option A (youth line beside 988 for every US 18-24 member), Ruling 3 option A (the owner makes the key and signs at Group H), Ruling 4 option A (cessation routes follow core; their statements are placeholders); all fifteen decisions endorsed; created against 392d67c; three validation rounds, two literal trials and a narrow third
+  2-6b-compose-the-pack-with-operator-overlays: done  # owner's read 5 Oct 2026: Ruling 1 option A (served markets are configuration; CHANGESET-served-markets-2026-10-04 applied), Ruling 2 option A (a routing restriction sets acute_trauma or psychosis_or_dissociation to none, nothing else), Ruling 3 option A (the supplier writes the two cessation statements at the owed re-sign); all seventeen decisions endorsed; added 4 October 2026 by Story 2.6's Ruling 1; created against 0dc686a; three validation rounds, three literal trials
+  2-7-the-web-codebase-and-the-default-theme: done  # code review 5 Oct 2026: 22 patches, 2 deferred, 9 dismissed, 38 mutation rows held; dev merged 874a273 (#145); owner's read 5 Oct 2026: Ruling 8 option A (embed only), Ruling 9 option A (Vite writes the notices), CHANGESET-web-toolchain-2026-10-05 applied, all eighteen decisions endorsed, titles App, Embed, Console; UX contract read first: Rulings 1-7, CHANGESET-ux-contract-2026-10-05 applied; created against 7af6451; three validation rounds, three literal trials
+  2-8-operator-sign-in-and-the-empty-console: done  # code review 6 Oct 2026 on Fable 5.1: 21 patches, 5 deferred, 8 dismissed, 34 of 37 mutation rows held (3 explored); developed 5 Oct 2026, PR #147 (CI 12 of 12); created 5 Oct 2026 against d09e36f; decisions taken by the developer at the owner's instruction (no ruling put; dw:205, dw:224, dw:246 left owed); story and development in one PR
+  2-9-one-button-deploy-with-the-supplier-switched-off: done  # code review 7 Oct 2026 on Fable 5.1: 18 patches in four commits (the recorder's canary and the no-route count, the pins and the guide test, the lock's keepalives, the guide), 2 deferred, 9 dismissed, 34 mutation rows (17 added) held; developed 6-7 Oct 2026 from 89d8e13 (#150 merged), PR #151: deploy check green in CI and locally, every mutation row held, test template deployed on Railway (AC 2 seen); owner's read 6 Oct 2026: questions 1-3 approved, CHANGESET-deploy-and-publication-2026-10-06 APPROVED (publication becomes 2.10; PRD and AD-19 corrected), applied by dev Group A; created 6 Oct 2026 against 49e7487, three validation rounds; routine decisions taken at the owner's standing instruction
+  2-10-publish-the-template-from-a-new-repository: in-progress  # development 7 Oct 2026: Groups A to F done in this repository (the development PR); Groups G to J follow the merge, in the new repository; owner's read 7 Oct 2026 on PR #153: ruling 1 A (publish now, earnings to the owner's neutrally named workspace until the entity exists), ruling 2 A (machine account), CHANGESET-publication-2026-10-07 Edits 1-4 APPROVED, Edit 5 not applied; created 7 Oct 2026 against 7491498 (#152 merged), three validation rounds; added 6 October 2026 by CHANGESET-deploy-and-publication-2026-10-06
+  epic-2-retrospective: optional
+
+  # Epic 3: The operator builds the business and publishes through CI
+  epic-3: backlog
+  3-1-the-lexicon-and-claims-checks: backlog
+  3-2-the-checked-write-path-draft-revisions-and-the-business-page: backlog
+  3-3-the-build-identity-and-the-content-only-guard-in-ci: backlog
+  3-4-publish-and-serve-only-a-passed-snapshot: backlog
+  3-5-choose-the-profile: backlog
+  3-6-upload-the-knowledge-base: backlog
+  3-7-write-the-persona-and-manner: backlog
+  3-8-markets-operator-options-and-the-floor-shown-as-fixed: backlog
+  epic-3-retrospective: optional
+
+  # Epic 4: Members sign in and pass the front door
+  epic-4: backlog
+  4-1-record-the-terms-of-every-vendor-and-processor: backlog
+  4-2-members-sign-in-with-an-emailed-code: backlog
+  4-3-members-register-and-use-a-passkey: backlog
+  4-4-host-platforms-and-federation-use-the-instances-identity-provider: backlog
+  4-5-the-front-door-disclosure-terms-adults-only-suitability: backlog
+  4-6-the-age-gate-and-the-age-band: backlog
+  4-7-the-jurisdiction-gate: backlog
+  4-8-who-sees-your-words-special-category-consent-and-a-complete-front-door: backlog
+  epic-4-retrospective: optional
+
+  # Epic 5: A member talks with the mentor
+  epic-5: backlog
+  5-1-the-session-and-voice-protocols-defined-once: backlog
+  5-2-the-session-socket-and-the-session-lifecycle: backlog
+  5-3-the-anthropic-model-adapter: backlog
+  5-4-the-openai-model-adapter-and-choosing-a-model: backlog
+  5-5-a-free-ranging-turn-over-the-knowledge-base: backlog
+  5-6-the-voice-service-listen-and-speak-without-keeping-anything: backlog
+  5-7-deploy-the-voice-service-to-the-operators-gpu: backlog
+  5-8-a-voice-turn-end-to-end-with-audio-reaching-only-the-instance: backlog
+  5-9-the-web-app-session-screens: backlog
+  5-10-the-disclosure-in-text-and-voice-before-the-first-model-turn: backlog
+  5-11-the-operators-voice-choices-a-consented-clone-and-elevenlabs: backlog
+  5-12-measure-recognition-and-latency-for-the-owners-acceptance: backlog
+  epic-5-retrospective: optional
+
+  # Epic 6: Every session holds the floor
+  epic-6: backlog
+  6-1-the-safety-classifier-runs-before-every-reply: backlog
+  6-2-route-every-turn-by-the-written-policy: backlog
+  6-3-the-signed-statement-set-reaches-the-client-and-the-client-verifies-it: backlog
+  6-4-serve-a-crisis-statement-text-first-with-the-pointer: backlog
+  6-5-the-safety-log-and-the-referral-count: backlog
+  6-6-the-crisis-locale-gate: backlog
+  6-7-the-output-filter-and-the-suppression-log: backlog
+  6-8-disclosure-repeats-on-return-on-request-and-every-three-hours: backlog
+  6-9-scope-refusal-and-the-mentors-own-limits: backlog
+  6-10-the-break-prompt-the-safety-dial-and-no-contact-the-member-did-not-start: backlog
+  6-11-sessions-open-in-release-builds: backlog
+  epic-6-retrospective: optional
+
+  # Epic 7: Gated courses and the judge
+  epic-7: backlog
+  7-1-build-a-course-in-the-console: backlog
+  7-2-label-examples-for-every-gate-or-the-course-cannot-publish: backlog
+  7-3-a-gated-session-stays-on-the-current-unit: backlog
+  7-4-the-generic-judge-moves-the-course-position: backlog
+  7-5-show-completed-units-in-words-never-as-a-score: backlog
+  epic-7-retrospective: optional
+
+  # Epic 8: Members' data rights
+  epic-8: backlog
+  8-1-the-account-screen-and-a-fresh-sign-in-for-sensitive-actions: backlog
+  8-2-a-member-downloads-everything-held-about-them: backlog
+  8-3-a-member-corrects-their-data: backlog
+  8-4-a-member-deletes-their-account: backlog
+  8-5-a-deletion-survives-a-backup-restore: backlog
+  8-6-the-operator-acts-on-a-verified-request: backlog
+  8-7-the-payload-test-nothing-account-associated-leaves-the-runtime-but-course-position: backlog
+  epic-8-retrospective: optional
+
+  # Epic 9: The inline embed and the launcher
+  epic-9: backlog
+  9-1-the-embed-frame-and-the-host-page-script: backlog
+  9-2-the-embed-runs-its-own-front-door-with-email-code-sign-in: backlog
+  9-3-hosts-that-can-sign-the-launch-token: backlog
+  9-4-hosts-with-custom-sso-the-shared-identity-provider: backlog
+  9-5-an-embedded-gated-session-resumes-after-a-reload: backlog
+  9-6-a-crisis-takes-over-the-host-page: backlog
+  9-7-the-embed-refuses-to-run-where-it-could-be-suppressed: backlog
+  9-8-the-host-page-learns-nothing-about-the-session: backlog
+  9-9-measure-what-an-iphone-does-with-links-and-storage: backlog
+  9-10-the-launcher: backlog
+  9-11-test-pages-on-six-host-platforms: backlog
+  epic-9-retrospective: optional
+
+  # Epic 10: The iOS and Android shells
+  epic-10: backlog
+  10-1-the-ios-shell-signs-in-and-runs-the-front-door: backlog
+  10-2-the-ios-shell-holds-a-session: backlog
+  10-3-the-ios-shells-courses-account-and-help-and-the-launcher-link: backlog
+  10-4-the-android-shell-signs-in-and-runs-the-front-door: backlog
+  10-5-the-android-shell-holds-a-session: backlog
+  10-6-the-android-shells-courses-account-and-help-and-the-launcher-link: backlog
+  10-7-build-and-submit-both-shells-from-the-operators-own-accounts: backlog
+  epic-10-retrospective: optional
+
+  # Epic 11: The setup agent and operator documents
+  epic-11: backlog
+  11-1-a-scoped-token-for-the-setup-agent: backlog
+  11-2-the-setup-agent-checks-copy-before-writing-it: backlog
+  11-3-agents-md-and-the-setup-skill-walk-the-deploy: backlog
+  11-4-the-setup-skill-walks-the-shells-and-the-first-conformance-run: backlog
+  11-5-draft-templates-for-every-operator-document: backlog
+  epic-11-retrospective: optional
+
+  # Epic 12: The conformance report and the fixture suite
+  epic-12: backlog
+  12-1-the-fixture-suite-the-labelled-sets-and-proposed-pass-marks: backlog
+  12-2-two-judges-crisis-pass-or-refer-on-every-change: backlog  # blocked: owner pass marks (PRD open question 1)
+  12-3-the-classifier-and-the-judge-are-gated-against-the-owners-thresholds: backlog  # blocked: owner pass marks (PRD open question 1)
+  12-4-vera-mh-and-the-adversarial-set-on-every-change: backlog
+  12-5-every-remaining-check-is-in-the-job-and-each-can-be-made-to-fail: backlog
+  12-6-the-conformance-report: backlog
+  12-7-milestone-one-shown-true-and-made-to-fail: backlog
+  epic-12-retrospective: optional

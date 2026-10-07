@@ -1,0 +1,579 @@
+# The operator's conformance workflow (AD-13, AD-21).
+#
+# It runs on every push to every branch and on every pull request, with no path filter and
+# no job-level skip. A required check that never reports leaves a pull request waiting,
+# and a deploy target that waits for CI treats a skipped run as passing, so nothing here
+# may be switched off by a filter or a condition. The one job-level `if:` is the build
+# gate's `always()`, which makes it run whatever the other jobs did.
+#
+# The build gate job alone posts the `conformance` commit status, and only for a commit
+# pushed to the default branch, which is the commit the instance serves and the deploy
+# target deploys. The status is `success` only when every job named in
+# ci/required-checks.tsv ran and passed; a job missing from the run, skipped, cancelled or
+# failed turns it to `failure` (AD-21). A pull request's verdict is its `build gate` check,
+# which branch protection requires, and a pull request posts no status.
+#
+# It needs none of the owner's secrets (FR-90), and today reads no secret and no variable
+# at all: the status is posted with the run's own token. A fork runs it as it stands. No
+# `secrets.` expression, `pull_request_target` or `workflow_run` trigger belongs here.
+#
+# Nothing in this file may be made advisory: no `continue-on-error`, no step-level `if:`
+# beyond the three the shape test names, and no test skipped and reported as passing.
+# INSTANCE_REQUIRE_DB=1 turns a database test that cannot reach its database into a
+# failure rather than a skip. Every job has a `timeout-minutes`, so a hung build reports
+# failure instead of holding a runner for GitHub's six-hour default.
+#
+# server/cmd/requiredchecks/workflow_test.go holds this file to that shape.
+
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+# A push to the default branch gets a group of its own commit, so no later run cancels or
+# replaces it. A branch deletion's run gets a group named for the deleted branch. A push
+# to any other branch, or a pull request's run, cancels the superseded run on the same ref.
+concurrency:
+  group: ci-${{ (github.event_name == 'push' && !github.event.deleted && github.event.ref == format('refs/heads/{0}', github.event.repository.default_branch)) && github.sha || (github.event.deleted && format('deleted-{0}', github.event.ref) || github.ref) }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: server
+
+jobs:
+  format:
+    name: gofmt
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: gofmt -l
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "unformatted files:"; echo "$unformatted"; exit 1
+          fi
+
+  vet:
+    name: go vet
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - run: go build ./...
+      # go vet is a check of its own, not an advisory step.
+      - run: go vet ./...
+
+  test:
+    name: go test -race
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # The race detector is the practical defence against a goroutine that outlives the
+    # session it served. One that survives a disconnect while holding a capture or stream
+    # context is something left listening, which is a privacy failure, not only a leak.
+    services:
+      postgres:
+        image: postgres:18.6-trixie@sha256:6737476511d43c91c7cee9aa027b5d30458b7ed0f3af663ff8715c14ce4355b6
+        env:
+          POSTGRES_USER: mentor
+          POSTGRES_PASSWORD: mentor
+          POSTGRES_DB: mentor_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://mentor:mentor@localhost:5432/mentor_test?sslmode=disable
+      # A database test that cannot reach a database FAILS here rather than skipping.
+      # Nothing is ever skipped in CI and presented as passing.
+      INSTANCE_REQUIRE_DB: '1'
+      # The database here checks passwords, so a test that a wrong password is refused
+      # runs; one that finds a server accepting any password FAILS rather than skipping.
+      INSTANCE_REQUIRE_PASSWORD_AUTH: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - run: go test -race -count=1 ./...
+
+  seams:
+    name: seam assertions
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      # Every registered assertion; `go run ./cmd/seamcheck -list .` prints them.
+      - run: go run ./cmd/seamcheck .
+
+  denyscan:
+    name: forbidden dependencies and secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The history scan reads every commit the push or pull request brings, and the
+          # default branch to measure a branch against. A shallow clone is refused.
+          fetch-depth: 0
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      # AD-22: the scan walks the transitive build graph (go list -deps ./... and go mod
+      # graph), not go.mod's direct requires, because a forbidden capability can arrive as
+      # a dependency of a dependency. It also scans source imports and manifests in every
+      # language in the tree, which is the half a manifest scan cannot reach: an OS
+      # framework import appears in no manifest. Then it reads every tracked file for a
+      # secret (FR-66, FR-87).
+      - run: go run ./cmd/denyscan ..
+      # The tip scan cannot see a key added in one commit and removed in the next. This
+      # step reads each commit's own patch. It runs even when the tip scan failed, and the
+      # job still fails on that step.
+      #
+      # A push to the default branch reads the commits since the last push (`before`; a
+      # first push's all-zero `before` does not resolve, and every commit is read). A push
+      # to another branch reads every commit on it the default branch does not hold, on
+      # every run, so a cancelled run loses nothing. A branch deletion's run tests the
+      # default branch's head, which brings nothing new. A pull request reads what it
+      # brings, its merge commit included.
+      - name: no secret in any commit this push or pull request brings
+        if: ${{ !cancelled() }}
+        env:
+          EVENT: ${{ github.event_name }}
+          EVENT_REF: ${{ github.event.ref }}
+          DELETED: ${{ github.event.deleted }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          BEFORE: ${{ github.event.before }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = pull_request ]; then exclude="origin/$BASE_REF"
+          elif [ "$DELETED" = true ]; then exclude="origin/$DEFAULT_BRANCH"
+          elif [ "$EVENT_REF" = "refs/heads/$DEFAULT_BRANCH" ]; then exclude="$BEFORE"
+          else exclude="origin/$DEFAULT_BRANCH"; fi
+          go build -o "$RUNNER_TEMP/denyscan" ./cmd/denyscan
+          "$RUNNER_TEMP/denyscan" -history HEAD -exclude "$exclude" ..
+
+  ios:
+    name: iOS build and unit tests
+    runs-on: macos-26
+    timeout-minutes: 45
+    # The client's timers are rules about time that can look right in code while behaving
+    # wrong in a room, so they are a required check, not something that runs when somebody
+    # remembers to open Xcode.
+    #
+    # The tests never sleep: the capture engine takes its scheduler and its clock as
+    # dependencies, so a test fires the timers by hand. That is what keeps this job fast
+    # and keeps it from going flaky on a loaded runner.
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: select Xcode 26
+        run: |
+          # The on-device speech recogniser needs iOS 26, so the 26 SDK is a hard
+          # requirement rather than a preference. Pinned to the build the dev machine uses.
+          sudo xcode-select -s /Applications/Xcode_26.6.app/Contents/Developer
+          xcodebuild -version
+      - name: pick a simulator
+        id: sim
+        run: |
+          # Resolved from what the image actually has rather than hard-coded to a device
+          # name, so a runner-image refresh that renames or drops a model does not turn
+          # this check red for a reason that has nothing to do with the code.
+          udid="$(xcrun simctl list devices available --json \
+            | python3 -c "import json,sys;ds=json.load(sys.stdin)['devices'];print(next(d['udid'] for k,v in ds.items() if 'iOS' in k for d in v))")"
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+          echo "using simulator $udid"
+      - name: test
+        run: |
+          # Suites run one after another, not all at once. Swift Testing parallelises
+          # across suites by default, and on this runner the surface-driven flows (the
+          # greeting through a stub server, the microphone grant) share the one main thread
+          # with the rendering and source-scan suites, which starve it for tens of seconds;
+          # the transcript tests then expired their waits on every run while passing
+          # locally in seconds. Serial, the whole run takes under a minute (measured
+          # 8 September 2026). The fixture content also relies on it. Not advisory.
+          xcodebuild test \
+            -project Mentor.xcodeproj \
+            -scheme Mentor \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -parallel-testing-enabled NO \
+            -resultBundlePath /tmp/Mentor.xcresult \
+            CODE_SIGNING_ALLOWED=NO
+
+  android:
+    name: Android build and unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # A required check, under the same rule as the iOS job: an Android client that does
+    # not compile is not done, and a check on one platform and not the other would not be
+    # parity.
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The committed gradle-wrapper.jar runs before anything else Gradle does, and the
+      # SHA-256 pin in gradle-wrapper.properties covers the distribution it downloads,
+      # not the jar itself. This checks the jar is a genuine Gradle release. It is MIT and
+      # holds no caching code, so the build runs without a Gradle cache.
+      - uses: gradle/actions/wrapper-validation@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+      - name: set up the JDK
+        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          # 25 to match the major version of the runtime the dev machine builds with
+          # (Android Studio's bundled one). The iOS job pins Xcode for the same reason: a
+          # check that compiles on a different toolchain than the author used is testing
+          # something nobody ran. Bytecode level is pinned separately at 17 in
+          # app/build.gradle.kts, so this choice moves the compiler, never the output.
+          java-version: '25'
+      - name: set up Go
+        # For the merged-manifest scan below, which is Go.
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: install the SDK packages this build needs
+        run: |
+          # compileSdk 37 and the build tools are installed explicitly rather than left
+          # to whatever the runner image happens to carry. An image refresh that drops a
+          # platform would otherwise turn this check red for a reason unrelated to the
+          # code, the same failure the iOS job avoids by resolving its simulator from the
+          # image instead of pinning a device name.
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          # The package ID carries a MINOR version: `android-37.0`, not `android-37`.
+          # Android's platform versioning went major.minor, so the bare form names no
+          # package and sdkmanager reports it as a WARNING while exiting non-zero.
+          # `compileSdk = 37` in Gradle is a different notation for the same platform and
+          # is not a second value to keep in step.
+          "$SDKMANAGER" "platforms;android-37.0" "build-tools;36.0.0"
+          # sdkmanager warns rather than fails for an unknown package, so a missing
+          # platform could otherwise reach the build as a confusing compile error.
+          # Assert what was actually installed.
+          test -d "$ANDROID_HOME/platforms/android-37.0" || {
+            echo "platforms;android-37.0 did not install"; "$SDKMANAGER" --list_installed; exit 1; }
+      - name: build and unit test
+        # The wrapper, so CI and the dev machine run the same Gradle. Its distribution is
+        # pinned by SHA-256 in gradle-wrapper.properties, so a substituted distribution
+        # fails here rather than building quietly.
+        #
+        # assembleDebugAndroidTest COMPILES the instrumented tests without running them.
+        # They cannot run here (there is no emulator on this runner), but compiling them
+        # means a changed client signature breaks this check rather than surfacing at the
+        # next device pass. Before they were compiled, a break of three of them stayed
+        # green here: a check that passed by not running.
+        run: ./gradlew --no-daemon assembleDebug testDebugUnitTest assembleDebugAndroidTest
+
+      # AD-22 over the MERGED manifest, which only exists once the app has been built,
+      # which is why this step lives in this job and not in the denyscan one.
+      #
+      # It is the half a source scan cannot reach. Our own manifest declares our own
+      # permissions; the merged one declares every permission every LIBRARY in the graph
+      # brings with it, and a health or analytics SDK three levels down would appear there
+      # and nowhere else. The deny-list is about capability, not intent.
+      #
+      # denyscan FAILS rather than skips if the named path is missing, so a build that
+      # moved its output cannot turn this into a green step that scanned nothing.
+      - name: forbidden capability absent from the merged manifest
+        working-directory: server
+        run: |
+          set -euo pipefail
+          manifest="$(ls ../android/app/build/intermediates/merged_manifests/debug/*/AndroidManifest.xml | head -1)"
+          echo "scanning $manifest"
+          go run ./cmd/denyscan .. "$manifest"
+
+  # The boundary gate (FR-81, SM-7; AD-21): no seed phrase or identifier of the archived
+  # material in any tracked file or path. It reads the checkout's index, which is the
+  # commit, scans every blob and every path, text and binary alike, and hashes each window
+  # with the public salt of ci/boundary-seeds.tsv; the list holds no cleartext. Before it
+  # reads the tree it plants its own canary six ways and exits 2 unless each hits, so a
+  # list that does not load, a wrong salt or a broken normalisation cannot pass. The
+  # self-test proves the canary's rows only: the summary prints how many seed rows and
+  # how many one-token lengths the list holds, and review holds those two numbers. It
+  # also refuses a few plain patterns, each with its own self-test. It runs a built
+  # binary, because `go run` reports exit 2 as 1.
+  boundary:
+    name: boundary gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The history step reads every commit the push or pull request brings, and the
+          # default branch to measure a branch against. A shallow clone is refused.
+          fetch-depth: 0
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: scan every tracked file and path for the seed list
+        run: |
+          go build -o "$RUNNER_TEMP/boundary" ./cmd/boundary
+          "$RUNNER_TEMP/boundary" ..
+      # The tip scan cannot see a seed added in one commit and removed in the next. This
+      # step reads every commit the push or pull request brings, whole, with the same
+      # exclusion as the denyscan job's history step (FR-81). It runs even when the tip
+      # scan failed, builds its own binary because that step may have failed before
+      # building, and the job still fails on either step.
+      - name: no seed or refused pattern in any commit this push or pull request brings
+        if: ${{ !cancelled() }}
+        env:
+          EVENT: ${{ github.event_name }}
+          EVENT_REF: ${{ github.event.ref }}
+          DELETED: ${{ github.event.deleted }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          BEFORE: ${{ github.event.before }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = pull_request ]; then exclude="origin/$BASE_REF"
+          elif [ "$DELETED" = true ]; then exclude="origin/$DEFAULT_BRANCH"
+          elif [ "$EVENT_REF" = "refs/heads/$DEFAULT_BRANCH" ]; then exclude="$BEFORE"
+          else exclude="origin/$DEFAULT_BRANCH"; fi
+          go build -o "$RUNNER_TEMP/boundary" ./cmd/boundary
+          "$RUNNER_TEMP/boundary" -history HEAD -exclude "$exclude" ..
+
+  # The schema gate (FR-85): a database migrated from the chain holds exactly the fields
+  # the schedule beside the migrations permits, and nothing on its never-scheduled list.
+  # It makes a scratch database and its roles on this job's Postgres, migrates it with the
+  # real migrator, and drops both. Before it reports it plants an extra column, an extra
+  # table, a never-scheduled column and a missing column, and exits 2 unless each turns it
+  # red. It runs a built binary, because `go run` reports exit 2 as 1.
+  schema:
+    name: schema gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18.6-trixie@sha256:6737476511d43c91c7cee9aa027b5d30458b7ed0f3af663ff8715c14ce4355b6
+        env:
+          POSTGRES_USER: mentor
+          POSTGRES_PASSWORD: mentor
+          POSTGRES_DB: mentor_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://mentor:mentor@localhost:5432/mentor_test?sslmode=disable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: the migrated schema equals the schedule
+        run: |
+          go build -o "$RUNNER_TEMP/schemagate" ./cmd/schemagate
+          "$RUNNER_TEMP/schemagate"
+
+  # The isolation gate (FR-84; CCR-21): the five serving roles and PUBLIC hold exactly the
+  # grants the gate expects, and the four logs refuse UPDATE, DELETE and TRUNCATE, chain
+  # every insert under an owner-role definer trigger, and hold no free text. It makes a
+  # scratch database and its roles on this job's Postgres, migrates it with the real
+  # migrator, and drops both. Before it reports it plants a read path from the
+  # conversation role, an extra grant, a disabled TRUNCATE refusal and a free-text column,
+  # appends to and edits the chain once, and exits 2 unless each turns it red. It runs a
+  # built binary, because `go run` reports exit 2 as 1.
+  isolation:
+    name: isolation gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18.6-trixie@sha256:6737476511d43c91c7cee9aa027b5d30458b7ed0f3af663ff8715c14ce4355b6
+        env:
+          POSTGRES_USER: mentor
+          POSTGRES_PASSWORD: mentor
+          POSTGRES_DB: mentor_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://mentor:mentor@localhost:5432/mentor_test?sslmode=disable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: the roles and logs hold
+        run: |
+          go build -o "$RUNNER_TEMP/isolationgate" ./cmd/isolationgate
+          "$RUNNER_TEMP/isolationgate"
+
+  # The pack signature check (FR-7, FR-12; AD-15): the signed pack in the tree verifies
+  # offline under the supplier keys compiled into the binary, a pack issued ten years ago
+  # verifies as one issued today does, a retired key verifies only what was issued before
+  # its date, every refusal fires, the loader names no clock and no network, and the
+  # embedded copy equals pack/. It is one test, and `go test -run` over no match or a
+  # skipped test exits 0, so testran reads the run's events and fails unless each named
+  # test and subtest passed, nothing was skipped and no package failed. The canary first
+  # feeds testran a run over no test, and fails the job unless testran answers exactly 1,
+  # its "did not run". It runs a built binary, because `go run` reports exit 2 as 1.
+  pack:
+    name: pack signature
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: the pack verifies, and the test ran
+        run: |
+          set -euo pipefail
+          go build -o "$RUNNER_TEMP/testran" ./cmd/testran
+          go test -count=1 -json -run '^TestPackSignatureNoSuchTest$' ./adapters/pack > "$RUNNER_TEMP/canary.json"
+          canary=0; "$RUNNER_TEMP/testran" TestPackSignature < "$RUNNER_TEMP/canary.json" || canary=$?
+          if [ "$canary" -ne 1 ]; then echo "testran answered $canary to a run in which no test ran; want 1"; exit 2; fi
+          go test -count=1 -json -run '^(TestPackSignature|TestTheEmbeddedPackIsCurrent)$' ./adapters/pack | "$RUNNER_TEMP/testran" TestPackSignature TestPackSignature/the_tree_pack TestPackSignature/ten_years_on TestPackSignature/retired_key TestPackSignature/refusals TestPackSignature/no_clock TestPackSignature/no_network TestTheEmbeddedPackIsCurrent
+
+  # The web build and its copy (AD-19, AD-28): the app, the embed frame and the console are
+  # built from the lockfile on Linux, type-checked with no warning allowed, and copied into
+  # server/transport/web/static, which the instance embeds. A fresh build copied in must
+  # leave the committed copy unchanged, so a stale or hand-edited copy fails here; ignored
+  # files are listed too, so a built file that could never be committed fails as well. It builds
+  # on Linux because the bundler and the CSS minifier are native binaries per platform, and
+  # the copy committed is the one this runner writes. The status is written to a file first,
+  # so a failing git fails its own step rather than reading as an empty status. setup-node's
+  # cache is off: this workflow caches nothing beyond setup-go's.
+  web:
+    name: web build and copy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: web/.node-version
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+      - run: ../ci/copy-web.sh
+      - run: git status --porcelain --untracked-files=all --ignored -- ../server/transport/web/static > "$RUNNER_TEMP/web-status"
+      - run: if [ -s "$RUNNER_TEMP/web-status" ]; then cat "$RUNNER_TEMP/web-status"; exit 1; fi
+
+  # The deploy check (FR-5, FR-6, SM-1; NFR-4; AD-28). It builds the image from the
+  # Dockerfile with plain Docker, every base pinned by digest, and runs it against the
+  # official Postgres 18 image on an internal Docker network, which has no route out. The
+  # migrator must exit 0 and the instance become ready and serve the console's sign-in,
+  # while a recorder on that network answers every name the containers look up and logs
+  # each name and each connection to its ports with its source, and the instance's own
+  # count of packets sent with no route is read: within the check's window (start, the
+  # probe's requests and two maintenance ticks) a release must look up no name, connect
+  # to nothing and send no packet off the network. The probe ends by looking up a canary
+  # and connecting to the recorder, so a silent log is shown to be the instance's silence
+  # and not the recorder's. It then builds the planted image, whose three planted calls
+  # (at start, per request and on a schedule) and bare-address dial must each be caught,
+  # and checks the release binary holds none of them. The vet line checks the planted
+  # build's file, which no other job compiles. No Railway image or variable is used.
+  deploy:
+    name: deploy check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - run: go vet -tags egressplant ./cmd/instance
+      - run: go run ./cmd/deploysmoke run ..
+
+  # The verdict, and the one place the conformance status is posted. It runs whatever the
+  # other jobs did, reads ci/required-checks.tsv and the run's results, and fails unless
+  # every listed job ran and passed. On a push to the default branch it then posts that
+  # verdict as the `conformance` status; a cancelled run posts nothing, and a commit with
+  # no status is not passed (AD-13). The check is named per event, so a pull request's
+  # head carries one `build gate` check, the one branch protection requires.
+  build-gate:
+    name: ${{ github.event_name == 'pull_request' && 'build gate' || 'build gate (push)' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: always()
+    needs: [format, vet, test, seams, denyscan, ios, android, boundary, schema, isolation, pack, web, deploy]
+    permissions:
+      contents: read
+      statuses: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The token this job holds can write statuses; the checkout the verdict step
+          # builds and runs must not keep it.
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: every required check ran and passed
+        id: verdict
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          go build -o "$RUNNER_TEMP/requiredchecks" ./cmd/requiredchecks
+          "$RUNNER_TEMP/requiredchecks" -output "$GITHUB_OUTPUT" ../ci/required-checks.tsv
+      # The branch is read from the event itself: a branch-deletion run's sha and refs
+      # revert to the default branch's, and its event still names the deleted branch.
+      # STATE is success only when the verdict step itself succeeded and said so; the
+      # state is never decided a second time here.
+      - name: post the conformance status for the default branch's commit
+        if: ${{ !cancelled() && github.event_name == 'push' && !github.event.deleted && github.event.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATE: "${{ steps.verdict.outcome == 'success' && steps.verdict.outputs.state == 'success' && 'success' || 'failure' }}"
+          DESCRIPTION: "${{ steps.verdict.outputs.description || 'no verdict; see the required-checks step' }}"
+        run: |
+          set -euo pipefail
+          # Three attempts, so a transient API failure does not leave a passed commit with
+          # no status; then the job fails, and a re-run repairs it.
+          for attempt in 1 2 3; do
+            if gh api --silent --method POST "repos/${GITHUB_REPOSITORY}/statuses/${GITHUB_SHA}" \
+              -f state="$STATE" \
+              -f context=conformance \
+              -f description="$DESCRIPTION" \
+              -f target_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"; then
+              echo "posted conformance: $STATE"
+              exit 0
+            fi
+            echo "posting the status failed (attempt $attempt of 3)"
+            sleep $((attempt * 10))
+          done
+          exit 1

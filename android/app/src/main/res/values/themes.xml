@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      A deliberately bare platform theme. Everything a member sees is drawn from the
+      token layer (TK-A2), not from a platform theme, and there is no `values-night`
+      variant anywhere in this project: the two grounds are SURFACE-bound, not
+      system-theme-bound, and there is no user-selectable theme (UX-DR3, TK-A4).
+
+      The window background is the dark session ground, so the very first frame — before
+      Compose has drawn anything — is already the right colour rather than a white flash.
+    -->
+    <style name="Theme.Mentor" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/ground_dark</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

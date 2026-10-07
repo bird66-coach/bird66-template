@@ -1,0 +1,51 @@
+package schema
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"io/fs"
+	"strings"
+	"testing"
+)
+
+// pins is every migration file's SHA-256 over its bytes. A row is added with each
+// migration, and never changed: every database that applied a file refuses to start once
+// its bytes change.
+var pins = map[string]string{
+	"0001_schema_applied.sql":              "3ba3fbce85860178c178de871c6d8360fb62755390ef18a5620c10497ea62fe1",
+	"0002_scheduled_tables.sql":            "4b6f34135a153b3ddcd5735d330d7beabdbcc021e95284b850df09d426f39f13",
+	"0003_append_only_logs.sql":            "9bbf3aedd8dbf4422bb97af3f9c397c589442d1b448f69cf0ef2e59819bfa5ab",
+	"0004_log_lock_bound_and_verifier.sql": "090e8254c79b20bbdeea0f612f818d3c6543b9e793cf2912af7d60dec61c8242",
+}
+
+func TestEveryMigrationIsPinned(t *testing.T) {
+	entries, err := fs.ReadDir(files, "sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	embedded := map[string]bool{}
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".sql") {
+			continue
+		}
+		embedded[e.Name()] = true
+		body, err := fs.ReadFile(files, "sql/"+e.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		sum := sha256.Sum256(body)
+		pin, ok := pins[e.Name()]
+		if !ok {
+			t.Errorf("%s has no pin", e.Name())
+			continue
+		}
+		if got := hex.EncodeToString(sum[:]); got != pin {
+			t.Errorf("%s's bytes have changed: its digest is %s, its pin %s", e.Name(), got, pin)
+		}
+	}
+	for name := range pins {
+		if !embedded[name] {
+			t.Errorf("the pin %s names no embedded file", name)
+		}
+	}
+}

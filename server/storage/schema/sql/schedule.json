@@ -1,0 +1,1457 @@
+{
+  "rows": [
+    {
+      "row": "Member",
+      "class": "member_linked",
+      "fields": [
+        "member identifier",
+        "login identifier (email; absent for a member known only through a host link)",
+        "declared age band (18 to 24, 25 and over)",
+        "declared country and, where the register decides at that level, region",
+        "IP-region agreement (agree or disagree)",
+        "kind of age signal used",
+        "pseudonym key",
+        "created at"
+      ],
+      "permitted_by": "D-11; CCR-19, CCR-25, CCR-27 readings (D-10); D-2"
+    },
+    {
+      "row": "Member credential",
+      "class": "member_linked",
+      "fields": [
+        "member identifier",
+        "passkey credential identifier and public key",
+        "backup-eligible flag"
+      ],
+      "permitted_by": "D-11"
+    },
+    {
+      "row": "Host link",
+      "class": "member_linked",
+      "fields": [
+        "host issuer",
+        "opaque host member identifier → member identifier"
+      ],
+      "permitted_by": "D-1"
+    },
+    {
+      "row": "Record: member turns",
+      "class": "member_linked",
+      "fields": [
+        "member identifier",
+        "session identifier",
+        "the member's own words, verbatim",
+        "time"
+      ],
+      "permitted_by": "CCR-35 (D-10 reading)"
+    },
+    {
+      "row": "Course position",
+      "class": "member_linked",
+      "fields": [
+        "member identifier",
+        "course identifier",
+        "completed unit identifiers",
+        "updated at"
+      ],
+      "permitted_by": "CCR-35, CCR-41, CCR-42"
+    },
+    {
+      "row": "Consent key",
+      "class": "member_linked",
+      "fields": [
+        "consent pseudonym → login identifier, or host issuer and opaque host member identifier",
+        "retention date"
+      ],
+      "permitted_by": "D-2"
+    },
+    {
+      "row": "Event log",
+      "class": "pseudonymous_append_only",
+      "fields": [
+        "pseudonym (absent for instance events)",
+        "session identifier (the same identifier the Record uses, which links nothing beyond the pseudonym)",
+        "event type (disclosure, terms, attestation, session start and end, model turn, refusal, break prompt, judge result \"met\" or \"not met\", option change, pack loaded, revision served, correction (turn deleted, course position corrected))",
+        "modality (text, audio) for disclosure events",
+        "statement or document version",
+        "assembled prompt hash (session start only)",
+        "pack hash (pack loaded only)",
+        "time",
+        "hash chain"
+      ],
+      "permitted_by": "CCR-01 to CCR-04, CCR-08, CCR-26, CCR-31"
+    },
+    {
+      "row": "Safety log",
+      "class": "pseudonymous_append_only",
+      "fields": [
+        "pseudonym",
+        "event type (risk, referral, false positive)",
+        "classifier route",
+        "statement identifier",
+        "served jurisdiction (country, and region where the register decides at that level)",
+        "time",
+        "hash chain"
+      ],
+      "permitted_by": "CCR-21, CCR-22, CCR-56"
+    },
+    {
+      "row": "Suppression log",
+      "class": "pseudonymous_append_only",
+      "fields": [
+        "pseudonym",
+        "filter rule identifier",
+        "time",
+        "hash chain"
+      ],
+      "permitted_by": "CCR-10, CCR-24"
+    },
+    {
+      "row": "Consent record",
+      "class": "pseudonymous_append_only",
+      "fields": [
+        "consent pseudonym",
+        "consent kind",
+        "version",
+        "time",
+        "hash chain"
+      ],
+      "permitted_by": "CCR-08, CCR-38; D-2"
+    },
+    {
+      "row": "Operator user",
+      "class": "operator_and_instance",
+      "fields": [
+        "operator identifier",
+        "login identifier",
+        "role",
+        "operator passkey credential identifier and public key",
+        "operator passkey backup-eligible flag",
+        "setup-agent tokens (token hash, scope, expiry, revoked at, revocation sequence number)"
+      ],
+      "permitted_by": "FR-51, FR-61"
+    },
+    {
+      "row": "Revision",
+      "class": "operator_and_instance",
+      "fields": [
+        "revision identifier",
+        "parent",
+        "author (operator or setup agent)",
+        "kind of change (content, configuration, overlay, processor terms)",
+        "content hash",
+        "checks run and results",
+        "commit",
+        "status (draft, publishing, passed, failed)",
+        "created at"
+      ],
+      "permitted_by": "FR-57; D-7; CCR-45"
+    },
+    {
+      "row": "Content",
+      "class": "operator_and_instance",
+      "fields": [
+        "every row keyed by revision identifier",
+        "knowledge-base documents as extracted text (the original file is not kept)",
+        "courses, units, gate requirements",
+        "labelled gate examples (operator-written synthetic text)",
+        "persona and manner",
+        "intended-purpose statement",
+        "branding",
+        "member-facing documents: terms, privacy notice, suitability statement, scope-refusal additions",
+        "voice assets: clone reference sample, clone licence document, clone consent record, operator-recorded or frozen crisis statement audio, each with its hash"
+      ],
+      "permitted_by": "FR-11, FR-26, FR-34, FR-36 to FR-38, FR-54, FR-58; D-12; CCR-60"
+    },
+    {
+      "row": "Configuration",
+      "class": "operator_and_instance",
+      "fields": [
+        "every row keyed by revision identifier",
+        "profile",
+        "model and voice selection with pinned model identifier",
+        "option values",
+        "break-prompt length",
+        "markets",
+        "OIDC client registrations (client identifier, client secret hash, exact redirect URIs, display name)",
+        "federation settings (issuer, client identifier)",
+        "allowed embed host origins",
+        "judge model identifiers, pinned",
+        "instance spend ceiling",
+        "backup retention period (at most seven days), as the operator sets it in the hosting platform on the setup agent's checklist, listed as attested in the conformance report"
+      ],
+      "permitted_by": "FR-9, FR-29, FR-34, FR-50, FR-58, FR-68, FR-69, NFR-6; D-1, D-11; CCR-47"
+    },
+    {
+      "row": "Vendor and processor terms",
+      "class": "operator_and_instance",
+      "fields": [
+        "every row keyed by revision identifier",
+        "vendor or processor",
+        "terms version",
+        "training off",
+        "human-access posture",
+        "DPA",
+        "zero-retention record where required"
+      ],
+      "permitted_by": "FR-9; D-12, D-14"
+    },
+    {
+      "row": "Pack overlays",
+      "class": "operator_and_instance",
+      "fields": [
+        "every row keyed by revision identifier",
+        "crisis resource additions",
+        "operator crisis statements for markets the pack does not cover (text, audio reference)",
+        "jurisdiction additions (never removals)",
+        "routing-policy restrictions (never loosening)"
+      ],
+      "permitted_by": "FR-10, FR-12, FR-22, FR-53"
+    },
+    {
+      "row": "Deletion tombstone",
+      "class": "operator_and_instance",
+      "fields": [
+        "deleted member identifier",
+        "deleted at",
+        "sequence number"
+      ],
+      "permitted_by": "FR-46; D-2; architecture escalations 2 and 4"
+    },
+    {
+      "row": "Keys",
+      "class": "operator_and_instance",
+      "fields": [
+        "a key identifier for each key below, and a retirement sequence number for each retired key",
+        "host launch-token verification keys (public only, the console generates the pair and shows the private half once), per host issuer, with rotation dates",
+        "used launch tokens (host issuer, token identifier) and their expiry",
+        "ID-token signing keys, the member sign-in-token signing key and the operator-statement signing key, each sealed with the instance secret, with created and retired dates",
+        "the operator-statement key's certificate from the operator's statement root (public data; the root's private half is never stored)"
+      ],
+      "permitted_by": "D-1, D-3, D-11, D-12; FR-12"
+    },
+    {
+      "row": "Schema version",
+      "class": "operator_and_instance",
+      "fields": [
+        "migration file name",
+        "checksum",
+        "applied at"
+      ],
+      "permitted_by": "AD-20; FR-3"
+    }
+  ],
+  "tables": [
+    {
+      "name": "member",
+      "row": "Member",
+      "columns": [
+        {
+          "name": "member_id",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "member identifier"
+          ]
+        },
+        {
+          "name": "login_identifier",
+          "type": "text",
+          "not_null": false,
+          "fields": [
+            "login identifier (email; absent for a member known only through a host link)"
+          ]
+        },
+        {
+          "name": "age_band",
+          "type": "text",
+          "not_null": false,
+          "fields": [
+            "declared age band (18 to 24, 25 and over)"
+          ]
+        },
+        {
+          "name": "declared_country",
+          "type": "text",
+          "not_null": false,
+          "fields": [
+            "declared country and, where the register decides at that level, region"
+          ]
+        },
+        {
+          "name": "declared_region",
+          "type": "text",
+          "not_null": false,
+          "fields": [
+            "declared country and, where the register decides at that level, region"
+          ]
+        },
+        {
+          "name": "region_agreement",
+          "type": "text",
+          "not_null": false,
+          "fields": [
+            "IP-region agreement (agree or disagree)"
+          ]
+        },
+        {
+          "name": "age_signal_kind",
+          "type": "text",
+          "not_null": false,
+          "fields": [
+            "kind of age signal used"
+          ]
+        },
+        {
+          "name": "pseudonym",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "pseudonym key"
+          ]
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "fields": [
+            "created at"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "member_credential",
+      "row": "Member credential",
+      "columns": [
+        {
+          "name": "credential_id",
+          "type": "bytea",
+          "not_null": true,
+          "fields": [
+            "passkey credential identifier and public key"
+          ]
+        },
+        {
+          "name": "member_id",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "member identifier"
+          ]
+        },
+        {
+          "name": "public_key",
+          "type": "bytea",
+          "not_null": true,
+          "fields": [
+            "passkey credential identifier and public key"
+          ]
+        },
+        {
+          "name": "backup_eligible",
+          "type": "boolean",
+          "not_null": true,
+          "fields": [
+            "backup-eligible flag"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "host_link",
+      "row": "Host link",
+      "columns": [
+        {
+          "name": "host_issuer",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "host issuer"
+          ]
+        },
+        {
+          "name": "host_member_id",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "opaque host member identifier → member identifier"
+          ]
+        },
+        {
+          "name": "member_id",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "opaque host member identifier → member identifier"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "member_turn",
+      "row": "Record: member turns",
+      "columns": [
+        {
+          "name": "member_id",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "member identifier"
+          ]
+        },
+        {
+          "name": "session_id",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "session identifier"
+          ]
+        },
+        {
+          "name": "words",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "the member's own words, verbatim"
+          ]
+        },
+        {
+          "name": "said_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "fields": [
+            "time"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "course_position",
+      "row": "Course position",
+      "columns": [
+        {
+          "name": "member_id",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "member identifier"
+          ]
+        },
+        {
+          "name": "course_id",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "course identifier"
+          ]
+        },
+        {
+          "name": "completed_unit_ids",
+          "type": "text[]",
+          "not_null": true,
+          "fields": [
+            "completed unit identifiers"
+          ]
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "fields": [
+            "updated at"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "consent_key",
+      "row": "Consent key",
+      "columns": [
+        {
+          "name": "consent_pseudonym",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "consent pseudonym → login identifier, or host issuer and opaque host member identifier"
+          ]
+        },
+        {
+          "name": "login_identifier",
+          "type": "text",
+          "not_null": false,
+          "fields": [
+            "consent pseudonym → login identifier, or host issuer and opaque host member identifier"
+          ]
+        },
+        {
+          "name": "host_issuer",
+          "type": "text",
+          "not_null": false,
+          "fields": [
+            "consent pseudonym → login identifier, or host issuer and opaque host member identifier"
+          ]
+        },
+        {
+          "name": "host_member_id",
+          "type": "text",
+          "not_null": false,
+          "fields": [
+            "consent pseudonym → login identifier, or host issuer and opaque host member identifier"
+          ]
+        },
+        {
+          "name": "retention_date",
+          "type": "date",
+          "not_null": true,
+          "fields": [
+            "retention date"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "event_log",
+      "row": "Event log",
+      "columns": [
+        {
+          "name": "chain_seq",
+          "type": "bigint",
+          "not_null": true,
+          "fields": [
+            "hash chain"
+          ]
+        },
+        {
+          "name": "pseudonym",
+          "type": "text",
+          "not_null": false,
+          "fields": [
+            "pseudonym (absent for instance events)"
+          ]
+        },
+        {
+          "name": "session_id",
+          "type": "text",
+          "not_null": false,
+          "fields": [
+            "session identifier (the same identifier the Record uses, which links nothing beyond the pseudonym)"
+          ]
+        },
+        {
+          "name": "event_type",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "event type (disclosure, terms, attestation, session start and end, model turn, refusal, break prompt, judge result \"met\" or \"not met\", option change, pack loaded, revision served, correction (turn deleted, course position corrected))"
+          ]
+        },
+        {
+          "name": "modality",
+          "type": "text",
+          "not_null": false,
+          "fields": [
+            "modality (text, audio) for disclosure events"
+          ]
+        },
+        {
+          "name": "version",
+          "type": "text",
+          "not_null": false,
+          "fields": [
+            "statement or document version"
+          ]
+        },
+        {
+          "name": "prompt_hash",
+          "type": "text",
+          "not_null": false,
+          "fields": [
+            "assembled prompt hash (session start only)"
+          ]
+        },
+        {
+          "name": "pack_hash",
+          "type": "text",
+          "not_null": false,
+          "fields": [
+            "pack hash (pack loaded only)"
+          ]
+        },
+        {
+          "name": "recorded_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "fields": [
+            "time"
+          ]
+        },
+        {
+          "name": "prev_hash",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "hash chain"
+          ]
+        },
+        {
+          "name": "chain_hash",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "hash chain"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "safety_log",
+      "row": "Safety log",
+      "columns": [
+        {
+          "name": "chain_seq",
+          "type": "bigint",
+          "not_null": true,
+          "fields": [
+            "hash chain"
+          ]
+        },
+        {
+          "name": "pseudonym",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "pseudonym"
+          ]
+        },
+        {
+          "name": "event_type",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "event type (risk, referral, false positive)"
+          ]
+        },
+        {
+          "name": "classifier_route",
+          "type": "text",
+          "not_null": false,
+          "fields": [
+            "classifier route"
+          ]
+        },
+        {
+          "name": "statement_id",
+          "type": "text",
+          "not_null": false,
+          "fields": [
+            "statement identifier"
+          ]
+        },
+        {
+          "name": "served_country",
+          "type": "text",
+          "not_null": false,
+          "fields": [
+            "served jurisdiction (country, and region where the register decides at that level)"
+          ]
+        },
+        {
+          "name": "served_region",
+          "type": "text",
+          "not_null": false,
+          "fields": [
+            "served jurisdiction (country, and region where the register decides at that level)"
+          ]
+        },
+        {
+          "name": "recorded_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "fields": [
+            "time"
+          ]
+        },
+        {
+          "name": "prev_hash",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "hash chain"
+          ]
+        },
+        {
+          "name": "chain_hash",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "hash chain"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "suppression_log",
+      "row": "Suppression log",
+      "columns": [
+        {
+          "name": "chain_seq",
+          "type": "bigint",
+          "not_null": true,
+          "fields": [
+            "hash chain"
+          ]
+        },
+        {
+          "name": "pseudonym",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "pseudonym"
+          ]
+        },
+        {
+          "name": "filter_rule_id",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "filter rule identifier"
+          ]
+        },
+        {
+          "name": "recorded_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "fields": [
+            "time"
+          ]
+        },
+        {
+          "name": "prev_hash",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "hash chain"
+          ]
+        },
+        {
+          "name": "chain_hash",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "hash chain"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "consent_record",
+      "row": "Consent record",
+      "columns": [
+        {
+          "name": "chain_seq",
+          "type": "bigint",
+          "not_null": true,
+          "fields": [
+            "hash chain"
+          ]
+        },
+        {
+          "name": "consent_pseudonym",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "consent pseudonym"
+          ]
+        },
+        {
+          "name": "consent_kind",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "consent kind"
+          ]
+        },
+        {
+          "name": "version",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "version"
+          ]
+        },
+        {
+          "name": "recorded_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "fields": [
+            "time"
+          ]
+        },
+        {
+          "name": "prev_hash",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "hash chain"
+          ]
+        },
+        {
+          "name": "chain_hash",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "hash chain"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "operator_user",
+      "row": "Operator user",
+      "columns": [
+        {
+          "name": "operator_id",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "operator identifier"
+          ]
+        },
+        {
+          "name": "login_identifier",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "login identifier"
+          ]
+        },
+        {
+          "name": "role",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "role"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "operator_credential",
+      "row": "Operator user",
+      "columns": [
+        {
+          "name": "credential_id",
+          "type": "bytea",
+          "not_null": true,
+          "fields": [
+            "operator passkey credential identifier and public key"
+          ]
+        },
+        {
+          "name": "operator_id",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "operator identifier"
+          ]
+        },
+        {
+          "name": "public_key",
+          "type": "bytea",
+          "not_null": true,
+          "fields": [
+            "operator passkey credential identifier and public key"
+          ]
+        },
+        {
+          "name": "backup_eligible",
+          "type": "boolean",
+          "not_null": true,
+          "fields": [
+            "operator passkey backup-eligible flag"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "setup_agent_token",
+      "row": "Operator user",
+      "columns": [
+        {
+          "name": "token_hash",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "setup-agent tokens (token hash, scope, expiry, revoked at, revocation sequence number)"
+          ]
+        },
+        {
+          "name": "operator_id",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "operator identifier"
+          ]
+        },
+        {
+          "name": "scope",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "setup-agent tokens (token hash, scope, expiry, revoked at, revocation sequence number)"
+          ]
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "fields": [
+            "setup-agent tokens (token hash, scope, expiry, revoked at, revocation sequence number)"
+          ]
+        },
+        {
+          "name": "revoked_at",
+          "type": "timestamp with time zone",
+          "not_null": false,
+          "fields": [
+            "setup-agent tokens (token hash, scope, expiry, revoked at, revocation sequence number)"
+          ]
+        },
+        {
+          "name": "revocation_seq",
+          "type": "bigint",
+          "not_null": false,
+          "fields": [
+            "setup-agent tokens (token hash, scope, expiry, revoked at, revocation sequence number)"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "revision",
+      "row": "Revision",
+      "columns": [
+        {
+          "name": "revision_id",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "revision identifier"
+          ]
+        },
+        {
+          "name": "parent_id",
+          "type": "text",
+          "not_null": false,
+          "fields": [
+            "parent"
+          ]
+        },
+        {
+          "name": "author",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "author (operator or setup agent)"
+          ]
+        },
+        {
+          "name": "change_kind",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "kind of change (content, configuration, overlay, processor terms)"
+          ]
+        },
+        {
+          "name": "content_hash",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "content hash"
+          ]
+        },
+        {
+          "name": "checks",
+          "type": "text",
+          "not_null": false,
+          "fields": [
+            "checks run and results"
+          ]
+        },
+        {
+          "name": "commit_sha",
+          "type": "text",
+          "not_null": false,
+          "fields": [
+            "commit"
+          ]
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "status (draft, publishing, passed, failed)"
+          ]
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "fields": [
+            "created at"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "content_file",
+      "row": "Content",
+      "columns": [
+        {
+          "name": "revision_id",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "every row keyed by revision identifier"
+          ]
+        },
+        {
+          "name": "path",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "knowledge-base documents as extracted text (the original file is not kept)",
+            "courses, units, gate requirements",
+            "labelled gate examples (operator-written synthetic text)",
+            "persona and manner",
+            "intended-purpose statement",
+            "branding",
+            "member-facing documents: terms, privacy notice, suitability statement, scope-refusal additions",
+            "voice assets: clone reference sample, clone licence document, clone consent record, operator-recorded or frozen crisis statement audio, each with its hash"
+          ]
+        },
+        {
+          "name": "body",
+          "type": "bytea",
+          "not_null": true,
+          "fields": [
+            "knowledge-base documents as extracted text (the original file is not kept)",
+            "courses, units, gate requirements",
+            "labelled gate examples (operator-written synthetic text)",
+            "persona and manner",
+            "intended-purpose statement",
+            "branding",
+            "member-facing documents: terms, privacy notice, suitability statement, scope-refusal additions",
+            "voice assets: clone reference sample, clone licence document, clone consent record, operator-recorded or frozen crisis statement audio, each with its hash"
+          ]
+        },
+        {
+          "name": "sha256",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "knowledge-base documents as extracted text (the original file is not kept)",
+            "courses, units, gate requirements",
+            "labelled gate examples (operator-written synthetic text)",
+            "persona and manner",
+            "intended-purpose statement",
+            "branding",
+            "member-facing documents: terms, privacy notice, suitability statement, scope-refusal additions",
+            "voice assets: clone reference sample, clone licence document, clone consent record, operator-recorded or frozen crisis statement audio, each with its hash"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "configuration_file",
+      "row": "Configuration",
+      "columns": [
+        {
+          "name": "revision_id",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "every row keyed by revision identifier"
+          ]
+        },
+        {
+          "name": "path",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "profile",
+            "model and voice selection with pinned model identifier",
+            "option values",
+            "break-prompt length",
+            "markets",
+            "OIDC client registrations (client identifier, client secret hash, exact redirect URIs, display name)",
+            "federation settings (issuer, client identifier)",
+            "allowed embed host origins",
+            "judge model identifiers, pinned",
+            "instance spend ceiling",
+            "backup retention period (at most seven days), as the operator sets it in the hosting platform on the setup agent's checklist, listed as attested in the conformance report"
+          ]
+        },
+        {
+          "name": "body",
+          "type": "bytea",
+          "not_null": true,
+          "fields": [
+            "profile",
+            "model and voice selection with pinned model identifier",
+            "option values",
+            "break-prompt length",
+            "markets",
+            "OIDC client registrations (client identifier, client secret hash, exact redirect URIs, display name)",
+            "federation settings (issuer, client identifier)",
+            "allowed embed host origins",
+            "judge model identifiers, pinned",
+            "instance spend ceiling",
+            "backup retention period (at most seven days), as the operator sets it in the hosting platform on the setup agent's checklist, listed as attested in the conformance report"
+          ]
+        },
+        {
+          "name": "sha256",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "profile",
+            "model and voice selection with pinned model identifier",
+            "option values",
+            "break-prompt length",
+            "markets",
+            "OIDC client registrations (client identifier, client secret hash, exact redirect URIs, display name)",
+            "federation settings (issuer, client identifier)",
+            "allowed embed host origins",
+            "judge model identifiers, pinned",
+            "instance spend ceiling",
+            "backup retention period (at most seven days), as the operator sets it in the hosting platform on the setup agent's checklist, listed as attested in the conformance report"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "processor_terms_file",
+      "row": "Vendor and processor terms",
+      "columns": [
+        {
+          "name": "revision_id",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "every row keyed by revision identifier"
+          ]
+        },
+        {
+          "name": "path",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "vendor or processor",
+            "terms version",
+            "training off",
+            "human-access posture",
+            "DPA",
+            "zero-retention record where required"
+          ]
+        },
+        {
+          "name": "body",
+          "type": "bytea",
+          "not_null": true,
+          "fields": [
+            "vendor or processor",
+            "terms version",
+            "training off",
+            "human-access posture",
+            "DPA",
+            "zero-retention record where required"
+          ]
+        },
+        {
+          "name": "sha256",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "vendor or processor",
+            "terms version",
+            "training off",
+            "human-access posture",
+            "DPA",
+            "zero-retention record where required"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "overlay_file",
+      "row": "Pack overlays",
+      "columns": [
+        {
+          "name": "revision_id",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "every row keyed by revision identifier"
+          ]
+        },
+        {
+          "name": "path",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "crisis resource additions",
+            "operator crisis statements for markets the pack does not cover (text, audio reference)",
+            "jurisdiction additions (never removals)",
+            "routing-policy restrictions (never loosening)"
+          ]
+        },
+        {
+          "name": "body",
+          "type": "bytea",
+          "not_null": true,
+          "fields": [
+            "crisis resource additions",
+            "operator crisis statements for markets the pack does not cover (text, audio reference)",
+            "jurisdiction additions (never removals)",
+            "routing-policy restrictions (never loosening)"
+          ]
+        },
+        {
+          "name": "sha256",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "crisis resource additions",
+            "operator crisis statements for markets the pack does not cover (text, audio reference)",
+            "jurisdiction additions (never removals)",
+            "routing-policy restrictions (never loosening)"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "deletion_tombstone",
+      "row": "Deletion tombstone",
+      "columns": [
+        {
+          "name": "deleted_member_id",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "deleted member identifier"
+          ]
+        },
+        {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "fields": [
+            "deleted at"
+          ]
+        },
+        {
+          "name": "tombstone_seq",
+          "type": "bigint",
+          "not_null": true,
+          "fields": [
+            "sequence number"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "host_verification_key",
+      "row": "Keys",
+      "columns": [
+        {
+          "name": "key_id",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "a key identifier for each key below, and a retirement sequence number for each retired key"
+          ]
+        },
+        {
+          "name": "host_issuer",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "host launch-token verification keys (public only, the console generates the pair and shows the private half once), per host issuer, with rotation dates"
+          ]
+        },
+        {
+          "name": "public_key",
+          "type": "bytea",
+          "not_null": true,
+          "fields": [
+            "host launch-token verification keys (public only, the console generates the pair and shows the private half once), per host issuer, with rotation dates"
+          ]
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "fields": [
+            "host launch-token verification keys (public only, the console generates the pair and shows the private half once), per host issuer, with rotation dates"
+          ]
+        },
+        {
+          "name": "retired_at",
+          "type": "timestamp with time zone",
+          "not_null": false,
+          "fields": [
+            "host launch-token verification keys (public only, the console generates the pair and shows the private half once), per host issuer, with rotation dates"
+          ]
+        },
+        {
+          "name": "retirement_seq",
+          "type": "bigint",
+          "not_null": false,
+          "fields": [
+            "a key identifier for each key below, and a retirement sequence number for each retired key"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "used_launch_token",
+      "row": "Keys",
+      "columns": [
+        {
+          "name": "host_issuer",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "used launch tokens (host issuer, token identifier) and their expiry"
+          ]
+        },
+        {
+          "name": "token_id",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "used launch tokens (host issuer, token identifier) and their expiry"
+          ]
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "fields": [
+            "used launch tokens (host issuer, token identifier) and their expiry"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "sealed_key",
+      "row": "Keys",
+      "columns": [
+        {
+          "name": "key_id",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "a key identifier for each key below, and a retirement sequence number for each retired key"
+          ]
+        },
+        {
+          "name": "purpose",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "ID-token signing keys, the member sign-in-token signing key and the operator-statement signing key, each sealed with the instance secret, with created and retired dates"
+          ]
+        },
+        {
+          "name": "private_key_sealed",
+          "type": "bytea",
+          "not_null": true,
+          "fields": [
+            "ID-token signing keys, the member sign-in-token signing key and the operator-statement signing key, each sealed with the instance secret, with created and retired dates"
+          ]
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "fields": [
+            "ID-token signing keys, the member sign-in-token signing key and the operator-statement signing key, each sealed with the instance secret, with created and retired dates"
+          ]
+        },
+        {
+          "name": "retired_at",
+          "type": "timestamp with time zone",
+          "not_null": false,
+          "fields": [
+            "ID-token signing keys, the member sign-in-token signing key and the operator-statement signing key, each sealed with the instance secret, with created and retired dates"
+          ]
+        },
+        {
+          "name": "retirement_seq",
+          "type": "bigint",
+          "not_null": false,
+          "fields": [
+            "a key identifier for each key below, and a retirement sequence number for each retired key"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "statement_key_certificate",
+      "row": "Keys",
+      "columns": [
+        {
+          "name": "key_id",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "a key identifier for each key below, and a retirement sequence number for each retired key"
+          ]
+        },
+        {
+          "name": "certificate",
+          "type": "bytea",
+          "not_null": true,
+          "fields": [
+            "the operator-statement key's certificate from the operator's statement root (public data; the root's private half is never stored)"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "schema_applied",
+      "row": "Schema version",
+      "columns": [
+        {
+          "name": "filename",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "migration file name"
+          ]
+        },
+        {
+          "name": "checksum",
+          "type": "text",
+          "not_null": true,
+          "fields": [
+            "checksum"
+          ]
+        },
+        {
+          "name": "applied_at",
+          "type": "timestamp with time zone",
+          "not_null": true,
+          "fields": [
+            "applied at"
+          ]
+        }
+      ]
+    }
+  ]
+}

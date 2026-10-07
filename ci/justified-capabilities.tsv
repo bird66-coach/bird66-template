@@ -1,0 +1,16 @@
+# Justified capabilities: the only forbidden patterns a named file may carry (D-5).
+#
+# D-5: "Android's notification permission is allowed only with a justification row tying
+# it to the foreground capture service, and never with a sender." denyscan accepts a row
+# here only for a pattern whose deny-list row is in the notification-permission category.
+# A row for any other pattern, a sender above all, stops the scan (exit 2).
+#
+# FORMAT: pattern <TAB> path prefix <TAB> file name <TAB> requires <TAB> cite <TAB>
+# justification. A hit on the pattern is allowed only in a file whose repository-relative
+# path starts with the prefix, whose name is the file name, and whose text, with its XML
+# comments removed, also contains the "requires" string. The requirement is what ties the
+# row to the capture service: if the service goes, the permission stops being justified.
+# Everywhere else the hit fails.
+#
+# This file is part of the governing forbidden-dependency list (FR-91).
+android.permission.post_notifications	android/app/	AndroidManifest.xml	foregroundservicetype="microphone	CCR-34; D-5; FR-77	Declared for the microphone foreground service (capture/SessionCaptureService.kt). Android requires that service to post an ongoing notification while a session captures audio; this permission lets that notice appear in the notification shade rather than only in the Task Manager. The app sends no notification of its own and has no sender.

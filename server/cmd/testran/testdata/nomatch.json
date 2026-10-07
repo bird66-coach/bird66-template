@@ -1,0 +1,5 @@
+{"Action":"start","Package":"scratch.example/tr/a"}
+{"Action":"output","Package":"scratch.example/tr/a","Output":"testing: warning: no tests to run\n"}
+{"Action":"output","Package":"scratch.example/tr/a","Output":"PASS\n"}
+{"Action":"output","Package":"scratch.example/tr/a","Output":"ok  \tscratch.example/tr/a\t0.179s [no tests to run]\n"}
+{"Action":"pass","Package":"scratch.example/tr/a"}

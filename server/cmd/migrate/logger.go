@@ -1,0 +1,98 @@
+package main
+
+import (
+	"io"
+	"log"
+	"log/slog"
+)
+
+// allowedKeys are the attribute keys the logger writes. Every other attribute is dropped,
+// and so is every attribute inside a group: an allow-list, because a deny-list would pass a
+// banned field under a new key. A new key is added here, or it is silently dropped.
+//
+// This is the migrator's own copy of the instance's logger, with its own lists: one
+// command may not import another.
+var allowedKeys = map[string]bool{
+	"error":   true,
+	"reason":  true,
+	"file":    true,
+	"count":   true,
+	"version": true,
+}
+
+// fixedMessages are the messages the logger writes. Any other message is replaced with
+// "message withheld". A new message is added here, or it is withheld.
+var fixedMessages = map[string]bool{
+	"configuration refused":       true,
+	"applied":                     true,
+	"roles ready":                 true,
+	"re-sealed":                   true,
+	"sessions ended":              true,
+	"migrated":                    true,
+	"migration failed":            true,
+	"standard log output dropped": true,
+}
+
+// newLogger is the standard library's text handler to w, keeping only the allowed keys and
+// the fixed messages.
+func newLogger(w io.Writer, level slog.Level) *slog.Logger {
+	return slog.New(slog.NewTextHandler(w, &slog.HandlerOptions{Level: level, ReplaceAttr: allowOnly}))
+}
+
+// allowOnly drops every attribute inside a group. At the top level it keeps time only when
+// its value is a time and level only when its value is a level, since a user attribute
+// under either key cannot be told from the built-in by its key; it keeps a message only
+// when it is a fixed one; and it keeps the allowed keys and drops every other attribute.
+func allowOnly(groups []string, a slog.Attr) slog.Attr {
+	if len(groups) > 0 {
+		return slog.Attr{}
+	}
+	switch a.Key {
+	case slog.TimeKey:
+		if a.Value.Kind() == slog.KindTime {
+			return a
+		}
+		return slog.Attr{}
+	case slog.LevelKey:
+		if _, ok := a.Value.Any().(slog.Level); ok {
+			return a
+		}
+		return slog.Attr{}
+	case slog.MessageKey:
+		if a.Value.Kind() == slog.KindString && fixedMessages[a.Value.String()] {
+			return a
+		}
+		return slog.String(slog.MessageKey, "message withheld")
+	}
+	if allowedKeys[a.Key] {
+		return a
+	}
+	return slog.Attr{}
+}
+
+func levelOf(name string) slog.Level {
+	switch name {
+	case "debug":
+		return slog.LevelDebug
+	case "warn":
+		return slog.LevelWarn
+	case "error":
+		return slog.LevelError
+	}
+	return slog.LevelInfo
+}
+
+// logWriter takes what the standard log package would write past slog, and logs one fixed
+// line in its place. The text is dropped: it could carry anything.
+type logWriter struct{ log *slog.Logger }
+
+func (w logWriter) Write(p []byte) (int, error) {
+	w.log.Error("standard log output dropped")
+	return len(p), nil
+}
+
+// redirectStandardLog points the standard log package at the stderr writer.
+func redirectStandardLog(l *slog.Logger) {
+	log.SetFlags(0)
+	log.SetOutput(logWriter{l})
+}

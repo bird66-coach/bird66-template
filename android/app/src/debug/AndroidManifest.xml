@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  A DEBUG-ONLY manifest overlay.
+
+  It attaches the network security config that permits cleartext to the dev machine. It is
+  here rather than in the main manifest so that the release build carries no such
+  attribute and no such file: the exception cannot ship, rather than shipping switched off.
+  The principle that a disabled capability is a capability is easier to honour
+  when the capability is absent from the artifact entirely.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application
+        android:networkSecurityConfig="@xml/network_security_config"
+        tools:replace="android:networkSecurityConfig" />
+</manifest>

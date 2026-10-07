@@ -1,0 +1,170 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { signOut } from './api';
+  import { tabs } from './tabs';
+  import Overview from './Overview.svelte';
+
+  let { onSignedOut }: { onSignedOut: () => void } = $props();
+
+  const ids = new Set(tabs.map((t) => t.id));
+  const fromHash = () => {
+    const id = location.hash.replace(/^#/, '');
+    return ids.has(id) ? id : 'overview';
+  };
+
+  let active = $state(fromHash());
+  const tab = $derived(tabs.find((t) => t.id === active) ?? tabs[0]);
+
+  onMount(() => {
+    const follow = () => {
+      active = fromHash();
+      if (location.hash !== '#' + active) {
+        // An unknown hash shows the Overview; the address says so too.
+        history.replaceState(null, '', '#' + active);
+      }
+    };
+    follow();
+    addEventListener('hashchange', follow);
+    return () => removeEventListener('hashchange', follow);
+  });
+
+  async function leave() {
+    try {
+      await signOut();
+    } finally {
+      onSignedOut();
+    }
+  }
+</script>
+
+<header class="bar">
+  <div class="identity">
+    <p class="eyebrow">console</p>
+    <span class="business"></span>
+    <button class="text" onclick={leave}>Sign out</button>
+  </div>
+  <nav aria-label="Console">
+    <ul>
+      {#each tabs as t (t.id)}
+        <li>
+          <a href={'#' + t.id} class:active={t.id === active} aria-current={t.id === active ? 'page' : undefined}>
+            {t.name}
+          </a>
+        </li>
+      {/each}
+    </ul>
+  </nav>
+</header>
+
+<main class="page">
+  <h1>{tab.name}</h1>
+  {#if tab.id === 'overview'}
+    <Overview onSignedOut={onSignedOut} />
+  {:else}
+    <div class="list-detail">
+      <section class="list card" aria-label={tab.name + ' list'}>
+        <p>Nothing here yet.</p>
+      </section>
+      <section class="detail card" aria-label={tab.name + ' detail'}>
+        <p>{tab.holds}</p>
+      </section>
+    </div>
+  {/if}
+</main>
+
+<style>
+  .bar {
+    border-bottom: 1px solid var(--border);
+    padding: var(--space-4) var(--space-6) 0;
+  }
+  .identity {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+  }
+  .eyebrow {
+    margin: 0;
+    font-family: var(--type-eyebrow-font-family);
+    font-size: var(--type-eyebrow-font-size);
+    font-weight: var(--type-eyebrow-font-weight);
+    letter-spacing: var(--type-eyebrow-letter-spacing);
+    text-transform: uppercase;
+    color: var(--fg-3);
+  }
+  .business {
+    flex: 1;
+    color: var(--fg-1);
+  }
+  nav ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--space-touch-min);
+    border-bottom: 2px solid transparent;
+    color: var(--fg-2);
+    text-decoration: none;
+  }
+  nav a:hover {
+    color: var(--fg-1);
+  }
+  nav a.active {
+    border-bottom-color: var(--accent-500);
+    color: var(--fg-1);
+  }
+  .page {
+    max-width: 61.25rem;
+    margin: 0 auto;
+    padding: var(--space-6);
+  }
+  h1 {
+    margin: 0 0 var(--space-5);
+    font-family: var(--type-h4-font-family);
+    font-size: var(--type-h4-font-size);
+    font-weight: var(--type-h4-font-weight);
+    line-height: var(--type-h4-line-height);
+    letter-spacing: var(--type-h4-letter-spacing);
+    color: var(--fg-1);
+  }
+  .list-detail {
+    display: grid;
+    grid-template-columns: minmax(12rem, 1fr) 2fr;
+    gap: var(--space-5);
+  }
+  @media (max-width: 767.98px) {
+    .list-detail {
+      grid-template-columns: 1fr;
+    }
+  }
+  .card {
+    padding: var(--space-5);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-card);
+  }
+  .card p {
+    margin: 0;
+    color: var(--fg-2);
+  }
+  .list p {
+    color: var(--fg-3);
+  }
+  .text {
+    min-height: var(--space-touch-min);
+    padding: var(--space-2) 0;
+    border: 0;
+    background: none;
+    color: var(--link);
+    font: inherit;
+    cursor: pointer;
+  }
+  .text:hover {
+    color: var(--link-hover);
+  }
+</style>

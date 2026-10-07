@@ -1,0 +1,54 @@
+/* The grounds, the focus outline and the reduced-motion rule. Colours come from tokens.css. */
+
+body {
+  margin: 0;
+  font-family: var(--type-body-font-family);
+  color: var(--fg-2);
+  background: var(--bg);
+}
+
+.ground-light {
+  background: var(--bg);
+  color: var(--fg-2);
+}
+
+.ground-alt {
+  background: var(--bg-alt);
+  color: var(--fg-2);
+}
+
+.ground-dark {
+  background: var(--bg-dark);
+  color: var(--fg-1-dark);
+}
+
+.ground-card-dark {
+  background: var(--bg-card-dark);
+  color: var(--fg-1-card-dark);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.ground-dark :focus-visible,
+.ground-card-dark :focus-visible {
+  outline-color: var(--focus-ring-dark);
+}
+
+/* A fade becomes instant and still fires transitionend; a press does not scale. Svelte's own
+   transitions run through the Web Animations API and are not reached by this rule. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-press-scale: 1;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

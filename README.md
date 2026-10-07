@@ -1,0 +1,180 @@
+# mentor-scaffold
+
+mentor-scaffold is a template repository for a voice-first AI mentor that any creator, school or agency deploys into their own hosting, under their own name, with their own keys.
+
+The planning documents in this tree are the architecture spine, the epics and the UX contract under `_bmad-output/planning-artifacts/`, and the requirements and business model under `docs/`. The workflow bindings in `_bmad/custom/` name the governing record. The rest of the planning record is in the supplier's private archive, and `docs/PLANNING-RECORD.md` says where each document went and how to cite it.
+
+## Prerequisites
+
+- Go, at the version in `server/go.mod`.
+- Postgres 18.
+- Docker, for the deploy check only.
+- Node 24, at 24.13.0 or later and below 25 (CI uses the version in `web/.node-version`), and the npm it ships with, for the web build.
+
+## Deploy
+
+The instance deploys on Railway from a template with three services: Postgres 18, the one-shot migrator and the instance, both built from the `Dockerfile` at the root. `docs/setup-guide.md` records every setting and variable of the template, walks the first steps after a deploy (ejecting to your own GitHub, Wait for CI and the branch protection), and lists what Railway tells the template's author. The same image runs with plain Docker and Postgres; CI's deploy check does that on every push.
+
+## Web
+
+The web app, the embed frame and the console are one Svelte, Vite and TypeScript codebase in `web/`. It needs Node 24 and npm, as above. `.npmrc` refuses another Node major and runs no package's install script. The build is committed in `server/transport/web/static/`, which the instance embeds. The console is served on its own origin (see "The console" below); the app and the embed frame are not served yet. The commands are under "Test" below.
+
+## Run the server
+
+Make a scratch database and a secret (`openssl rand -hex 32` makes one). Then, from `server/`, run the migrator once with a local superuser's URL:
+
+```sh
+DATABASE_URL="postgres://$(whoami)@localhost:5432/<database>?sslmode=disable" INSTANCE_SECRET=<secret> go run ./cmd/migrate
+```
+
+It applies the schema, sets up the database roles and exits. Then run the instance, in a shell where `DATABASE_URL` is not set, with the same host and database and no user:
+
+```sh
+INSTANCE_DATABASE_URL="postgres://localhost:5432/<database>?sslmode=disable" INSTANCE_SECRET=<secret> INSTANCE_VENDOR_API_KEY=<key> go run ./cmd/instance
+```
+
+The instance refuses to start while any variable holds a database URL with a user or password, naming the variable. `/healthz` answers at once. `/readyz` answers 503 until the migrator has applied the schema this binary expects, and while the supplier pack the binary carries is refused or its `pack_loaded` event is not yet written (see "The supplier pack" below).
+
+A `PG` variable in the shell (`PGHOST`, `PGOPTIONS` and the rest pgx reads) stops either command at start, naming it. Unset it first.
+
+Stop it with Ctrl-C: `go run` does not pass `SIGTERM` on to the program it builds.
+
+## The console
+
+The operator's console is served only on its own origin, `INSTANCE_CONSOLE_ORIGIN`: in a deploy, a `console.` subdomain of your domain, or, on a fresh Railway deploy before the domain is set, the service's generated domain (see `docs/setup-guide.md`). With it unset no console is mounted, and the instance logs `console not configured`. With it set, the operator's address and the mail relay are required too (see "Configuration" below).
+
+On the first visit the console offers to send a six-digit code to `INSTANCE_OPERATOR_EMAIL` through the relay. The code works once, for ten minutes, and sets up a passkey on the device. Later visits sign in with the passkey. The code path stays open, to set up a passkey on another device. The relay is used over TLS only: STARTTLS that must succeed, or implicit TLS.
+
+Locally, run the instance with `INSTANCE_CONSOLE_ORIGIN=http://localhost:<port>`, the port of `INSTANCE_ADDR`, and open that address in Chromium or Firefox. They treat `localhost` as secure, so its `__Host-` cookies and passkeys work over plain HTTP. The console refuses `127.0.0.1`: a passkey's relying-party ID cannot be an IP address. Codes, passkey challenges and sessions live in the instance's memory: a restart signs the operator out.
+
+## Test
+
+```sh
+cd server
+createdb mentor_test
+INSTANCE_REQUIRE_DB=1 DATABASE_URL="postgres://$(whoami)@localhost:5432/mentor_test?sslmode=disable" go test -race -count=1 ./...
+go run ./cmd/seamcheck .
+go run ./cmd/denyscan ..
+go run ./cmd/denyscan -history HEAD ..
+go build -o /tmp/boundary ./cmd/boundary
+/tmp/boundary ..
+go build -o /tmp/schemagate ./cmd/schemagate
+DATABASE_URL="postgres://$(whoami)@localhost:5432/mentor_test?sslmode=disable" /tmp/schemagate
+go build -o /tmp/isolationgate ./cmd/isolationgate
+DATABASE_URL="postgres://$(whoami)@localhost:5432/mentor_test?sslmode=disable" /tmp/isolationgate
+go build -o /tmp/testran ./cmd/testran
+(set -o pipefail; go test -count=1 -json -run '^(TestPackSignature|TestTheEmbeddedPackIsCurrent)$' ./adapters/pack | /tmp/testran TestPackSignature TestPackSignature/the_tree_pack TestPackSignature/ten_years_on TestPackSignature/retired_key TestPackSignature/refusals TestPackSignature/no_clock TestPackSignature/no_network TestTheEmbeddedPackIsCurrent)
+go build -o /tmp/packsign ./cmd/packsign
+/tmp/packsign verify -pack ../pack
+go vet -tags egressplant ./cmd/instance
+go run ./cmd/deploysmoke run ..
+```
+
+Without `INSTANCE_REQUIRE_DB=1`, a test that needs the database skips when `DATABASE_URL` is unset. The tests that prove a wrong password is refused skip on a server that does not check passwords, as a default local install does not, unless `INSTANCE_REQUIRE_PASSWORD_AUTH=1` is set, which CI sets.
+
+The web app, the embed frame and the console are one codebase in `web/`. The instance embeds its build from `server/transport/web/static/`, which is committed. After any change under `web/`, rebuild and copy it in, from the repository root:
+
+```sh
+cd web && npm ci && npm run check && npm run build && ../ci/copy-web.sh
+```
+
+`npm run check` type-checks with no warning allowed. The `web` job in CI builds on Linux and fails if the copy it writes differs from the committed one. A build on macOS has so far matched Linux byte for byte. If the job is red on a copy built elsewhere, the job's log lists the files that differ: build on Linux, or diff the two builds, before changing anything else.
+
+The deploy check needs Docker. It builds the image twice, once as released and once with three planted outbound calls, and runs each on an internal Docker network with Postgres 18, a recorder that logs every name looked up and every connection to its ports with its source, and a probe, which ends by looking up a canary name and connecting to the recorder so the run shows the recorder recording. It also reads the instance's own count of packets sent with no route, which catches a dial to a bare address that no name would show. Its window is the instance's start, the probe's requests and two maintenance ticks; a call on a longer schedule or a later event is outside it, and the story that adds one adds its plant. It prints one line per step and a verdict. Docker must be able to bind-mount from the system's temporary directory; where it cannot, as with a virtual machine that shares only the home directory, pass `-work` naming a directory it can.
+
+The schema gate and the isolation gate each make a scratch database and its roles on the server `DATABASE_URL` names, and drop both when they end, so their user must be a superuser, as the migrator's is.
+
+## CI
+
+`.github/workflows/ci.yml` runs on every push to every branch and on every pull request.
+
+- Its build gate posts one commit status, `conformance`, on each commit pushed to the default branch. It is `success` only when every required check ran and passed.
+- A pull request's verdict is its `build gate` check, which branch protection should require. A pull request posts no status.
+- The required checks are the rows of `ci/required-checks.tsv`. A new check is a new job, a new row and a new `needs:` entry in the build gate, in one commit.
+- Its boundary gate refuses any phrase or identifier of the material this template was cut from, in any tracked file or path. It reads `ci/boundary-seeds.tsv`, which holds only salted hashes; the supplier generates that list with `boundary -generate`, and a staged change is what the gate sees. Its last line prints how many seed rows and how many one-token lengths the list holds; the generator will not write a list that drops a row of the list file it replaces unless it is run with `-remove`.
+- Its schema gate, beside the boundary gate, migrates a scratch database from the chain and fails unless it holds exactly the tables and columns of `server/storage/schema/sql/schedule.json`, the machine-readable copy of the PRD's Appendix C, and nothing on its never-scheduled list.
+- Its isolation gate migrates another scratch database and fails unless the serving roles hold exactly the grants it expects, and the event, safety, suppression and consent logs refuse every change, chain every insert and hold no free text.
+- Its web job builds `web/` from the lockfile on Linux, type-checks it, copies the build into `server/transport/web/static/`, and fails unless the committed copy is unchanged.
+- Its pack signature check verifies the signed pack in the tree under the compiled supplier keys, checks that a pack issued ten years ago verifies as one issued today does, and fires every refusal. It fails unless `testran` reads that the pack test and each of its named subtests ran and passed, that nothing was skipped and that no package failed.
+- Its deploy check builds the image with plain Docker and runs it on an internal network against Postgres 18: the migrator must exit 0, the instance become ready and serve the console's sign-in, and within the check's window nothing be looked up, connected to or sent off the network, while the recorder is shown recording. The same image built with three planted outbound calls and a bare-address dial must have each caught.
+- The workflow needs none of the owner's secrets.
+
+## The supplier pack
+
+`pack/` at the repository root is the supplier's signed data: the crisis resource table, the jurisdiction register, the lexicon lists, the routing policy and the crisis statements, with `manifest.json`, which lists each file's SHA-256, and `manifest.sig`, the Ed25519 signature over it. Each statement is signed on its own as well. The instance verifies the pack offline at start against the supplier public keys compiled into `server/adapters/pack/keys.go`. Nothing expires and nothing is fetched. A refused pack does not stop the instance: it runs, `/readyz` answers 503, and the log names the reason as one word, such as `reason=pack_unsigned`. The log carries no more than the word; `packsign verify -pack pack` says which file or rule refused it. A pack marked `draft` loads and the instance reports ready, so the build and the console work, and the log line `pack loaded` says `draft=true`. A draft is not for members: the session path, when it is built, refuses a member session until the pack is re-signed `final`. Nothing enforces that yet, and this milestone serves no member.
+
+`go:embed` cannot reach outside the Go module, so the instance embeds a copy. After any change to `pack/`, run:
+
+```sh
+ci/copy-pack.sh
+```
+
+It copies the seven files into `server/adapters/pack/pack/`, and a test fails while the copy is stale.
+
+The supplier signs with `packsign`, offline, on its own machine. Build it outside the tree:
+
+```sh
+cd server
+go build -o ~/.mentor-supplier/packsign ./cmd/packsign
+```
+
+- `packsign keygen -out FILE` makes a key. It writes the private seed as hex to `FILE`, mode 0600, and prints the key's `ID` and `Public` hex, which go into `SupplierKeys`. Keep `FILE` outside every repository: `keygen` and `sign` refuse a key file inside a git work tree, a link to one included, and refuse one readable by anyone but its owner. The key never enters the tree or CI.
+- `packsign sign -key FILE -pack DIR -version YYYY-MM-DD.N -status draft|final` checks the five data files in `DIR` as the instance's loader would, signs them, writes all seven, and verifies what it wrote. If a check fails it writes nothing. The version's date is today's UTC date, and a re-sign takes a counter higher than the one in `DIR`. It refuses any other file in `DIR`, a Finder-made `.DS_Store` included, and any of the seven that is a symbolic link; delete it first. Each file is replaced whole and the signature is written last, so a run that stops part-way leaves a pack that does not verify, never one that verifies with mixed contents; run `sign` again. It says so when the signing key is not in `SupplierKeys`.
+- `packsign verify -pack DIR [-key-hex HEX]` runs the instance's loader on `DIR`, under the compiled keys or the one public key given, and prints the version, the manifest's hash and which keys it verified under.
+
+Retiring a key in `SupplierKeys` stops it verifying packs issued on or after the date. It does not guard against a stolen key, whose holder chooses the issue date: a stolen key's entry is deleted, and every pack it signed is re-signed.
+
+## Configuration
+
+`config.Load` in `server/config/config.go` reads the instance's variables at start, and `config.LoadMigrator` the migrator's. No other code in either command reads the environment, and the seam check holds both to that. Every value is trimmed; an empty value counts as unset. A bad value stops the command with exit status 1 and one line naming the variable, never its value.
+
+Two things outside the commands' own code still read the environment or the home directory, and `config` does not validate them. The Go runtime reads its own settings, such as `GODEBUG`, `SSL_CERT_FILE` and `SSL_CERT_DIR`. pgx reads files under the home directory: `~/.pgpass` when the migrator's `DATABASE_URL` carries no password (the instance's logins always carry one), and `~/.postgresql/`. The model adapter tells its SDK to read nothing from the environment, and both adapters ignore the proxy variables.
+
+A database URL starts with `postgres://` or `postgresql://`, in lower case, and parses as a URL with a host; its query holds no key other than `sslmode`, `connect_timeout` and `application_name`; `sslmode` is one of pgx's six words and `connect_timeout` a whole number; its host is loopback or its `sslmode` is `require`, `verify-ca` or `verify-full`; and its path names one database.
+
+The instance reads these. It also refuses to start while any variable, under any name, holds a `postgres://` or `postgresql://` URL with a user or password in its address or its query.
+
+| Variable | Default | Required | Refused when |
+| --- | --- | --- | --- |
+| `INSTANCE_DATABASE_URL` | none | yes | it is not a database URL, or it carries a user or password: the instance logs in as each database role itself |
+| `INSTANCE_SECRET` | none | yes | it is shorter than 32 bytes, or holds a character that is not printable ASCII, or a space |
+| `INSTANCE_SECRET_PREVIOUS` | none: no rotation | no | as `INSTANCE_SECRET`; or it equals `INSTANCE_SECRET` |
+| `INSTANCE_ADDR` | `127.0.0.1:8080` | no | it does not split into a host and a port, or the port is not a number from 0 to 65535 |
+| `INSTANCE_LOG_LEVEL` | `info` | no | it is not `debug`, `info`, `warn` or `error` |
+| `INSTANCE_VENDOR` | `anthropic` | no | it is not a vendor in `config`'s vendor table |
+| `INSTANCE_VENDOR_ENDPOINT` | the vendor's default | no | it is not an endpoint URL |
+| `INSTANCE_VENDOR_API_KEY` | none | yes | — |
+| `INSTANCE_MODEL_COACH` | `claude-opus-5-5` | no | it names a forbidden model |
+| `INSTANCE_MODEL_ESCALATION` | `claude-opus-5-5` | no | as above |
+| `INSTANCE_MODEL_CLASSIFIER` | `claude-haiku-4-5` | no | as above |
+| `INSTANCE_CLASSIFIER_TIMEOUT_SECONDS` | `12` | no | it is not a whole number from 1 to 600 |
+| `INSTANCE_TTS_ENDPOINT` | none: no voice service | no | it is not an endpoint URL |
+| `INSTANCE_TTS_VOICE` | `stock` | no | it does not match `^[a-z0-9][a-z0-9_-]{0,63}$` |
+| `INSTANCE_TTS_TIMEOUT_SECONDS` | `30` | no | it is not a whole number from 1 to 600 |
+| `INSTANCE_CONSOLE_ORIGIN` | none: no console | no | it is not `https://` with a host name (not an IP address, no trailing dot) and an optional port, or `http://localhost` with an optional port; or it carries a path, query, fragment or user information. The scheme's default port (`443`, `80`) is dropped, as a browser drops it |
+| `INSTANCE_OPERATOR_EMAIL` | none | with the console | it is not one plain address |
+| `INSTANCE_MAIL_HOST` | none | with the console | it is not a host name (an IP address is refused: the relay's certificate is checked against the name); it joins the outbound allow-list |
+| `INSTANCE_MAIL_PORT` | `587` | no | it is not a port from 1 to 65535 |
+| `INSTANCE_MAIL_TLS` | `starttls` | no | it is not `starttls` or `implicit` |
+| `INSTANCE_MAIL_USERNAME` | none: no authentication | no | — |
+| `INSTANCE_MAIL_PASSWORD` | none | with a username | it is set without a username, or unset with one |
+| `INSTANCE_MAIL_FROM` | none | with the console | it is not one plain address |
+
+An endpoint URL is `https`, or `http` to `localhost`, `127.0.0.1` or `::1`, with an ASCII host, a port from 1 to 65535 when one is given, and no user information, query or fragment.
+
+The migrator reads these, and nothing else:
+
+| Variable | Default | Required | Refused when |
+| --- | --- | --- | --- |
+| `DATABASE_URL` | none | yes | it is not a database URL, or it carries no user name: it is a superuser's |
+| `INSTANCE_SECRET` | none | yes | as for the instance |
+| `INSTANCE_SECRET_PREVIOUS` | none | no | as for the instance |
+| `INSTANCE_LOG_LEVEL` | `info` | no | as for the instance |
+
+The instance secret derives every database role's password and the key that seals stored keys. On Railway the template sets the instance's secret as a reference to the migrator's, and step 1 below replaces it with a value of the instance's own (see `docs/setup-guide.md`). To rotate it, in this order:
+
+1. On the instance, set `INSTANCE_SECRET_PREVIOUS` to the old value and `INSTANCE_SECRET` to a new one, and wait until it logs `previous secret in use`.
+2. Then set the same two on the migrator. Its next run moves the roles' passwords and every sealed value to the new secret in one step, and ends the sessions opened with the old one.
+3. Once the migrator has logged `migrated`, and the instance has logged `previous secret no longer in use` (or never logged `previous secret in use`), remove `INSTANCE_SECRET_PREVIOUS` from both.
+
+Set the two variables on each service separately: a variable shared by both changes both at once, which breaks the order. A migrator run whose secret matches neither the roles' stored passwords nor, during a rotation, the previous secret stops before changing anything, with the reason `unknown_password`: a mistyped secret moves nothing. Supply the secret the roles are under as `INSTANCE_SECRET_PREVIOUS`.

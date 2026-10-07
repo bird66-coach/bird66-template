@@ -1,0 +1,19 @@
+# The image builds from server/ and pack/ only; nothing else is sent to the builder.
+*
+!server/
+!pack/
+server/**/*.test
+# A developer's environment file, and the binary a bare `go build ./cmd/<name>` leaves
+# beside its command: neither belongs in the build context.
+server/.env*
+server/boundary
+server/denyscan
+server/deploysmoke
+server/instance
+server/isolationgate
+server/migrate
+server/packsign
+server/requiredchecks
+server/schemagate
+server/seamcheck
+server/testran

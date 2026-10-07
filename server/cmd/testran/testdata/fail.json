@@ -1,0 +1,22 @@
+{"Action":"start","Package":"scratch.example/tr/a"}
+{"Action":"run","Package":"scratch.example/tr/a","Test":"TestPackSignature"}
+{"Action":"output","Package":"scratch.example/tr/a","Test":"TestPackSignature","Output":"=== RUN   TestPackSignature\n"}
+{"Action":"run","Package":"scratch.example/tr/a","Test":"TestPackSignature/ten_years_on"}
+{"Action":"output","Package":"scratch.example/tr/a","Test":"TestPackSignature/ten_years_on","Output":"=== RUN   TestPackSignature/ten_years_on\n"}
+{"Action":"output","Package":"scratch.example/tr/a","Test":"TestPackSignature/ten_years_on","Output":"--- PASS: TestPackSignature/ten_years_on (0.00s)\n"}
+{"Action":"pass","Package":"scratch.example/tr/a","Test":"TestPackSignature/ten_years_on"}
+{"Action":"run","Package":"scratch.example/tr/a","Test":"TestPackSignature/skipped"}
+{"Action":"output","Package":"scratch.example/tr/a","Test":"TestPackSignature/skipped","Output":"=== RUN   TestPackSignature/skipped\n"}
+{"Action":"output","Package":"scratch.example/tr/a","Test":"TestPackSignature/skipped","Output":"    a_test.go:9: short\n"}
+{"Action":"output","Package":"scratch.example/tr/a","Test":"TestPackSignature/skipped","Output":"--- SKIP: TestPackSignature/skipped (0.00s)\n"}
+{"Action":"skip","Package":"scratch.example/tr/a","Test":"TestPackSignature/skipped"}
+{"Action":"output","Package":"scratch.example/tr/a","Test":"TestPackSignature","Output":"--- PASS: TestPackSignature (0.00s)\n"}
+{"Action":"pass","Package":"scratch.example/tr/a","Test":"TestPackSignature"}
+{"Action":"run","Package":"scratch.example/tr/a","Test":"TestFails"}
+{"Action":"output","Package":"scratch.example/tr/a","Test":"TestFails","Output":"=== RUN   TestFails\n"}
+{"Action":"output","Package":"scratch.example/tr/a","Test":"TestFails","Output":"    a_test.go:20: short fails\n"}
+{"Action":"output","Package":"scratch.example/tr/a","Test":"TestFails","Output":"--- FAIL: TestFails (0.00s)\n"}
+{"Action":"fail","Package":"scratch.example/tr/a","Test":"TestFails"}
+{"Action":"output","Package":"scratch.example/tr/a","Output":"FAIL\n"}
+{"Action":"output","Package":"scratch.example/tr/a","Output":"FAIL\tscratch.example/tr/a\t0.200s\n"}
+{"Action":"fail","Package":"scratch.example/tr/a"}

@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Story 1.3, TK-A1. The manifest is a legal surface as much as a build file: it is
+  where a platform capability is *declared*, which is the half no dependency manifest
+  reaches, and `denyscan` reads it for exactly that reason.
+
+  Permissions and features that must never appear here are enumerated by rule in
+  ci/forbidden-dependencies.tsv and asserted in CI: the floor rows (CCR-34, CCR-40,
+  ruling 2.2), the operator-option rows (AD-22; A-4) and the engineering rows (AD-22).
+
+  They are cited by RULE here and never spelled out, and that is not squeamishness:
+  the deny-list matches case-insensitive substrings across every scanned file, this
+  manifest is a scanned file, and naming a forbidden SDK in a comment fails the build
+  for saying so. The tsv's own header records the same reasoning for why prose is not
+  scanned. It cost one red run to learn.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      Requested at the moment of first need (session start), never at launch (TK-C2),
+      and since story 1.8 only AFTER the vendor permission has been recorded. The
+      ordering 1.3 deferred is closed: the sheet comes first, then this prompt, then the
+      session. The vendor permission gates the vendor hop rather than capture itself, and the server
+      enforces it independently of this client (FR-35).
+    -->
+    <!--
+      The turn goes to the server over HTTPS: the
+      phone sends text, the server streams audio back.
+
+      Its absence was a real defect and it had no symptom on this side: the wire shape was
+      proved with curl against the running server, which exercises the SERVER and not the
+      client, so a client that could not open a socket at all looked verified. It is the
+      pre-flight's own lesson arriving from a new direction — availability is not
+      operation, and neither is a green test of the other half.
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!--
+      A live session must survive the screen locking and the app backgrounding
+      and the platform blocks microphone access for a backgrounded app
+      without a foreground service of this type. Targeting API 34+ requires the second
+      permission by name.
+    -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!--
+      The next permission is a forbidden-list row, allowed here by the one row of
+      ci/justified-capabilities.tsv: it lets the capture service's ongoing notice show,
+      and holds only while this file declares that service. It is never a sender (D-5).
+    -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application
+        android:allowBackup="false"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Mentor">
+
+        <activity
+            android:name=".SessionActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
+            android:theme="@style/Theme.Mentor">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!--
+          Started at session start while the app is foregrounded (the while-in-use rule
+          forbids creating it from the background) and stopped at session end, so nothing
+          is left listening.
+        -->
+        <service
+            android:name=".capture.SessionCaptureService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+    </application>
+
+</manifest>

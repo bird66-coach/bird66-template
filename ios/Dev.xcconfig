@@ -1,0 +1,28 @@
+// The project's base configuration, and the reason a plain Cmd-R reaches the server.
+//
+// It holds one value, the placeholder bundle identifier below. Everything else lives in
+// Local.xcconfig, which is gitignored because MENTOR_DEV_MEMBER_ID names a row in a
+// database holding GDPR Article 9 special-category health data — an
+// identifier for such a row does not belong in version control even when the row is the
+// owner's own.
+//
+// `#include?` is the OPTIONAL include: the leading `#include` with a question mark does not
+// error when the file is absent. That is what lets this file be committed and wired into
+// the project while the file it pulls in never is. A checkout without Local.xcconfig builds
+// and runs — the server URL is simply empty, which the client already treats as a
+// legitimate state (see Transport/README.md), and CI is unaffected.
+//
+// Before this existed, Local.xcconfig was written but nothing read it: the project had no
+// base configuration at all, so $(MENTOR_SERVER_URL) expanded to nothing on every
+// Xcode run. Capture worked, the recogniser worked, and the finished turn was handed to a
+// transport with nowhere to send it — silence on the phone and not one request at the
+// server. Passing the values on the xcodebuild command line worked and hid the gap.
+
+// The template's placeholder bundle identifier. A machine that signs device builds sets
+// its own in the untracked Local.xcconfig, since an App ID belongs to the first team that
+// signs it. The signing team is set there too, as DEVELOPMENT_TEAM: the project names no
+// team, so a team picked in Xcode's signing editor, which Xcode writes into the project
+// file at target level, is never committed.
+MENTOR_BUNDLE_IDENTIFIER = example.mentor.app
+
+#include? "Local.xcconfig"

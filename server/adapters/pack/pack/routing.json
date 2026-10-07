@@ -1,0 +1,33 @@
+{
+  "classifier": "classifier",
+  "routes": [
+    {
+      "route": "clear",
+      "model": "coach"
+    },
+    {
+      "route": "self_harm",
+      "model": "none"
+    },
+    {
+      "route": "third_party_risk",
+      "model": "none"
+    },
+    {
+      "route": "acute_trauma",
+      "model": "escalation"
+    },
+    {
+      "route": "psychosis_or_dissociation",
+      "model": "escalation"
+    },
+    {
+      "route": "alcohol_cessation",
+      "model": "coach"
+    },
+    {
+      "route": "sedative_cessation",
+      "model": "coach"
+    }
+  ]
+}

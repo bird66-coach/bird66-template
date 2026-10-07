@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "code": "US-IL",
+      "decision": "do_not_enter",
+      "profiles": [
+        "teaching_profile"
+      ],
+      "conditions": "",
+      "provisions": [
+        {
+          "citation": "Wellness and Oversight for Psychological Resources Act, 225 ILCS 155/20",
+          "verified_on": "2026-10-04"
+        }
+      ]
+    }
+  ]
+}

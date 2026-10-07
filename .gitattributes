@@ -1,0 +1,10 @@
+# The loader holds the supplier pack to its exact bytes: each file's SHA-256 is in the signed
+# manifest. No checkout may convert a line ending in it or in its embedded copy.
+pack/** -text
+server/adapters/pack/pack/** -text
+
+# The web build is committed as the build wrote it, and the licences are the upstream files
+# byte for byte. The `web` job compares a fresh build with the copy, so no checkout may convert
+# a line ending in either.
+server/transport/web/static/** -text
+web/public/licences/** -text

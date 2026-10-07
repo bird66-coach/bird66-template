@@ -1,0 +1,32 @@
+{"Action":"start","Package":"scratch.example/tr/a"}
+{"Action":"start","Package":"scratch.example/tr/b"}
+{"Action":"run","Package":"scratch.example/tr/a","Test":"TestPackSignature"}
+{"Action":"output","Package":"scratch.example/tr/a","Test":"TestPackSignature","Output":"=== RUN   TestPackSignature\n"}
+{"Action":"run","Package":"scratch.example/tr/a","Test":"TestPackSignature/ten_years_on"}
+{"Action":"output","Package":"scratch.example/tr/a","Test":"TestPackSignature/ten_years_on","Output":"=== RUN   TestPackSignature/ten_years_on\n"}
+{"Action":"output","Package":"scratch.example/tr/a","Test":"TestPackSignature/ten_years_on","Output":"--- PASS: TestPackSignature/ten_years_on (0.00s)\n"}
+{"Action":"pass","Package":"scratch.example/tr/a","Test":"TestPackSignature/ten_years_on"}
+{"Action":"run","Package":"scratch.example/tr/a","Test":"TestPackSignature/skipped"}
+{"Action":"output","Package":"scratch.example/tr/a","Test":"TestPackSignature/skipped","Output":"=== RUN   TestPackSignature/skipped\n"}
+{"Action":"output","Package":"scratch.example/tr/a","Test":"TestPackSignature/skipped","Output":"--- PASS: TestPackSignature/skipped (0.00s)\n"}
+{"Action":"pass","Package":"scratch.example/tr/a","Test":"TestPackSignature/skipped"}
+{"Action":"output","Package":"scratch.example/tr/a","Test":"TestPackSignature","Output":"--- PASS: TestPackSignature (0.00s)\n"}
+{"Action":"pass","Package":"scratch.example/tr/a","Test":"TestPackSignature"}
+{"Action":"output","Package":"scratch.example/tr/a","Output":"PASS\n"}
+{"Action":"output","Package":"scratch.example/tr/a","Output":"ok  \tscratch.example/tr/a\t0.186s\n"}
+{"Action":"pass","Package":"scratch.example/tr/a"}
+{"Action":"run","Package":"scratch.example/tr/b","Test":"TestPackSignature"}
+{"Action":"output","Package":"scratch.example/tr/b","Test":"TestPackSignature","Output":"=== RUN   TestPackSignature\n"}
+{"Action":"run","Package":"scratch.example/tr/b","Test":"TestPackSignature/ten_years_on"}
+{"Action":"output","Package":"scratch.example/tr/b","Test":"TestPackSignature/ten_years_on","Output":"=== RUN   TestPackSignature/ten_years_on\n"}
+{"Action":"output","Package":"scratch.example/tr/b","Test":"TestPackSignature/ten_years_on","Output":"--- PASS: TestPackSignature/ten_years_on (0.00s)\n"}
+{"Action":"pass","Package":"scratch.example/tr/b","Test":"TestPackSignature/ten_years_on"}
+{"Action":"run","Package":"scratch.example/tr/b","Test":"TestPackSignature/skipped"}
+{"Action":"output","Package":"scratch.example/tr/b","Test":"TestPackSignature/skipped","Output":"=== RUN   TestPackSignature/skipped\n"}
+{"Action":"output","Package":"scratch.example/tr/b","Test":"TestPackSignature/skipped","Output":"--- PASS: TestPackSignature/skipped (0.00s)\n"}
+{"Action":"pass","Package":"scratch.example/tr/b","Test":"TestPackSignature/skipped"}
+{"Action":"output","Package":"scratch.example/tr/b","Test":"TestPackSignature","Output":"--- PASS: TestPackSignature (0.00s)\n"}
+{"Action":"pass","Package":"scratch.example/tr/b","Test":"TestPackSignature"}
+{"Action":"output","Package":"scratch.example/tr/b","Output":"PASS\n"}
+{"Action":"output","Package":"scratch.example/tr/b","Output":"ok  \tscratch.example/tr/b\t0.595s\n"}
+{"Action":"pass","Package":"scratch.example/tr/b"}

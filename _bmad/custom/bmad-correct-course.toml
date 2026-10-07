@@ -1,0 +1,18 @@
+# Team override for bmad-correct-course. Committed to the repo.
+# Arrays append to the base customize.toml; scalars override.
+#
+# Binds the mentor-scaffold governing record into this workflow.
+# The base loads {project-root}/**/project-context.md by glob; none exists until
+# the scaffold constitution is written.
+
+[workflow]
+
+persistent_facts = [
+  "This repository is mentor-scaffold: a template a creator deploys into their own hosting, under their own name and keys. The supplier ships source and signed data and never runs a service. The business this template was cut from is a future customer; its material does NOT bind this work. In these facts, \"the owner\" is the owner of the repository you are working in: the supplier's owner in the supplier's own development clone, and the operator in an operator's fork.",
+  "Until the scaffold's own constitution and architecture exist, the governing record is: the brief at _bmad-output/planning-artifacts/briefs/brief-mentor-scaffold-2026-09-24/ (brief.md, addendum.md, .memlog.md), now in the supplier's private archive at that path; the 61 requirements in docs/companion-chatbot-requirements.yaml as the legal floor; docs/AI-MENTOR-BUSINESS-MODEL-V2.md; and docs/decisions/RULINGS-rebaseline-scope-2026-09-24.md, now in the supplier's private archive at that path, as amended by the supplier's owner's answers of 24 to 26 September in the brief's memlog. docs/PLANNING-RECORD.md says how to reach the archive and cite what is in it. In an operator's fork, where the brief and the rulings cannot be read, the governing record is what the tree carries: the requirements file, the business model, the architecture spine and the epics.",
+  "When you need to read a document cited at a path this tree no longer carries, run `git config --get scaffold.archive`. If it prints a path, you are in the supplier's own development clone, and the document is in the supplier's private archive at that path, except the material Story 1.4 moved from the former interim folder under docs/, which is at the archive's root. If it prints nothing, you are in an operator's fork: it has no archive and needs none, such citations are history, and you work from the tree without stopping. Never guess a path, and never write the archive's address into a tracked file. Nothing in the build, the tests or CI may read the archive.",
+  "Cite requirement identifiers (CCR-01 to CCR-61). Never paraphrase a requirement in place of citing it.",
+  "Milestone one serves no member. In the supplier's own development clone, the owner is the testing operator of a made-up business, starting from a blank instance.",
+  "Where a requirement and a product decision appear to conflict, or the record is silent on a legal question, stop and escalate to the owner. Silence is not permission.",
+  "Nothing in a governing document changes without the owner's approval, recorded. Prepare a changeset; do not edit.",
+]

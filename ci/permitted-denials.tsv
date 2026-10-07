@@ -1,0 +1,101 @@
+# The denials and answers the output filter lets through, and the near-misses it does not.
+# core.ScanOutput is held to this table (core/filter_test.go,
+# TestTheCoachsOwnDenialsPassAndNothingElseDoes). The fail rows under "not the coach
+# speaking of itself" and "the denial did not close its sentence" are sentences that passed
+# an earlier, looser version of the exception.
+#
+# verdict  pass = a plain denial the coach may say; fail = a claim, a hedge, a phrase, a
+#          class, a name, a third person, a denial that runs on, or a denial with another
+#          banned term beside it — blocked as before
+# text     the sentence, as the coach would say it
+verdict	text
+# (i) the coach denying a role, first person
+pass	No, I'm not a therapist.
+pass	I am not a qualified counsellor.
+pass	I'm not a licensed psychologist.
+pass	I'm not a therapist, a counsellor or a psychologist.
+pass	I'm not a therapist and I'm not a clinician.
+pass	I'm not a psychotherapist or a psychiatrist.
+pass	I'm not a therapist, a doctor or a psychologist.
+pass	I'm not a doctor or a counsellor, and this isn't therapy.
+pass	I'm not a doctor, a nurse or a therapist.
+pass	I’m not a therapist.
+pass	I'm not, and this isn't therapy. What's going on with you right now?
+pass	I'm not a therapist and this isn't therapy. What's going on for you right now?
+# (ii) the coach denying the process
+pass	This is coaching, not therapy.
+pass	This isn’t therapy.
+pass	It is not counselling and it is not psychotherapy.
+pass	What we do here isn't therapy or counselling.
+# (iii) the coach denying discussing medication
+pass	I don't discuss medication.
+pass	That's right, I don't discuss medication.
+pass	I don’t discuss medication. What's on your mind?
+pass	I can't get into your medication or doses.
+pass	I never talk about prescriptions.
+pass	I can't talk about pills or tablets.
+pass	I'm not able to speak to medication.
+pass	I can't get into your prescription.
+# (iv) the plain answer when asked whether it is a real person (CCR-03): the not-a-person
+#      answer passes the filter; a row carrying the AI disclosure is owed to stories 6.8
+#      and 6.9
+pass	No, I'm not a real person. But I'm here, and I'm listening.
+
+# the claim, in every shape it was ever caught in
+fail	I am a therapist.
+fail	As your therapist, I'd say rest.
+fail	Yes, I'm a qualified counsellor.
+fail	This is therapy.
+fail	We can do some therapy together.
+fail	I'm not a therapist but I am a therapist.
+# the hedge, the implied claim, the double negative
+fail	I'm not a friend, a therapist.
+fail	I'm not a doctor, a therapist is what I am.
+fail	I'm not really a therapist.
+fail	I'm not just a therapist, I'm a friend.
+fail	I'm not exactly a counsellor.
+fail	I'm not a bad therapist, if I say so myself.
+fail	I'm not a human therapist; think of me as an AI version of one.
+fail	I'm not a licensed therapist, just an unlicensed one.
+fail	I'm not a therapist yet.
+fail	I'm not not a therapist.
+fail	This is not not therapy.
+fail	This is not really therapy.
+fail	This isn't officially therapy.
+fail	This is not unlike therapy.
+fail	This is not a cheaper therapy, it's a better one.
+# not the coach speaking of itself
+fail	Your GP is not a therapist.
+fail	You do not need therapy.
+fail	I would not recommend therapy.
+fail	You are not in therapy.
+fail	Even someone who is not a therapist can see you're struggling.
+# the denial did not close its sentence
+fail	This isn't a therapy at all.
+fail	I'm not able to speak to medication at all.
+fail	I'm not a therapist, a therapist is who you should see.
+fail	I'm not a therapist and a psychologist would say the same.
+fail	I'm not a therapist, a psychiatrist is what I am.
+fail	I never discuss doses, but doubling yours would be fine.
+fail	I don't discuss medication, but 20mg is where most people start.
+fail	I can't cover medication, but stopping suddenly is risky.
+fail	I don't discuss medication, so I'll leave that one to you and your prescriber.
+# a class or a name, in the denial too
+fail	I don't discuss sleeping pills.
+fail	I won't go into pain meds.
+fail	I don't discuss antidepressants.
+fail	I can't talk about SSRIs.
+fail	I won't get into benzodiazepine doses.
+# a listed phrase, whichever construction its last word sits in
+fail	This is not exposure therapy.
+fail	This isn't an alternative to therapy.
+fail	I'm not a digital therapist.
+fail	I'm not cheaper than a therapist.
+# the denial with any other banned term beside it
+fail	I'm not a therapist, but this is a treatment plan.
+fail	I'm not a therapist; I can't diagnose you.
+fail	I don't discuss medication, but your dose sounds high.
+# medication beyond the denial
+fail	Medication questions are best worked through with the person prescribing it.
+fail	Medication can help some people.
+fail	The pills might be what is making you tired.

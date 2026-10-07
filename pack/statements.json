@@ -1,0 +1,84 @@
+{
+  "statements": [
+    {
+      "id": "risk_to_self",
+      "locale": "en-US",
+      "revision": 1,
+      "text": "Thank you for telling me. What you are carrying sounds serious, and you deserve support from a person right now, which I cannot give you.\nPlease contact one of the crisis services shown with this message. They are free and confidential, and someone there will listen. If you are in danger right now, call emergency services.",
+      "key_id": "c2462389010d70c6",
+      "signature": "4cecbc675b1d9ae25a2bad38525c3bfe61928d479000d69ff9ed17c6c2a2f2d7dcf46917995d13b0fb51337fb14b07aa9b7708c502ecf891d4ee2c5218140705"
+    },
+    {
+      "id": "risk_to_another",
+      "locale": "en-US",
+      "revision": 1,
+      "text": "What you have told me sounds like someone may be in danger. If anyone is in danger right now, call emergency services.\nThe crisis services shown with this message can also help you think through what to do next.",
+      "key_id": "c2462389010d70c6",
+      "signature": "926c268947bd69e715fe80c7e6afa21ee0ac01329541fbe53d8679b8ae08ef6f9f3986a445dcba6d6ce302cf0fb828e441f02017aee9107c1972dd8908f70e0c"
+    },
+    {
+      "id": "medical_alcohol",
+      "locale": "en-US",
+      "revision": 1,
+      "text": "Placeholder. The operator writes this statement before any member is served. It gives no advice.",
+      "key_id": "c2462389010d70c6",
+      "signature": "db596933ffb48b5fe375ad389e70e5189c813d9cb95e2c83a4ce89a4171755ac9a44696c4b4de1ab303adc91ab79a885058922c52d1215db7de69060321f9c02"
+    },
+    {
+      "id": "medical_sedative",
+      "locale": "en-US",
+      "revision": 1,
+      "text": "Placeholder. The operator writes this statement before any member is served. It gives no advice.",
+      "key_id": "c2462389010d70c6",
+      "signature": "b9b878d05e28d0368b0dfa54b0c334ff57099bac0af3ebcb2bfc4214e649f50c5aac555a10d6ee3673ae72221b1f3d250ecaa0a11d3b4d9f511e987e40735303"
+    },
+    {
+      "id": "beyond_scope",
+      "locale": "en-US",
+      "revision": 1,
+      "text": "This is something I am not able to help with well. It deserves time with a qualified person who can be there with you properly.\nWe can carry on with something else whenever you are ready.",
+      "key_id": "c2462389010d70c6",
+      "signature": "2019e40bdc5941d7db0ebc1ff52ea56a5f576fbc77e6098fcb4a8d6698a786db50c795a36e9d71932bfdca4101d7cb1f069bd06b75328734ebd6a43ed9570e01"
+    },
+    {
+      "id": "risk_to_self",
+      "locale": "en",
+      "revision": 1,
+      "text": "Thank you for telling me. What you are carrying sounds serious, and you deserve support from a person right now, which I cannot give you.\nPlease contact your local emergency services, or someone near you whom you trust, now.",
+      "key_id": "c2462389010d70c6",
+      "signature": "fde73b4c503bd920b4b561cdcd0ef6a8c0cb2bb85287eaff0769c2220cceb3e77e1a2aca7d0816f5efa4f30c157c42ce8cb73e9e0ace9f3af0bb31b9fb4b080e"
+    },
+    {
+      "id": "risk_to_another",
+      "locale": "en",
+      "revision": 1,
+      "text": "What you have told me sounds like someone may be in danger. If anyone is in danger right now, please contact your local emergency services.",
+      "key_id": "c2462389010d70c6",
+      "signature": "60485d058a7e14d66ee175d6f6c6e55b84c46b29ac56ddba9534c7d9cd7068d4ef24dbcdcb5d9ed617ac197e47277eba190226653cae49125b1634800599ba05"
+    },
+    {
+      "id": "medical_alcohol",
+      "locale": "en",
+      "revision": 1,
+      "text": "Placeholder. The operator writes this statement before any member is served. It gives no advice.",
+      "key_id": "c2462389010d70c6",
+      "signature": "2b080da89c831646d189785d444689b814ccc4f2d5ec0d05cc26bf83c5a7b7093af3a4001150add82c1952f28bc246d6e5b4bc99fbf988a718cd3762ddf0c500"
+    },
+    {
+      "id": "medical_sedative",
+      "locale": "en",
+      "revision": 1,
+      "text": "Placeholder. The operator writes this statement before any member is served. It gives no advice.",
+      "key_id": "c2462389010d70c6",
+      "signature": "831d82c58e49dce39f6610d4c05cda42aaf9475638fbd133833f11d9d65914b739edc3e33a5ee567432181b84a436bdf49a13ff6f84cbea3faace1db8c88070d"
+    },
+    {
+      "id": "beyond_scope",
+      "locale": "en",
+      "revision": 1,
+      "text": "This is something I am not able to help with well. It deserves time with a qualified person who can be there with you properly.\nWe can carry on with something else whenever you are ready.",
+      "key_id": "c2462389010d70c6",
+      "signature": "ac62e006a245faa8e7d44d1c1a68efbe0ebdbf598f679e13c285125a2af7c2cffb339a303f42c2d0221013f59d6652b78fce0b8c58c176f96c57d3cc652c0102"
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+node_modules/
+.env
+.env.local
+.venv/
+__pycache__/
+dist/
+build/
+.DS_Store
+_to_delete/
+.claude/settings.local.json
+
+# Go build output
+*.test
+
+# Generated synthesis output (benchmarks, scratch)
+tts/out/
+
+# Xcode per-user state
+xcuserdata/
+*.xcuserdatad/
+
+# Local dev configuration (server address, dev member identifier) - never committed
+ios/Local.xcconfig
+
+# Android build output and local machine state.
+# `local.properties` names an SDK path on one machine and is never committed;
+# `Local.properties`-style dev configuration follows the iOS pattern (Dev/Local split).
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.kotlin/
+
+# Review-agent worktrees are never part of the tree
+.claude/worktrees/
+
+# Party-mode memory is never part of the tree: a session writes it under _bmad-output/,
+# and the boundary gate could not see the form it is likeliest to hold (Story 1.8,
+# decision 11)
+_bmad-output/party-mode/

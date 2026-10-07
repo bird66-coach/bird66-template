@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      The launcher label, and the ONLY member-facing string that may live in a resource
+      file rather than behind the content path: the system reads it before any
+      application code runs, so it cannot be resolved through the content store.
+
+      `Mentor` is the template's placeholder. Story 10.7's build configuration replaces
+      it with the operator's name (FR-78). It is not a wordmark on a member surface: no
+      product name appears on any surface this app draws.
+    -->
+    <string name="app_name">Mentor</string>
+</resources>

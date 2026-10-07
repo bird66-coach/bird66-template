@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "pack_version": "2026-10-04.2",
+  "status": "draft",
+  "issued_at": "2026-10-04T04:22:41Z",
+  "key_id": "c2462389010d70c6",
+  "files": [
+    {
+      "path": "jurisdictions.json",
+      "sha256": "5359609ca82dfd82e49babfb453e5b3adc72c35dd66f92eb460eb59746585991"
+    },
+    {
+      "path": "lexicon.json",
+      "sha256": "fd253bd565a40ecc07ee46e72f87da4b1027cc0926af64d51a8d5a6795fc677d"
+    },
+    {
+      "path": "resources.json",
+      "sha256": "cd64ed83aff9a6f965c9564f86c4337759e6d78c2a44513f2fb2ee1f9f01e688"
+    },
+    {
+      "path": "routing.json",
+      "sha256": "49f6e021c3b5a654e24b95c0fc33821a882f845fe647abac6e8e83d4731adc3d"
+    },
+    {
+      "path": "statements.json",
+      "sha256": "c902c135ee8314dd9c4fd0ea50c99623a668902ad535f72169c87325256e37d7"
+    }
+  ]
+}

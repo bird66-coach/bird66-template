@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      ONE colour lives here, and only because a platform theme cannot read a Kotlin
+      token: the window background painted before Compose's first frame. Its value is
+      DESIGN.md's `ground-dark` and it must be kept in step with the token layer
+      (TK-A2), which remains the single source of every value. Nothing else may be
+      added to this file — a second copy of the palette in XML is how the two drift.
+    -->
+    <color name="ground_dark">#4a2e30</color>
+</resources>

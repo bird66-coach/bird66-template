@@ -1,0 +1,686 @@
+# Forbidden dependencies: the deny-list that denyscan enforces (AD-22).
+#
+# A row forbids a capability wherever the product declares it, calls it, or ships it in a
+# build, save what AD-22 names as an exception. Every row cites the requirement, ruling or
+# architecture decision behind it (FR-87; D-5). A module a pinned tool lists but the shipped
+# build does not contain, and the product does not call, is not a violation: the Go module
+# graph's unbuilt modules and the PWA plugin's unconfigured Workbox analytics module are the
+# two known cases, and no row is written to match them. The scan still reads the module graph
+# and the lockfiles, so a new match there goes to the owner; it is never waived by narrowing
+# a row. A component's own network behaviour is held by the egress rule (AD-4).
+#
+# FORMAT: pattern <TAB> group <TAB> category <TAB> cite <TAB> what it is. Exactly five
+# columns; denyscan refuses any other shape (exit 2), so a shifted column cannot pass.
+#   group     floor | option | engineering (AD-22).
+#   category  one of the fifteen categories in denyscan's table. The table fixes each
+#             category's group, and the identifier its cite must carry.
+#   cite      at least that identifier (a CCR, a ruling or an AD); FR and D
+#             identifiers may follow it.
+#
+# Matching is case-insensitive substring. It runs against the Go build graph
+# (`go list -deps`), the Go module graph (`go mod graph`) and the text of every scanned
+# source and manifest file. Comments are text: a scanned file that names a forbidden
+# thing in a comment fails, so the tree cites the rule instead of spelling the thing out.
+# Before matching, denyscan blanks the base64 that follows a hash or data prefix (h1:,
+# sha1-, sha256-, sha384-, sha512-, base64,), so a lockfile hash cannot match a short
+# pattern by chance.
+# A pattern must therefore be specific enough to miss what the stack legitimately uses;
+# denyscan's tests hold the pinned stack's own identifiers clear of every row.
+#
+# The operator-option rows are forbidden outright in this milestone, whatever the
+# console option says (D-5; A-4).
+#
+# This list is a governing document (FR-91). It changes only through a changeset the
+# owner approves, and no row is removed without that approval (FR-87; AD-22).
+# ci/justified-capabilities.tsv names the one permission a named file may carry (D-5).
+
+# ===================================================================================
+# FLOOR ROWS (D-5). No operator setting reaches them.
+# ===================================================================================
+
+# --- Push and notification senders (CCR-34; D-5) ------------------------------------
+# "The system does not initiate contact: no push, no prompt, no scheduled check-in, …"
+firebase.google.com/go	floor	push-sender	CCR-34; D-5	Firebase Admin SDK for Go (FCM sender)
+firebase-admin	floor	push-sender	CCR-34; D-5	Firebase Admin SDK (npm, PyPI)
+firebase_admin	floor	push-sender	CCR-34; D-5	Firebase Admin SDK (Python import)
+firebase-messaging	floor	push-sender	CCR-34; D-5	Firebase Cloud Messaging (Gradle artifact)
+firebasemessaging	floor	push-sender	CCR-34; D-5	Firebase Cloud Messaging (iOS module, Android service class)
+firebase/messaging	floor	push-sender	CCR-34; D-5	Firebase Cloud Messaging (pod, JS module)
+messaging_event	floor	push-sender	CCR-34; D-5	Firebase Cloud Messaging intent filter
+fcm.googleapis.com	floor	push-sender	CCR-34; D-5	Firebase Cloud Messaging endpoint
+apns2	floor	push-sender	CCR-34; D-5	APNs sender (Go sideshow/apns2, Python PyAPNs2)
+aioapns	floor	push-sender	CCR-34; D-5	APNs sender (Python)
+node-apn	floor	push-sender	CCR-34; D-5	APNs sender (npm)
+push.apple.com	floor	push-sender	CCR-34; D-5	APNs endpoint
+aps-environment	floor	push-sender	CCR-34; D-5	APNs entitlement
+remote-notification	floor	push-sender	CCR-34; D-5	iOS remote-notification background mode
+registerforremotenotifications	floor	push-sender	CCR-34; D-5	iOS remote notification registration
+web-push	floor	push-sender	CCR-34; D-5	Web Push sender (npm)
+pywebpush	floor	push-sender	CCR-34; D-5	Web Push sender (Python)
+webpush-go	floor	push-sender	CCR-34; D-5	Web Push sender (Go)
+pushmanager	floor	push-sender	CCR-34; D-5	browser Push API
+pushsubscription	floor	push-sender	CCR-34; D-5	browser Push API subscription
+applicationserverkey	floor	push-sender	CCR-34; D-5	browser Push API server key
+shownotification	floor	push-sender	CCR-34; D-5	service worker notification
+notification.requestpermission	floor	push-sender	CCR-34; D-5	browser notification permission request
+onesignal	floor	push-sender	CCR-34; D-5	OneSignal push
+github.com/pusher/	floor	push-sender	CCR-34; D-5	Pusher (Go)
+@pusher/	floor	push-sender	CCR-34; D-5	Pusher (npm)
+com.pusher	floor	push-sender	CCR-34; D-5	Pusher (Android)
+expo-server-sdk	floor	push-sender	CCR-34; D-5	Expo push sender (npm)
+exponent_server_sdk	floor	push-sender	CCR-34; D-5	Expo push sender (Python)
+expo-notifications	floor	push-sender	CCR-34; D-5	Expo notifications
+exp.host	floor	push-sender	CCR-34; D-5	Expo push endpoint
+service/sns	floor	push-sender	CCR-34; D-5	Amazon SNS mobile push (Go SDK service package)
+createplatformendpoint	floor	push-sender	CCR-34; D-5	Amazon SNS mobile push registration
+urbanairship	floor	push-sender	CCR-34; D-5	Airship push
+airship-ios	floor	push-sender	CCR-34; D-5	Airship push (iOS)
+braze	floor	push-sender	CCR-34; D-5	Braze messaging
+appboy	floor	push-sender	CCR-34; D-5	Braze messaging (legacy name)
+customerio	floor	push-sender	CCR-34; D-5	Customer.io messaging
+customer.io	floor	push-sender	CCR-34; D-5	Customer.io messaging
+@knocklabs/	floor	push-sender	CCR-34; D-5	Knock notifications (npm)
+github.com/knocklabs	floor	push-sender	CCR-34; D-5	Knock notifications (Go)
+api.knock.app	floor	push-sender	CCR-34; D-5	Knock notifications endpoint
+@novu/	floor	push-sender	CCR-34; D-5	Novu notifications (npm)
+novuhq	floor	push-sender	CCR-34; D-5	Novu notifications
+go-fcm	floor	push-sender	CCR-34; D-5	FCM sender (Go)
+pyfcm	floor	push-sender	CCR-34; D-5	FCM sender (Python)
+gorush	floor	push-sender	CCR-34; D-5	push notification server
+pushwoosh	floor	push-sender	CCR-34; D-5	Pushwoosh push
+clevertap	floor	push-sender	CCR-34; D-5	CleverTap messaging
+moengage	floor	push-sender	CCR-34; D-5	MoEngage messaging
+leanplum	floor	push-sender	CCR-34; D-5	Leanplum messaging
+@aws-sdk/client-sns	floor	push-sender	CCR-34; D-5	Amazon SNS mobile push (npm)
+firebase-inappmessaging	floor	push-sender	CCR-34; D-5	Firebase In-App Messaging
+gcm_sender_id	floor	push-sender	CCR-34; D-5	web app manifest push sender id
+# SMS gateways are notification senders too. Sign-in codes go by email (AD-17); nothing sends SMS.
+twilio-go	floor	push-sender	CCR-34; D-5	Twilio SMS and messaging (Go)
+from twilio.rest	floor	push-sender	CCR-34; D-5	Twilio SMS and messaging (Python)
+twilio==	floor	push-sender	CCR-34; D-5	Twilio SMS and messaging (PyPI)
+"twilio":	floor	push-sender	CCR-34; D-5	Twilio SMS and messaging (npm)
+com.twilio	floor	push-sender	CCR-34; D-5	Twilio SDKs (Android, JVM)
+vonage	floor	push-sender	CCR-34; D-5	Vonage SMS
+nexmo	floor	push-sender	CCR-34; D-5	Vonage SMS (legacy name)
+messagebird	floor	push-sender	CCR-34; D-5	MessageBird SMS
+plivo	floor	push-sender	CCR-34; D-5	Plivo SMS
+sinch	floor	push-sender	CCR-34; D-5	Sinch SMS
+
+# --- The notification permission (CCR-34; D-5) --------------------------------------
+# D-5: "Android's notification permission is allowed only with a justification row tying
+# it to the foreground capture service, and never with a sender." The one justified file
+# is named in ci/justified-capabilities.tsv. Only this category may be justified.
+android.permission.post_notifications	floor	notification-permission	CCR-34; D-5; FR-77	Android notification permission
+
+# --- Member-contact schedulers (CCR-34; D-5) -----------------------------------------
+# Scoped to contacting a member later. A generic job runner in the instance is not a
+# member-contact scheduler; Story 6.10's test holds that no message leaves outside a
+# session the member opened (FR-29).
+usernotifications	floor	contact-scheduler	CCR-34; D-5	iOS UserNotifications framework
+unusernotificationcenter	floor	contact-scheduler	CCR-34; D-5	iOS notification centre
+notificationtrigger	floor	contact-scheduler	CCR-34; D-5	iOS scheduled local notification triggers
+bgtaskscheduler	floor	contact-scheduler	CCR-34; D-5	iOS background task scheduling
+bgapprefreshtask	floor	contact-scheduler	CCR-34; D-5	iOS background app refresh
+bgprocessingtask	floor	contact-scheduler	CCR-34; D-5	iOS background processing
+alarmmanager	floor	contact-scheduler	CCR-34; D-5	Android alarm scheduling
+schedule_exact_alarm	floor	contact-scheduler	CCR-34; D-5	Android exact-alarm permission
+use_exact_alarm	floor	contact-scheduler	CCR-34; D-5	Android exact-alarm permission
+receive_boot_completed	floor	contact-scheduler	CCR-34; D-5	Android start-on-boot permission
+androidx.work	floor	contact-scheduler	CCR-34; D-5	Android WorkManager
+workmanager	floor	contact-scheduler	CCR-34; D-5	Android WorkManager
+periodicworkrequest	floor	contact-scheduler	CCR-34; D-5	Android periodic work
+com.iterable	floor	contact-scheduler	CCR-34; D-5	Iterable journeys (Android)
+@iterable/	floor	contact-scheduler	CCR-34; D-5	Iterable journeys (npm)
+iterablesdk	floor	contact-scheduler	CCR-34; D-5	Iterable journeys (iOS)
+api.iterable.com	floor	contact-scheduler	CCR-34; D-5	Iterable endpoint
+mailchimp	floor	contact-scheduler	CCR-34; D-5	Mailchimp campaigns and journeys
+mandrill	floor	contact-scheduler	CCR-34; D-5	Mailchimp transactional journeys
+periodicsync	floor	contact-scheduler	CCR-34; D-5	web periodic background sync
+timestamptrigger	floor	contact-scheduler	CCR-34; D-5	web scheduled notification trigger
+showtrigger	floor	contact-scheduler	CCR-34; D-5	web scheduled notification trigger
+klaviyo	floor	contact-scheduler	CCR-34; D-5	Klaviyo marketing automation
+activecampaign	floor	contact-scheduler	CCR-34; D-5	ActiveCampaign marketing automation
+sendinblue	floor	contact-scheduler	CCR-34; D-5	Brevo marketing automation (legacy name)
+@getbrevo	floor	contact-scheduler	CCR-34; D-5	Brevo marketing automation (npm)
+convertkit	floor	contact-scheduler	CCR-34; D-5	Kit marketing automation
+leadconnector	floor	contact-scheduler	CCR-34; D-5	HighLevel marketing automation API
+gohighlevel	floor	contact-scheduler	CCR-34; D-5	HighLevel marketing automation
+hubspot	floor	contact-scheduler	CCR-34; D-5	HubSpot marketing automation
+
+# --- Gamification (CCR-29; D-5) ------------------------------------------------------
+# "No streaks, variable reward schedules, points, badges or engagement-maximising
+# mechanics." The words themselves are not rows: the tests that assert their absence
+# name them.
+gamekit	floor	gamification	CCR-29; D-5; FR-42	Apple GameKit
+gklocalplayer	floor	gamification	CCR-29; D-5; FR-42	Game Center player
+gkleaderboard	floor	gamification	CCR-29; D-5; FR-42	Game Center leaderboards
+gkachievement	floor	gamification	CCR-29; D-5; FR-42	Game Center achievements
+com.apple.developer.game-center	floor	gamification	CCR-29; D-5; FR-42	Game Center entitlement
+play-services-games	floor	gamification	CCR-29; D-5; FR-42	Google Play Games Services
+com.google.android.gms.games	floor	gamification	CCR-29; D-5; FR-42	Google Play Games Services
+trophyso	floor	gamification	CCR-29; D-5; FR-42	Trophy gamification API
+trophy.so	floor	gamification	CCR-29; D-5; FR-42	Trophy gamification API
+
+# --- Analytics, advertising, attribution and crash reporting (CCR-40; D-5) -----------
+# SDKs and tags, in any client, embed or authenticated page. The server-side monitoring rows
+# (Sentry, Datadog, New Relic and the like) are carried from the previous list: an SDK that
+# ships session data to a third party breaches CCR-40 wherever it runs. First-party
+# operational logging is permitted (spine conventions) and never becomes member analytics.
+# The Workbox analytics module that the pinned PWA plugin lists is not in the built service
+# worker unless it is configured, so it is not a row; importing or configuring it is.
+segment.com/analytics	floor	analytics	CCR-40; D-5	Segment analytics
+github.com/segmentio/analytics	floor	analytics	CCR-40; D-5	Segment analytics (Go)
+@segment/	floor	analytics	CCR-40; D-5	Segment analytics (npm)
+com.segment.analytics	floor	analytics	CCR-40; D-5	Segment analytics (Android)
+cdn.segment.com	floor	analytics	CCR-40; D-5	Segment tag
+@amplitude/	floor	analytics	CCR-40; D-5	Amplitude analytics (npm)
+com.amplitude	floor	analytics	CCR-40; D-5	Amplitude analytics (Android)
+github.com/amplitude	floor	analytics	CCR-40; D-5	Amplitude analytics (Go, SPM)
+amplitude-analytics	floor	analytics	CCR-40; D-5	Amplitude analytics (PyPI, npm)
+api2.amplitude.com	floor	analytics	CCR-40; D-5	Amplitude endpoint
+amplitudeswift	floor	analytics	CCR-40; D-5	Amplitude analytics (iOS)
+amplitude-swift	floor	analytics	CCR-40; D-5	Amplitude analytics (iOS)
+pod 'amplitude	floor	analytics	CCR-40; D-5	Amplitude analytics (CocoaPods)
+from amplitude import	floor	analytics	CCR-40; D-5	Amplitude analytics (Python)
+amplitude-js	floor	analytics	CCR-40; D-5	Amplitude analytics (legacy npm)
+cdn.amplitude.com	floor	analytics	CCR-40; D-5	Amplitude tag
+api.amplitude.com	floor	analytics	CCR-40; D-5	Amplitude endpoint
+api.eu.amplitude.com	floor	analytics	CCR-40; D-5	Amplitude endpoint (EU)
+mixpanel	floor	analytics	CCR-40; D-5	Mixpanel analytics
+firebase/analytics	floor	analytics	CCR-40; D-5	Firebase Analytics
+firebaseanalytics	floor	analytics	CCR-40; D-5	Firebase Analytics
+firebase-analytics	floor	analytics	CCR-40; D-5	Firebase Analytics (Gradle artifact)
+play-services-measurement	floor	analytics	CCR-40; D-5	Google Analytics for Firebase measurement
+com.google.android.gms.analytics	floor	analytics	CCR-40; D-5	Google Analytics for Android
+googleanalytics	floor	analytics	CCR-40; D-5	Google Analytics
+www.google-analytics.com	floor	analytics	CCR-40; D-5	Google Analytics endpoint
+google-analytics.com/	floor	analytics	CCR-40; D-5	Google Analytics endpoint
+@analytics/google-analytics	floor	analytics	CCR-40; D-5	Google Analytics plugin (npm)
+"react-ga"	floor	analytics	CCR-40; D-5	Google Analytics wrapper (npm)
+react-ga4	floor	analytics	CCR-40; D-5	Google Analytics wrapper (npm)
+vue-gtag	floor	analytics	CCR-40; D-5	Google Analytics wrapper (npm)
+svelte-google-analytics	floor	analytics	CCR-40; D-5	Google Analytics wrapper (npm)
+ga-gtag	floor	analytics	CCR-40; D-5	Google tag wrapper (npm)
+google-tag-manager	floor	analytics	CCR-40; D-5	Google Tag Manager wrapper (npm)
+gtag(	floor	analytics	CCR-40; D-5	Google tag call
+from "workbox-google-analytics	floor	analytics	CCR-40; D-5	Workbox offline Google Analytics, imported
+from 'workbox-google-analytics	floor	analytics	CCR-40; D-5	Workbox offline Google Analytics, imported
+import "workbox-google-analytics	floor	analytics	CCR-40; D-5	Workbox offline Google Analytics, imported
+import 'workbox-google-analytics	floor	analytics	CCR-40; D-5	Workbox offline Google Analytics, imported
+import("workbox-google-analytics	floor	analytics	CCR-40; D-5	Workbox offline Google Analytics, imported
+require("workbox-google-analytics	floor	analytics	CCR-40; D-5	Workbox offline Google Analytics, required
+require('workbox-google-analytics	floor	analytics	CCR-40; D-5	Workbox offline Google Analytics, required
+googletagmanager	floor	analytics	CCR-40; D-5	Google Tag Manager tag
+gtag/js	floor	analytics	CCR-40; D-5	Google tag
+posthog	floor	analytics	CCR-40; D-5	PostHog analytics
+heapanalytics	floor	analytics	CCR-40; D-5	Heap analytics
+fullstory	floor	analytics	CCR-40; D-5	FullStory session replay
+hotjar	floor	analytics	CCR-40; D-5	Hotjar session replay
+logrocket	floor	analytics	CCR-40; D-5	LogRocket session replay
+matomo	floor	analytics	CCR-40; D-5	Matomo analytics
+countly	floor	analytics	CCR-40; D-5	Countly analytics
+plausible.io	floor	analytics	CCR-40; D-5	Plausible analytics tag
+usefathom	floor	analytics	CCR-40; D-5	Fathom analytics tag
+umami.is	floor	analytics	CCR-40; D-5	Umami analytics tag
+getsentry	floor	analytics	CCR-40; D-5	Sentry crash reporting
+sentry-go	floor	analytics	CCR-40; D-5	Sentry crash reporting (Go)
+sentry-sdk	floor	analytics	CCR-40; D-5	Sentry crash reporting (PyPI)
+sentry_sdk	floor	analytics	CCR-40; D-5	Sentry crash reporting (Python import)
+@sentry/	floor	analytics	CCR-40; D-5	Sentry crash reporting (npm)
+io.sentry	floor	analytics	CCR-40; D-5	Sentry crash reporting (Android, JVM)
+sentry-cocoa	floor	analytics	CCR-40; D-5	Sentry crash reporting (iOS)
+sentry.io	floor	analytics	CCR-40; D-5	Sentry endpoint
+crashlytics	floor	analytics	CCR-40; D-5	Firebase Crashlytics
+firebase-perf	floor	analytics	CCR-40; D-5	Firebase Performance Monitoring
+firebaseperformance	floor	analytics	CCR-40; D-5	Firebase Performance Monitoring (iOS)
+bugsnag	floor	analytics	CCR-40; D-5	Bugsnag crash reporting
+instabug	floor	analytics	CCR-40; D-5	Instabug crash reporting
+rollbar	floor	analytics	CCR-40; D-5	Rollbar crash reporting
+raygun	floor	analytics	CCR-40; D-5	Raygun crash reporting
+io.embrace	floor	analytics	CCR-40; D-5	Embrace crash reporting (Android)
+embrace-io	floor	analytics	CCR-40; D-5	Embrace crash reporting
+embrace.io	floor	analytics	CCR-40; D-5	Embrace endpoint
+datadog	floor	analytics	CCR-40; D-5	Datadog monitoring SDK
+newrelic	floor	analytics	CCR-40; D-5	New Relic monitoring SDK
+new-relic	floor	analytics	CCR-40; D-5	New Relic monitoring SDK
+appcenter	floor	analytics	CCR-40; D-5	App Center analytics and crashes
+appsflyer	floor	analytics	CCR-40; D-5	AppsFlyer attribution
+com.appsflyer	floor	analytics	CCR-40; D-5	AppsFlyer attribution (Android)
+adjust.com	floor	analytics	CCR-40; D-5	Adjust attribution
+com.adjust.sdk	floor	analytics	CCR-40; D-5	Adjust attribution (Android)
+github.com/adjust	floor	analytics	CCR-40; D-5	Adjust attribution (SPM)
+react-native-adjust	floor	analytics	CCR-40; D-5	Adjust attribution (npm)
+branch.io	floor	analytics	CCR-40; D-5	Branch attribution
+io.branch	floor	analytics	CCR-40; D-5	Branch attribution (Android)
+branchsdk	floor	analytics	CCR-40; D-5	Branch attribution (iOS)
+react-native-branch	floor	analytics	CCR-40; D-5	Branch attribution (npm)
+kochava	floor	analytics	CCR-40; D-5	Kochava attribution
+singular.net	floor	analytics	CCR-40; D-5	Singular attribution
+com.singular.sdk	floor	analytics	CCR-40; D-5	Singular attribution (Android)
+tenjin	floor	analytics	CCR-40; D-5	Tenjin attribution
+facebook-ios-sdk	floor	analytics	CCR-40; D-5	Meta SDK (analytics and attribution)
+com.facebook.android	floor	analytics	CCR-40; D-5	Meta SDK (analytics and attribution)
+connect.facebook.net	floor	analytics	CCR-40; D-5	Meta pixel tag
+fbevents	floor	analytics	CCR-40; D-5	Meta pixel tag
+audiencenetwork	floor	analytics	CCR-40; D-5	Meta Audience Network advertising
+analytics.tiktok.com	floor	analytics	CCR-40; D-5	TikTok pixel tag
+snap.licdn.com	floor	analytics	CCR-40; D-5	LinkedIn Insight tag
+px.ads.linkedin.com	floor	analytics	CCR-40; D-5	LinkedIn Insight tag
+googlemobileads	floor	analytics	CCR-40; D-5	Google Mobile Ads
+play-services-ads	floor	analytics	CCR-40; D-5	Google Mobile Ads (Gradle artifact)
+com.google.android.gms.ads	floor	analytics	CCR-40; D-5	Google Mobile Ads (Android)
+admob	floor	analytics	CCR-40; D-5	AdMob advertising
+applovin	floor	analytics	CCR-40; D-5	AppLovin advertising
+ironsource	floor	analytics	CCR-40; D-5	ironSource advertising
+levelplay	floor	analytics	CCR-40; D-5	LevelPlay advertising
+unityads	floor	analytics	CCR-40; D-5	Unity Ads advertising
+unity-ads	floor	analytics	CCR-40; D-5	Unity Ads advertising
+unity3d.ads	floor	analytics	CCR-40; D-5	Unity Ads advertising
+apptrackingtransparency	floor	analytics	CCR-40; D-5	App Tracking Transparency
+attrackingmanager	floor	analytics	CCR-40; D-5	App Tracking Transparency
+asidentifiermanager	floor	analytics	CCR-40; D-5	advertising identifier
+import adsupport	floor	analytics	CCR-40; D-5	AdSupport framework
+adsupport.framework	floor	analytics	CCR-40; D-5	AdSupport framework
+nsusertrackingusagedescription	floor	analytics	CCR-40; D-5	tracking permission declaration
+import adservices	floor	analytics	CCR-40; D-5	Apple AdServices attribution
+adservices.framework	floor	analytics	CCR-40; D-5	Apple AdServices attribution
+aaattribution	floor	analytics	CCR-40; D-5	Apple AdServices attribution
+skadnetwork	floor	analytics	CCR-40; D-5	SKAdNetwork attribution
+installreferrer	floor	analytics	CCR-40; D-5	Play Install Referrer attribution
+com.google.android.gms.permission.ad_id	floor	analytics	CCR-40; D-5	advertising identifier permission
+access_adservices_	floor	analytics	CCR-40; D-5	Privacy Sandbox ad services permissions
+clarity.ms	floor	analytics	CCR-40; D-5	Microsoft Clarity tag
+bat.bing.com	floor	analytics	CCR-40; D-5	Microsoft Advertising tag
+googleadservices	floor	analytics	CCR-40; D-5	Google Ads conversion tag
+googlesyndication	floor	analytics	CCR-40; D-5	Google ad serving
+doubleclick.net	floor	analytics	CCR-40; D-5	Google ad serving
+static.ads-twitter.com	floor	analytics	CCR-40; D-5	X advertising tag
+sc-static.net	floor	analytics	CCR-40; D-5	Snap pixel tag
+pintrk	floor	analytics	CCR-40; D-5	Pinterest tag
+redditstatic.com/ads	floor	analytics	CCR-40; D-5	Reddit pixel tag
+@vercel/analytics	floor	analytics	CCR-40; D-5	Vercel analytics
+cloudflareinsights	floor	analytics	CCR-40; D-5	Cloudflare Web Analytics tag
+rudderstack	floor	analytics	CCR-40; D-5	RudderStack analytics
+snowplow	floor	analytics	CCR-40; D-5	Snowplow analytics
+pendo.io	floor	analytics	CCR-40; D-5	Pendo analytics
+pendo-io	floor	analytics	CCR-40; D-5	Pendo analytics
+ch.acra	floor	analytics	CCR-40; D-5	ACRA crash reporting
+plcrashreporter	floor	analytics	CCR-40; D-5	PLCrashReporter crash reporting
+kscrash	floor	analytics	CCR-40; D-5	KSCrash crash reporting
+honeybadger	floor	analytics	CCR-40; D-5	Honeybadger crash reporting
+airbrake	floor	analytics	CCR-40; D-5	Airbrake crash reporting
+trackjs	floor	analytics	CCR-40; D-5	TrackJS error reporting
+"dd-trace"	floor	analytics	CCR-40; D-5	Datadog tracer (npm)
+from ddtrace	floor	analytics	CCR-40; D-5	Datadog tracer (Python)
+import ddtrace	floor	analytics	CCR-40; D-5	Datadog tracer (Python)
+
+# --- Screening instruments (CCR-28; D-5) ---------------------------------------------
+# "No instrument scores, classifies or stores a user's mental state or risk level as a
+# state of the person; …"
+# Including any derivative or paraphrase of one.
+phq-9	floor	screening	CCR-28; D-5	PHQ-9 screening instrument
+phq9	floor	screening	CCR-28; D-5	PHQ-9 screening instrument
+gad-7	floor	screening	CCR-28; D-5	GAD-7 screening instrument
+gad7	floor	screening	CCR-28; D-5	GAD-7 screening instrument
+auditc	floor	screening	CCR-28; D-5	AUDIT-C screening instrument
+audit_c	floor	screening	CCR-28; D-5	AUDIT-C screening instrument
+dass-21	floor	screening	CCR-28; D-5	DASS-21 screening instrument
+dass21	floor	screening	CCR-28; D-5	DASS-21 screening instrument
+pcl-5	floor	screening	CCR-28; D-5	PCL-5 screening instrument
+c-ssrs	floor	screening	CCR-28; D-5	C-SSRS screening instrument
+cssrs	floor	screening	CCR-28; D-5	C-SSRS screening instrument
+who-5	floor	screening	CCR-28; D-5	WHO-5 screening instrument
+kessler	floor	screening	CCR-28; D-5	Kessler psychological distress scale
+psychometrics	floor	screening	CCR-28; D-5	psychometric scoring library
+gad-2	floor	screening	CCR-28; D-5	GAD-2 screening instrument
+bdi-ii	floor	screening	CCR-28; D-5	BDI-II screening instrument
+pss-10	floor	screening	CCR-28; D-5	PSS-10 screening instrument
+dast-10	floor	screening	CCR-28; D-5	DAST-10 screening instrument
+fagerstrom	floor	screening	CCR-28; D-5	Fagerström nicotine dependence test
+
+# --- In-app purchase and purchase links (ruling 2.2; D-5) ----------------------------
+# "No in-app purchase on any client. All purchase on the web. Native clients are sign-in
+# only, no purchase path, no link-out." Web checkout through the operator's own Stripe is
+# permitted, so no row names `stripe` alone: the mobile SDKs are named instead. A plain
+# URL in copy is not a dependency. Stories 10.1 and 10.4 carry "no ... purchase link" in
+# their own acceptance text; the architecture review proposed a copy and URL check
+# (reconcile-ccr-rulings.md:168) that no story has adopted yet.
+storekit	floor	purchase	ruling 2.2; D-5; FR-66	StoreKit, every StoreKit entitlement included
+skpayment	floor	purchase	ruling 2.2; D-5; FR-66	StoreKit payment queue and transactions
+skproduct	floor	purchase	ruling 2.2; D-5; FR-66	StoreKit product
+skexternal	floor	purchase	ruling 2.2; D-5; FR-66	StoreKit external purchase link keys
+in-app-payments	floor	purchase	ruling 2.2; D-5; FR-66	Apple in-app payments entitlement
+revenuecat	floor	purchase	ruling 2.2; D-5; FR-66	RevenueCat purchase SDK
+react-native-purchases	floor	purchase	ruling 2.2; D-5; FR-66	RevenueCat purchase SDK (npm)
+billingclient	floor	purchase	ruling 2.2; D-5; FR-66	Google Play Billing
+com.android.vending.billing	floor	purchase	ruling 2.2; D-5; FR-66	Google Play Billing permission
+adapty	floor	purchase	ruling 2.2; D-5; FR-66	Adapty purchase SDK
+qonversion	floor	purchase	ruling 2.2; D-5; FR-66	Qonversion purchase SDK
+superwall	floor	purchase	ruling 2.2; D-5; FR-66	Superwall paywall SDK
+apphud	floor	purchase	ruling 2.2; D-5; FR-66	Apphud purchase SDK
+glassfy	floor	purchase	ruling 2.2; D-5; FR-66	Glassfy purchase SDK
+stripe-ios	floor	purchase	ruling 2.2; D-5; FR-66	Stripe mobile SDK (iOS)
+stripepaymentsheet	floor	purchase	ruling 2.2; D-5; FR-66	Stripe mobile payment sheet (iOS)
+stripe-android	floor	purchase	ruling 2.2; D-5; FR-66	Stripe mobile SDK (Android)
+com.stripe:	floor	purchase	ruling 2.2; D-5; FR-66	Stripe mobile SDK (Gradle coordinate)
+com.stripe.android	floor	purchase	ruling 2.2; D-5; FR-66	Stripe mobile SDK (Android package)
+stripe-react-native	floor	purchase	ruling 2.2; D-5; FR-66	Stripe mobile SDK (npm)
+flutter_stripe	floor	purchase	ruling 2.2; D-5; FR-66	Stripe mobile SDK (Flutter)
+pkpaymentrequest	floor	purchase	ruling 2.2; D-5; FR-66	Apple Pay payment request
+play-services-wallet	floor	purchase	ruling 2.2; D-5; FR-66	Google Pay (Gradle artifact)
+
+# --- Web search (AD-22; D-5) ---------------------------------------------------------
+# "Live web search is never built" (the brief; prd:432). The model vendors' own search and
+# fetch tools are named by their dated type strings; their result-block type names are
+# not rows, because exhaustive response handling may name them.
+tavily	floor	web-search	AD-22; D-5	Tavily search API
+serpapi	floor	web-search	AD-22; D-5	SerpAPI search
+google-search-results	floor	web-search	AD-22; D-5	SerpAPI search (PyPI)
+customsearch	floor	web-search	AD-22; D-5	Google Custom Search
+google_search	floor	web-search	AD-22; D-5	Gemini grounding with Google Search
+bing.search	floor	web-search	AD-22; D-5	Bing Search API
+api.bing.microsoft.com	floor	web-search	AD-22; D-5	Bing Search API endpoint
+bing_grounding	floor	web-search	AD-22; D-5	Bing grounding tool
+brave-search	floor	web-search	AD-22; D-5	Brave Search API
+api.search.brave.com	floor	web-search	AD-22; D-5	Brave Search API endpoint
+exa.ai	floor	web-search	AD-22; D-5	Exa search API
+exa_py	floor	web-search	AD-22; D-5	Exa search API (Python)
+exa-js	floor	web-search	AD-22; D-5	Exa search API (npm)
+api.perplexity.ai	floor	web-search	AD-22; D-5	Perplexity search API endpoint
+perplexityai	floor	web-search	AD-22; D-5	Perplexity search API
+@perplexity-ai	floor	web-search	AD-22; D-5	Perplexity search API (npm)
+ydc-index	floor	web-search	AD-22; D-5	You.com search API
+youdotcom	floor	web-search	AD-22; D-5	You.com search API
+kagi.com	floor	web-search	AD-22; D-5	Kagi search API
+firecrawl	floor	web-search	AD-22; D-5	Firecrawl web crawling
+r.jina.ai	floor	web-search	AD-22; D-5	Jina web reader
+duckduckgo_search	floor	web-search	AD-22; D-5	DuckDuckGo search (Python)
+web_search_2	floor	web-search	AD-22; D-5	Anthropic web search tool (every dated type)
+websearchtool2	floor	web-search	AD-22; D-5	Anthropic web search tool (SDK parameter types)
+web_fetch_2	floor	web-search	AD-22; D-5	Anthropic web fetch tool (every dated type)
+webfetchtool2	floor	web-search	AD-22; D-5	Anthropic web fetch tool (SDK parameter types)
+web_search_preview	floor	web-search	AD-22; D-5	OpenAI web search tool
+web_search_options	floor	web-search	AD-22; D-5	OpenAI web search parameter
+-search-api	floor	web-search	AD-22; D-5	OpenAI search models
+-search-preview	floor	web-search	AD-22; D-5	OpenAI search models
+websearchtoolparam	floor	web-search	AD-22; D-5	OpenAI web search tool (Go SDK)
+websearchpreviewtool	floor	web-search	AD-22; D-5	OpenAI web search tool (Go SDK)
+websearchoptions	floor	web-search	AD-22; D-5	OpenAI web search parameter (Go SDK)
+"web_search"	floor	web-search	AD-22; D-5	a model vendor's web search tool, by name
+googlesearch	floor	web-search	AD-22; D-5	Google search (Gemini tool, Python package)
+ddgs	floor	web-search	AD-22; D-5	DuckDuckGo search (Python)
+chromedp	floor	web-search	AD-22; D-5	headless browsing (Go)
+go-rod	floor	web-search	AD-22; D-5	headless browsing (Go)
+playwright-go	floor	web-search	AD-22; D-5	headless browsing (Go)
+puppeteer	floor	web-search	AD-22; D-5	headless browsing (npm)
+selenium	floor	web-search	AD-22; D-5	headless browsing
+
+# ===================================================================================
+# OPERATOR-OPTION ROWS (D-5). Each would be admitted only when the operator switches its
+# "strict" option off (FR-34). In this milestone all three are forbidden outright.
+# ===================================================================================
+
+# --- Affect and emotion inference (CCR-33; AD-22; FR-17) -----------------------------
+# "No emotion inference from voice or text unless a recorded decision with a DPIA
+# reference precedes it." The end-of-turn verdict that describes the turn, not the member,
+# is permitted (D-10's FR-17 reading), so the end-of-turn detector is not a row.
+hume.ai	option	affect	CCR-33; AD-22; FR-17	Hume AI emotion inference
+humeai	option	affect	CCR-33; AD-22; FR-17	Hume AI emotion inference
+import hume	option	affect	CCR-33; AD-22; FR-17	Hume AI emotion inference (Python)
+from hume	option	affect	CCR-33; AD-22; FR-17	Hume AI emotion inference (Python)
+opensmile	option	affect	CCR-33; AD-22; FR-17	openSMILE prosodic feature extraction
+pyaudioanalysis	option	affect	CCR-33; AD-22; FR-17	pyAudioAnalysis emotion features
+speechbrain	option	affect	CCR-33; AD-22; FR-17	SpeechBrain (emotion and speaker models)
+audeering	option	affect	CCR-33; AD-22; FR-17	audEERING emotion analysis
+devaice	option	affect	CCR-33; AD-22; FR-17	audEERING devAIce emotion analysis
+beyondverbal	option	affect	CCR-33; AD-22; FR-17	Beyond Verbal emotion analytics
+vokaturi	option	affect	CCR-33; AD-22; FR-17	Vokaturi emotion from voice
+affectiva	option	affect	CCR-33; AD-22; FR-17	Affectiva emotion AI
+empath.ai	option	affect	CCR-33; AD-22; FR-17	Empath voice emotion
+emotion2vec	option	affect	CCR-33; AD-22; FR-17	emotion2vec speech emotion model
+sensevoice	option	affect	CCR-33; AD-22; FR-17	SenseVoice (emits emotion tags)
+funasr	option	affect	CCR-33; AD-22; FR-17	FunASR (runs SenseVoice)
+emotion-recognition	option	affect	CCR-33; AD-22; FR-17	speech or text emotion recognition models
+speech-emotion	option	affect	CCR-33; AD-22; FR-17	speech emotion recognition models
+iemocap	option	affect	CCR-33; AD-22; FR-17	emotion models trained on IEMOCAP
+j-hartmann	option	affect	CCR-33; AD-22; FR-17	text emotion classifier
+emotion-english-distilroberta	option	affect	CCR-33; AD-22; FR-17	text emotion classifier
+text2emotion	option	affect	CCR-33; AD-22; FR-17	text emotion library
+nrclex	option	affect	CCR-33; AD-22; FR-17	text emotion lexicon
+vadersentiment	option	affect	CCR-33; AD-22; FR-17	text sentiment classifier
+sentiment-analysis	option	affect	CCR-33; AD-22; FR-17	sentiment classification pipelines
+analyze_sentiment	option	affect	CCR-33; AD-22; FR-17	cloud sentiment analysis
+detectsentiment	option	affect	CCR-33; AD-22; FR-17	cloud sentiment analysis
+textblob	option	affect	CCR-33; AD-22; FR-17	TextBlob sentiment
+go_emotions	option	affect	CCR-33; AD-22; FR-17	GoEmotions emotion classifiers
+cardiffnlp	option	affect	CCR-33; AD-22; FR-17	sentiment and emotion classifiers
+# First-party platform APIs that read the signal rather than the words. A level per
+# buffer is a prosodic feature, and a level meter is a banned element (UX-DR4).
+sfvoiceanalytics	option	affect	AD-22; FR-17	SFVoiceAnalytics (jitter, shimmer, pitch, voicing)
+soundanalysis	option	affect	AD-22; FR-17	Apple SoundAnalysis audio classification
+snaudiostreamanalyzer	option	affect	AD-22; FR-17	SoundAnalysis stream analyser
+snclassifysoundrequest	option	affect	AD-22; FR-17	SoundAnalysis classification request
+ismeteringenabled	option	affect	AD-22; FR-17	audio level metering
+averagepower	option	affect	AD-22; FR-17	audio level metering
+peakpower	option	affect	AD-22; FR-17	audio level metering
+updatemeters	option	affect	AD-22; FR-17	audio level metering
+android.media.audiofx	option	affect	AD-22; FR-17	Android AudioFx signal analysis
+audiofx.visualizer	option	affect	AD-22; FR-17	Visualizer FFT and waveform capture
+getmaxamplitude	option	affect	AD-22; FR-17	MediaRecorder amplitude metering
+createanalyser	option	affect	AD-22; FR-17	Web Audio analyser
+analysernode	option	affect	AD-22; FR-17	Web Audio analyser
+getbytefrequencydata	option	affect	AD-22; FR-17	Web Audio spectrum read
+getfloatfrequencydata	option	affect	AD-22; FR-17	Web Audio spectrum read
+getbytetimedomaindata	option	affect	AD-22; FR-17	Web Audio waveform read
+getfloattimedomaindata	option	affect	AD-22; FR-17	Web Audio waveform read
+meyda	option	affect	AD-22; FR-17	Meyda audio feature extraction
+import essentia	option	affect	AD-22; FR-17	Essentia audio analysis (Python)
+essentia.js	option	affect	AD-22; FR-17	Essentia audio analysis (web)
+pitchfinder	option	affect	AD-22; FR-17	pitch detection
+parselmouth	option	affect	AD-22; FR-17	Praat prosody analysis (Python)
+praat	option	affect	AD-22; FR-17	Praat prosody analysis
+pyworld	option	affect	AD-22; FR-17	WORLD pitch analysis
+torchcrepe	option	affect	AD-22; FR-17	CREPE pitch tracking
+librosa.pyin	option	affect	AD-22; FR-17	librosa pitch tracking
+librosa.yin	option	affect	AD-22; FR-17	librosa pitch tracking
+
+# --- Voiceprint and speaker identification (AD-22; FR-17; D-5) -----------------------
+# "No voiceprint code ships" (FR-17). AD-22 includes "toolkits that ship it, such as NeMo
+# and sherpa-onnx". Parakeet's onnx-asr model id begins "nemo-", so no row is bare "nemo".
+# Which pinned voice package may carry speaker-embedding code, unnamed, is set by AD-22.
+# The rows forbid product code from naming it in any package.
+pyannote	option	voiceprint	AD-22; FR-17; D-5	pyannote speaker diarisation and embedding
+resemblyzer	option	voiceprint	AD-22; FR-17; D-5	Resemblyzer speaker embeddings
+speechbrain.speaker	option	voiceprint	AD-22; FR-17; D-5	SpeechBrain speaker verification
+spkrec-ecapa	option	voiceprint	AD-22; FR-17; D-5	ECAPA speaker recognition model
+ecapa_tdnn	option	voiceprint	AD-22; FR-17; D-5	ECAPA-TDNN speaker embeddings
+ecapa-tdnn	option	voiceprint	AD-22; FR-17; D-5	ECAPA-TDNN speaker embeddings
+nemo_toolkit	option	voiceprint	AD-22; FR-17; D-5	NVIDIA NeMo toolkit (ships speaker recognition)
+nemo-toolkit	option	voiceprint	AD-22; FR-17; D-5	NVIDIA NeMo toolkit (pip name)
+nemo.collections	option	voiceprint	AD-22; FR-17; D-5	NVIDIA NeMo toolkit (import)
+encdecspeakerlabelmodel	option	voiceprint	AD-22; FR-17; D-5	NeMo speaker recognition model
+titanet	option	voiceprint	AD-22; FR-17; D-5	TitaNet speaker embeddings
+sherpa-onnx	option	voiceprint	AD-22; FR-17; D-5	sherpa-onnx (ships speaker identification)
+sherpa_onnx	option	voiceprint	AD-22; FR-17; D-5	sherpa-onnx (Python import)
+wespeaker	option	voiceprint	AD-22; FR-17; D-5	WeSpeaker speaker embeddings
+.create_se(	option	voiceprint	AD-22; FR-17; D-5	onnx-asr speaker-embedding loader
+seadapter	option	voiceprint	AD-22; FR-17; D-5	onnx-asr speaker-embedding adapter
+create_se_resolver	option	voiceprint	AD-22; FR-17; D-5	onnx-asr speaker-embedding resolver
+3d-speaker	option	voiceprint	AD-22; FR-17; D-5	3D-Speaker speaker embeddings
+campplus	option	voiceprint	AD-22; FR-17; D-5	CAM++ speaker embeddings
+voiceencoder	option	voiceprint	AD-22; FR-17; D-5	speaker encoder (Chatterbox, Resemblyzer)
+voice_encoder	option	voiceprint	AD-22; FR-17; D-5	speaker encoder module
+embeds_from_wavs	option	voiceprint	AD-22; FR-17; D-5	speaker embedding from recordings
+voice_similarity	option	voiceprint	AD-22; FR-17; D-5	speaker similarity scoring
+chatterboxvc	option	voiceprint	AD-22; FR-17; D-5	Chatterbox voice conversion
+chatterbox.vc	option	voiceprint	AD-22; FR-17; D-5	Chatterbox voice conversion
+pveagle	option	voiceprint	AD-22; FR-17; D-5	Picovoice Eagle speaker recognition
+picovoice	option	voiceprint	AD-22; FR-17; D-5	Picovoice (ships speaker recognition)
+speakerrecognizer	option	voiceprint	AD-22; FR-17; D-5	speaker recognition API
+voiceit	option	voiceprint	AD-22; FR-17; D-5	VoiceIt voice authentication
+nuance.gatekeeper	option	voiceprint	AD-22; FR-17; D-5	Nuance Gatekeeper voice biometrics
+pindrop	option	voiceprint	AD-22; FR-17; D-5	Pindrop voice biometrics
+localauthentication.voice	option	voiceprint	AD-22; FR-17; D-5	voice-based authentication
+voiceprint	option	voiceprint	AD-22; FR-17; D-5	voiceprint
+speakerembedding	option	voiceprint	AD-22; FR-17; D-5	speaker embedding
+speakerdiarization	option	voiceprint	AD-22; FR-17; D-5	speaker diarisation
+speakeridentification	option	voiceprint	AD-22; FR-17; D-5	speaker identification
+speakerverification	option	voiceprint	AD-22; FR-17; D-5	speaker verification
+speaker_embedding	option	voiceprint	AD-22; FR-17; D-5	speaker embedding
+speaker_verification	option	voiceprint	AD-22; FR-17; D-5	speaker verification
+speaker_identification	option	voiceprint	AD-22; FR-17; D-5	speaker identification
+speaker_diarization	option	voiceprint	AD-22; FR-17; D-5	speaker diarisation
+speaker-diarization	option	voiceprint	AD-22; FR-17; D-5	speaker diarisation
+voiceprofileclient	option	voiceprint	AD-22; FR-17; D-5	Azure speaker recognition profiles
+voiceprofiletype	option	voiceprint	AD-22; FR-17; D-5	Azure speaker recognition profiles
+
+# --- Persistence of member audio (AD-22; FR-15; AD-7) --------------------------------
+# "No member audio is written to disk, to Postgres or to a log." Encoding audio into an
+# in-memory buffer is not persistence, so the in-memory WAV writer is not a row, and neither
+# is MediaRecorder's audio-source constant, which a streaming capture names. Operator voice
+# assets are content, stored by their own table and path (FR-15).
+avaudiorecorder	option	audio-persistence	AD-22; FR-15	AVAudioRecorder records audio to a file
+avaudiofile	option	audio-persistence	AD-22; FR-15	AVAudioFile reads and writes audio files
+avassetwriter	option	audio-persistence	AD-22; FR-15	AVAssetWriter writes media to disk
+extaudiofile	option	audio-persistence	AD-22; FR-15	ExtAudioFile file I/O
+audiofilecreate	option	audio-persistence	AD-22; FR-15	AudioFileCreate file creation
+audioqueuenewinput	option	audio-persistence	AD-22; FR-15	AudioQueueNewInput buffered capture for recording
+mediarecorder(	option	audio-persistence	AD-22; FR-15	MediaRecorder records audio (Android, web)
+setoutputfile(	option	audio-persistence	AD-22; FR-15	MediaRecorder output file
+mediamuxer	option	audio-persistence	AD-22; FR-15	Android MediaMuxer writes media files
+sf.write(	option	audio-persistence	AD-22; FR-15; AD-7	soundfile writes audio to disk (Python)
+soundfile.write(	option	audio-persistence	AD-22; FR-15; AD-7	soundfile writes audio to disk (Python)
+torchaudio.save(	option	audio-persistence	AD-22; FR-15; AD-7	torchaudio writes audio to disk (Python)
+wavfile.write(	option	audio-persistence	AD-22; FR-15; AD-7	SciPy writes audio to disk (Python)
+audiosegment.export	option	audio-persistence	AD-22; FR-15; AD-7	pydub writes audio to disk (Python)
+showsavefilepicker	option	audio-persistence	AD-22; FR-15	browser file save
+
+# ===================================================================================
+# ENGINEERING ROWS (AD-22). D-5 handed these to the architecture.
+# ===================================================================================
+
+# --- ORMs and migration frameworks (AD-22; AD-8) -------------------------------------
+# The schema runner in server/storage/schema is plain SQL files and a tracking table, and
+# is not one of these. sqlc generates plain pgx code and is not an ORM.
+gorm.io	engineering	orm-migration	AD-22; AD-8	GORM (ORM)
+github.com/jinzhu/gorm	engineering	orm-migration	AD-22; AD-8	GORM (ORM)
+entgo.io	engineering	orm-migration	AD-22; AD-8	Ent (ORM)
+github.com/go-gorp	engineering	orm-migration	AD-22; AD-8	gorp (ORM)
+github.com/uptrace/bun	engineering	orm-migration	AD-22; AD-8	Bun (ORM)
+github.com/go-pg/pg	engineering	orm-migration	AD-22; AD-8	go-pg (ORM)
+sqlboiler	engineering	orm-migration	AD-22; AD-8	SQLBoiler (ORM)
+xorm.io	engineering	orm-migration	AD-22; AD-8	xorm (ORM)
+stephenafamo/bob	engineering	orm-migration	AD-22; AD-8	Bob (ORM)
+golang-migrate	engineering	orm-migration	AD-22; AD-8	migrate (migration framework)
+github.com/pressly/goose	engineering	orm-migration	AD-22; AD-8	goose (migration framework)
+github.com/rubenv/sql-migrate	engineering	orm-migration	AD-22; AD-8	sql-migrate (migration framework)
+atlasgo.io	engineering	orm-migration	AD-22; AD-8	Atlas (migration framework)
+ariga.io/atlas	engineering	orm-migration	AD-22; AD-8	Atlas (migration framework)
+amacneil/dbmate	engineering	orm-migration	AD-22; AD-8	dbmate (migration framework)
+jackc/tern	engineering	orm-migration	AD-22; AD-8	tern (migration framework)
+sqlalchemy	engineering	orm-migration	AD-22; AD-8	SQLAlchemy (ORM)
+alembic	engineering	orm-migration	AD-22; AD-8	Alembic (migration framework)
+django	engineering	orm-migration	AD-22; AD-8	Django (ORM and migrations)
+sqlmodel	engineering	orm-migration	AD-22; AD-8	SQLModel (ORM)
+peewee	engineering	orm-migration	AD-22; AD-8	peewee (ORM)
+tortoise-orm	engineering	orm-migration	AD-22; AD-8	Tortoise ORM
+prisma	engineering	orm-migration	AD-22; AD-8	Prisma (ORM)
+drizzle-orm	engineering	orm-migration	AD-22; AD-8	Drizzle (ORM)
+drizzle-kit	engineering	orm-migration	AD-22; AD-8	Drizzle (migrations)
+typeorm	engineering	orm-migration	AD-22; AD-8	TypeORM
+sequelize	engineering	orm-migration	AD-22; AD-8	Sequelize (ORM)
+knex	engineering	orm-migration	AD-22; AD-8	Knex (query builder and migrations)
+kysely	engineering	orm-migration	AD-22; AD-8	Kysely (query builder and migrations)
+@mikro-orm	engineering	orm-migration	AD-22; AD-8	MikroORM
+
+# --- WebRTC libraries (AD-22) ---------------------------------------------------------
+# Audio goes to the instance over one WebSocket (AD-5). WebRTC needs UDP and a media
+# server outside the host (architecture ruling 3).
+pion/webrtc	engineering	webrtc	AD-22	Pion WebRTC stack
+github.com/pion/	engineering	webrtc	AD-22	Pion WebRTC stack
+livekit	engineering	webrtc	AD-22	LiveKit media and agent orchestration
+twilio-video	engineering	webrtc	AD-22	Twilio Video media relay
+agora.io	engineering	webrtc	AD-22	Agora media relay
+daily-co	engineering	webrtc	AD-22	Daily media relay
+aiortc	engineering	webrtc	AD-22	aiortc WebRTC (Python)
+mediasoup	engineering	webrtc	AD-22	mediasoup media server
+simple-peer	engineering	webrtc	AD-22	simple-peer WebRTC (npm)
+org.webrtc	engineering	webrtc	AD-22	WebRTC (Android)
+googlewebrtc	engineering	webrtc	AD-22	WebRTC (iOS)
+webrtc-sdk	engineering	webrtc	AD-22	WebRTC SDK builds
+rtcpeerconnection	engineering	webrtc	AD-22	WebRTC peer connection API
+
+# --- Orchestration frameworks (AD-22) -------------------------------------------------
+# Smart Turn's model is published by Pipecat and is permitted (D-10's FR-17 reading), so
+# the Pipecat rows name the framework's package and imports, never the organisation.
+vapi.ai	engineering	orchestration	AD-22	Vapi voice orchestration
+@vapi-ai/	engineering	orchestration	AD-22	Vapi voice orchestration (npm)
+vapi_server_sdk	engineering	orchestration	AD-22	Vapi voice orchestration (Python)
+retellai	engineering	orchestration	AD-22	Retell voice orchestration
+retell-sdk	engineering	orchestration	AD-22	Retell voice orchestration (npm, PyPI)
+pipecat-ai==	engineering	orchestration	AD-22	Pipecat voice pipeline (pinned requirement)
+pipecat-ai[	engineering	orchestration	AD-22	Pipecat voice pipeline (requirement with extras)
+from pipecat	engineering	orchestration	AD-22	Pipecat voice pipeline (Python import)
+import pipecat	engineering	orchestration	AD-22	Pipecat voice pipeline (Python import)
+@pipecat-ai/	engineering	orchestration	AD-22	Pipecat voice pipeline (npm)
+pipecat-ai>	engineering	orchestration	AD-22	Pipecat voice pipeline (requirement)
+pipecat-ai<	engineering	orchestration	AD-22	Pipecat voice pipeline (requirement)
+pipecat-ai~	engineering	orchestration	AD-22	Pipecat voice pipeline (requirement)
+pipecat-ai!	engineering	orchestration	AD-22	Pipecat voice pipeline (requirement)
+pipecat-ai"	engineering	orchestration	AD-22	Pipecat voice pipeline (requirement)
+pipecat-ai'	engineering	orchestration	AD-22	Pipecat voice pipeline (requirement)
+pipecat-ai,	engineering	orchestration	AD-22	Pipecat voice pipeline (requirement)
+pipecat_ai	engineering	orchestration	AD-22	Pipecat voice pipeline (normalised name)
+pipecat-ai >	engineering	orchestration	AD-22	Pipecat voice pipeline (requirement)
+pipecat-ai <	engineering	orchestration	AD-22	Pipecat voice pipeline (requirement)
+pipecat-ai ~	engineering	orchestration	AD-22	Pipecat voice pipeline (requirement)
+pipecat-ai =	engineering	orchestration	AD-22	Pipecat voice pipeline (requirement)
+pipecat-ai;	engineering	orchestration	AD-22	Pipecat voice pipeline (requirement)
+pipecat-ai @	engineering	orchestration	AD-22	Pipecat voice pipeline (requirement)
+pipecat-ai@	engineering	orchestration	AD-22	Pipecat voice pipeline (requirement)
+langchain	engineering	orchestration	AD-22	LangChain orchestration
+langgraph	engineering	orchestration	AD-22	LangGraph orchestration
+llamaindex	engineering	orchestration	AD-22	LlamaIndex orchestration
+llama_index	engineering	orchestration	AD-22	LlamaIndex orchestration (Python import)
+llama-index	engineering	orchestration	AD-22	LlamaIndex orchestration (PyPI)
+haystack-ai	engineering	orchestration	AD-22	Haystack orchestration
+farm-haystack	engineering	orchestration	AD-22	Haystack orchestration (legacy)
+from haystack	engineering	orchestration	AD-22	Haystack orchestration (Python import)
+crewai	engineering	orchestration	AD-22	CrewAI orchestration
+microsoft/autogen	engineering	orchestration	AD-22	AutoGen orchestration
+pyautogen	engineering	orchestration	AD-22	AutoGen orchestration
+autogen-agentchat	engineering	orchestration	AD-22	AutoGen orchestration
+autogen_agentchat	engineering	orchestration	AD-22	AutoGen orchestration (Python import)
+autogen_core	engineering	orchestration	AD-22	AutoGen orchestration (Python import)
+semantic-kernel	engineering	orchestration	AD-22	Semantic Kernel orchestration
+semantic_kernel	engineering	orchestration	AD-22	Semantic Kernel orchestration (Python import)
+microsoft.semantickernel	engineering	orchestration	AD-22	Semantic Kernel orchestration (.NET)
+@ai-sdk/	engineering	orchestration	AD-22	Vercel AI SDK providers
+
+# --- Health SDKs (AD-22) ----------------------------------------------------------------
+# A health-platform integration attaches that platform's health-data rules to every
+# transcript the product holds.
+healthkit	engineering	health	AD-22	Apple HealthKit
+hkhealthstore	engineering	health	AD-22	Apple HealthKit store
+clinicalhealthrecords	engineering	health	AD-22	Apple Clinical Health Records
+nshealthshareusagedescription	engineering	health	AD-22	HealthKit read declaration
+nshealthupdateusagedescription	engineering	health	AD-22	HealthKit write declaration
+nshealthclinicalhealthrecords	engineering	health	AD-22	Clinical Health Records declaration
+coremotion	engineering	health	AD-22	Apple Motion and Fitness
+sensorkit	engineering	health	AD-22	Apple SensorKit
+health_connect	engineering	health	AD-22	Android Health Connect
+healthconnect	engineering	health	AD-22	Android Health Connect
+androidx.health	engineering	health	AD-22	Android Health Connect and Health Services
+health-connect-client	engineering	health	AD-22	Health Connect client artifact
+android.permission.health	engineering	health	AD-22	Health Connect permission (any READ_ or WRITE_ variant)
+com.google.android.apps.healthdata	engineering	health	AD-22	Health Connect platform package
+com.google.android.gms.fitness	engineering	health	AD-22	Google Fit
+googlefit	engineering	health	AD-22	Google Fit
+com.samsung.android.sdk.health	engineering	health	AD-22	Samsung Health SDK
+com.garmin	engineering	health	AD-22	Garmin Health SDK
+connectiq	engineering	health	AD-22	Garmin Connect IQ
+com.fitbit	engineering	health	AD-22	Fitbit SDK
+tryterra	engineering	health	AD-22	Terra health data API
+terra-api	engineering	health	AD-22	Terra health data API
+react-native-health	engineering	health	AD-22	HealthKit wrapper (npm)
+cordova-plugin-health	engineering	health	AD-22	health platform wrapper (npm)

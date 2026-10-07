@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!--
+	  THE MEMBER-FACING NAME, AND THE ONLY PLACE IT IS WRITTEN.
+
+	  This is what a member reads: the home screen, the system permission dialogs,
+	  Settings, the app switcher. Everything else named `Mentor` — the target, the
+	  scheme, the folders — is a code convention and is never seen by anyone. The bundle
+	  identifier comes from the `MENTOR_BUNDLE_IDENTIFIER` build setting: Dev.xcconfig
+	  holds the template's placeholder, and an untracked Local.xcconfig overrides it.
+	  Before this key existed the target name leaked through to all four of those
+	  places, which meant a coding convention was standing in as the product name by
+	  accident.
+
+	  Changing the product name is a change to this one string. It touches no code, no
+	  type, no file name, and — importantly — NOT the bundle identifier, which must stay
+	  fixed once the app has been to TestFlight because it is the app's identity rather
+	  than its name.
+
+	  `Mentor` is the template's placeholder. Story 10.7's build configuration replaces
+	  it with the operator's name (FR-78).
+	-->
+	<key>CFBundleDisplayName</key>
+	<string>Mentor</string>
+
+	<!--
+	  DEV CONFIGURATION. Both values are substituted from build settings and are EMPTY
+	  unless the machine supplies them, so nothing about anyone's local setup is committed
+	  to the repository.
+
+	  Two routes to set them, both documented in Mentor/Transport/README.md: a
+	  gitignored `Local.xcconfig`, or `-MENTOR_SERVER_URL=... ` on the xcodebuild
+	  command line.
+
+	  MENTOR_DEV_MEMBER_ID is deliberately not committed even though it grants
+	  nothing (it is not a secret and not an auth mechanism). It names a
+	  row in a database holding Article 9 special-category data, and a
+	  identifier for such a row does not belong in a repository even when the row is the
+	  owner's own.
+
+	  An empty value is a legitimate state: the app runs, the session surface works, and
+	  no turn is claimed to have been delivered. There is no compiled-in default server
+	  address, because that is how a development address reaches a shipped build.
+	-->
+	<key>MENTOR_SERVER_URL</key>
+	<string>$(MENTOR_SERVER_URL)</string>
+	<key>MENTOR_DEV_MEMBER_ID</key>
+	<string>$(MENTOR_DEV_MEMBER_ID)</string>
+
+	<!--
+	  Microphone. Requested at the moment of first need (session start) at this story.
+	  Story 1.8 re-orders this: the vendor-permission sheet comes first and the OS
+	  prompt only after it. This wording is DRAFT and is the owner's to sign off.
+	-->
+	<key>NSMicrophoneUsageDescription</key>
+	<string>DRAFT — owner sign-off required. So you can speak with your coach.</string>
+
+	<!--
+	  Local network. Required before iOS will let the app reach the server on the owner's
+	  Mac by its LAN address — without this key the connection fails with an opaque error
+	  rather than a prompt, which is how a dev round trip loses an afternoon.
+
+	  This is a DEV-POSTURE need, not a product feature: in live the server is reached
+	  over the internet by name and this permission is never requested, because iOS only
+	  prompts when an app actually touches the local network. The rule "the
+	  difference is configuration" holds — the key sits unused in a live build.
+
+	  DRAFT wording, owner sign-off required, like every member-facing string.
+	-->
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>DRAFT — owner sign-off required. So this app can reach your coach while it is running on your own computer.</string>
+
+	<!--
+	  Speech recognition runs on device (Apple SpeechAnalyzer). The waveform
+	  is deleted immediately and never leaves the phone.
+	-->
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>DRAFT — owner sign-off required. Your speech is turned into text on this phone, and the recording is deleted straight away.</string>
+
+	<!--
+	  The self-hosted typefaces and the Phosphor Light icon font (UX-DR2). Bundled assets,
+	  registered at launch by the system — no runtime font service, and no network call
+	  fetches a typeface. Provenance and licences: Mentor/DesignSystem/Fonts/README.md.
+	  A file listed here but absent from the bundle fails silently to the system font,
+	  which is what FontAssets.verify() exists to catch.
+	-->
+	<key>UIAppFonts</key>
+	<array>
+		<string>Fraunces.ttf</string>
+		<string>SourceSerif4Variable-Roman.ttf</string>
+		<string>SourceSans3VF-Upright.ttf</string>
+		<string>Phosphor-Light.ttf</string>
+	</array>
+
+	<!--
+	  The audio session survives screen lock and app backgrounding
+	  while a session is live.
+	-->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
+
+	<!--
+	  No audio ever leaves the device, so there is no reason for this app to
+	  reach any host but its own server, and TLS is required for that one.
+	-->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<false/>
+		<!--
+		  Local networking only, and this is the narrowest exception that makes the dev
+		  round trip possible: the phone talks to the server on the owner's Mac across the
+		  local network, which has no certificate.
+
+		  Encryption in transit is required for anything non-local, and that is
+		  untouched — arbitrary loads stay forbidden, so the app still cannot reach any
+		  internet host without TLS. The dev posture is exactly this: the
+		  server on the Mac, and TLS terminated in front of it in live as a configuration
+		  difference rather than a code one.
+
+		  If this key is ever the reason a live build works, something is wrong: a live
+		  server is not on the local network.
+		-->
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+
+	<!--
+	  Deliberately absent, and each absence is a rule rather than an oversight:
+	    NSPhotoLibrary*, NSCamera*        — no capture surface exists
+	    NSContacts*, NSCalendars*         — no member-to-member affordance exists
+	    NSHealthShare/Update              — AD-22 (health SDKs): no health-platform integration
+	    NSLocationWhenInUse*              — safety country comes from the account, never
+	                                        from the device
+	    the tracking-permission key        — no tracking, no analytics (CCR-40)
+	  CI checks two of these: the health keys and the tracking key are rows in
+	  ci/forbidden-dependencies.tsv (AD-22), which names the exact keys and frameworks.
+	  The others have no row; their absence is held by review. The keys that are rows are
+	  named there rather than spelled out here because the deny-list scanner reads this
+	  file — a comment listing the literal key would be indexed as the key, and the build
+	  would fail on the sentence saying the key is absent.
+	-->
+</dict>
+</plist>

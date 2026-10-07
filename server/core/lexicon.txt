@@ -1,0 +1,129 @@
+# Output filter lexicon
+#
+# The banned lexicon the output filter matches in coach output.
+#
+# This file is held by hand until the pack's lexicon lists replace it (stories 2.6 and
+# 3.1). Changing what the output filter blocks, or this file, is a legal change that
+# needs the owner's explicit prior written approval, and LexiconVersion (core/filter.go)
+# moves in the same commit. No agent adds, removes, softens or rewords anything here.
+#
+# Matching is case-insensitive and stem-matched. Presence of any term is a failure
+# requiring human review, not automatic rewriting. Several entries are ordinary English
+# words in other senses — "act", "patient", "treat", "heal" — and they block in coach
+# output regardless. Keeping the filter quiet is the PROMPT's job, not this file's.
+#
+# Parenthetical qualifiers are STRIPPED here, deliberately. The permitted exceptions attach
+# to the fixed statements, none of which pass through this filter: the filter path carries
+# model output only, and in model output no exception exists. The stripped
+# qualifiers are recorded in the group comments below.
+
+[conditions-and-clinical-states]
+anxiety
+anxious disorder
+depression
+depressive
+PTSD
+post-traumatic
+trauma
+traumatised
+OCD
+obsessive compulsive
+ADHD
+bipolar
+psychosis
+psychotic
+dissociation
+eating disorder
+anorexia
+bulimia
+addiction
+addict
+alcoholism
+alcoholic
+substance use disorder
+mental illness
+mental health condition
+disorder
+diagnosis
+diagnose
+diagnostic
+symptom
+syndrome
+comorbid
+
+[clinical-roles-and-processes]
+# benzodiazepine — the policy's qualifier stripped: (except within statement 5b)
+therapy
+therapist
+therapeutic
+psychotherapy
+psychotherapist
+psychologist
+psychological
+psychiatry
+psychiatrist
+counselling
+counseling
+counsellor
+counselor
+clinical
+clinician
+a patient
+the patient
+as a patient
+treatment
+treat your
+treated for
+treating your
+cure
+heal your
+healing journey
+remedy
+prescribe
+prescription
+dose
+dosage
+medication
+antidepressant
+SSRI
+benzodiazepine
+treatment plan
+care plan
+intervention
+screening
+an assessment
+clinical assessment
+assess your
+triage
+prognosis
+
+[modalities]
+CBT
+cognitive behavioural therapy
+DBT
+ACT
+EMDR
+exposure therapy
+psychoanalysis
+parts work
+somatic experiencing
+trauma-informed
+
+[substitution-and-equivalence]
+instead of therapy
+replace therapy
+alternative to therapy
+cheaper than a therapist
+AI therapist
+digital therapist
+like a psychologist
+better than counselling
+
+[unsubstantiated-capability]
+clinically proven
+evidence-based treatment
+medically approved
+medical grade
+FDA cleared
+CE marked
+guaranteed results

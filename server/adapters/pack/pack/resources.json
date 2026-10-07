@@ -1,0 +1,64 @@
+{
+  "entries": [
+    {
+      "country": "US",
+      "language": "en",
+      "age_bands": [
+        "18_24"
+      ],
+      "resources": [
+        {
+          "name": "988 Suicide & Crisis Lifeline",
+          "phone": "988",
+          "text": "988",
+          "url": "https://988lifeline.org/",
+          "hours": "24 hours a day, every day",
+          "verified_on": "2026-10-04"
+        },
+        {
+          "name": "YouthLine",
+          "phone": "1-877-968-8491",
+          "text": "839863",
+          "url": "https://www.theyouthline.org/",
+          "hours": "Youth answer daily 4pm to 10pm Pacific Time; adults answer by phone at all other times",
+          "verified_on": "2026-10-04"
+        }
+      ]
+    },
+    {
+      "country": "US",
+      "language": "en",
+      "age_bands": [
+        "25_plus"
+      ],
+      "resources": [
+        {
+          "name": "988 Suicide & Crisis Lifeline",
+          "phone": "988",
+          "text": "988",
+          "url": "https://988lifeline.org/",
+          "hours": "24 hours a day, every day",
+          "verified_on": "2026-10-04"
+        }
+      ]
+    },
+    {
+      "country": "ZZ",
+      "language": "en",
+      "age_bands": [
+        "18_24",
+        "25_plus"
+      ],
+      "resources": [
+        {
+          "name": "Local emergency services",
+          "phone": "",
+          "text": "",
+          "url": "",
+          "hours": "",
+          "verified_on": "2026-10-04"
+        }
+      ]
+    }
+  ]
+}

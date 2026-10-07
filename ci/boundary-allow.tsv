@@ -1,0 +1,21 @@
+# The boundary gate's allow-list (FR-81). Empty on the scaffold.
+#
+# A row allows the hits of one seed in one tracked file, in its content or its path:
+#
+#   path<TAB>digest<TAB>reason
+#
+# path is the file's path from the repository root, exactly as git tracks it. digest is
+# the full 64-character digest the gate prints for the hit. reason says why the file
+# may carry it, and may not be empty.
+#
+# This file is scanned like any other. A row that allows a hit in a file's PATH writes
+# that path here, so this file then holds the hit too, and needs a row of its own:
+#
+#   ci/boundary-allow.tsv<TAB>the same digest<TAB>reason
+#
+# A reason that quotes the phrase does the same. A path that holds a tab or a newline
+# cannot be written as a row.
+#
+# The gate refuses a row that names an untracked path or a digest not on the seed list,
+# and a row that allowed nothing in the run (a stale row). An operator's fork may add
+# rows here; the template ships none.

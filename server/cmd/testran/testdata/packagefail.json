@@ -1,0 +1,8 @@
+{"Action":"start","Package":"scratch.example/tr/c"}
+{"Action":"run","Package":"scratch.example/tr/c","Test":"TestPackSignature"}
+{"Action":"output","Package":"scratch.example/tr/c","Test":"TestPackSignature","Output":"=== RUN   TestPackSignature\n"}
+{"Action":"output","Package":"scratch.example/tr/c","Test":"TestPackSignature","Output":"--- PASS: TestPackSignature (0.00s)\n"}
+{"Action":"pass","Package":"scratch.example/tr/c","Test":"TestPackSignature"}
+{"Action":"output","Package":"scratch.example/tr/c","Output":"PASS\n"}
+{"Action":"output","Package":"scratch.example/tr/c","Output":"FAIL\tscratch.example/tr/c\t0.430s\n"}
+{"Action":"fail","Package":"scratch.example/tr/c"}
