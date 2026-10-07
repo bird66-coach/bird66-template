@@ -8,7 +8,7 @@ Railway's documentation is cited by page under https://docs.railway.com/, as rea
 
 The template is published on Railway's marketplace as `mentor-scaffold`, at https://railway.com/deploy/mentor-scaffold, from the supplier's workspace. It sources this repository, `bird66-coach/bird66-template`, on `main`.
 
-**Maintainer's note.** This repository is never moved or renamed once the template exists. A move or a rename changes the repository's id on GitHub, and every deploy's link to it breaks (Railway staff, 30 March 2026, station.railway.com).
+**Maintainer's note.** This repository is never moved or renamed once the template exists. Railway's link from a template's service to its source repository does not survive a move or a rename, so every deploy's link to it would break (Railway staff, 30 March 2026, station.railway.com).
 
 The template has three services: Postgres, the migrator and the instance. The migrator and the instance build from this repository's `Dockerfile`, one image holding both binaries. Nothing under `server/` depends on Railway: the same image runs with plain Docker against the official Postgres image, which CI's deploy check does on every push.
 
@@ -108,7 +108,7 @@ The README's "Configuration" gives the rotation's order: the instance first, the
 
 ## What Railway tells the template's author
 
-The template is published from the supplier's Railway workspace, `bird66`, which the marketplace shows as its author. Railway shows a published template's author these, and nothing else (templates/metrics):
+The template is published from the supplier's Railway workspace, `bird66`. The marketplace card names the publishing account by its display name, which is `bird66` too; the workspace's name shows in Railway's own pages. Railway shows a published template's author these, and nothing else (templates/metrics):
 
 | Railway shows the author | Per deploy? | Within what the supplier may hold (PRD §7.1)? |
 | --- | --- | --- |

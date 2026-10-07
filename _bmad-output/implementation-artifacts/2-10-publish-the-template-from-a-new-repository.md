@@ -4,7 +4,7 @@ baseline_commit: 7491498
 
 # Story 2.10: Publish the template from a new repository
 
-Status: review
+Status: done
 
 <!-- Created 7 October 2026 by bmad-create-story against 7491498, which is main after Story 2.9's code review merged (#152). Every cite below is against 7491498 unless it names the archive or a URL.
 
@@ -422,7 +422,7 @@ Not put to the owner again.
 
 - [x] **I1.** Hand the owner the template's build, one step at a time, from the setup guide's tables, sourcing the new repository's `main`, with the descriptions. Under ruling 1 option A, publish it.
 - [ ] **I2.** Hand the owner decision 12's walk for the second person, up to a ready deploy. Record what it showed. **Deferred by the owner on 7 October 2026:** the walk is handed over (the hand-out page and the owner's request to a friend); the deploy's report is recorded when it arrives, in a later session.
-- [x] **I3.** A pull request: the button in the README's Deploy section, the template's link in the setup guide, the guide's "Source" rows naming the template's repository, the guide's author section saying where the template is, and decision 9's maintainer's note. `TestTheRailwayLinksCarryNoQuery` gains its template-link assertion, and `TestTheGuideMatchesConfig` still passes. Merged, with CI green. Record that the second person's deploy did not take the merge until they acted, and what they did.
+- [x] **I3.** A pull request: the button in the README's Deploy section, the template's link in the setup guide, the guide's "Source" rows naming the template's repository, the guide's author section saying where the template is, and decision 9's maintainer's note. `TestTheRailwayLinksCarryNoQuery` gains its template-link assertion, and `TestTheGuideMatchesConfig` still passes. Merged, with CI green. Record that the second person's deploy did not take the merge until they acted, and what they did. **Merged on 7 October 2026 before I2, on the owner's deferral** (decision 12's order reversed by the owner): the last sentence's record lands with I2's, and AC 7's "later push" is the first merge after the deploy exists.
 - [ ] **I4.** Eject, walked by the second person as decision 12 says. Write what was seen into the setup guide's first step, in a pull request. **Deferred with I2.**
 
 ### Group J — the record
@@ -463,6 +463,29 @@ Code review of 7 October 2026 on Fable 5.1 (claude-fable-5-1), of PR #154 at `bc
 
 **Noted and not changed,** each by a decision this story already records: bare archived rule identifiers, "Constitution §" and one `[TK-E1]` in the planning record and in the changeset's "Today:" quotations (`2-2:64`, `deferred-work.md:57`, `CHANGESET-publication-2026-10-07.md:124-128`) — A3 excluded `_bmad-output/` and `docs/decisions/` from the bare scan, and AC 2 reads "in code"; the archived record's `TK-xN` task keys on 77 code lines and its story numbers on 145 — development decision 1 left them, as not legal citations; history mode accepting allow rows that name an untracked path or an unknown digest — development decision 7, and the tip step in the same job exits 2 on them; the whole-history widening turning this repository red — fact 8, and the new repository's first push reads one parentless commit; the 10-minute timeout — the same; the widening line on stdout — denyscan's form; the PR body's "105 files" (the Group A commit is 107).
 
+### Review Findings — Groups G to J
+
+Code review of 7 October 2026 on Fable 5.1 (claude-fable-5-1), of bird66-coach/bird66-template#1 (`3b70293`) and #2 (`55c7189`), both merged, read against `main`, on `story/2-10-g-to-j-review`. The owner was told before the review that Groups G to J were developed on the same model and chose to proceed. Three layers, each a fresh read-only agent of the same model: a blind hunter and an edge-case hunter on the identity pass and the links test, and an acceptance auditor on the story against the tree, GitHub and Railway. Every gate finding below was reproduced with the built binary on a scratch repository, with the canary as the only seed; every scan was fired on a plant first and gated on its own exit status. "The tag" and "the short name" stand for the two refused forms.
+
+- [x] [Review][Decision] A tag push reaches the public host unscanned — CI runs on `push: branches` only (the shape test forbids `tags:` in the trigger), and ruleset 24636323 targets the default branch alone, so any write-holder can push `refs/tags/*` carrying new commits, or an annotated tag whose `tagger` and message the gate never reads, with no run and no rule in the way. Today the repository has no tag. Options: (A) a ruleset on `refs/tags/**` refusing creation, update and deletion with no bypass actor, one command for the owner; (B) CI on tag pushes, which amends the shape test's forbidden list, plus the gate reading tag objects; (C) leave it owed. **Ruling: option A, 7 October 2026**; the command is handed at the review's end and its run recorded below.
+- [x] [Review][Patch] The history scan reads only the `author` and `committer` lines of the commit header, so a `gpgsig` continuation line, a `mergetag` block's `tagger` and message, an `encoding` or unknown key, a second `author` line (the first is dropped silently) and text after the address all pass unscanned, the whole commit object is read as one text instead (the layers also claimed a seed split across the author and the committer is missed; it cannot match in any reading, since the seed windows are runs of adjacent tokens and an address and a date stand between the names, so that part was dropped) [server/cmd/boundary/history.go:115]
+- [x] [Review][Patch] `N identities read` is `2*len(messages)`, arithmetic rather than a count, so the count subtest cannot fail for any product change; the summary counts the objects actually scanned [server/cmd/boundary/history.go:131]
+- [x] [Review][Patch] The pattern subtest asserts only the author label, so a seed hit would satisfy it, and it never asserts the committer is clean [server/cmd/boundary/history_test.go:300]
+- [x] [Review][Patch] The template-link assertion reads the whole README rather than the button: with the button retargeted to `railway.com/` the test stays green on the prose sentence; the regex accepts any template's link and `/?referralCode=`, contradicting its own comment; and it is case-sensitive and `railway.com`-only while `railwayLink` is neither; the test now locates the button and checks its target [server/cmd/deploysmoke/links_test.go:23]
+- [x] [Review][Patch] Stale prose: "two passes" over three bullets [server/cmd/boundary/history.go:12]; the `-history` flag's text says "files, paths and message, and nothing else" [server/cmd/boundary/main.go:92]; `object` reads commits "for their messages" [server/cmd/boundary/main.go:536]
+- [x] [Review][Patch] The guide says the marketplace shows the workspace as the template's author; I1's record found the card shows the account's display name, which is why that name was changed [docs/setup-guide.md:111]
+- [x] [Review][Patch] The maintainer's note says a move or rename changes the repository's id on GitHub; GitHub's numeric id survives both, and the note's conclusion rests on Railway's own statement, which it keeps [docs/setup-guide.md:11]
+- [x] [Review][Patch] Task I3 is ticked while its last sentence (the record that the second person's deploy did not take the merge until they acted) cannot have happened under the deferral, and decision 12's order is reversed without a note on the task line [this file, Tasks, I3]
+- [x] [Review][Patch] The new deferred section is stale within its own pull request: it owes deleting the scratch repositories, which G3's record says were deleted that day, and the merge of the button's pull request after the deploy and the status `review`, both done in the same commit [_bmad-output/implementation-artifacts/deferred-work.md:380]
+- [x] [Review][Patch] dw:354's closure drops the limb "shown by a deploy from an account that is not a contributor" without claiming or keeping it, and "the published template's variables carry the guide's descriptions" rests on the composer's own page, which nothing outside Railway can read [_bmad-output/implementation-artifacts/deferred-work.md:354]
+- [x] [Review][Patch] The File List's new-repository paragraph omits `sprint-status.yaml` from #2 and attributes this file to #2 alone, though #1 changed it too [this file, File List]
+- [x] [Review][Patch] #2's merge (`55c7189`), its pull-request run and main's push run, and main's push run after #1, are not recorded; H2 records #1's [this file, I3]
+- [x] [Review][Patch] The sprint-status line opens "Groups G to J done" before it says I2 and I4 are deferred [_bmad-output/implementation-artifacts/sprint-status.yaml:84]
+- [x] [Review][Patch] GitHub's auto-merge is allowed on the repository (`allow_auto_merge: true`), which decision 13's settings did not cover; auto-merge enabled by the owner's account would attribute the squash to that account, against ruling 2; the owner's one command, recorded [the repository's settings]
+- [x] [Review][Defer] A seed hit prints the matched text, now for a commit object as for a path, into a public CI log [server/cmd/boundary/main.go:378] — deferred, pre-existing: Story 1.8's hit format, already owed; the deferred-work entry is widened
+
+**Dismissed:** a percent-encoded `?` in a template path (not a query to the server); the UTF-8 accented name the normaliser documents as its residual; the tag object of `-history <tag>` (folded into the decision above).
+
 ## Guards made to fail on purpose — the mutation table
 
 The rules are 2.6's: **(a)** mutates the product, and exactly the named tests go red; **(b)** keeps the mutation and neuters the named test's assertions with a constant-false condition, and that test goes green. A mutation that does not compile is not a row. Row 1's "test" is the built gate's run over a scratch worktree, as the boundary job is the gate's run over the tree (`server/cmd/boundary/real_test.go:10-11`).
@@ -485,7 +508,7 @@ The rules are 2.6's: **(a)** mutates the product, and exactly the named tests go
 | 14 | the `short-name` entry dropped, with its sample | `TestThePatternsRefuseTheirSamples`, its identifier-set and `short-name` assertions | those assertions |
 | 15 | the `workflow-section-sign` entry dropped, with its sample | `TestThePatternsRefuseTheirSamples`, its identifier-set and `§` assertions | those assertions |
 | 16 | the allow-list applied to pattern hits | `TestAPatternHitFailsTheRun`, its exit-1 and one-pattern-hit assertions | those assertions |
-| 17 | (Group H) the identity pass removed | `TestHistoryReadsIdentities` | its refusal assertion |
+| 17 | (Group H) the identity pass removed; from the code review of Groups G to J, the object pass removed | `TestHistoryReadsIdentities`; now `TestHistoryReadsTheCommitObject`, its hit cases and its count case | its refusal assertions |
 | 18 | (G3) the scratch repository's canary branch | that repository's boundary history step, with its tip step green | none: the owner runs the push, and the run's identifier is recorded |
 | 19 | history ignores `-exclude` | `TestHistoryReadsEachCommit`, the excluded-commit case | that assertion |
 | 20 | merges read with `--diff-merges=off` | `TestHistoryReadsEachCommit`, the merge case | that assertion |
@@ -678,7 +701,7 @@ Claude Fable 5.1 (claude-fable-5-1), 7 October 2026, in a worktree of its own on
 
 - **J1, the deferred-work closures.** `deferred-work.md` lines 83, 94, 101, 102 and 315 are closed by this story with their decisions; line 354 is closed in part, its two eject limbs left for I4; the code review's note that line 82 stays open is closed; a new section for this story lists what it owes: the licence (G-1), the owner's Railway and account moves, the scratch repositories and the 2.9 test project to delete, I2 to I4 and J2, Stories 11.3 and 12.5, and the rule that every later story works in the public repository's clone.
 
-- **I3, merged on the owner's deferral.** The owner chose on 7 October 2026 to put the second person's deploy off and go on: bird66-coach/bird66-template#2 (the button and the links, J1's closures, the scratch deletions, the wizard note) merges now, by the machine account, and AC 7's "later push" becomes the first merge after that deploy exists (I4's guide change, or any other); the app's auto-merge was switched off so the merger is the machine account, not the owner's account. I2 and I4 stay open as owed work, with the hand-out ready.
+- **I3, merged on the owner's deferral.** The owner chose on 7 October 2026 to put the second person's deploy off and go on: bird66-coach/bird66-template#2 (the button and the links, J1's closures, the scratch deletions, the wizard note) merges now, by the machine account, and AC 7's "later push" becomes the first merge after that deploy exists (I4's guide change, or any other); the app's auto-merge was switched off so the merger is the machine account, not the owner's account. I2 and I4 stay open as owed work, with the hand-out ready. **The merge, recorded at the code review:** #2 merged by squash as `55c71896e63dc423d1396ad8130bdcf720e6553e` on 7 October 2026 10:29 UTC, merged by the machine account, author `TwinBird66 <338985203+TwinBird66@users.noreply.github.com>`, committer `GitHub <noreply@github.com>`; its last pull-request run 37605569026 (at `be94b54`) and main's push run 37607692635 green on every job. Main's push run after #1's merge, 37592735142, green on every job.
 - **J2.** The Dev Agent Record below carries Groups G to J; the status is `review` with I2 and I4 deferred. The code review of Groups G to J runs in its own session on the new repository's two pull requests.
 
 ### Owed by the owner before or at the merge
@@ -842,7 +865,7 @@ Groups A to F, against `c141e91`: 141 files, 6 added and 135 modified, none dele
 
 In the archive: `MANIFEST-story-2-10.tsv` and a README section (commits `7d38271`, `aa2ae9e`).
 
-**In the new repository (Groups G to J), against `c18a6ff`:** modified `server/cmd/boundary/history.go`, `server/cmd/boundary/history_test.go` (#1, merged `3b70293`); `README.md`, `docs/setup-guide.md`, `server/cmd/deploysmoke/links_test.go`, `_bmad-output/implementation-artifacts/deferred-work.md` and this file (#2). Nothing was added or deleted.
+**In the new repository (Groups G to J), against `c18a6ff`:** modified `server/cmd/boundary/history.go`, `server/cmd/boundary/history_test.go` and this file (#1, merged `3b70293`); `README.md`, `docs/setup-guide.md`, `server/cmd/deploysmoke/links_test.go`, `_bmad-output/implementation-artifacts/deferred-work.md`, `_bmad-output/implementation-artifacts/sprint-status.yaml` and this file (#2, merged `55c7189`). Nothing was added or deleted.
 
 ## Code Review Record
 
@@ -885,8 +908,33 @@ Run by a driver in the scratchpad that applies each row's product mutation, runs
 
 Every (a) printed `--- FAIL` for the named test and none was a build failure; every (b) passed. The driver is `mutate.py` in the review session's scratchpad; its rows are the ones above, with the exact replacement text.
 
+### Code review of Groups G to J — 7 October 2026
+
+**Agent model used.** Claude Fable 5.1 (claude-fable-5-1), on `story/2-10-g-to-j-review` cut from `main` at `55c7189`, in the working clone. Groups G to J were developed on the same model; the owner was told at the start and chose to proceed. Three layers, fresh read-only agents of the same model: a blind hunter and an edge-case hunter on the identity pass and the links test, and an acceptance auditor on the story against the tree, GitHub and Railway; each reproduced its gate findings with the built binary on scratch repositories, the canary as the only seed.
+
+**What the review changed.**
+- **The gate.** The history scan's message and identity passes are one object pass: each commit object is read whole from the store and scanned as one text, labelled `<sha> (commit object)` with the object's line number, so the author and the committer (decision 5), a `gpgsig` block, a `mergetag` block's tagger and message, an `encoding` or unknown header line, a second `author` line and text after an address are all read; the summary counts `N commit objects read` from a counter incremented per scan, so the count case can fail. A header lacking an `author` or a `committer` line is still refused as not git's output. `TestHistoryReadsIdentities` became `TestHistoryReadsTheCommitObject`: seeds in the author and the committer by line, the short name in an address as a pattern hit with no seed hit, a `mergetag` tagger, a `gpgsig` continuation line, an unknown header key, the first of two author lines, text in the date's place, a header lacking a committer (exit 2), and the count. The straddle the layers claimed (a seed split across the author's name and the committer's) cannot match in any reading and was not made a case.
+- **The links test** locates the README's deploy button and judges its target against the template's documented forms with nothing after the code, requires exactly one button, and carries seven refused controls and the prose-only control; the former whole-file `templateLink` is gone.
+- **The guide.** The maintainer's note no longer asserts GitHub's repository id changes on a rename (it does not); the author section says the card names the publishing account's display name, with the workspace's name in Railway's own pages.
+- **The record.** Task I3's deferral note; row 17's new name; the File List's new-repository paragraph; #2's merge and runs; dw:354's deploy limb kept for I2; the stale items in the new deferred section; the widened seed-hit entry; the sprint-status line; the stale comments in `history.go` and `main.go`.
+- **The owner's two commands**, handed at the end: a ruleset on `refs/tags/**` (ruling above) and GitHub's auto-merge switched off on the repository, since auto-merge enabled by the owner's own account would attribute the squash to it, against ruling 2. Their runs are recorded in the change trail once run.
+
+**The suites and the scans, after the patches.** `gofmt -l` prints nothing; `go vet ./...` passes; `go test -count=1 ./...` passes in every package (no database required this run: no package touching the database changed); the seam check prints "all 19 seam assertions pass". The forms scan (`grep -i -P -f` with the archive's forms file) over the eight changed files: exit 1 after its plant fired (exit 0); the two refused patterns over the same files: exit 1 after their plant fired (2 lines). The gate at the tip and over the branch's history, and denyscan at the tip and over the branch's history, are in the commit's own run below.
+
+**The review's mutation table.** Run by a script on a copy of the tree in the review session's scratchpad (`mut/run.sh`), each row restored after its run; (a) must print `--- FAIL` for the named test, (b) neuters that test's `t.Errorf`/`t.Fatalf` to `t.Logf` and must pass.
+
+| # | (a) Mutation | Named test | (a) | (b) |
+|---|---|---|---|---|
+| R12 | the object pass removed (the scan call and the counter) | `TestHistoryReadsTheCommitObject`: all nine cases red, the count case among them | red | green |
+| R14 | only the tree, parent, author and committer lines and the message scanned (the former shape) | `TestHistoryReadsTheCommitObject`: the `mergetag`, `gpgsig` and unknown-line cases | red | green |
+| R15 | the README's button retargeted to Railway's front page, the prose sentence kept | `TestTheRailwayLinksCarryNoQuery`, the button's target | red | green |
+| R16 | the README's button target given `?utm_source=button` | `TestTheRailwayLinksCarryNoQuery`, the query check and the button's target | red | green |
+
+A row that made the summary's count arithmetic again while keeping the scan did not compile (an unused counter) and is not a row; R12's count case is that row's evidence. Row 17 of the story's table now reads as R12.
+
 ### Change Log
 
 - 7 October 2026: development, Groups A to F, in this repository (commits `a3808a9`, `a86a6f9`, `ca6434a`, `dd7a330`, `162e42b` and the record commit); status `in-progress` until Groups G to J.
 - 7 October 2026: code review on Fable 5.1, two rulings and twenty-one patches, on `story/2-10-review`; status stays `in-progress`, since Groups G to J follow the merge.
 - 7 October 2026: Groups G to J on Fable 5.1 in the new repository `bird66-coach/bird66-template` (branches `story/2-10-identity-pass`, #1, and `story/2-10-template`, #2); the template published on Railway; I2 and I4 deferred by the owner; status `review`.
+- 7 October 2026: code review of Groups G to J on Fable 5.1 (the same model as their development, on the owner's word), one ruling (a tag ruleset) and fourteen patches, on `story/2-10-g-to-j-review`; status `done`, with I2 and I4 owed.
