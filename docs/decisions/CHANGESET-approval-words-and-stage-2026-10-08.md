@@ -1,6 +1,6 @@
 # Changeset: the approval words as an operator option, and "stage" freed from the lexicon
 
-**Status:** PROPOSED, 8 October 2026, at the owner's read of Story 3.1 (PR #4). Prepared under FR-91: the owner approves, and the development session applies it at Story 3.1's Group A0.
+**Status:** APPROVED by the owner on 8 October 2026 at the read of Story 3.1 (PR #4), all three edits; to be APPLIED by the development session at Story 3.1's Group A0 (Edits 1 and 2 in the archive, Edit 3 in the development pull request). Prepared under FR-91.
 
 **Why.** Two rulings taken at the read change governing text. Ruling 1 (option A, amended): the mentor must be able to name stages and give stage directions for some of the owner's customers, so "stage" leaves the pack's lexicon lists, and two PRD lines that name it as a wellbeing-profile term go stale. Ruling 4 (option D): five approval words ("safe", "approved", "compliant", "endorsed", "certified") become an operator option in the operator's own copy, refused by default, while the scaffold's own copy, the setup agent's output and the conformance report keep the whole approval list (§7.2). FR-34 lists the operator options, so the option is added there. The owner's words at the read: "we ship it out fairly tight as a default", and the operator may "toggle on and off certain guardrails"; the floor (FR-35) and the three CCR lists are never among them.
 

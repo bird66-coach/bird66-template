@@ -38,7 +38,7 @@ Put one at a time on PR #4, as below. The section that follows is kept as it was
 - **Ruling 4: option D.** Scaffold copy, the setup agent's output and the report always take both approval lists. For operator copy the fixed list is refused, and the operator-option list is an operator option, default refuse, switched per instance as a revision at Story 3.8, with the option added to FR-34 by the changeset (Edit 2). Mentor turns are not read under either approval list. The owner's words: "we ship it out fairly tight as a default" and the operator may "toggle on and off certain guardrails"; the floor (FR-35) and the three CCR lists are never among them.
 - **The endorsement batch:** decisions 3 and 4 endorsed as recorded.
 
-Rejected: Ruling 1 options B and C; Ruling 3 option B; Ruling 4 options A, B and C. The changeset is put as its own question below the rulings.
+Rejected: Ruling 1 options B and C; Ruling 3 option B; Ruling 4 options A, B and C. **The changeset:** put as its own question after the rulings and APPROVED, all three edits; the development session applies it at Group A0.
 
 ## For the owner's read
 
