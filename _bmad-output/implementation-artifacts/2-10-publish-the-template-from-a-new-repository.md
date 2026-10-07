@@ -4,7 +4,7 @@ baseline_commit: 7491498
 
 # Story 2.10: Publish the template from a new repository
 
-Status: in-progress
+Status: review
 
 <!-- Created 7 October 2026 by bmad-create-story against 7491498, which is main after Story 2.9's code review merged (#152). Every cite below is against 7491498 unless it names the archive or a URL.
 
@@ -421,14 +421,14 @@ Not put to the owner again.
 ### Group I — the template, the deploy by someone else, and the button (decisions 10 to 12, 14)
 
 - [x] **I1.** Hand the owner the template's build, one step at a time, from the setup guide's tables, sourcing the new repository's `main`, with the descriptions. Under ruling 1 option A, publish it.
-- [ ] **I2.** Hand the owner decision 12's walk for the second person, up to a ready deploy. Record what it showed.
-- [ ] **I3.** A pull request: the button in the README's Deploy section, the template's link in the setup guide, the guide's "Source" rows naming the template's repository, the guide's author section saying where the template is, and decision 9's maintainer's note. `TestTheRailwayLinksCarryNoQuery` gains its template-link assertion, and `TestTheGuideMatchesConfig` still passes. Merged, with CI green. Record that the second person's deploy did not take the merge until they acted, and what they did.
-- [ ] **I4.** Eject, walked by the second person as decision 12 says. Write what was seen into the setup guide's first step, in a pull request.
+- [ ] **I2.** Hand the owner decision 12's walk for the second person, up to a ready deploy. Record what it showed. **Deferred by the owner on 7 October 2026:** the walk is handed over (the hand-out page and the owner's request to a friend); the deploy's report is recorded when it arrives, in a later session.
+- [x] **I3.** A pull request: the button in the README's Deploy section, the template's link in the setup guide, the guide's "Source" rows naming the template's repository, the guide's author section saying where the template is, and decision 9's maintainer's note. `TestTheRailwayLinksCarryNoQuery` gains its template-link assertion, and `TestTheGuideMatchesConfig` still passes. Merged, with CI green. Record that the second person's deploy did not take the merge until they acted, and what they did.
+- [ ] **I4.** Eject, walked by the second person as decision 12 says. Write what was seen into the setup guide's first step, in a pull request. **Deferred with I2.**
 
 ### Group J — the record
 
 - [x] **J1.** `deferred-work.md`: close dw:83, dw:94, dw:101, dw:102 and dw:315, each with its decision, and dw:354's Story 2.10 limbs; add this story's Owed items.
-- [ ] **J2.** Fill in the Dev Agent Record, in the new repository. Status `review`.
+- [x] **J2.** Fill in the Dev Agent Record, in the new repository. Status `review`.
 
 ### Review Findings
 
@@ -678,12 +678,16 @@ Claude Fable 5.1 (claude-fable-5-1), 7 October 2026, in a worktree of its own on
 
 - **J1, the deferred-work closures.** `deferred-work.md` lines 83, 94, 101, 102 and 315 are closed by this story with their decisions; line 354 is closed in part, its two eject limbs left for I4; the code review's note that line 82 stays open is closed; a new section for this story lists what it owes: the licence (G-1), the owner's Railway and account moves, the scratch repositories and the 2.9 test project to delete, I2 to I4 and J2, Stories 11.3 and 12.5, and the rule that every later story works in the public repository's clone.
 
+- **I3, merged on the owner's deferral.** The owner chose on 7 October 2026 to put the second person's deploy off and go on: bird66-coach/bird66-template#2 (the button and the links, J1's closures, the scratch deletions, the wizard note) merges now, by the machine account, and AC 7's "later push" becomes the first merge after that deploy exists (I4's guide change, or any other); the app's auto-merge was switched off so the merger is the machine account, not the owner's account. I2 and I4 stay open as owed work, with the hand-out ready.
+- **J2.** The Dev Agent Record below carries Groups G to J; the status is `review` with I2 and I4 deferred. The code review of Groups G to J runs in its own session on the new repository's two pull requests.
+
 ### Owed by the owner before or at the merge
 
 - **E1's signing step.** Add `DEVELOPMENT_TEAM = <your team>` to the untracked `ios/Local.xcconfig` of the clone that signs device builds, and confirm a device build signs. Never commit a team Xcode writes into the project.
 
 ### Completion Notes List
 
+- Groups G, H, I1, I3 and J are done in the new repository (7 October 2026, Fable 5.1): the move, the identity pass (#1), the Railway template published, the README's button and the guide's links (#2), the deferred-work closures. I2 and I4 are deferred by the owner and owed; their record lands when the second person's deploy and eject are reported.
 - Groups A to F are done in this repository. Group G (the move), H (the identity pass), I (the template, the second person's deploy, the button) and J (the record) follow the development pull request's merge, and from G4 on they happen in the new repository.
 - No route, schema, web build, image or deploy check changed. The only behaviour change besides the two capture log lines is the text of four server and Android log strings and the filter's eight rule labels (decisions 2 and 3).
 
@@ -838,6 +842,8 @@ Groups A to F, against `c141e91`: 141 files, 6 added and 135 modified, none dele
 
 In the archive: `MANIFEST-story-2-10.tsv` and a README section (commits `7d38271`, `aa2ae9e`).
 
+**In the new repository (Groups G to J), against `c18a6ff`:** modified `server/cmd/boundary/history.go`, `server/cmd/boundary/history_test.go` (#1, merged `3b70293`); `README.md`, `docs/setup-guide.md`, `server/cmd/deploysmoke/links_test.go`, `_bmad-output/implementation-artifacts/deferred-work.md` and this file (#2). Nothing was added or deleted.
+
 ## Code Review Record
 
 ### Agent Model Used
@@ -883,3 +889,4 @@ Every (a) printed `--- FAIL` for the named test and none was a build failure; ev
 
 - 7 October 2026: development, Groups A to F, in this repository (commits `a3808a9`, `a86a6f9`, `ca6434a`, `dd7a330`, `162e42b` and the record commit); status `in-progress` until Groups G to J.
 - 7 October 2026: code review on Fable 5.1, two rulings and twenty-one patches, on `story/2-10-review`; status stays `in-progress`, since Groups G to J follow the merge.
+- 7 October 2026: Groups G to J on Fable 5.1 in the new repository `bird66-coach/bird66-template` (branches `story/2-10-identity-pass`, #1, and `story/2-10-template`, #2); the template published on Railway; I2 and I4 deferred by the owner; status `review`.
