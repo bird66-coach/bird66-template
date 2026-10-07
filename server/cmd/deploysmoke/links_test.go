@@ -18,9 +18,23 @@ import (
 // puts after a link.
 var railwayLink = regexp.MustCompile(`(?i)https?://(?:[^\s/@)\]>"'` + "`" + `]+@)?(?:[A-Za-z0-9-]+\.)*railway\.(?:com|app)\b[^\s)\]>"'` + "`" + `]*`)
 
-// templateLink is the template's own link in either of Railway's documented forms,
-// without a query string (Story 2.10, decisions 10 and 11).
-var templateLink = regexp.MustCompile(`https://railway\.com/(?:deploy|new/template)/[A-Za-z0-9_-]+(?:[^A-Za-z0-9_?-]|$)`)
+// deployButton is Railway's deploy button as the README carries it, with its target
+// captured: the image is Railway's own, and the target is what the test judges.
+var deployButton = regexp.MustCompile(`\[!\[Deploy on Railway\]\(https://railway\.com/button\.svg\)\]\(([^)\s]*)\)`)
+
+// templateTarget is the button's whole target in either of Railway's documented forms,
+// the template's code and nothing after it: no query string, no fragment, no trailing
+// slash (Story 2.10, decisions 10 and 11). It is a pin, so it is literal: a target in
+// another spelling of the host fails it, which is a refusal, not a pass.
+var templateTarget = regexp.MustCompile(`^https://railway\.com/(?:deploy|new/template)/[A-Za-z0-9_-]+$`)
+
+// buttonTargets returns the target of every deploy button in body.
+func buttonTargets(body string) (targets []string) {
+	for _, m := range deployButton.FindAllStringSubmatch(body, -1) {
+		targets = append(targets, m[1])
+	}
+	return targets
+}
 
 // railwayLinks returns every Railway link in body, and the links among them that carry a
 // query string.
@@ -53,21 +67,51 @@ func TestTheRailwayLinksCarryNoQuery(t *testing.T) {
 	if read == 0 {
 		t.Fatal("no Railway link was read, so an absence of query strings proves nothing")
 	}
-	// From Story 2.10's I3, the README carries the template's own link, the deploy
-	// button's target, in Railway's documented form without its query string.
+	// From Story 2.10's I3, the README carries one deploy button whose target is the
+	// template's own link in Railway's documented form and nothing more. The button is
+	// located and its target judged, not the file: a README that names the template's
+	// page in prose while the button points elsewhere is refused (code review of 7
+	// October 2026, Groups G to J).
 	readme, err := os.ReadFile("../../../README.md")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !templateLink.MatchString(string(readme)) {
-		t.Errorf("README.md holds no link to the template (railway.com/deploy/<code> or railway.com/new/template/<code>)")
+	targets := buttonTargets(string(readme))
+	if len(targets) != 1 {
+		t.Errorf("README.md holds %d deploy buttons, want exactly one", len(targets))
+	}
+	for _, target := range targets {
+		if !templateTarget.MatchString(target) {
+			t.Errorf("the deploy button's target %q is not the template's link (railway.com/deploy/<code> or railway.com/new/template/<code>, nothing after the code)", target)
+		}
+	}
+	// The controls: a README that names the template's page in prose but carries no
+	// button, a button that points at Railway's front page, and buttons whose targets
+	// carry a query string, a fragment or a trailing slash.
+	if n := len(buttonTargets("The template is at https://railway.com/deploy/mentor-scaffold, published from the supplier's workspace.")); n != 0 {
+		t.Fatalf("prose naming the template's page counted as %d buttons", n)
 	}
 	for _, control := range []string{
-		"[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/)",
+		"https://railway.com/",
 		"https://railway.com/deploy/",
+		"https://railway.com/deploy/abc?utm_medium=integration",
+		"https://railway.com/deploy/abc/?referralCode=x",
+		"https://railway.com/deploy/abc#x",
+		"https://railway.com/deploy/abc/",
+		"https://railway.com/new/template/abc?referralCode=x",
 	} {
-		if templateLink.MatchString(control) {
-			t.Fatalf("the template-link control matched a page that is not a template: %q", control)
+		button := "[![Deploy on Railway](https://railway.com/button.svg)](" + control + ")"
+		got := buttonTargets(button)
+		if len(got) != 1 || got[0] != control {
+			t.Fatalf("the button control was not read: %q -> %q", button, got)
+		}
+		if templateTarget.MatchString(control) {
+			t.Fatalf("the target control was accepted as the template's link: %q", control)
+		}
+	}
+	for _, accepted := range []string{"https://railway.com/deploy/mentor-scaffold", "https://railway.com/new/template/abc_1"} {
+		if !templateTarget.MatchString(accepted) {
+			t.Fatalf("a documented form was refused: %q", accepted)
 		}
 	}
 	for _, planted := range []string{
