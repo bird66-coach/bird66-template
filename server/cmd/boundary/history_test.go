@@ -253,6 +253,69 @@ func TestAnAllowRowWithAnEmptyPathIsRefused(t *testing.T) {
 	}
 }
 
+// TestHistoryReadsIdentities (Story 2.10, decision 5): a commit whose author or
+// committer holds a seed or a refused pattern is refused by the history scan, and a
+// clean range reports two identities read per commit. The author is planted with
+// `--author`, the committer through git's environment, which the scratch repositories
+// take their fixed identity from.
+func TestHistoryReadsIdentities(t *testing.T) {
+	t.Run("a seed in the author", func(t *testing.T) {
+		r := plantRepo(t, map[string]string{"README.md": "clean\n"})
+		base := r.commit("base")
+		r.write("README.md", "still clean\n")
+		r.git("add", "-A")
+		r.git("commit", "-q", "-m", "a clean message", "--author="+titled(canaryWords())+" <someone@example.invalid>")
+		code, out := r.history("-history", "HEAD", "-exclude", base)
+		if code != 1 || !strings.Contains(out, "(commit author):1: boundary seed") {
+			t.Errorf("exit %d, want 1 and the author hit:\n%s", code, out)
+		}
+		if strings.Contains(out, "(commit committer):1:") {
+			t.Errorf("the committer is clean and must not be reported:\n%s", out)
+		}
+	})
+
+	t.Run("a seed in the committer", func(t *testing.T) {
+		r := plantRepo(t, map[string]string{"README.md": "clean\n"})
+		base := r.commit("base")
+		r.write("README.md", "still clean\n")
+		t.Setenv("GIT_COMMITTER_NAME", titled(canaryWords()))
+		r.commit("a clean message")
+		code, out := r.history("-history", "HEAD", "-exclude", base)
+		if code != 1 || !strings.Contains(out, "(commit committer):1: boundary seed") {
+			t.Errorf("exit %d, want 1 and the committer hit:\n%s", code, out)
+		}
+		if strings.Contains(out, "(commit author):1:") {
+			t.Errorf("the author is clean and must not be reported:\n%s", out)
+		}
+	})
+
+	t.Run("a refused pattern in the author's address", func(t *testing.T) {
+		r := plantRepo(t, map[string]string{"README.md": "clean\n"})
+		base := r.commit("base")
+		r.write("README.md", "still clean\n")
+		r.git("add", "-A")
+		// The short name, built from fragments so this file never holds it.
+		r.git("commit", "-q", "-m", "a clean message", "--author=Someone <"+"L"+"PG"+"@example.invalid>")
+		code, out := r.history("-history", "HEAD", "-exclude", base)
+		if code != 1 || !strings.Contains(out, "(commit author):1:") {
+			t.Errorf("exit %d, want 1 and a pattern hit on the author:\n%s", code, out)
+		}
+	})
+
+	t.Run("a clean range counts two identities per commit", func(t *testing.T) {
+		r := plantRepo(t, map[string]string{"README.md": "clean\n"})
+		base := r.commit("base")
+		r.write("README.md", "still clean\n")
+		r.commit("one")
+		r.write("README.md", "clean again\n")
+		r.commit("two")
+		code, out := r.history("-history", "HEAD", "-exclude", base)
+		if code != 0 || !strings.Contains(out, "boundary: 2 commits, 2 blobs, 0 paths, 2 messages read, 4 identities read,") {
+			t.Errorf("exit %d, want 0 and 4 identities read:\n%s", code, out)
+		}
+	})
+}
+
 // TestTheHistoryFlags: -exclude without -history, and an empty value of either, are
 // refused.
 func TestTheHistoryFlags(t *testing.T) {

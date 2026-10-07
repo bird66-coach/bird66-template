@@ -14,7 +14,9 @@ package main
 //     its added lines, because the gate's windows cross line breaks and a seed whose
 //     first half was already in the file would be missed; every path it adds is read as
 //     a path; a gitlink is read by its path only; a deletion gives nothing;
-//   - the messages: every commit's message, read as text.
+//   - the messages: every commit's message, read as text;
+//   - the identities: every commit's author and committer, name and address, read as
+//     text (decision 5).
 //
 // Seeds and pattern rules both run. Both list files are read from the index, as the
 // tip scan reads them. The allow-list applies a row by path and digest, and history
@@ -112,6 +114,10 @@ func runHistory(root, rev string, exclude *string, stdout, stderr io.Writer) int
 	}
 	for _, m := range messages {
 		s.scanBlob("", short(m.commit)+" (commit message)", []byte(m.text))
+		// The identity pass (decision 5): the author and the committer, as text, under
+		// the same seeds and patterns as everything else.
+		s.scanBlob("", short(m.commit)+" (commit author)", []byte(m.author))
+		s.scanBlob("", short(m.commit)+" (commit committer)", []byte(m.committer))
 	}
 	blobs.close()
 
@@ -122,8 +128,8 @@ func runHistory(root, rev string, exclude *string, stdout, stderr io.Writer) int
 		return fail(fmt.Errorf("git log read no commit reachable from %s; the history scan must not pass by not scanning", rev))
 	}
 
-	fmt.Fprintf(stderr, "boundary: %d commits, %d blobs, %d paths, %d messages read, %d unallowed hits, %d pattern hits, %d allowed, %d allow-list rows, %d seed rows, %d one-token lengths, self-test passed\n",
-		len(changes), blobsRead, pathsRead, len(messages), s.hits, s.patternHits, s.allowed, len(allow), len(list.rows), len(list.runes))
+	fmt.Fprintf(stderr, "boundary: %d commits, %d blobs, %d paths, %d messages read, %d identities read, %d unallowed hits, %d pattern hits, %d allowed, %d allow-list rows, %d seed rows, %d one-token lengths, self-test passed\n",
+		len(changes), blobsRead, pathsRead, len(messages), 2*len(messages), s.hits, s.patternHits, s.allowed, len(allow), len(list.rows), len(list.runes))
 	if s.hits > 0 || s.patternHits > 0 {
 		return 1
 	}
@@ -206,16 +212,22 @@ func readChanges(root string, revs []string) ([]change, error) {
 	return changes, nil
 }
 
-// message is one commit's message.
+// message is one commit's message, with the two identities its header carries: the
+// author and the committer, each as `name <address>`, the dates left out.
 type message struct {
-	commit, text string
+	commit, text      string
+	author, committer string
 }
 
 // readMessages runs the message pass: every commit the range holds, listed in a pass of
 // its own, and each message read from the commit object itself, whole. `git log`'s
 // `%B` stops a message at a NUL byte, so text after one would never be scanned; the
-// object cannot hide it. The message is what follows the object's header, which the
-// identity pass of a later story reads; nothing of the header is scanned here.
+// object cannot hide it. The message is what follows the object's header. From the
+// header, the identity pass (Story 2.10, decision 5) takes the `author` and `committer`
+// lines, name and address, as text to scan: a public history must name no one the seeds
+// or the patterns refuse, and a commit's identities are in no file and no message. A
+// commit whose header lacks either line is refused, since the scan would otherwise pass
+// by not reading it.
 func readMessages(root string, revs []string, objects *catFile) ([]message, error) {
 	args := append([]string{"log", "--no-show-signature", "--format=%H", "--end-of-options"}, revs...)
 	out, err := gitOutput(root, args...)
@@ -228,13 +240,43 @@ func readMessages(root string, revs []string, objects *catFile) ([]message, erro
 		if err != nil {
 			return nil, fmt.Errorf("the history scan must not pass by not scanning: %w", err)
 		}
-		_, text, found := bytes.Cut(body, []byte("\n\n"))
+		header, text, found := bytes.Cut(body, []byte("\n\n"))
 		if !found {
 			return nil, fmt.Errorf("git cat-file: commit %s has no message after its header; git's output is not what the scan reads", sha)
 		}
-		messages = append(messages, message{commit: sha, text: string(text)})
+		author, committer, err := identities(header)
+		if err != nil {
+			return nil, fmt.Errorf("git cat-file: commit %s: %w; git's output is not what the scan reads", sha, err)
+		}
+		messages = append(messages, message{commit: sha, text: string(text), author: author, committer: committer})
 	}
 	return messages, nil
+}
+
+// identities reads a commit header's `author` and `committer` lines and returns each as
+// `name <address>`, dropping the timestamp and zone that follow the address. The header
+// holds each line once; a header without one of them is an error.
+func identities(header []byte) (author, committer string, err error) {
+	for _, line := range strings.Split(string(header), "\n") {
+		key, rest, found := strings.Cut(line, " ")
+		if !found || (key != "author" && key != "committer") {
+			continue
+		}
+		// The address ends at the last `>`; what follows is the date, which names no one.
+		end := strings.LastIndex(rest, ">")
+		if end < 0 {
+			return "", "", fmt.Errorf("the %s line has no address", key)
+		}
+		if key == "author" {
+			author = rest[:end+1]
+		} else {
+			committer = rest[:end+1]
+		}
+	}
+	if author == "" || committer == "" {
+		return "", "", errors.New("the header lacks an author or a committer line")
+	}
+	return author, committer, nil
 }
 
 // gitOutput runs one git command in root under gitEnv and returns its stdout.
