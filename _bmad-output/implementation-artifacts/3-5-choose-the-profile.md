@@ -4,7 +4,7 @@ baseline_commit: d18be6b
 
 # Story 3.5: Choose the profile
 
-Status: in-progress
+Status: review
 
 <!-- Created 24 December 2026 by bmad-create-story, in an unattended session, against d18be6b, which is `main` after Story 3.2's create step (#11). Every cite is against d18be6b unless it names the archive or a branch; the archive is read at its own `main`, 0fe4d38.
 
@@ -236,12 +236,12 @@ Nothing else changes: no route, no schedule entry, no required check, no pack fi
 
 ### Preconditions
 
-- [ ] **P1.** Story 3.2 is on `main`: `git grep -n 'Writer) Save(' -- 'server/app/*.go'` finds the method. If it does not, stop: write `failed: Story 3.2 is not on main` to the result file and change nothing else. Then read every name of fact 1 and record each difference.
-- [ ] **P2.** Whether Story 3.4 is on `main`, and if so what it built of decisions 5, 6 and 8: a reader per path, a snapshot check, the served holder. Use what is there.
-- [ ] **P3.** Whether Story 3.1's Group S is merged (3.2's task P9 says how to tell). If not, a running instance refuses every save, and the walk hands in its own lexicon.
-- [ ] **P4.** The newest migration's number, and the counts of routes, seam assertions and required checks. This story adds one migration and none of the others.
-- [ ] **P5.** The branch is clean and cut from `main`; the boundary gate and denyscan exit 0 on that tip; Postgres, Node and Docker as 3.2's P5 to P7 ask.
-- [ ] **P6.** The acceptance text, read again at the heading "Story 3.5".
+- [x] **P1.** Story 3.2 is on `main`: `git grep -n 'Writer) Save(' -- 'server/app/*.go'` finds the method. If it does not, stop: write `failed: Story 3.2 is not on main` to the result file and change nothing else. Then read every name of fact 1 and record each difference.
+- [x] **P2.** Whether Story 3.4 is on `main`, and if so what it built of decisions 5, 6 and 8: a reader per path, a snapshot check, the served holder. Use what is there.
+- [x] **P3.** Whether Story 3.1's Group S is merged (3.2's task P9 says how to tell). If not, a running instance refuses every save, and the walk hands in its own lexicon.
+- [x] **P4.** The newest migration's number, and the counts of routes, seam assertions and required checks. This story adds one migration and none of the others.
+- [x] **P5.** The branch is clean and cut from `main`; the boundary gate and denyscan exit 0 on that tip; Postgres, Node and Docker as 3.2's P5 to P7 ask.
+- [x] **P6.** The acceptance text, read again at the heading "Story 3.5".
 
 ### Working rules
 
@@ -249,47 +249,47 @@ Nothing else changes: no route, no schedule entry, no required check, no pack fi
 
 ### Group A: `core` (AC 1, 2, 4)
 
-- [ ] **A1.** `profile.go`: the value, the kind with its check, form and reader, `ShowsCoursePosition` (decision 2), with its three tests. The sprint row reads `in-progress`.
-- [ ] **A2.** The path table's table, reader and field; `CheckSnapshot`; `SnapshotProfile`, which answers the setting and whether there is one (decisions 3 to 5), with their tests. `core` reads by path through the same table everywhere.
-- [ ] **A3.** The registry's tests gain the kind.
+- [x] **A1.** `profile.go`: the value, the kind with its check, form and reader, `ShowsCoursePosition` (decision 2), with its three tests. The sprint row reads `in-progress`.
+- [x] **A2.** The path table's table, reader and field; `CheckSnapshot`; `SnapshotProfile`, which answers the setting and whether there is one (decisions 3 to 5), with their tests. `core` reads by path through the same table everywhere.
+- [x] **A3.** The registry's tests gain the kind.
 
 ### Group B: the schema and the grants (AC 1)
 
-- [ ] **B1.** The migration, its pin, its name and the chain-shape test's list (decision 7), with `TestTheConfigurationVocabularyIsHeld`.
-- [ ] **B2.** The two grants in the three places. Both gates exit 0 against a database.
+- [x] **B1.** The migration, its pin, its name and the chain-shape test's list (decision 7), with `TestTheConfigurationVocabularyIsHeld`.
+- [x] **B2.** The two grants in the three places. Both gates exit 0 against a database.
 
 ### Group C: the store (AC 1)
 
-- [ ] **C1.** The head, the save and the carry over both tables (decision 6), with `TestASnapshotSpansBothTables`. Run the seam check after each statement.
+- [x] **C1.** The head, the save and the carry over both tables (decision 6), with `TestASnapshotSpansBothTables`. Run the seam check after each statement.
 
 ### Group D: `app` (AC 1 to 5)
 
-- [ ] **D1.** The stored profile in `Save` and in the checks record; the two fields and the three reasons (decisions 1 and 3).
-- [ ] **D2.** The switch (decision 4).
-- [ ] **D3.** The read's two values; `Served` (decision 8).
-- [ ] **D4.** The `app` tests of the table.
+- [x] **D1.** The stored profile in `Save` and in the checks record; the two fields and the three reasons (decisions 1 and 3).
+- [x] **D2.** The switch (decision 4).
+- [x] **D3.** The read's two values; `Served` (decision 8).
+- [x] **D4.** The `app` tests of the table.
 
 ### Group E: the console (AC 1, 2, 4)
 
-- [ ] **E1.** The read's two keys and the route tests.
-- [ ] **E2.** `Business.svelte`'s two groups, `Refusal.svelte`'s field label, `api.ts`, `unsaved.ts`, the copy rows (decision 9). Rebuild, copy and commit the static site.
+- [x] **E1.** The read's two keys and the route tests.
+- [x] **E2.** `Business.svelte`'s two groups, `Refusal.svelte`'s field label, `api.ts`, `unsaved.ts`, the copy rows (decision 9). Rebuild, copy and commit the static site.
 
 ### Group F: insurance (AC 6)
 
-- [ ] **F1.** `TestNoFieldHoldsInsurance` with its plants (decision 10).
+- [x] **F1.** `TestNoFieldHoldsInsurance` with its plants (decision 10).
 
 ### Group G: proofs
 
-- [ ] **G1.** The mutation table, by one script, each row both ways, in a scratch worktree.
-- [ ] **G2.** Every check CI runs, as 3.2's task G2 lists them, and the deploy check if Docker runs.
-- [ ] **G3.** The walk, by 3.2's decision 18's scratch command. Record what each showed: the tab with no profile chosen; the course sentence saved as the tagline and a second in the statement; the switch to wellbeing refused with both passages, each under its field's label, and the stored profile unchanged after a reload; both mended and the switch saved; the course-position group appearing, set to hidden; `shown` saved and read back; the course sentence refused in the tagline; back to teaching, and the group gone; two tabs saving on one parent; the radios by keyboard alone; no policy violation in the browser's console. Delete the command, the database and its roles.
-- [ ] **G4.** The scans and both gates over the tip and the pushed range.
+- [x] **G1.** The mutation table, by one script, each row both ways, in a scratch worktree.
+- [x] **G2.** Every check CI runs, as 3.2's task G2 lists them, and the deploy check if Docker runs.
+- [x] **G3.** The walk, by 3.2's decision 18's scratch command. Record what each showed: the tab with no profile chosen; the course sentence saved as the tagline and a second in the statement; the switch to wellbeing refused with both passages, each under its field's label, and the stored profile unchanged after a reload; both mended and the switch saved; the course-position group appearing, set to hidden; `shown` saved and read back; the course sentence refused in the tagline; back to teaching, and the group gone; two tabs saving on one parent; the radios by keyboard alone; no policy violation in the browser's console. Delete the command, the database and its roles.
+- [x] **G4.** The scans and both gates over the tip and the pushed range.
 
 ### Group H: the record
 
-- [ ] **H1.** The Dev Agent Record: what P1 to P3 found, each decision that changed, the walk, the mutation results.
-- [ ] **H2.** `deferred-work.md`: dw:239, dw:246 and dw:260 met for `configuration_file` and open for the tables left; every line of "Owed to later stories" below.
-- [ ] **H3.** The owner-queue file. Status and the sprint row `review`.
+- [x] **H1.** The Dev Agent Record: what P1 to P3 found, each decision that changed, the walk, the mutation results.
+- [x] **H2.** `deferred-work.md`: dw:239, dw:246 and dw:260 met for `configuration_file` and open for the tables left; every line of "Owed to later stories" below.
+- [x] **H3.** The owner-queue file. Status and the sprint row `review`.
 
 ## Guards made to fail on purpose — the mutation table
 
@@ -319,6 +319,12 @@ Nothing else changes: no route, no schedule entry, no required check, no pack fi
 | 20 | `Served` answers teaching when it holds no profile | `TestServedHoldsColoursAndProfileTogether`, `TestADraftSaveLeavesTheServedStylesheet` |
 | 21 | An environment variable named for insurance is read in `config.Load` | `TestNoFieldHoldsInsurance` |
 | 22 | *exploration:* the console role's INSERT on `configuration_file` is left out of the migrator alone | the isolation gate; the migrator's privilege tests |
+| 9b | *added in development:* the configuration file a save writes is left out of its own manifest | `TestTheProfileIsARevision`, `TestLaterSavesUseTheStoredProfile`, `TestASwitchListsEveryFailingPassage`, `TestTheCoursePositionStartsHidden` |
+| 23 | *added:* choosing the stored profile again resets the course position | `TestAnUnchangedSaveStoresNothing` |
+| 24 | *added:* the switch to the profile already stored is re-checked | `TestAnUnchangedSaveStoresNothing` |
+| 25 | *added:* the re-check's runs are left out of the checks record | `TestTheChecksRecordNamesWhatRan` |
+| 26 | *added:* the console's read leaves the profile out | `TestTheReadAnswersTheTabsKeys` |
+| 27 | *added:* a business file with more after it is read | `TestCheckSnapshotReadsEveryFile` |
 
 A row that turns another test red as well is recorded with that test's name, and the table is amended.
 
@@ -366,12 +372,153 @@ A row that turns another test red as well is recorded with that test's name, and
 
 ### Agent Model Used
 
+Claude Opus 5.6 (`claude-opus-5-6`), 25 December 2026, in an unattended session on `story/3-5-develop`. Two read-only reviewers on the cheaper model made the one validation round.
+
 ### Debug Log References
+
+**What the preconditions found.**
+
+- **P1.** Story 3.2 is on `main` as 351af78 (#28), with `Writer.Save` in `server/app/write.go`. The names of fact 1 that differ: the console's store of unsaved edits is `unsaved.svelte.ts`, not `unsaved.ts`, and the read's keys are held by `TestTheReadAnswersTheTabsKeys`, not by `TestARefusalCarriesItsFindings`.
+- **P2.** Story 3.4 is not on `main`, so this story adds the reader for each path, the snapshot check and the served holder itself.
+- **P3.** Story 3.1's Group S is not merged: `server/cmd/lexiconcheck` holds `TestTheTreesPackAwaitsItsSignature`. Every save on a running instance answers 503, and the walk handed in the prepared lists.
+- **P4.** Newest migration 0005, 19 seam assertions, 14 required checks. After: 0006, 19 and 14, with no route added.
+- **P5.** The branch was clean and both gates exited 0. Postgres 17.11 here (CI and the deploy check run 18), Node 24.13.0, a Docker engine running.
+- **P6.** No word of the acceptance text differs from this file's; the heading is at epics:864.
+
+**The mutation table (task G1).** One script in a scratch worktree at a55e8b6: each edit made, its packages tested, the red tests skipped, the packages tested again, the files restored, `git status` clean at the end. All 27 rows (1 to 26, and 9b) went red in every test they name; the 26 that have a (b) went green in it (row 22 is an exploration). Row 27 came from the validation round: its test was run red against the unmended reader, then green.
+
+| Rows | (a) went red in |
+|---|---|
+| 4, 5, 7, 8, 10, 13, 14, 16, 19, 20, 21, 23, 24, 25 | exactly the tests named |
+| 1, 2 | and `TestASwitchChecksUnderTheNewProfile`, `TestTheChecksRecordNamesWhatRan` |
+| 3, 12 | and `TestASwitchChecksUnderTheNewProfile`, `TestAnUnchangedSaveStoresNothing` |
+| 6 | and `TestASwitchFailsOnAFileNoKindOwns` |
+| 9, 9b, 11, 17 | and the other `app` tests that choose a profile; 11 and 17 also turn `core`'s form tests red |
+| 15 | and `TestAnUnreadableProfileIsNotTeaching` |
+| 18 | and `TestASnapshotSpansBothTables` |
+| 22 | the isolation gate (exit 4), `TestARunRevokesEveryGrantItDoesNotMake`, `TestTheGrantsAreExactlyTheMatrix`, and every test that saves as the console role |
+| 26 | and `TestADraftSaveLeavesTheServedStylesheet` |
+
+**The local checks (task G2),** on edf29cd, which holds `main` at 65f48a5. `gofmt -l .` empty; `go build ./...`, `go vet ./...` and `go vet -tags egressplant ./cmd/instance` exit 0; `go test -race -count=1 ./...` with `INSTANCE_REQUIRE_DB=1`, all 35 packages; the seam check, 19 of 19; the schema gate, 24 tables and 124 columns; the isolation gate, "grants as expected"; the protocol check; `packsign verify`; the pack job's named tests and its canary; the web type check with no warning and the build equal to the committed copy. The deploy check, from a clean scratch worktree at the same commit: "deploy check passed: migrated, ready, console served, nothing reached outside; planted calls caught: 3 of 3".
+
+**The walk (task G3).** Headless Chrome on `localhost`, a scratch command mounting the real routes, the prepared lists compiled, a stand-in door and passkey call. Made twice, the second time after the validation round's mend.
+
+| Step | What was seen |
+|---|---|
+| No profile chosen | no radio set, the sentence that none is chosen, no position group; saving so answers "Choose teaching or wellbeing." |
+| The course sentence as the tagline, a second in the statement | both saved |
+| Wellbeing chosen | refused, both passages, under "Tagline" (CCR-11) and "Intended-purpose statement" (CCR-09); the choice stayed on screen; after a reload the same revision and no profile |
+| Both mended, wellbeing again | saved; "Course position" appeared, set to Hidden |
+| Shown | saved and read back; choosing wellbeing again kept it and made no revision |
+| The course sentence in the tagline | refused, CCR-11 |
+| Back to teaching | saved, the group gone, the sentence saves |
+| Two tabs on one parent | the older one is told the draft changed, keeps its choice, and its next save goes through |
+| The position saved from a page older than a switch to teaching | the group goes, and the profile group says "This choice belongs to the wellbeing profile only." |
+| Keyboard alone | Tab, arrows, Space and Enter, with a visible ring |
+| 390 pixels wide | no overflow |
+| The session ended, then a sign-in | the choice kept, and saved |
+| The browser's console | the network lines for 404 (favicon), 401, 409 and 422; no policy violation |
+
+The command, its database and its roles are deleted, and none is in the tree.
+
+**The validation round.** One, on 25 December 2026, by two independent agents over 029aa20: one on `core`, `app` and `storage`, one on the console, the served holder and the insurance test. Neither found anything wrong against this file; between them, four minor points.
+
+- *Mended:* `ParseBusiness` took a file with more after it when the next byte closed a bracket, so a switch could pass a file it had not read whole (Story 3.2's reader; row 27).
+- *Mended:* a course position saved from a page older than a switch to teaching lost its answer with its group.
+- *Deferred:* `content_file` takes a path under `configuration/` (`deferred-work.md`). No code writes one.
+- *Dismissed:* a refused switch's whole list is part of the profile group's description, which a screen reader may read again. Every field of the tab is built so, and the list is what the operator returns to mend.
+
+**No independent agent re-checked the two mends.** Each was run by the session: the first by its test and the race suite, the second by the walk.
 
 ### Completion Notes List
 
+- **AC 1.** The profile is `configuration/profile.json` in `configuration_file`, written by the one write path as a revision whose `change_kind` is `configuration`. Migration 0006 holds the table's path and hash.
+- **AC 2.** Every save is checked under the head draft's profile, and under teaching while none is chosen. A switch reads every file of the head under the new profile and is refused with every failing passage, uncut, storing nothing.
+- **AC 3.** The planted course sentence is refused in the tagline (CCR-11) and in the statement (CCR-09) under wellbeing. The plant in a unit is Story 7.1's (delegated ruling 2).
+- **AC 4.** The choice is stored as `hidden` or `shown` under wellbeing only, starts at `hidden`, and is dropped on leaving.
+- **AC 5.** `app.Served` holds the served snapshot's colours and profile together, and `Profile()` answers that there is none until Story 3.4 sets one. Nothing serves a profile yet.
+- **AC 6.** `TestNoFieldHoldsInsurance` reads the names of the server, the schema, the pack, the clients, the build and the workflow. Its limit is its three words.
+- **Not verified:** anything on a deployed instance, which refuses every save until the pack is signed (Group S), and a screen reader, which was not run.
+- **No ruling was taken in development,** and no governing document was changed.
+- **The skill's closing step** offers a review as a task of its own; that tool is not in this session, and the runner starts the review.
+
 ### File List
+
+**Added**
+
+- `server/app/profile_test.go`
+- `server/cmd/instance/insurance_test.go`
+- `server/core/profile.go`
+- `server/core/profile_test.go`
+- `server/core/snapshot.go`
+- `server/core/snapshot_test.go`
+- `server/storage/schema/sql/0006_configuration_vocabulary.sql`
+- `server/transport/web/static/assets/app-8IcA3YE-.js`
+- `server/transport/web/static/assets/console-DleuzN6M.js`
+- `server/transport/web/static/assets/console-IoOHgcH_.css`
+- `server/transport/web/static/assets/disclose-version-B0z2yFYT.js`
+- `server/transport/web/static/assets/embed-CBVDqTf0.js`
+- `server/transport/web/static/assets/legacy-BeD2BrcK.js`
+
+**Changed**
+
+- `_bmad-output/implementation-artifacts/3-5-choose-the-profile.md`
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/implementation-artifacts/owner-queue/3-5-choose-the-profile.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `server/app/business.go`
+- `server/app/served.go`
+- `server/app/write.go`
+- `server/app/write_test.go`
+- `server/cmd/instance/business_test.go`
+- `server/cmd/instance/console.go`
+- `server/cmd/instance/main.go`
+- `server/core/brandimage.go`
+- `server/core/business.go`
+- `server/core/kinds.go`
+- `server/core/kinds_test.go`
+- `server/core/manifest.go`
+- `server/core/shape.go`
+- `server/storage/console/revision.go`
+- `server/storage/console/revision_test.go`
+- `server/storage/isolationgate/isolationgate.go`
+- `server/storage/isolationgate/revision_test.go`
+- `server/storage/migrate/migrate.go`
+- `server/storage/migrate/migrate_test.go`
+- `server/storage/schema/pins_test.go`
+- `server/storage/schema/revision_test.go`
+- `server/storage/schema/schema_test.go`
+- `server/storage/schema/version_test.go`
+- `server/transport/console/business_test.go`
+- `server/transport/console/console.go`
+- `server/transport/theme.go`
+- `server/transport/theme_test.go`
+- `server/transport/web/static/app/index.html`
+- `server/transport/web/static/console/index.html`
+- `server/transport/web/static/embed/index.html`
+- `web/console/Business.svelte`
+- `web/console/Refusal.svelte`
+- `web/console/api.ts`
+- `web/console/copy.json`
+- `web/console/unsaved.svelte.ts`
+
+**Removed**
+
+- `server/transport/web/static/assets/app-B3uPmOUI.js`
+- `server/transport/web/static/assets/console-CoFVRSsV.js`
+- `server/transport/web/static/assets/console-DUgQosez.css`
+- `server/transport/web/static/assets/disclose-version-YOOgXBZv.js`
+- `server/transport/web/static/assets/embed-DLukifkQ.js`
+- `server/transport/web/static/assets/legacy-Bbrfjz0z.js`
 
 ### Change Log
 
 - 24 December 2026: created by an unattended session under the owner's standing instructions of that day, against d18be6b. Four rulings listed for the owner's read and each taken under delegation; no changeset; the owner-queue file started. Status ready-for-dev.
+- 25 December 2026: developed by an unattended session on `story/3-5-develop`. Status review. Where the tree or the code differs from this file:
+  - `unsaved.ts` is `unsaved.svelte.ts`, and the read's thirteen keys are held by `TestTheReadAnswersTheTabsKeys` (P1).
+  - The switch's re-check leaves out the profile file it replaces, which is read strictly at the head step, so the record has the kind `profile` once (decision 4).
+  - The store gains `Files`, which reads one revision's bodies from both tables; `ChecksRecord` takes the runs; `Served.Set` takes a pointer, nil for no profile, since `transport` may not import `core`; `routes` takes the holder (decisions 4, 6 and 8).
+  - The profile group stands first in the tab, and says which profile the draft has in one copy row beyond decision 9's, `console.business.profile.stored`. Choosing the stored profile again keeps the course position. Saving a profile lets go of an unsaved position choice (decision 9).
+  - The insurance test also reads `protocol/`, the names in Android's `strings.xml`, and files not yet tracked (decision 10).
+  - One test beyond the list, `TestASwitchFailsOnAFileNoKindOwns`, and six mutation rows, 9b and 23 to 27.
+  - Story 3.2's `ParseBusiness` now refuses anything after the file, from the validation round.

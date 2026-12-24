@@ -15,14 +15,19 @@ Four, each taken under the standing instructions of 24 December 2026. Each is in
 
 One thing to know: an operator who leaves the wellbeing profile and comes back finds the course position hidden again, whatever was chosen before (the story's decision 2).
 
+**The develop step (25 December 2026) took no further ruling.** The four above are built as taken.
+
 ## Changesets to ratify
 
 None.
 
 ## Acts waiting
 
-None from the create step.
+None from the create step, and none from the develop step. Story 3.1's Group S, which waits for your signature of the pack, is what lets any save on a running instance go through; it is in Story 3.1's owner-queue file.
 
 ## Tests waiting
 
 1. **The profile on a deployed instance.** It needs this story built and deployed, and the signed pack of Story 3.1's Group S: until then every save answers that the checks are unavailable. In the console's Business tab, with the teaching profile saved, save the tagline "See your progress through the three units." Then choose Wellbeing and press "save draft". The switch should be refused, with that sentence quoted, the tagline named, and the rule CCR-11. Change the tagline, choose Wellbeing again, and it should save. A "Course position" group should appear, set to hidden.
+
+   The same steps were walked in a browser on 25 December 2026 against a scratch instance on this machine, with the unsigned lists, and did what is described here. What waits is the deployed instance with the signed pack.
+2. **The profile choice with a screen reader.** The two groups were walked by keyboard alone; no screen reader was run. With VoiceOver on, choose Wellbeing over a tagline that does not pass: the refusal and its passages should be read out once.
