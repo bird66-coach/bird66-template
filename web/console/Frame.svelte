@@ -4,6 +4,7 @@
   import { forget } from './connection.svelte';
   import { tabs } from './tabs';
   import Business from './Business.svelte';
+  import Knowledge from './Knowledge.svelte';
   import Overview from './Overview.svelte';
   import PersonaAndVoice from './PersonaAndVoice.svelte';
   import Processors from './Processors.svelte';
@@ -122,6 +123,8 @@
     <Overview onSignedOut={onSignedOut} />
   {:else if tab.id === 'business'}
     <Business {draft} {unavailable} {read} {onSignedOut} />
+  {:else if tab.id === 'knowledge-base'}
+    <Knowledge {read} {onSignedOut} />
   {:else if tab.id === 'persona-and-voice'}
     <PersonaAndVoice {read} {onSignedOut} />
   {:else if tab.id === 'vendors-and-processors'}

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
@@ -15,6 +16,7 @@ import (
 	"mentor.example/server/app"
 	"mentor.example/server/config"
 	"mentor.example/server/core"
+	"mentor.example/server/infra/extract/extracttest"
 	"mentor.example/server/storage/console"
 	"mentor.example/server/storage/roles"
 	"mentor.example/server/storage/secret"
@@ -22,10 +24,15 @@ import (
 )
 
 // plantedWriter is a write path whose every save is refused with a finding that quotes the
-// planted words.
+// planted words. An upload's names its document and quotes its file, as one of a document does.
 type plantedWriter struct{}
 
 func (plantedWriter) Save(_ context.Context, _ app.Author, _ string, c app.Change) (app.Saved, error) {
+	if c.Document != nil {
+		return app.Saved{}, &app.Refusal{Findings: []app.Finding{
+			{Field: "document", Label: c.Document.Name, Passage: string(c.Document.Data), Rule: "CCR-24", Statement: "The rule, stated."},
+		}}
+	}
 	if c.Persona != nil {
 		refusal := &app.Refusal{}
 		for _, text := range core.Persona(*c.Persona).Texts() {
@@ -46,7 +53,11 @@ func (plantedWriter) Save(_ context.Context, _ app.Author, _ string, c app.Chang
 func (plantedWriter) Business(context.Context) (app.Business, error)        { return app.Business{}, nil }
 func (plantedWriter) Image(context.Context, string) (string, []byte, error) { return "", nil, nil }
 func (plantedWriter) DraftStylesheet(context.Context) (string, error)       { return "", nil }
-func (plantedWriter) Persona(context.Context) (app.Persona, error)          { return app.Persona{}, nil }
+func (plantedWriter) Knowledge(context.Context) (app.Knowledge, error)      { return app.Knowledge{}, nil }
+func (plantedWriter) DocumentText(context.Context, string) (string, bool, error) {
+	return "", false, nil
+}
+func (plantedWriter) Persona(context.Context) (app.Persona, error) { return app.Persona{}, nil }
 
 func consolePost(h http.Handler, path, body string) *httptest.ResponseRecorder {
 	r := httptest.NewRequest(http.MethodPost, "https://"+consoleHost+path, strings.NewReader(body))
@@ -71,6 +82,14 @@ func TestLogScanPath7ARefusedDraft(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), `msg="draft refused" field=tagline findings=3`) {
 		t.Fatalf("path 7 control: the refused draft's line is missing:\n%s", out.String())
+	}
+	w = consolePost(mux, "/v1/console/knowledge", `{"parent":"","name":"`+planted["words"]+`","data":"`+
+		base64.StdEncoding.EncodeToString([]byte(planted["body"]))+`"}`)
+	if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), planted["words"]) || !strings.Contains(w.Body.String(), planted["body"]) {
+		t.Fatalf("path 7 control: the upload's answer does not quote the plants: %d %s", w.Code, w.Body.String())
+	}
+	if !strings.Contains(out.String(), `msg="draft refused" field=document_add findings=1`) {
+		t.Fatalf("path 7 control: the refused upload's line is missing:\n%s", out.String())
 	}
 	if found := leaked(out.String()); len(found) > 0 {
 		t.Errorf("path 7: a refused draft wrote %q:\n%s", found, out.String())
@@ -195,6 +214,17 @@ func TestADraftSaveLeavesTheServedStylesheet(t *testing.T) {
 		t.Errorf("a drafted profile is served as %+v, chosen %v", got, chosen)
 	}
 
+	// The knowledge base is wired: a file is read and kept, and the room is the configured
+	// model's. This configuration names none, so it is the smallest window's.
+	w = consolePost(h, "/v1/console/knowledge", `{"parent":"`+saved.RevisionID+`","name":"Course notes","data":"`+
+		base64.StdEncoding.EncodeToString(extracttest.PDF("Members read one short page."))+`"}`)
+	if err := json.Unmarshal(w.Body.Bytes(), &saved); err != nil || w.Code != http.StatusOK {
+		t.Fatalf("the upload answered %d %s", w.Code, w.Body.String())
+	}
+	if got := read(consoleHost, "/v1/console/knowledge"); !strings.Contains(got, `"name":"Course notes","words":9}`) ||
+		!strings.Contains(got, `"budget_words":55500,"over_budget":false,"model_known":false`) {
+		t.Errorf("the knowledge base reads %s", got)
+	}
 	// A record complete in the draft is read as that, for the relay the configuration names,
 	// and the relay is not served until the record is.
 	w = consolePost(h, "/v1/console/processors", `{"parent":"`+saved.RevisionID+`","field":"processor_terms","value":{"role":"mail_relay","vendor":"",`+

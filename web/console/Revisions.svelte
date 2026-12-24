@@ -52,6 +52,7 @@
     intended_purpose: copy['console.business.purpose.label'],
     colours: copy['console.business.colours.heading'],
     profile: copy['console.business.profile.heading'],
+    document: copy['console.knowledge.document'],
     persona: copy['console.persona.persona.label'],
     manner: copy['console.persona.manner.label'],
     rationale: copy['console.persona.rationale.label'],

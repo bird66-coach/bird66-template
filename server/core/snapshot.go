@@ -96,7 +96,7 @@ func ParseManifest(body []byte) (parent string, files []SnapshotFile, err error)
 
 func contentPath(path string) (ContentPath, error) {
 	for _, p := range contentPaths {
-		if p.Path == path {
+		if p.Holds == nil && p.Path == path || p.Holds != nil && p.Holds(path) {
 			return p, nil
 		}
 	}

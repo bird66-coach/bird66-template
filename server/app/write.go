@@ -32,40 +32,47 @@ var (
 // Author is who saves: a kind of author and its identifier.
 type Author struct{ Kind, ID string }
 
-// Change is one field and its new value. A field takes one of the five members: a text
-// field Text, "colours" Colours, an image slot Image, "persona" Persona, "processor_terms"
-// Processor. An empty value clears the field, and for the colours and an image "empty" is a
-// made, empty map or slice: nil is a member not handed in. A persona holds its three texts
-// together, and its reason is never empty. The processor terms are many records, and a change
-// is of one.
+// Change is one field and its new value. A field takes one of the six members: a text
+// field Text, "colours" Colours, an image slot Image, "document_add" Document, "persona"
+// Persona, "processor_terms" Processor. An empty value clears the field, and for the colours
+// and an image "empty" is a made, empty map or slice: nil is a member not handed in. A
+// document is taken out by its identifier, in the Text of "document_remove". A persona holds
+// its three texts together, and its reason is never empty. The processor terms are many
+// records, and a change is of one.
 type Change struct {
 	Field     string
 	Text      string
 	Colours   map[string]string
 	Image     []byte
+	Document  *Document
 	Persona   *PersonaTexts
 	Processor *ProcessorChange
 }
 
 // Saved is a save that passed. Unchanged is one that would have stored what is stored
-// already: RevisionID is then the head's, and empty when there is none.
+// already: RevisionID is then the head's, and empty when there is none. EmptyPages is how
+// many pages of an uploaded PDF held no text and were left out.
 type Saved struct {
 	RevisionID string
 	Unchanged  bool
+	EmptyPages int
 }
 
 // Finding is one passage a check refused, the rule that refused it, and that rule stated.
-// Withheld is a passage that is not repeated, because it is shaped like a key.
+// Withheld is a passage that is not repeated, because it is shaped like a key. Label is the
+// operator's own name for the document the passage is in, and empty in every other field.
 type Finding struct {
 	Field     string
+	Label     string
 	Passage   string
 	Rule      string
 	Statement string
 	Withheld  bool
 }
 
-// Refusal is a value the checks refused: at most twelve findings, and the count of the rest.
-// A refused profile carries every passage that does not pass under it, and none is counted.
+// Refusal is a value the checks refused: at most twelve findings, or two hundred of an
+// upload's, and the count of the rest. A refused profile carries every passage that does not
+// pass under it, and none is counted.
 type Refusal struct {
 	Findings []Finding
 	More     int
@@ -74,8 +81,13 @@ type Refusal struct {
 // Error names no passage and no field: a refusal's text can reach a log.
 func (r *Refusal) Error() string { return "app: the checks refused the value" }
 
-// Invalid is a value that is not of its field's shape: the field and one fixed word.
-type Invalid struct{ Field, Reason string }
+// Invalid is a value that is not of its field's shape, or that the draft has no place for:
+// the field and one fixed word. Size and Room are a document's size and the room left for
+// it, in words, when the word is "over_budget", and are zero otherwise.
+type Invalid struct {
+	Field, Reason string
+	Size, Room    int
+}
 
 func (i *Invalid) Error() string { return "app: invalid value: " + i.Reason }
 
@@ -92,14 +104,18 @@ const (
 const maxFindings = 12
 
 // values is what a change is laid over: the head's texts, its profile and its processor
-// terms records, and the image a save hands in. setting is the zero value while no profile is chosen.
+// terms records, and the image a save hands in; for a save of a document, the documents the
+// head holds and the one that is added or removed. setting is the zero value while no
+// profile is chosen.
 type values struct {
-	business core.Business
-	purpose  string
-	setting  core.ProfileSetting
-	persona  core.Persona
-	image    core.BrandImage
-	records  []core.ProcessorTerms
+	business  core.Business
+	purpose   string
+	setting   core.ProfileSetting
+	persona   core.Persona
+	image     core.BrandImage
+	records   []core.ProcessorTerms
+	documents []kept
+	upload    upload
 }
 
 // checkedUnder is the profile a draft is checked under: the one it holds, and teaching while
@@ -117,6 +133,7 @@ const (
 	takesText member = iota
 	takesColours
 	takesImage
+	takesDocument
 	takesPersona
 	takesProcessor
 )
@@ -131,8 +148,9 @@ type field struct {
 	checks []string
 
 	// shape holds the value to its field's shape, at the writer's time, and returns how it is
-	// laid over the head's. A fault is a core.ShapeFault of the field, or an *Invalid that
-	// names a part of it.
+	// laid over the head's. A fault is a core.ShapeFault of the field, an *Invalid that names
+	// a part of it, or one with its reason alone. An uploaded document has none here: its
+	// shape is a file to read (Writer.open).
 	shape func(c Change, now time.Time) (func(v *values), error)
 	// texts are the parts the key shapes read. Nil is the one text the change holds.
 	texts func(c Change) []part
@@ -142,6 +160,9 @@ type field struct {
 	// bar is the reason the head's own values refuse the change, or empty. Nil is a field no
 	// head bars.
 	bar func(v values, c Change) string
+	// fault is why the draft has no place for the value once laid, or nil. Nil is a field
+	// that always has one.
+	fault func(w *Writer, v values) *Invalid
 	// rechecks marks the field that decides what every check reads: a save of it checks the
 	// whole draft again, and is refused for any passage in it.
 	rechecks bool
@@ -260,6 +281,8 @@ var fields = []field{
 			return v.records
 		},
 	},
+	documentAdd,
+	documentRemove,
 }
 
 func settingValue(v values) any { return v.setting }
@@ -291,19 +314,32 @@ func imageField(slot string) field {
 	}
 }
 
+// members is how many of a change's members beside its Text are handed in.
+func (c Change) members() int {
+	n := 0
+	for _, given := range []bool{c.Colours != nil, c.Image != nil, c.Document != nil, c.Persona != nil, c.Processor != nil} {
+		if given {
+			n++
+		}
+	}
+	return n
+}
+
 // fits reports whether the member the change fills is the one the field takes.
 func (f field) fits(c Change) bool {
 	switch f.takes {
 	case takesColours:
-		return c.Colours != nil && c.Text == "" && c.Image == nil && c.Persona == nil && c.Processor == nil
+		return c.members() == 1 && c.Colours != nil && c.Text == ""
 	case takesImage:
-		return c.Image != nil && c.Text == "" && c.Colours == nil && c.Persona == nil && c.Processor == nil
+		return c.members() == 1 && c.Image != nil && c.Text == ""
+	case takesDocument:
+		return c.members() == 1 && c.Document != nil && c.Text == ""
 	case takesPersona:
-		return c.Persona != nil && c.Text == "" && c.Colours == nil && c.Image == nil && c.Processor == nil
+		return c.members() == 1 && c.Persona != nil && c.Text == ""
 	case takesProcessor:
-		return c.Processor != nil && c.Text == "" && c.Colours == nil && c.Image == nil && c.Persona == nil
+		return c.members() == 1 && c.Processor != nil && c.Text == ""
 	default:
-		return c.Colours == nil && c.Image == nil && c.Persona == nil && c.Processor == nil
+		return c.members() == 0
 	}
 }
 
@@ -316,12 +352,15 @@ func (f field) read(c Change) []part {
 }
 
 // paths is every path the field's value may be stored at, all in one file table: one path,
-// but for an image slot's two.
-func (f field) paths() (paths []string, table string) {
+// but for an image slot's two. A document's is made of its identifier.
+func (f field) paths(v values) (paths []string, table string) {
 	for _, p := range core.ContentPaths() {
 		if p.Kind == f.kind && p.Slot == f.slot {
 			paths, table = append(paths, p.Path), p.Table
 		}
+	}
+	if f.kind == core.KindKnowledgeDocument {
+		paths = []string{v.upload.id.Path()}
 	}
 	return paths, table
 }
@@ -350,17 +389,23 @@ func (f field) ran(change Change, checked bool) []string {
 
 // Writer is the write path and what the console reads of it.
 type Writer struct {
-	store   *console.Store
-	lexicon func() *core.CompiledLexicon
-	pack    func() (version, hash string)
-	now     func() time.Time
+	store     *console.Store
+	lexicon   func() *core.CompiledLexicon
+	pack      func() (version, hash string)
+	now       func() time.Time
+	documents *reading
 }
 
 // NewWriter returns the write path over the console role's store. lexicon returns the lists
 // compiled from the loaded pack, or nil while there are none; pack returns the loaded pack's
-// version and hash.
-func NewWriter(store *console.Store, lexicon func() *core.CompiledLexicon, pack func() (version, hash string), now func() time.Time) *Writer {
-	return &Writer{store: store, lexicon: lexicon, pack: pack, now: now}
+// version and hash; documents is what the knowledge base needs, and must name its Extract
+// and its Random: NewWriter panics without them, at the composition root and not inside
+// the first upload's request.
+func NewWriter(store *console.Store, lexicon func() *core.CompiledLexicon, pack func() (version, hash string), now func() time.Time, documents DocumentSettings) *Writer {
+	if documents.Extract == nil || documents.Random == nil {
+		panic("app: NewWriter was given no extractor or no randomness")
+	}
+	return &Writer{store: store, lexicon: lexicon, pack: pack, now: now, documents: &reading{DocumentSettings: documents}}
 }
 
 // Save checks one field's new value and stores a draft revision that holds it: the whole of
@@ -381,26 +426,33 @@ func (w *Writer) Save(ctx context.Context, author Author, parent string, change 
 	if !f.fits(change) {
 		return Saved{}, &Invalid{Field: f.name, Reason: reasonWrongValue}
 	}
-	lay, err := f.shape(change, w.now())
+	given, err := w.shape(ctx, f, change)
 	if err != nil {
-		var invalid *Invalid
 		var fault core.ShapeFault
-		if errors.As(err, &invalid) {
-			return Saved{}, invalid
-		}
-		if errors.As(err, &fault) {
+		var invalid *Invalid
+		switch {
+		case errors.As(err, &fault):
 			return Saved{}, &Invalid{Field: f.name, Reason: string(fault)}
+		case errors.As(err, &invalid):
+			if invalid.Field == "" { // a part of a value names itself; a reason alone is the field's
+				invalid.Field = f.name
+			}
+			return Saved{}, invalid
+		case errors.Is(err, ErrBusy):
+			return Saved{}, ErrBusy
+		case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+			return Saved{}, err // the caller went away while its file was read: nothing failed
 		}
 		return Saved{}, failed("shape")
 	}
 
 	if slices.Contains(f.checks, core.CheckKeyShapes) {
 		var found []Finding
-		for _, p := range f.read(change) {
+		for _, p := range given.parts {
 			found = append(found, keyShapes(p.name, p.text)...)
 		}
 		if len(found) > 0 {
-			return Saved{}, refusal(found)
+			return Saved{}, refusal(found, maxFindings)
 		}
 	}
 
@@ -417,9 +469,20 @@ func (w *Writer) Save(ctx context.Context, author Author, parent string, change 
 			return Saved{}, &Invalid{Field: f.name, Reason: reason}
 		}
 	}
-	paths, table := f.paths()
+	if f.kind == core.KindKnowledgeDocument {
+		if held.documents, err = w.keptIn(ctx, head.RevisionID); err != nil {
+			return Saved{}, err
+		}
+	}
 	stored := held
-	lay(&held)
+	given.lay(&held)
+	if f.fault != nil {
+		if invalid := f.fault(w, held); invalid != nil {
+			invalid.Field = f.name
+			return Saved{}, invalid
+		}
+	}
+	paths, table := f.paths(held)
 	if f.rechecks && held.setting == stored.setting {
 		return Saved{RevisionID: head.RevisionID, Unchanged: true}, nil
 	}
@@ -431,8 +494,13 @@ func (w *Writer) Save(ctx context.Context, author Author, parent string, change 
 		if err != nil {
 			return Saved{}, failed("check")
 		}
-		if own := ownFindings(f, found); len(own) > 0 {
-			return Saved{}, refusal(own)
+		if f.takes == takesDocument {
+			// The document alone was checked, so whatever was found is its own.
+			if all := distinct(found); len(all) > 0 {
+				return Saved{}, refusal(all, maxDocumentFindings)
+			}
+		} else if own := ownFindings(f, found); len(own) > 0 {
+			return Saved{}, refusal(own, maxFindings)
 		}
 	}
 	if f.rechecks {
@@ -451,7 +519,7 @@ func (w *Writer) Save(ctx context.Context, author Author, parent string, change 
 		}
 	}
 	if value != nil {
-		written, err := f.file(value)
+		written, err := f.file(value, paths[0], table)
 		if err != nil {
 			return Saved{}, failed("canonical form")
 		}
@@ -485,7 +553,29 @@ func (w *Writer) Save(ctx context.Context, author Author, parent string, change 
 	case err != nil:
 		return Saved{}, fmt.Errorf("%w: %w", ErrStore, err)
 	}
-	return Saved{RevisionID: draft.RevisionID}, nil
+	return Saved{RevisionID: draft.RevisionID, EmptyPages: given.emptyPages}, nil
+}
+
+// given is a change whose shape is right: how it is laid over the head's values, the texts
+// that are read for keys, and the pages of an uploaded file that held nothing.
+type given struct {
+	lay        func(v *values)
+	parts      []part
+	emptyPages int
+}
+
+// shape holds a change to its field's shape. An upload's is the file read to its text, which
+// is read for keys with its name, under the field's own.
+func (w *Writer) shape(ctx context.Context, f field, change Change) (given, error) {
+	if f.takes != takesDocument {
+		lay, err := f.shape(change, w.now())
+		return given{lay: lay, parts: f.read(change)}, err
+	}
+	doc, emptyPages, err := w.open(ctx, *change.Document)
+	return given{
+		lay:   func(v *values) { v.upload = doc },
+		parts: []part{{f.name, doc.value.Name + "\n" + doc.value.Text}}, emptyPages: emptyPages,
+	}, err
 }
 
 // recheck checks every file of a revision under a profile, but for the ones the save
@@ -503,16 +593,24 @@ func (w *Writer) recheck(ctx context.Context, lexicon *core.CompiledLexicon, und
 	if err != nil {
 		return nil, failed("stored files")
 	}
-	var all []Finding
-	for _, c := range found {
-		if one := finding(c); !slices.Contains(all, one) {
-			all = append(all, one)
-		}
-	}
-	if len(all) > 0 {
+	if all := distinct(found); len(all) > 0 {
 		return nil, &Refusal{Findings: all}
 	}
 	return ran, nil
+}
+
+// distinct is each finding once: one passage that breaks one rule twice is one, and one in
+// two documents is two, since the label is a part of it.
+func distinct(found []core.Finding) []Finding {
+	var out []Finding
+	seen := map[Finding]bool{}
+	for _, c := range found {
+		if one := finding(c); !seen[one] {
+			seen[one] = true
+			out = append(out, one)
+		}
+	}
+	return out
 }
 
 // changeKind is the kind of change a revision records, by the table its save wrote to.
@@ -526,14 +624,12 @@ func changeKind(table string) string {
 	return "content"
 }
 
-// file is the value's canonical file at its path.
-func (f field) file(value any) (console.File, error) {
+// file is the value's canonical file at a path, or at an image's own.
+func (f field) file(value any, path, table string) (console.File, error) {
 	body, err := core.Canonical(f.kind, value)
 	if err != nil {
 		return console.File{}, err
 	}
-	paths, table := f.paths()
-	path := paths[0]
 	if stored, ok := value.(core.BrandImage); ok {
 		if path, err = core.ImagePath(stored); err != nil {
 			return console.File{}, err
@@ -548,7 +644,7 @@ func (f field) file(value any) (console.File, error) {
 func (w *Writer) head(ctx context.Context) (console.Head, values, error) {
 	var texts []string
 	for _, p := range core.ContentPaths() {
-		if p.Slot == "" {
+		if p.Slot == "" && p.Holds == nil {
 			texts = append(texts, p.Path)
 		}
 	}
@@ -605,7 +701,7 @@ func ownFindings(f field, found []core.Finding) []Finding {
 // finding is a core finding as this package hands it on, with its rule stated.
 func finding(c core.Finding) Finding {
 	statement, _ := core.RuleStatement(c.Rule)
-	return Finding{Field: c.Field, Passage: c.Passage, Rule: c.Rule, Statement: statement}
+	return Finding{Field: c.Field, Label: c.Label, Passage: c.Passage, Rule: c.Rule, Statement: statement}
 }
 
 // keyShapes is a finding for each key rule the text matches. It names the rule and withholds
@@ -619,7 +715,7 @@ func keyShapes(name, text string) []Finding {
 	return out
 }
 
-func refusal(found []Finding) *Refusal {
-	n := min(len(found), maxFindings)
+func refusal(found []Finding, most int) *Refusal {
+	n := min(len(found), most)
 	return &Refusal{Findings: found[:n], More: len(found) - n}
 }

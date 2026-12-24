@@ -27,6 +27,8 @@ func valueFor(t *testing.T, kind Kind, text string) any {
 	case KindProfile:
 		// Closed words and no text: the same setting whatever text is asked for.
 		return ProfileSetting{Profile: ProfileWellbeing, CoursePosition: PositionHidden}
+	case KindKnowledgeDocument:
+		return Document{Name: "Notes", Text: CleanDocument(text)}
 	case KindPersona:
 		return Persona{Persona: text, Rationale: "It suits the course."}
 	}

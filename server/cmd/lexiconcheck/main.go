@@ -285,6 +285,9 @@ func run(c check, out, errOut io.Writer) int {
 			if f.Field != "" {
 				at = f.Field
 			}
+			if f.Label != "" {
+				at += fmt.Sprintf(" %q", f.Label)
+			}
 			list := ""
 			if f.List != "" {
 				list = " (" + f.List + ")"

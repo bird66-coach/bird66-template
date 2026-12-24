@@ -85,6 +85,7 @@
   const labels: Record<string, string> = {
     ...Object.fromEntries([...texts, ...images].map((row) => [row.field, row.label])),
     colours: t.colours,
+    document: copy['console.knowledge.document'],
     persona: copy['console.persona.persona.label'],
     manner: copy['console.persona.manner.label'],
     rationale: copy['console.persona.rationale.label'],

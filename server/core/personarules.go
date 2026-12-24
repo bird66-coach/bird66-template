@@ -167,7 +167,7 @@ func personaFindings(field, text string) []Finding {
 		kept := longestFirst(p.hits)
 		slices.SortStableFunc(kept, func(a, b span) int { return a.start - b.start })
 		for _, h := range kept {
-			out = append(out, Finding{Rule: h.rule, Term: h.term, Passage: s, Line: lineAt(text, offset+locs[h.start][0]), Field: field})
+			out = append(out, Finding{Rule: h.rule, Term: h.term, Passage: s, Line: lineAt(text, offset+locs[h.start][0]), At: locs[h.start][0], Field: field})
 		}
 	})
 	return out
