@@ -31,6 +31,10 @@ type Head struct {
 	Bodies      map[string][]byte // the bodies of the paths the caller named, by path
 }
 
+// A snapshot stands in two tables: the content files in content_file, the configuration
+// files in configuration_file. Every read and every save here covers both, or a file would
+// leave the snapshot with nothing to say so.
+
 // Head returns the head, with every file's path and hash, and the bodies of the named paths
 // it holds. A revision's rows never change once written, so the two reads agree.
 func (s *Store) Head(ctx context.Context, bodies []string) (Head, error) {
@@ -45,7 +49,11 @@ func (s *Store) Head(ctx context.Context, bodies []string) (Head, error) {
 		return Head{}, revisionErr(err)
 	}
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT path, sha256, CASE WHEN path = ANY($2) THEN body END FROM content_file WHERE revision_id = $1 ORDER BY path COLLATE "C"`,
+		`SELECT path, sha256, body FROM (
+			SELECT path, sha256, CASE WHEN path = ANY($2) THEN body END AS body FROM content_file WHERE revision_id = $1
+			UNION ALL
+			SELECT path, sha256, CASE WHEN path = ANY($2) THEN body END FROM configuration_file WHERE revision_id = $1
+		 ) f ORDER BY path COLLATE "C"`,
 		h.RevisionID, made(bodies))
 	if err != nil {
 		return Head{}, revisionErr(err)
@@ -56,6 +64,9 @@ func (s *Store) Head(ctx context.Context, bodies []string) (Head, error) {
 		var body []byte
 		if err := rows.Scan(&f.Path, &f.SHA256, &body); err != nil {
 			return Head{}, revisionErr(err)
+		}
+		if n := len(h.Files); n > 0 && h.Files[n-1].Path == f.Path {
+			return Head{}, twice(f.Path)
 		}
 		h.Files = append(h.Files, f)
 		if body != nil {
@@ -68,8 +79,45 @@ func (s *Store) Head(ctx context.Context, bodies []string) (Head, error) {
 	return h, nil
 }
 
-// HeadFile returns the head's file at one of the named paths, with the path it is at. No
-// such file, or no revision, is an empty path and no error.
+// twice is the error for a path that stands in both file tables of one revision. Nothing
+// writes such a snapshot; one that is there cannot be read whole, so it is not read at all.
+func twice(path string) error {
+	return fmt.Errorf("%w: a path in both file tables: %s", ErrRevision, path)
+}
+
+// Files returns every file of a revision, by path: its whole snapshot, bodies and all. A
+// revision that is not there has none. A path met in both tables is an error, as it is in
+// Head: the database keeps every other path out of configuration_file (0006) and nothing out
+// of content_file, so this is where a stray would show.
+func (s *Store) Files(ctx context.Context, revisionID string) (map[string][]byte, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT path, body FROM content_file WHERE revision_id = $1
+		 UNION ALL
+		 SELECT path, body FROM configuration_file WHERE revision_id = $1`, revisionID)
+	if err != nil {
+		return nil, revisionErr(err)
+	}
+	defer rows.Close()
+	out := map[string][]byte{}
+	for rows.Next() {
+		var path string
+		var body []byte
+		if err := rows.Scan(&path, &body); err != nil {
+			return nil, revisionErr(err)
+		}
+		if _, seen := out[path]; seen {
+			return nil, twice(path)
+		}
+		out[path] = body
+	}
+	if err := rows.Err(); err != nil {
+		return nil, revisionErr(err)
+	}
+	return out, nil
+}
+
+// HeadFile returns the head's content file at one of the named paths, with the path it is
+// at. No such file, or no revision, is an empty path and no error.
 func (s *Store) HeadFile(ctx context.Context, paths []string) (string, []byte, error) {
 	var path string
 	var body []byte
@@ -86,10 +134,12 @@ func (s *Store) HeadFile(ctx context.Context, paths []string) (string, []byte, e
 	return path, body, nil
 }
 
-// File is one file a save writes.
+// File is one file a save writes, and the file table it goes to: core.TableContent or
+// core.TableConfiguration.
 type File struct {
 	core.SnapshotFile
-	Body []byte
+	Table string
+	Body  []byte
 }
 
 // Draft is one save: the revision's row, the files it writes, and the paths of its parent's
@@ -107,8 +157,8 @@ type Draft struct {
 }
 
 // SaveDraft stores one revision and its whole snapshot in one transaction: the row, the
-// files this save writes, and every other file of the parent, copied inside the database.
-// The row is born a draft and names no commit.
+// files this save writes, and every other file of the parent in either table, copied inside
+// the database. The row is born a draft and names no commit.
 func (s *Store) SaveDraft(ctx context.Context, d Draft) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -123,9 +173,19 @@ func (s *Store) SaveDraft(ctx context.Context, d Draft) error {
 		return revisionErr(err)
 	}
 	for _, f := range d.Written {
-		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO content_file (revision_id, path, body, sha256) VALUES ($1, $2, $3, $4)`,
-			d.RevisionID, f.Path, f.Body, f.SHA256); err != nil {
+		switch f.Table {
+		case core.TableContent:
+			_, err = tx.ExecContext(ctx,
+				`INSERT INTO content_file (revision_id, path, body, sha256) VALUES ($1, $2, $3, $4)`,
+				d.RevisionID, f.Path, f.Body, f.SHA256)
+		case core.TableConfiguration:
+			_, err = tx.ExecContext(ctx,
+				`INSERT INTO configuration_file (revision_id, path, body, sha256) VALUES ($1, $2, $3, $4)`,
+				d.RevisionID, f.Path, f.Body, f.SHA256)
+		default:
+			return fmt.Errorf("%w: a file with no table", ErrRevision)
+		}
+		if err != nil {
 			return revisionErr(err)
 		}
 	}
@@ -133,6 +193,12 @@ func (s *Store) SaveDraft(ctx context.Context, d Draft) error {
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO content_file (revision_id, path, body, sha256)
 			 SELECT $1, path, body, sha256 FROM content_file WHERE revision_id = $2 AND path <> ALL($3)`,
+			d.RevisionID, d.ParentID, made(d.NotCarried)); err != nil {
+			return revisionErr(err)
+		}
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO configuration_file (revision_id, path, body, sha256)
+			 SELECT $1, path, body, sha256 FROM configuration_file WHERE revision_id = $2 AND path <> ALL($3)`,
 			d.RevisionID, d.ParentID, made(d.NotCarried)); err != nil {
 			return revisionErr(err)
 		}

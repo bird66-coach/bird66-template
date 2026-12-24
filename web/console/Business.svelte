@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Refused, saveImage, saveValue, type Business, type Finding, type Image, type Saved } from './api';
   import Refusal from './Refusal.svelte';
-  import { unsaved, type TextField } from './unsaved.svelte';
+  import { unsaved, type ChoiceField, type TextField } from './unsaved.svelte';
   import copy from './copy.json';
 
   // The Business tab: each field is saved by itself, as one draft revision. draft is the head
@@ -30,6 +30,13 @@
     limitEnd: copy['console.business.image.limit.end'],
     likeness: copy['console.business.image.likeness'],
     remove: copy['console.business.image.remove'],
+    profile: copy['console.business.profile.heading'],
+    noProfile: copy['console.business.profile.none'],
+    storedProfile: copy['console.business.profile.stored'],
+    changingProfile: copy['console.business.profile.changing'],
+    refusedProfile: copy['console.business.profile.refused'],
+    position: copy['console.business.position.heading'],
+    positionExplain: copy['console.business.position.explain'],
     noneChosen: copy['console.business.image.none_chosen'],
     failed: copy['console.business.status.failed'],
     otherInvalid: copy['console.business.invalid.other'],
@@ -41,6 +48,24 @@
     { field: 'tagline', label: copy['console.business.tagline.label'] },
     { field: 'domain', label: copy['console.business.domain.label'] },
     { field: 'intended_purpose', label: copy['console.business.purpose.label'] },
+  ];
+  // The two profiles by their stored names, which read backwards and are never shown, and the
+  // two choices of the course position.
+  const profiles = [
+    {
+      value: 'core',
+      label: copy['console.business.profile.teaching.label'],
+      explain: copy['console.business.profile.teaching.explain'],
+    },
+    {
+      value: 'teaching_profile',
+      label: copy['console.business.profile.wellbeing.label'],
+      explain: copy['console.business.profile.wellbeing.explain'],
+    },
+  ];
+  const positions = [
+    { value: 'hidden', label: copy['console.business.position.hidden'], explain: '' },
+    { value: 'shown', label: copy['console.business.position.shown'], explain: '' },
   ];
   const grounds = [
     { ground: 'light', heading: copy['console.business.colours.light'] },
@@ -55,6 +80,12 @@
       alt: copy['console.business.image.backdrop.alt'],
     },
   ];
+
+  // Each field's label, for a refusal that quotes a passage of another field.
+  const labels: Record<string, string> = {
+    ...Object.fromEntries([...texts, ...images].map((row) => [row.field, row.label])),
+    colours: t.colours,
+  };
 
   // What is said for each reason word an invalid value comes back with, and for each other
   // refusal the instance names.
@@ -72,6 +103,9 @@
     image_too_large: t.imageTooLarge,
     image_too_wide: copy['console.business.invalid.image_too_wide'],
     image_stored_too_large: copy['console.business.invalid.image_stored_too_large'],
+    not_a_profile: copy['console.business.invalid.not_a_profile'],
+    not_a_position_choice: copy['console.business.invalid.not_a_position_choice'],
+    not_in_this_profile: copy['console.business.invalid.not_in_this_profile'],
   };
   const words: Record<string, string> = {
     draft_moved: copy['console.business.status.draft_moved'],
@@ -99,6 +133,11 @@
   function type(field: TextField, value: string) {
     edited(field);
     unsaved.texts[field] = value;
+  }
+
+  function choose(field: ChoiceField, value: string) {
+    edited(field);
+    unsaved.choices[field] = value;
   }
 
   function setColour(role: string, value: string | null) {
@@ -152,6 +191,13 @@
       }
       if (code === 'draft_moved') {
         await read();
+        // The newer draft may have left the wellbeing profile, and the position's group with
+        // it: the answer goes under the profile, and a choice that is no longer one is let go.
+        if (field === 'course_position' && draft.profile !== 'teaching_profile') {
+          delete unsaved.choices.course_position;
+          answers.profile = { message: reasons.not_in_this_profile };
+          return;
+        }
       }
       answers[field] = { message: imageRoute && code === 'bad_request' ? t.imageTooLarge : (words[code] ?? t.failed) };
     } finally {
@@ -166,6 +212,24 @@
       (parent) => saveValue(parent, field, value),
       () => (unsaved.texts[field] ?? value) === value,
       () => delete unsaved.texts[field],
+    );
+  }
+
+  // A saved profile lets go of the course position too: what was chosen under the profile
+  // before it is no choice of this one's.
+  function saveChoice(field: ChoiceField) {
+    const value = unsaved.choices[field] ?? draft?.[field] ?? '';
+    return run(
+      field,
+      (parent) => saveValue(parent, field, value),
+      () => (unsaved.choices[field] ?? value) === value,
+      () => {
+        delete unsaved.choices[field];
+        if (field === 'profile') {
+          delete unsaved.choices.course_position;
+          delete answers.course_position;
+        }
+      },
     );
   }
 
@@ -209,15 +273,71 @@
   {@const given = answers[field]}
   <div class="answer" id={'answer-' + field} role="status" aria-live="polite">
     {#if given && 'findings' in given}
-      <Refusal findings={given.findings} more={given.more} />
+      <Refusal
+        findings={given.findings}
+        more={given.more}
+        {field}
+        {labels}
+        opening={field === 'profile' ? t.refusedProfile : ''}
+      />
     {:else if given}
       <p>{given.message}</p>
     {/if}
   </div>
 {/snippet}
 
+{#snippet choices(field: ChoiceField, rows: { value: string; label: string; explain: string }[], stored: string)}
+  {#each rows as row (row.value)}
+    <div class="choice">
+      <label>
+        <input
+          type="radio"
+          name={field}
+          value={row.value}
+          checked={(unsaved.choices[field] ?? stored) === row.value}
+          aria-describedby={row.explain ? 'explain-' + row.value : undefined}
+          onchange={() => choose(field, row.value)}
+        />
+        {row.label}
+      </label>
+      {#if row.explain}
+        <p class="note" id={'explain-' + row.value}>{row.explain}</p>
+      {/if}
+    </div>
+  {/each}
+{/snippet}
+
 {#if draft}
   <div class="form">
+    <form class="card" onsubmit={(event) => (event.preventDefault(), saveChoice('profile'))}>
+      <fieldset aria-describedby="about-profile answer-profile">
+        <legend>{t.profile}</legend>
+        <p class="note" id="about-profile">
+          {#if draft.profile}
+            {t.storedProfile}<span class="value">{profiles.find((p) => p.value === draft?.profile)?.label}</span>
+          {:else}
+            {t.noProfile}
+          {/if}
+        </p>
+        {@render choices('profile', profiles, draft.profile)}
+        <p class="note">{t.changingProfile}</p>
+      </fieldset>
+      {@render answer('profile')}
+      <button class="primary" type="submit" disabled={busy}>{t.save}</button>
+    </form>
+
+    {#if draft.profile === 'teaching_profile'}
+      <form class="card" onsubmit={(event) => (event.preventDefault(), saveChoice('course_position'))}>
+        <fieldset aria-describedby="about-position answer-course_position">
+          <legend>{t.position}</legend>
+          <p class="note" id="about-position">{t.positionExplain}</p>
+          {@render choices('course_position', positions, draft.course_position)}
+        </fieldset>
+        {@render answer('course_position')}
+        <button class="primary" type="submit" disabled={busy}>{t.save}</button>
+      </form>
+    {/if}
+
     {#each texts as row (row.field)}
       <form class="card" onsubmit={(event) => (event.preventDefault(), saveText(row.field))}>
         <label for={'field-' + row.field}>{row.label}</label>
@@ -335,7 +455,21 @@
   p {
     margin: 0;
   }
+  fieldset {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-3);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  legend {
+    margin-bottom: var(--space-3);
+    padding: 0;
+  }
   h2,
+  legend,
   label {
     font-family: var(--type-label-font-family);
     font-size: var(--type-label-font-size);
@@ -395,6 +529,16 @@
     border: 1px solid var(--border-control);
     border-radius: var(--radius-sm);
     background: var(--bg);
+  }
+  .choice label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--space-touch-min);
+  }
+  input[type='radio'] {
+    margin: 0;
+    accent-color: var(--btn-primary-bg);
   }
   .own {
     display: inline-flex;

@@ -527,6 +527,8 @@ type businessBody struct {
 	Colours         map[string]string `json:"colours"`
 	Logo            bool              `json:"logo"`
 	Backdrop        bool              `json:"backdrop"`
+	Profile         string            `json:"profile"`
+	CoursePosition  string            `json:"course_position"`
 	Defaults        []roleBody        `json:"defaults"`
 	Limits          struct {
 		Logo     limitsBody `json:"logo"`
@@ -555,6 +557,7 @@ func (g *group) business(w http.ResponseWriter, r *http.Request) {
 	body := businessBody{
 		RevisionID: b.RevisionID, Name: b.Name, Tagline: b.Tagline, Domain: b.Domain,
 		IntendedPurpose: b.IntendedPurpose, Colours: b.Colours, Logo: b.Logo, Backdrop: b.Backdrop,
+		Profile: b.Profile, CoursePosition: b.CoursePosition,
 		Defaults: make([]roleBody, 0, len(b.Defaults)), Host: g.Host,
 	}
 	if body.Colours == nil {
@@ -567,7 +570,7 @@ func (g *group) business(w http.ResponseWriter, r *http.Request) {
 	reply(w, body)
 }
 
-// saveValue saves a text field or the colours. The value's JSON type says which member of
+// saveValue saves a text field, the colours, the profile or the course position. The value's JSON type says which member of
 // the change it fills, and is told from the raw value: the decoder takes null into a string
 // or a map and reports nothing.
 func (g *group) saveValue(w http.ResponseWriter, r *http.Request) {

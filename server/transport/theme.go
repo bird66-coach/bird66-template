@@ -15,8 +15,8 @@ import (
 // reads no database.
 const ThemePath = "GET /v1/theme.css"
 
-// Theme registers the stylesheet over the theme being served.
-func Theme(mux *http.ServeMux, served *app.ServedTheme) {
+// Theme registers the stylesheet over the snapshot being served.
+func Theme(mux *http.ServeMux, served *app.Served) {
 	mux.HandleFunc(ThemePath, func(w http.ResponseWriter, _ *http.Request) {
 		h := w.Header()
 		h.Set("Content-Type", "text/css; charset=utf-8")

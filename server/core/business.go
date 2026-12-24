@@ -84,7 +84,7 @@ func ParseBusiness(body []byte) (Business, error) {
 	if err := dec.Decode(&b); err != nil {
 		return Business{}, fmt.Errorf("%w: a business file that does not parse", ErrKindValue)
 	}
-	if dec.More() {
+	if !json.Valid(body) {
 		return Business{}, fmt.Errorf("%w: a business file with more after it", ErrKindValue)
 	}
 	if b.Colours == nil {
@@ -92,6 +92,13 @@ func ParseBusiness(body []byte) (Business, error) {
 	}
 	return b, nil
 }
+
+func readBusiness(_ ContentPath, body []byte) (any, error) { return ParseBusiness(body) }
+
+// FieldPurpose is the intended-purpose statement's one field.
+const FieldPurpose = "intended_purpose"
+
+func readPurpose(_ ContentPath, body []byte) (any, error) { return PurposeText(string(body)), nil }
 
 // PurposeText is the intended-purpose statement as it is stored, without the newline its
 // file ends in: trailing whitespace is no part of it, so a statement of nothing else is no

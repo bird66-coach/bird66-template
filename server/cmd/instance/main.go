@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"mentor.example/server/adapters/pack"
+	"mentor.example/server/app"
 	"mentor.example/server/config"
 	"mentor.example/server/core"
 	"mentor.example/server/storage/console"
@@ -228,7 +229,7 @@ func run(ctx context.Context, cfg config.Config, log *slog.Logger, ln net.Listen
 		log.Error("adapters refused", "error", err)
 		return err
 	}
-	root := routes(cfg, door, store, ps, ps.lexicon, built.voice != nil, ready, time.Now, log)
+	root := routes(cfg, door, store, &app.Served{}, ps, ps.lexicon, built.voice != nil, ready, time.Now, log)
 	hooks := plants()
 	srv := newServer(hooks.Request(root), log)
 

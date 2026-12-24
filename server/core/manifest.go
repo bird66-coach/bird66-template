@@ -20,29 +20,56 @@ import (
 // rows can make it again and compare.
 
 // ContentPath is one file a snapshot may hold: its path under content/, the kind whose
-// canonical form it is, and for an image its slot and the type it is served with.
+// canonical form it is, and for an image its slot and the type it is served with. The rest is
+// what a stored file is read back and checked by (snapshot.go).
 type ContentPath struct {
-	Path string
-	Kind Kind
-	Slot string
-	Type string
+	Path  string
+	Kind  Kind
+	Slot  string
+	Type  string
+	Table string // the file table the path lives in
+
+	// Field is the field a finding in the file names. It is empty for the business file,
+	// whose findings name their own.
+	Field string
+	// Checks are the checks the kind's own check runs over the stored file.
+	Checks []string
+	// Read is the file's bytes as the kind's value.
+	Read func(p ContentPath, body []byte) (any, error)
 }
+
+// The file tables a snapshot is stored in. Every path under configuration/ lives in the
+// second and no other does.
+const (
+	TableContent       = "content_file"
+	TableConfiguration = "configuration_file"
+)
 
 // The paths of the files that are text.
 const (
 	PathBusiness        = "branding/business.json"
+	PathProfile         = "configuration/profile.json"
 	PathIntendedPurpose = "intended-purpose.txt"
 )
 
-// contentPaths is every path, in byte order. A story that brings a kind adds its path. A
+// contentPaths is every path, in byte order. A story that brings a kind adds its path, with
+// the reader that takes its file back: a switch of the profile reads every stored file. A
 // slot has a path for each of its formats and a snapshot holds at most one of them.
 var contentPaths = []ContentPath{
-	{Path: "branding/backdrop.jpg", Kind: KindBrandImage, Slot: SlotBackdrop, Type: "image/jpeg"},
-	{Path: "branding/backdrop.png", Kind: KindBrandImage, Slot: SlotBackdrop, Type: "image/png"},
-	{Path: PathBusiness, Kind: KindBusiness},
-	{Path: "branding/logo.jpg", Kind: KindBrandImage, Slot: SlotLogo, Type: "image/jpeg"},
-	{Path: "branding/logo.png", Kind: KindBrandImage, Slot: SlotLogo, Type: "image/png"},
-	{Path: PathIntendedPurpose, Kind: KindIntendedPurpose},
+	imagePath("branding/backdrop.jpg", SlotBackdrop, "image/jpeg"),
+	imagePath("branding/backdrop.png", SlotBackdrop, "image/png"),
+	{Path: PathBusiness, Kind: KindBusiness, Table: TableContent, Checks: []string{CheckLexicon, CheckContrast}, Read: readBusiness},
+	imagePath("branding/logo.jpg", SlotLogo, "image/jpeg"),
+	imagePath("branding/logo.png", SlotLogo, "image/png"),
+	{Path: PathProfile, Kind: KindProfile, Table: TableConfiguration, Field: FieldProfile, Checks: []string{CheckShape}, Read: readProfile},
+	{Path: PathIntendedPurpose, Kind: KindIntendedPurpose, Table: TableContent, Field: FieldPurpose, Checks: []string{CheckLexicon}, Read: readPurpose},
+}
+
+func imagePath(path, slot, contentType string) ContentPath {
+	return ContentPath{
+		Path: path, Kind: KindBrandImage, Slot: slot, Type: contentType,
+		Table: TableContent, Field: slot, Checks: []string{CheckShape}, Read: readBrandImage,
+	}
 }
 
 // ContentPaths returns every path a snapshot may hold.
@@ -139,12 +166,22 @@ const (
 
 const checksVersion = 1
 
-// CheckRun is one check a save ran over the field it changed. Every stored result reads
-// "passed", since a refused save stores nothing: what the record says is which checks ran.
+// CheckRun is one check a save ran: over the field it changed, or on a switch of the profile
+// over a stored file. Every stored result reads "passed", since a refused save stores
+// nothing: what the record says is which checks ran.
 type CheckRun struct {
 	Check  string `json:"check"`
 	Kind   Kind   `json:"kind"`
 	Result string `json:"result"`
+}
+
+// Passed is the runs of checks that passed over one kind's value, in order.
+func Passed(kind Kind, checks ...string) []CheckRun {
+	out := make([]CheckRun, 0, len(checks))
+	for _, c := range checks {
+		out = append(out, CheckRun{Check: c, Kind: kind, Result: "passed"})
+	}
+	return out
 }
 
 type checksRecord struct {
@@ -157,14 +194,10 @@ type checksRecord struct {
 }
 
 // ChecksRecord is the record of a save that passed: the profile and the pack it was checked
-// under, the field it changed, and the checks that ran over it, in order.
-func ChecksRecord(profile Profile, packVersion, packHash, field string, kind Kind, checks ...string) ([]byte, error) {
-	r := checksRecord{
+// under, the field it changed, and the checks that ran, in order.
+func ChecksRecord(profile Profile, packVersion, packHash, field string, ran []CheckRun) ([]byte, error) {
+	return canonicalJSON(checksRecord{
 		ChecksVersion: checksVersion, Profile: profile, PackVersion: packVersion, PackHash: packHash,
-		Field: field, Results: make([]CheckRun, 0, len(checks)),
-	}
-	for _, c := range checks {
-		r.Results = append(r.Results, CheckRun{Check: c, Kind: kind, Result: "passed"})
-	}
-	return canonicalJSON(r)
+		Field: field, Results: append(make([]CheckRun, 0, len(ran)), ran...),
+	})
 }

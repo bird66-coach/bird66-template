@@ -21,6 +21,8 @@ export type Business = {
   colours: Record<string, string>;
   logo: boolean;
   backdrop: boolean;
+  profile: '' | 'core' | 'teaching_profile';
+  course_position: '' | 'hidden' | 'shown';
   defaults: { role: string; ground: 'light' | 'dark' | 'dark_card'; value: string }[];
   limits: Record<Image, { bytes: number; side: number }>;
   host: string;
@@ -79,8 +81,8 @@ async function save(path: string, body: unknown): Promise<Saved> {
   }
 }
 
-// saveValue saves one field on the revision the form was read from: a text, or the colours
-// by role.
+// saveValue saves one field on the revision the form was read from: a text, a choice by its
+// stored word, or the colours by role.
 export const saveValue = (parent: string, field: string, value: string | Record<string, string>) =>
   save('/v1/console/business', { parent, field, value });
 
