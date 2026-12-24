@@ -117,7 +117,7 @@ development_status:
   5-3-the-anthropic-model-adapter: backlog
   5-4-the-openai-model-adapter-and-choosing-a-model: backlog
   5-5-a-free-ranging-turn-over-the-knowledge-base: backlog
-  5-6-the-voice-service-listen-and-speak-without-keeping-anything: backlog
+  5-6-the-voice-service-listen-and-speak-without-keeping-anything: ready-for-dev  # created 25 Dec 2026 by an unattended session under the owner's standing instructions of 24 Dec 2026, against 8121c68; not split, though size-flagged; three rulings taken under delegation, one to be read first (CI runs the real models on every push); one changeset, to the spine's Stack table and Deferred, written and not applied; it builds on nothing unmerged, so development can start now; what waits for the owner is in owner-queue/5-6-the-voice-service-listen-and-speak-without-keeping-anything.md
   5-7-deploy-the-voice-service-to-the-operators-gpu: backlog
   5-8-a-voice-turn-end-to-end-with-audio-reaching-only-the-instance: backlog
   5-9-the-web-app-session-screens: backlog
