@@ -278,6 +278,15 @@ func TestAKeyShapedValueIsRefusedAndWithheld(t *testing.T) {
 			t.Errorf("%s: %+v, want %+v", c.field, r.Findings, want)
 		}
 	}
+	// A persona's three texts are each read, and each finding names its own.
+	key := "Key: " + awsKey
+	for field, change := range map[string]Change{"persona": says(key, "", why), "manner": says("", key, why), "rationale": says("You are plain.", "", key)} {
+		r := refused[*Refusal](b, field, change)
+		want := []Finding{{Field: field, Rule: "aws-access-key-id", Statement: statement, Withheld: true}}
+		if !reflect.DeepEqual(r.Findings, want) {
+			t.Errorf("%s: %+v, want %+v", field, r.Findings, want)
+		}
+	}
 }
 
 func TestAnInvalidValueIsNamedByItsReason(t *testing.T) {
@@ -324,6 +333,15 @@ func TestAnInvalidValueIsNamedByItsReason(t *testing.T) {
 		{"no position", "course_position", "not_a_position_choice", Change{Field: "course_position"}},
 		{"a third position", "course_position", "not_a_position_choice", Change{Field: "course_position", Text: "true"}},
 		{"an image for a position", "course_position", "wrong_value", Change{Field: "course_position", Image: aLogo}},
+		{"a text for a persona", "persona", "wrong_value", Change{Field: "persona", Text: "x"}},
+		{"a persona for a text", "name", "wrong_value", Change{Field: "name", Persona: &core.Persona{}}},
+		{"a persona not UTF-8", "persona", "not_utf8", says("a\xff", "", why)},
+		{"a long persona", "persona", "too_long", says(long(4001), "", why)},
+		{"a long manner", "manner", "too_long", says("", long(4001), why)},
+		{"a long rationale", "rationale", "too_long", says("x", "", long(2001))},
+		{"a tab in a manner", "manner", "control_character", says("", "a\tb", why)},
+		{"no rationale", "rationale", "no_rationale", says("x", "", "")},
+		{"a rationale of spaces", "rationale", "no_rationale", says("x", "", " \n")},
 		{"a GIF", "logo", "not_an_image", Change{Field: "logo", Image: encoded(t, "gif")}},
 		{"a large backdrop", "backdrop", "image_too_large", Change{Field: "backdrop", Image: append(slices.Clone(aLogo), make([]byte, 1048576)...)}},
 	} {
@@ -350,6 +368,10 @@ func TestAnInvalidValueIsNamedByItsReason(t *testing.T) {
 	b.save(Change{Field: "intended_purpose", Text: statement})
 	b.save(Change{Field: "domain", Text: strings.ToUpper(host(253))})
 	b.save(Change{Field: "colours", Colours: map[string]string{"bg": "#FFFFFF"}})
+	b.save(says(strings.Repeat("é", 4000), "One line.\n"+long(3990), long(2000)))
+	if got := b.persona(); got.Persona.Persona != strings.Repeat("é", 4000) || got.Manner != "One line.\n"+long(3990) || got.Rationale != long(2000) {
+		t.Errorf("a persona at its bounds reads back as %d, %d and %d bytes", len(got.Persona.Persona), len(got.Manner), len(got.Rationale))
+	}
 	got := b.read()
 	if got.Name != name || got.Tagline != long(160) || got.IntendedPurpose != statement ||
 		got.Domain != host(253) || !maps.Equal(got.Colours, map[string]string{"bg": "#ffffff"}) {

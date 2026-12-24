@@ -32,14 +32,24 @@ var (
 // Author is who saves: a kind of author and its identifier.
 type Author struct{ Kind, ID string }
 
-// Change is one field and its new value. A field takes one of the three members: a text
-// field Text, "colours" Colours, an image slot Image. An empty value clears the field, and
-// for the last two "empty" is a made, empty map or slice: nil is a member not handed in.
+// Change is one field and its new value. A field takes one of the four members: a text
+// field Text, "colours" Colours, an image slot Image, "persona" Persona. An empty value clears
+// the field, and for Colours and Image "empty" is a made, empty map or slice: nil is a member
+// not handed in. A persona holds its three texts together, and its reason is never empty.
 type Change struct {
 	Field   string
 	Text    string
 	Colours map[string]string
 	Image   []byte
+	Persona *core.Persona
+}
+
+// texts is what the change says in words, each text with the field a finding in it names.
+func (c Change) texts() []core.PersonaText {
+	if c.Persona != nil {
+		return c.Persona.Texts()
+	}
+	return []core.PersonaText{{Field: c.Field, Text: c.Text}}
 }
 
 // Saved is a save that passed. Unchanged is one that would have stored what is stored
@@ -90,6 +100,7 @@ type values struct {
 	business core.Business
 	purpose  string
 	setting  core.ProfileSetting
+	persona  core.Persona
 	image    core.BrandImage
 }
 
@@ -108,6 +119,7 @@ const (
 	takesText member = iota
 	takesColours
 	takesImage
+	takesPersona
 )
 
 // field is one field an operator can save: the kind it is checked as, the slot it fills when
@@ -120,6 +132,7 @@ type field struct {
 	checks []string
 
 	// shape holds the value to its field's shape and returns how it is laid over the head's.
+	// A value of several texts names the one at fault itself, as an Invalid.
 	shape func(c Change) (func(v *values), error)
 	// value is the kind's value once laid, or nil when nothing is left to store.
 	value func(v values) any
@@ -130,6 +143,9 @@ type field struct {
 	// rechecks marks the field that decides what every check reads: a save of it checks the
 	// whole draft again, and is refused for any passage in it.
 	rechecks bool
+	// same reports that a value laid over the head's changes nothing worth a revision, though
+	// its file would differ. Nil is a field whose file says all there is.
+	same func(before, after values) bool
 }
 
 var textChecks = []string{core.CheckShape, core.CheckKeyShapes, core.CheckLexicon}
@@ -206,6 +222,22 @@ var fields = []field{
 			return ""
 		},
 	},
+	{
+		name: core.FieldPersona, kind: core.KindPersona, takes: takesPersona,
+		checks: append(slices.Clone(textChecks), core.CheckPersonaRules),
+		shape: func(c Change) (func(*values), error) {
+			var fault core.ShapeFault
+			field, err := core.PersonaShape(*c.Persona)
+			if errors.As(err, &fault) {
+				err = &Invalid{Field: field, Reason: string(fault)}
+			}
+			return func(v *values) { v.persona = *c.Persona }, err
+		},
+		value: func(v values) any { return v.persona },
+		// A reason written later, for texts that stand as they were, is not the reason they
+		// were written for (CCR-32).
+		same: func(before, after values) bool { return after.persona.SaysTheSame(before.persona) },
+	},
 }
 
 func settingValue(v values) any { return v.setting }
@@ -241,11 +273,13 @@ func imageField(slot string) field {
 func (f field) fits(c Change) bool {
 	switch f.takes {
 	case takesColours:
-		return c.Colours != nil && c.Text == "" && c.Image == nil
+		return c.Colours != nil && c.Text == "" && c.Image == nil && c.Persona == nil
 	case takesImage:
-		return c.Image != nil && c.Text == "" && c.Colours == nil
+		return c.Image != nil && c.Text == "" && c.Colours == nil && c.Persona == nil
+	case takesPersona:
+		return c.Persona != nil && c.Text == "" && c.Colours == nil && c.Image == nil
 	default:
-		return c.Colours == nil && c.Image == nil
+		return c.Colours == nil && c.Image == nil && c.Persona == nil
 	}
 }
 
@@ -316,7 +350,11 @@ func (w *Writer) Save(ctx context.Context, author Author, parent string, change 
 	}
 	lay, err := f.shape(change)
 	if err != nil {
+		var invalid *Invalid
 		var fault core.ShapeFault
+		if errors.As(err, &invalid) {
+			return Saved{}, invalid
+		}
 		if errors.As(err, &fault) {
 			return Saved{}, &Invalid{Field: f.name, Reason: string(fault)}
 		}
@@ -324,7 +362,11 @@ func (w *Writer) Save(ctx context.Context, author Author, parent string, change 
 	}
 
 	if slices.Contains(f.checks, core.CheckKeyShapes) {
-		if found := keyShapes(f.name, change.Text); len(found) > 0 {
+		var found []Finding
+		for _, t := range change.texts() {
+			found = append(found, keyShapes(t.Field, t.Text)...)
+		}
+		if len(found) > 0 {
 			return Saved{}, refusal(found)
 		}
 	}
@@ -343,9 +385,9 @@ func (w *Writer) Save(ctx context.Context, author Author, parent string, change 
 		}
 	}
 	paths, table := f.paths()
-	stored := held.setting
+	stored := held
 	lay(&held)
-	if f.rechecks && held.setting == stored {
+	if f.rechecks && held.setting == stored.setting {
 		return Saved{RevisionID: head.RevisionID, Unchanged: true}, nil
 	}
 	under := held.checkedUnder()
@@ -390,7 +432,7 @@ func (w *Writer) Save(ctx context.Context, author Author, parent string, change 
 	if err != nil {
 		return Saved{}, failed("content hash")
 	}
-	if draft.ContentHash == before {
+	if draft.ContentHash == before || f.same != nil && f.same(stored, held) {
 		return Saved{RevisionID: head.RevisionID, Unchanged: true}, nil
 	}
 
@@ -487,6 +529,11 @@ func (w *Writer) head(ctx context.Context) (console.Head, values, error) {
 	if v.setting, _, err = core.SnapshotProfile(head.Bodies); err != nil {
 		return console.Head{}, values{}, failed("stored profile file")
 	}
+	if body, ok := head.Bodies[core.PathPersona]; ok {
+		if v.persona, err = core.ParsePersona(body); err != nil {
+			return console.Head{}, values{}, failed("stored persona file")
+		}
+	}
 	return head, v, nil
 }
 
@@ -497,14 +544,18 @@ func failed(step string) error { return fmt.Errorf("%w: %s", ErrStore, step) }
 // ownFindings keeps the findings in the field being saved. A finding in another field of the
 // same kind passed when that field was saved and fails now because the lists or the pairs
 // have changed: refusing for it would leave two such fields each barring the other's mending.
+// A persona's three texts are one save, so a finding in any of them is its own.
 func ownFindings(f field, found []core.Finding) []Finding {
 	var out []Finding
 	for _, c := range found {
-		if f.kind != core.KindBusiness {
+		switch f.kind {
+		case core.KindPersona:
+		case core.KindBusiness:
+			if c.Field != f.name {
+				continue
+			}
+		default:
 			c.Field = f.name // a kind that is one field names none
-		}
-		if c.Field != f.name {
-			continue
 		}
 		out = append(out, finding(c))
 	}
