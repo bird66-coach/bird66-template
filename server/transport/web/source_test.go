@@ -671,6 +671,10 @@ func (s *jsScan) code(i int, inBraces bool) int {
 			i++
 		case c == ' ' || c == '\t' || c == '\n' || c == '\r':
 			i++
+		case c == '!' && valueBefore && !strings.HasPrefix(src[i:], "!="):
+			i++ // a non-null assertion: the value before it is still a value
+		case strings.HasPrefix(src[i:], "++") || strings.HasPrefix(src[i:], "--"):
+			i += 2 // after a value it leaves one, and before one it leaves none
 		default:
 			valueBefore = false
 			i++
@@ -756,16 +760,16 @@ func svelteCopy(src string) []copyHit {
 		}
 		if j < len(src) {
 			tag := false
-			switch src[j] {
-			case '/': // a closing block tag
+			switch {
+			case src[j] == '/' && j+1 < len(src) && isTagStart(src[j+1]): // a closing block tag, not a comment
 				end := strings.IndexByte(src[j:], '}')
 				if end < 0 {
 					return len(src)
 				}
 				return j + end + 1
-			case '#', ':':
+			case src[j] == '#' || src[j] == ':':
 				rendered, tag = false, true
-			case '@':
+			case src[j] == '@':
 				rendered, tag = rendered && strings.HasPrefix(src[j:], "@html"), true
 			}
 			if tag {
@@ -896,8 +900,9 @@ func svelteCopy(src string) []copyHit {
 			}
 			i++ // the tag's >
 			textFrom = i
-			// A script is read as a script and a style is not read.
-			switch strings.ToLower(name) {
+			// A script is read as a script and a style is not read. The names are lower case: a
+			// component may be called Script or Style, and its children are a template.
+			switch name {
 			case "script":
 				end := strings.Index(lower[i:], "</script")
 				if end < 0 {
@@ -974,6 +979,11 @@ func TestNoSourceCarriesLiteralCopy(t *testing.T) {
 			{"a double-quoted literal in a script file", "x/plant.ts", "export const message = \"" + claim + "\";\n", copyElsewhere},
 			{"a template literal in a script file", "x/plant.ts", "export const message = `" + claim + " ${n}`;\n", copyElsewhere},
 			{"a literal after a regular expression", "x/plant.ts", "const id = hash.replace(/^#'/, ''); const m = '" + claim + "';\n", copyElsewhere},
+			{"an expression that opens with a comment", "x/Plant.svelte", "<p>{/* a note */ '" + word + "'}</p>", copyInExpression},
+			{"a text node in a component named Style", "x/Plant.svelte", "<Style><p>" + claim + "</p></Style>", copyInText},
+			{"a text node in a component named Script", "x/Plant.svelte", "<Script><p>" + word + "</p></Script>", copyInText},
+			{"a literal after a division of an increment", "x/plant.ts", "const q = i++ / 2; const m = '" + claim + "';\n", copyElsewhere},
+			{"a literal after a division of a non-null value", "x/plant.ts", "const q = x! / 2; const m = '" + claim + "';\n", copyElsewhere},
 			{"a literal after a division", "x/plant.ts", "const half = (a + b) / 2; const m = '" + claim + "'; const q = half / 2;\n", copyElsewhere},
 		} {
 			got := kinds(literalCopy(c.file, c.text))

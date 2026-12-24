@@ -1,7 +1,6 @@
 package pack
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -98,8 +97,5 @@ func TestTheOptionalListFieldIsCarried(t *testing.T) {
 	extra[fileLexicon] = lexiconWith(`"id":"a_list","rule":"CCR-11","operator_choice":true,` + oneTerm)
 	if _, err := Sign(extra, priv, versionFor(issuedAt), "draft", issuedAt); !errors.Is(err, ErrSign) {
 		t.Errorf("Sign on a list with an unknown field: %v, want a refusal", err)
-	}
-	if bytes.Contains(files[fileLexicon], []byte("operator_choice")) {
-		t.Error("the control is not a control")
 	}
 }

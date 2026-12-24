@@ -217,6 +217,9 @@ func NewLexicon(lists []LexiconList) (*CompiledLexicon, error) {
 			if len(tokens) == 0 {
 				return nil, fmt.Errorf("%w: list %q: the term %q holds no letter or digit", ErrLexicon, in.ID, t.Term)
 			}
+			if len(t.Profiles) == 0 {
+				return nil, fmt.Errorf("%w: list %q: the term %q names no profile, so no check would read it", ErrLexicon, in.ID, t.Term)
+			}
 			ct := &compiledTerm{list: i, order: order, term: t.Term}
 			order++
 			for _, p := range t.Profiles {
@@ -335,6 +338,15 @@ func (l *CompiledLexicon) conditionAt(toks []string, i int) bool {
 	return false
 }
 
+// compiled refuses a lexicon NewLexicon did not make. A zero CompiledLexicon holds no list,
+// and would pass every text it was given.
+func (l *CompiledLexicon) compiled() error {
+	if l == nil || len(l.lists) == 0 {
+		return fmt.Errorf("%w: no lexicon was compiled", ErrLexicon)
+	}
+	return nil
+}
+
 // CheckText reads one piece of text under one of the four scopes and returns every
 // finding, in the order the text holds them. A nil result is a pass.
 func (l *CompiledLexicon) CheckText(scope Scope, profile Profile, text string) ([]Finding, error) {
@@ -346,8 +358,8 @@ func (l *CompiledLexicon) CheckText(scope Scope, profile Profile, text string) (
 
 // checkText is CheckText for this package, which may pass a scope CheckKind has added to.
 func (l *CompiledLexicon) checkText(scope Scope, profile Profile, text string) ([]Finding, error) {
-	if l == nil {
-		return nil, fmt.Errorf("%w: no lexicon was compiled", ErrLexicon)
+	if err := l.compiled(); err != nil {
+		return nil, err
 	}
 	r, err := scope.reading(profile)
 	if err != nil {
@@ -371,8 +383,11 @@ func (a span) overlaps(b span) bool { return a.start < b.end && b.start < a.end 
 // so a term a hard wrap has split across two lines is still seen whole; each paragraph is
 // read sentence by sentence, and nothing is matched across a sentence boundary. A text
 // with no terminator is one sentence.
+//
+// Bytes that are not UTF-8 are read as U+FFFD, which splits a token as any mark does. The
+// sentence splitter reads runes, so without that its pieces would not be found in the text.
 func (l *CompiledLexicon) read(r reading, text string) []Finding {
-	text = strings.ReplaceAll(text, "\r\n", "\n")
+	text = strings.ToValidUTF8(strings.ReplaceAll(text, "\r\n", "\n"), "\ufffd")
 	var out []Finding
 	for _, p := range paragraphs(text) {
 		cursor := 0
@@ -457,7 +472,7 @@ func (l *CompiledLexicon) spans(r reading, s string, locs [][]int, toks []string
 		}
 	}
 	for _, h := range longestFirst(approval) {
-		if !negated(toks, h.start) {
+		if !negated(s, locs, toks, h.start) {
 			listed = append(listed, h)
 		}
 	}

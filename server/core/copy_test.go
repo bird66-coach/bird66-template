@@ -312,6 +312,29 @@ func TestThePassageIsTheSentence(t *testing.T) {
 	}
 }
 
+// TestATextThatIsNotUTF8IsRead holds that bytes no reader can decode neither stop the check
+// nor hide a term that follows them. The sentence splitter reads runes, so its pieces are
+// longer than the bytes they came from.
+func TestATextThatIsNotUTF8IsRead(t *testing.T) {
+	l := compile(t, testLists())
+	for name, text := range map[string]string{
+		"before a sentence":      "\xff\xff\xff. Ab. It names depression.",
+		"before a later line":    strings.Repeat("\xff", 8) + ". A plain one.\n\nIt names depression.",
+		"inside the sentence":    "It \xff names depression.",
+		"directly before a term": "It names \xffdepression.",
+		"a rune cut short":       "It names \xe2\x82 depression.",
+	} {
+		got := withTerm(read(t, l, ScopeOperator, ProfileWellbeing, text), "depression")
+		if len(got) != 1 {
+			t.Errorf("%s: %q gave %d findings for the term, want 1", name, text, len(got))
+			continue
+		}
+		if want := 1 + strings.Count(text, "\n"); got[0].Line != want {
+			t.Errorf("%s: the line is %d, want %d", name, got[0].Line, want)
+		}
+	}
+}
+
 // TestNewLexiconFailsClosed holds every refusal of the compiler. Each wraps ErrLexicon and
 // names what it refused.
 func TestNewLexiconFailsClosed(t *testing.T) {
@@ -339,6 +362,7 @@ func TestNewLexiconFailsClosed(t *testing.T) {
 		{"no list for CCR-11", without("CCR-11"), "CCR-11"},
 		{"no list for CCR-24", without("CCR-24"), "CCR-24"},
 		{"no list at all", nil, "CCR-10"},
+		{"a term that names no profile", edit(func(l []LexiconList) { l[2].Terms[0].Profiles = nil }), "depression"},
 		{"operator_option on a list that is not an approval list", edit(func(l []LexiconList) { l[1].OperatorOption = true }), listOutcome},
 		{"a term with no letter or digit", edit(func(l []LexiconList) { l[0].Terms[0].Term = "--" }), listProfessional},
 		{"a claim-phrase-only term with no frame", edit(func(l []LexiconList) { l[1].Terms[0].ClaimPhraseOnly = true }), "cure"},
@@ -369,6 +393,14 @@ func TestNewLexiconFailsClosed(t *testing.T) {
 	var none *CompiledLexicon
 	if _, err := none.CheckText(ScopeScaffold, ProfileTeaching, "words"); !errors.Is(err, ErrLexicon) {
 		t.Errorf("a nil lexicon: %v, want ErrLexicon", err)
+	}
+	// Nor does one NewLexicon did not make: it holds no list, and would pass every text.
+	zero := &CompiledLexicon{}
+	if _, err := zero.CheckText(ScopeScaffold, ProfileTeaching, "words"); !errors.Is(err, ErrLexicon) {
+		t.Errorf("a zero lexicon, a text: %v, want ErrLexicon", err)
+	}
+	if _, err := zero.CheckKind(KindTranscript, ProfileTeaching, Transcript{}); !errors.Is(err, ErrLexicon) {
+		t.Errorf("a zero lexicon, a kind: %v, want ErrLexicon", err)
 	}
 	l := compile(t, testLists())
 	for _, scope := range []Scope{0, 5, ScopeOperator | scopeWordsPermitted, ScopeOperator | scopeAsScaffold, 0x40 | ScopeOperator} {

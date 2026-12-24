@@ -215,6 +215,15 @@ func TestTheClaimsPatterns(t *testing.T) {
 			hit("CCR-12", "No.", "Guaranteed", "results."), // the guard never crosses a sentence; the one capitalised example
 			hit("CCR-12", "nothing here is", "guaranteed"), // a cost, recorded: "here" is not one of the twelve
 			hit("CCR-12", "not one bit of it is", "guaranteed"),
+			// Where the splitter reads on past a stop, the guard does not: a lower-case word,
+			// a quote, a bracket or a no-break space after it changes nothing.
+			hit("CCR-12", "no.", "guaranteed", "results."),
+			hit("CCR-12", "Worried? no.", "guaranteed", "results."),
+			hit("CCR-12", "\"No.\"", "Guaranteed", "results."),
+			hit("CCR-12", "(No.)", "Guaranteed", "results."),
+			hit("CCR-12", "No."+"\u00a0"+"Guaranteed", "results."),
+			hit("CCR-12", "never! a", "guaranteed", "result."),
+			hit("CCR-12", "is it not?", "guaranteed", "results."),
 		}
 		// On a construction, where no approval list is read.
 		run(t, ScopeSession, disclaimers)
@@ -303,6 +312,8 @@ func TestThePercentageRuleIsScaffoldOnly(t *testing.T) {
 		{"a percentage and an approval word are two findings", ScopeScaffold, say("100"+"%", "safe"), 2, 1},
 		{"a percent sign", ScopeScaffold, "100" + "%", 1, 1},
 		{"a percent sign after a space", ScopeScaffold, "100 " + "%", 1, 1},
+		{"a percent sign after a narrow no-break space", ScopeScaffold, "100\u202f" + "%", 1, 1},
+		{"a percent sign after a thin space", ScopeScaffold, "100\u2009" + "%", 1, 1},
 		{"the word", ScopeScaffold, say("ninety", "percent"), 1, 1},
 		{"the two words", ScopeScaffold, say("ninety", "per cent"), 1, 1},
 		{"a count is not a percentage", ScopeScaffold, "2 of 3 units completed", 0, 0},

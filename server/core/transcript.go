@@ -52,6 +52,11 @@ func checkTranscript(l *CompiledLexicon, scope Scope, profile Profile, value any
 	if !ok {
 		return nil, fmt.Errorf("%w: %T is not a transcript", ErrKindValue, value)
 	}
+	// The profile is held before any turn is read: a run with no mentor turn in it would
+	// otherwise be answered clean under a profile that does not exist.
+	if _, err := scope.reading(profile); err != nil {
+		return nil, err
+	}
 	var out []Finding
 	for i, turn := range t.Turns {
 		field := "turn " + strconv.Itoa(i+1)

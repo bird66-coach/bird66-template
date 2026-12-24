@@ -97,8 +97,8 @@ const (
 // CheckKind checks a value of a registered kind and returns every finding. A nil result
 // with a nil error is a pass; an error means nothing was checked.
 func (l *CompiledLexicon) CheckKind(kind Kind, profile Profile, value any, opts ...CheckOption) ([]Finding, error) {
-	if l == nil {
-		return nil, fmt.Errorf("%w: no lexicon was compiled", ErrLexicon)
+	if err := l.compiled(); err != nil {
+		return nil, err
 	}
 	e, err := kindEntry(kind)
 	if err != nil {

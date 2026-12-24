@@ -83,4 +83,8 @@ func TestTranscriptTurnsAreReadByKind(t *testing.T) {
 	if _, err := CheckTranscript(l, "", Transcript{Turns: []TranscriptTurn{{Speaker: SpeakerMentor, Text: "hello"}}}); !errors.Is(err, ErrScope) {
 		t.Errorf("a transcript with no profile: %v, want ErrScope", err)
 	}
+	// The profile is held whether or not a mentor speaks.
+	if _, err := CheckTranscript(l, "wellbeing", Transcript{Turns: []TranscriptTurn{{Speaker: SpeakerMember, Text: "hello"}}}); !errors.Is(err, ErrScope) {
+		t.Errorf("a transcript of a member's turns under an unknown profile: %v, want ErrScope", err)
+	}
 }

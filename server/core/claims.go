@@ -2,6 +2,7 @@ package core
 
 import (
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -176,8 +177,17 @@ var (
 
 // negated reports whether the hit that starts at toks[h] is disclaimed. "do not", "does
 // not" and "makes no" end in a negation of their own, and the contractions end in t.
-func negated(toks []string, h int) bool {
+//
+// The guard never crosses a sentence, and it is stricter about where one ends than the
+// splitter is: a full stop, a question mark or an exclamation mark ends the guard's reach
+// whatever follows it. The splitter reads on when the next word is lower case or stands
+// after a quote ("no. guaranteed results"), which is right for speech and would let the
+// "no" of one sentence hide a claim in the next.
+func negated(s string, locs [][]int, toks []string, h int) bool {
 	for n := h - 1; n >= 0 && n >= h-3; n-- {
+		if strings.ContainsFunc(s[locs[n][1]:locs[n+1][0]], isTerminator) {
+			return false
+		}
 		w := toks[n]
 		if negations[w] || (w == "t" && contracted[at(toks, n-1)]) {
 			return true
@@ -221,11 +231,11 @@ func constructions(r reading, s string, locs [][]int, toks []string) []span {
 	for i, w := range toks {
 		switch {
 		case guaranteeWords[w]:
-			if !negated(toks, i) {
+			if !negated(s, locs, toks, i) {
 				out = append(out, span{start: i, end: i + 1, rule: ruleApproval, term: termGuarantee})
 			}
 		case promiseWords[w] && (promisers[at(toks, i-1)] || promisers[at(toks, i-2)]):
-			if !negated(toks, i) {
+			if !negated(s, locs, toks, i) {
 				out = append(out, span{start: i, end: i + 1, rule: ruleApproval, term: termPromise})
 			}
 		}
@@ -289,11 +299,11 @@ func constructions(r reading, s string, locs [][]int, toks []string) []span {
 }
 
 // percentSignFollows reports whether a percent sign is the next thing in s after offset,
-// spaces aside.
+// spaces of any width aside.
 func percentSignFollows(s string, offset int) bool {
 	for offset < len(s) {
 		c, size := utf8.DecodeRuneInString(s[offset:])
-		if c == ' ' || c == '\t' || c == '\u00a0' {
+		if unicode.IsSpace(c) {
 			offset += size
 			continue
 		}
