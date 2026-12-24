@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { signOut } from './api';
+  import { business, Refused, signOut, type Business as Draft } from './api';
   import { tabs } from './tabs';
+  import Business from './Business.svelte';
   import Overview from './Overview.svelte';
   import copy from './copy.json';
 
@@ -37,6 +38,28 @@
     return () => removeEventListener('hashchange', follow);
   });
 
+  // The head draft: its name stands in the bar on every tab, and its colours over the
+  // theme's. The link names the revision, so that a save changes it and the page fetches it.
+  let draft = $state<Draft | null>(null);
+  let unavailable = $state(false);
+
+  // read reads the head again and reports whether it did.
+  async function read(): Promise<boolean> {
+    try {
+      draft = await business();
+      unavailable = false;
+      return true;
+    } catch (err) {
+      if (err instanceof Refused && err.code === 'signed_out') {
+        onSignedOut();
+      }
+      unavailable = true;
+      return false;
+    }
+  }
+
+  onMount(() => void read());
+
   async function leave() {
     try {
       await signOut();
@@ -46,10 +69,16 @@
   }
 </script>
 
+<svelte:head>
+  {#if draft?.revision_id}
+    <link rel="stylesheet" href={'/v1/console/theme.css?r=' + draft.revision_id} />
+  {/if}
+</svelte:head>
+
 <header class="bar">
   <div class="identity">
     <p class="eyebrow">{t.eyebrow}</p>
-    <span class="business"></span>
+    <span class="business">{draft?.name ?? ''}</span>
     <button class="text" onclick={leave}>{t.signOut}</button>
   </div>
   <nav aria-label={t.navLabel}>
@@ -69,6 +98,8 @@
   <h1>{tab.name}</h1>
   {#if tab.id === 'overview'}
     <Overview onSignedOut={onSignedOut} />
+  {:else if tab.id === 'business'}
+    <Business {draft} {unavailable} {read} {onSignedOut} />
   {:else}
     <div class="list-detail">
       <section class="list card" aria-label={tab.listLabel}>
@@ -102,6 +133,8 @@
   }
   .business {
     flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
     color: var(--fg-1);
   }
   nav ul {

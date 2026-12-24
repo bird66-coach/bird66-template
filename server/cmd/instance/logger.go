@@ -27,6 +27,9 @@ var allowedKeys = map[string]bool{
 	"draft":     true,
 	// The SHA-256 of the tree the binary was built from, or "none".
 	"build_identity": true,
+	// A refused draft's field, one of the write path's own names, and how many findings.
+	"field":    true,
+	"findings": true,
 }
 
 // fixedMessages are the messages the logger writes. Any other message is replaced with
@@ -59,6 +62,8 @@ var fixedMessages = map[string]bool{
 	"passkey not registered":           true,
 	"operator signed in":               true,
 	"operator sign-in refused":         true,
+	"draft refused":                    true,
+	"draft not saved":                  true,
 }
 
 // newLogger is the standard library's text handler to w, keeping only the allowed keys and

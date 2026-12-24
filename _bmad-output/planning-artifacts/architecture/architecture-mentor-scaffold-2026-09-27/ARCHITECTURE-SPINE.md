@@ -269,7 +269,7 @@ No arrow may be added without amending AD-1. Every command under `cmd/` is bound
 | --- | --- |
 | Go errors | Sentinel `var ErrX = errors.New("pkg: …")`, wrapped with `fmt.Errorf("pkg: op: %w", err)`; constructors return errors. [ADOPTED] |
 | Logging | `log/slog` to stderr. Never log a request body, member identifier, pseudonym, email, IP, transcript, member words, audio, code, nonce, token or model output; a log-scan test plants each. Access log: method, route pattern, status, milliseconds. No third-party logging or telemetry. |
-| Identifiers | Server-generated, 128 random bits, lowercase base32 without padding, typed per kind (`MemberID`, `SessionID`, `RevisionID`, `Pseudonym`). No client-supplied identifier is trusted. |
+| Identifiers | Server-generated, 128 random bits, lowercase base32 without padding, typed per kind (`MemberID`, `SessionID`, `Pseudonym`). A revision's identifier is not random: it is the SHA-256 of its manifest, in lowercase hex (AD-13). No client-supplied identifier is trusted. |
 | Time | `timestamptz`, UTC; RFC 3339 on the wire and in exports. |
 | Hashes | SHA-256, lowercase hex, for content, manifests, prompts and chains. |
 | Sealed values | A column holding a value sealed with the instance secret is named `<name>_sealed`, typed `bytea`, in a plain table (not partitioned, not a partition, not in an inheritance tree). The migrator re-seals every such column on a rotation (AD-20), and refuses a `_sealed` column that breaks the convention; a sealed value named otherwise is never re-sealed. |

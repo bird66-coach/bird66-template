@@ -201,6 +201,52 @@ func TestTheSiteHoldsTheThreeEntries(t *testing.T) {
 	}
 }
 
+// TestTheMemberEntriesLinkTheServedStylesheet holds the operator's colours to the surfaces
+// they are for: the served snapshot's on a member's, the draft's in the console alone.
+func TestTheMemberEntriesLinkTheServedStylesheet(t *testing.T) {
+	site := Static()
+	read := func(name string) string {
+		t.Helper()
+		b, err := fs.ReadFile(site, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	const served, draft = "/v1/theme.css", "/v1/console/theme.css"
+	for _, entry := range []string{"app/index.html", "embed/index.html"} {
+		linked := false
+		for _, tag := range anyTag.FindAllString(read(entry), -1) {
+			linked = linked || strings.HasPrefix(tag, "<link") && strings.Contains(tag, `rel="stylesheet"`) && strings.Contains(tag, `href="`+served+`"`)
+		}
+		if !linked {
+			t.Errorf("%s does not link %s", entry, served)
+		}
+		if strings.Contains(read(entry), draft) {
+			t.Errorf("%s names the draft's stylesheet", entry)
+		}
+	}
+	if strings.Contains(read("console/index.html"), served) {
+		t.Errorf("the console's page links %s, which is the member surfaces'", served)
+	}
+	consoles, err := fs.Glob(site, "assets/console-*.js")
+	if err != nil || len(consoles) != 1 {
+		t.Fatalf("the console's scripts are %q, %v", consoles, err)
+	}
+	if script := read(consoles[0]); !strings.Contains(script, draft) || strings.Contains(script, served) {
+		t.Errorf("the console's script does not link %s, or links %s", draft, served)
+	}
+	for _, surface := range []string{"app", "embed"} {
+		scripts, err := fs.Glob(site, "assets/"+surface+"-*.js")
+		if err != nil || len(scripts) != 1 {
+			t.Fatalf("the %s's scripts are %q, %v", surface, scripts, err)
+		}
+		if strings.Contains(read(scripts[0]), draft) {
+			t.Errorf("the %s's script names the draft's stylesheet", surface)
+		}
+	}
+}
+
 func TestTheSiteRunsNoInlineScript(t *testing.T) {
 	if found := checkInlineScript(t, Static()); len(found) > 0 {
 		t.Errorf("the site runs inline script:\n%s", strings.Join(found, "\n"))

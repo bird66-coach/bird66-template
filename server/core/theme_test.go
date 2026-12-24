@@ -259,65 +259,13 @@ func resolve(t *testing.T, tokens map[string]string, name string) string {
 	return ""
 }
 
-type pair struct {
-	fg, bg string
-	min    float64
-}
-
-// themePairs are the pairs the default theme uses for text and controls, as DESIGN.md
-// prescribes them: text at 4.5:1, control edges, focus rings and icons at 3:1.
-var themePairs = []pair{
-	{"fg-1", "bg", MinTextContrast},
-	{"fg-2", "bg", MinTextContrast},
-	{"fg-3", "bg", MinTextContrast},
-	{"fg-muted", "bg", MinTextContrast},
-	{"link", "bg", MinTextContrast},
-	{"link-hover", "bg", MinTextContrast},
-	{"border-control", "bg", MinNonTextContrast},
-	{"focus-ring", "bg", MinNonTextContrast},
-	{"accent-400", "bg", MinNonTextContrast}, // row icons
-
-	{"fg-1", "bg-alt", MinTextContrast},
-	{"fg-2", "bg-alt", MinTextContrast},
-	{"fg-3", "bg-alt", MinTextContrast},
-	{"link", "bg-alt", MinTextContrast},
-	{"border-control", "bg-alt", MinNonTextContrast},
-	{"focus-ring", "bg-alt", MinNonTextContrast},
-
-	{"fg-1", "bg-card", MinTextContrast},
-	{"fg-2", "bg-card", MinTextContrast},
-	{"fg-3", "bg-card", MinTextContrast},
-	{"link", "bg-card", MinTextContrast},
-	{"border-control", "bg-card", MinNonTextContrast},
-	{"focus-ring", "bg-card", MinNonTextContrast},
-
-	{"btn-primary-fg", "btn-primary-bg", MinTextContrast},
-	{"btn-primary-fg", "btn-primary-hover", MinTextContrast},
-
-	{"fg-1-dark", "bg-dark", MinTextContrast},
-	{"fg-2-dark", "bg-dark", MinTextContrast},
-	{"fg-muted-dark", "bg-dark", MinTextContrast},
-	{"border-control-dark", "bg-dark", MinNonTextContrast},
-	{"focus-ring-dark", "bg-dark", MinNonTextContrast},
-	{"accent-200", "bg-dark", MinNonTextContrast}, // the session button's fill
-
-	{"btn-primary-fg-dark", "btn-primary-bg-dark", MinTextContrast},
-	{"btn-primary-fg-dark", "btn-primary-hover-dark", MinTextContrast},
-
-	{"fg-1-card-dark", "bg-card-dark", MinTextContrast},
-	{"fg-muted-card-dark", "bg-card-dark", MinTextContrast},
-	{"border-control-dark", "bg-card-dark", MinNonTextContrast},
-	{"focus-ring-dark", "bg-card-dark", MinNonTextContrast},
-	{"accent-200", "bg-card-dark", MinNonTextContrast}, // icons
-}
-
 // handoffPairs are the source handoff's pairs that fell below AA, which the amended roles
 // replace. The check must still refuse each one.
 var handoffPairs = []pair{
-	{"muted-on-dark", "dark-card", MinTextContrast},         // 4.36:1
-	{"neutral-muted", "neutral-surface", MinTextContrast},   // 4.41:1
-	{"neutral-border", "neutral-white", MinNonTextContrast}, // 1.27:1, as a control edge
-	{"accent-200", "dark-card", MinTextContrast},            // 3.83:1
+	{"muted-on-dark", "dark-card", MinTextContrast, ruleTextContrast},            // 4.36:1
+	{"neutral-muted", "neutral-surface", MinTextContrast, ruleTextContrast},      // 4.41:1
+	{"neutral-border", "neutral-white", MinNonTextContrast, ruleNonTextContrast}, // 1.27:1, as a control edge
+	{"accent-200", "dark-card", MinTextContrast, ruleTextContrast},               // 3.83:1
 }
 
 func pairRatio(t *testing.T, tokens map[string]string, p pair) float64 {
@@ -331,12 +279,17 @@ func pairRatio(t *testing.T, tokens map[string]string, p pair) float64 {
 
 func TestEveryTextAndControlPairMeetsAA(t *testing.T) {
 	tokens := cssTokens(t)
+	count := map[string]int{}
 	for _, p := range themePairs {
+		count[p.rule]++
 		t.Run(fmt.Sprintf("%s on %s", p.fg, p.bg), func(t *testing.T) {
 			if r := pairRatio(t, tokens, p); !MeetsContrast(r, p.min) {
 				t.Errorf("%s on %s is %.2f:1, below the %.1f:1 AA minimum", p.fg, p.bg, r, p.min)
 			}
 		})
+	}
+	if count[ruleTextContrast] != 23 || count[ruleNonTextContrast] != 13 || len(themePairs) != 36 {
+		t.Errorf("%d pairs, %v; want 23 under SC 1.4.3 and 13 under SC 1.4.11", len(themePairs), count)
 	}
 }
 

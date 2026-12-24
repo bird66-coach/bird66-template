@@ -1,0 +1,66 @@
+<script lang="ts">
+  import type { Finding } from './api';
+  import copy from './copy.json';
+
+  // The refusal block: for each passage the checks refused, the passage as it was written,
+  // the rule's identifier, and the rule stated. A passage shaped like a key is not repeated.
+  let { findings, more }: { findings: Finding[]; more: number } = $props();
+
+  const t = {
+    withheld: copy['console.business.refusal.withheld'],
+    more: copy['console.business.refusal.more'],
+  };
+</script>
+
+<div class="refusal">
+  {#each findings as finding}
+    <div class="finding">
+      {#if finding.withheld}
+        <p>{t.withheld}</p>
+      {:else}
+        <blockquote>{finding.passage}</blockquote>
+      {/if}
+      <p class="rule">{finding.rule}</p>
+      <p>{finding.statement}</p>
+    </div>
+  {/each}
+  {#if more > 0}
+    <p>{t.more}{more}</p>
+  {/if}
+</div>
+
+<style>
+  .refusal {
+    display: grid;
+    gap: var(--space-4);
+    padding: var(--space-4) var(--space-5);
+    border: 1px solid var(--border);
+    border-left: 2px solid var(--accent-500);
+    border-radius: var(--radius-sm);
+    background: var(--bg-card);
+    font-family: var(--type-ui-font-family);
+    font-size: var(--type-ui-font-size);
+    line-height: var(--type-ui-line-height);
+    color: var(--fg-2);
+  }
+  .finding {
+    display: grid;
+    gap: var(--space-1);
+  }
+  blockquote,
+  p {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  blockquote {
+    font-family: var(--type-body-font-family);
+    font-size: var(--type-body-font-size);
+    line-height: var(--type-body-line-height);
+    white-space: pre-wrap;
+    color: var(--fg-1);
+  }
+  .rule {
+    font-weight: 500;
+    color: var(--fg-1);
+  }
+</style>

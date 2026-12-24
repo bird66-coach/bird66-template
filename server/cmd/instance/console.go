@@ -2,27 +2,42 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 	"net/http"
 	"time"
 
+	"mentor.example/server/app"
 	"mentor.example/server/config"
+	"mentor.example/server/core"
 	"mentor.example/server/identity/operator"
 	"mentor.example/server/infra/mail"
+	"mentor.example/server/storage/console"
 	storeop "mentor.example/server/storage/operator"
 	"mentor.example/server/storage/roles"
 	"mentor.example/server/transport"
 	consolehttp "mentor.example/server/transport/console"
 )
 
-// mountConsole returns the root handler: app, unchanged, when no console is configured;
-// otherwise a split by host, the console's own origin to the console's routes and every
-// other host to app. The probes answer on both.
-func mountConsole(cfg config.Config, pools *roles.Pools, ps *packState, voiceConfigured bool,
-	app http.Handler, ready func() error, log *slog.Logger) (http.Handler, error) {
+// consoleDoor is the operator's door as the console's routes use it. transport/console keeps
+// the interface to itself, so the command names the method set too.
+type consoleDoor interface {
+	State(ctx context.Context) (operator.State, error)
+	SendCode(ctx context.Context) error
+	VerifyCode(code string) (string, error)
+	TicketLive(ticket string) bool
+	BeginRegistration(ctx context.Context, ticket string) (json.RawMessage, string, error)
+	FinishRegistration(ctx context.Context, ticket, ceremony string, body []byte) (string, error)
+	BeginSignIn() (json.RawMessage, string, error)
+	FinishSignIn(ctx context.Context, ceremony string, body []byte) (string, error)
+	Session(id string) (string, bool)
+	SignOut(id string)
+}
+
+// newDoor builds the operator's door, or returns nil when no console is configured.
+func newDoor(cfg config.Config, pools *roles.Pools) (consoleDoor, error) {
 	if !cfg.Console.Enabled() {
-		log.Info("console not configured")
-		return app, nil
+		return nil, nil
 	}
 	m := cfg.Console.Mail
 	relay, err := mail.New(mail.Settings{
@@ -38,14 +53,34 @@ func mountConsole(cfg config.Config, pools *roles.Pools, ps *packState, voiceCon
 	if err != nil {
 		return nil, err
 	}
+	return door, nil
+}
+
+// routes returns the root handler: the member surfaces' routes and, when there is a door,
+// the console's own origin split off to the console's. The probes answer on both. The write
+// path is built here, once, over the console store; lexicon is asked at every save.
+//
+// The served theme starts as the default one, and nothing sets it: a draft never reaches a
+// member surface, and serving a snapshot is Story 3.4's.
+func routes(cfg config.Config, door consoleDoor, store *console.Store, ps *packState,
+	lexicon func() *core.CompiledLexicon, voiceConfigured bool, ready func() error,
+	now func() time.Time, log *slog.Logger) http.Handler {
+	member := http.NewServeMux()
+	transport.Health(member, ready)
+	transport.Theme(member, &app.ServedTheme{})
+	if door == nil {
+		log.Info("console not configured")
+		return member
+	}
 	mux := http.NewServeMux()
 	transport.Health(mux, ready)
 	consolehttp.Register(mux, consolehttp.Settings{
 		Host: cfg.Console.Host, Origin: cfg.Console.Origin, Door: door, Log: log,
 		Overview: overviewOf(ps, voiceConfigured),
+		Write:    app.NewWriter(store, lexicon, ps.identity, now),
 	})
 	log.Info("console mounted")
-	return split(cfg.Console.Host, cfg.Console.Origin, mux, app), nil
+	return split(cfg.Console.Host, cfg.Console.Origin, mux, member)
 }
 
 // split sends a request for the console's host to console and every other to app. It hands

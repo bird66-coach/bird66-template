@@ -10,8 +10,36 @@ export type Overview = {
   sessions: string;
 };
 
+export type Image = 'logo' | 'backdrop';
+
+export type Business = {
+  revision_id: string;
+  name: string;
+  tagline: string;
+  domain: string;
+  intended_purpose: string;
+  colours: Record<string, string>;
+  logo: boolean;
+  backdrop: boolean;
+  defaults: { role: string; ground: 'light' | 'dark' | 'dark_card'; value: string }[];
+  limits: Record<Image, { bytes: number; side: number }>;
+  host: string;
+};
+
+export type Finding = { field: string; passage: string; rule: string; statement: string; withheld: boolean };
+
+// What a save comes to when the instance read the value: stored, refused by the checks with
+// what they found, or not of the field's shape, with the reason word.
+export type Saved =
+  | { kind: 'saved' }
+  | { kind: 'refused'; findings: Finding[]; more: number }
+  | { kind: 'invalid'; reason: string };
+
 export class Refused extends Error {
-  constructor(readonly code: string) {
+  constructor(
+    readonly code: string,
+    readonly body: unknown = null,
+  ) {
     super(code);
   }
 }
@@ -28,7 +56,7 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
   }
   const json = (await res.json().catch(() => ({}))) as { error?: string };
   if (!res.ok) {
-    throw new Refused(json.error ?? 'unavailable');
+    throw new Refused(json.error ?? 'unavailable', json);
   }
   return json as T;
 }
@@ -37,6 +65,36 @@ export const fetchState = () => call<State>('GET', '/v1/console/state');
 export const overview = () => call<Overview>('GET', '/v1/console/overview');
 export const sendCode = () => call<unknown>('POST', '/v1/console/enrolment/code');
 export const verifyCode = (code: string) => call<unknown>('POST', '/v1/console/enrolment/verify', { code });
+export const business = () => call<Business>('GET', '/v1/console/business');
+
+async function save(path: string, body: unknown): Promise<Saved> {
+  try {
+    await call('POST', path, body);
+    return { kind: 'saved' };
+  } catch (err) {
+    if (err instanceof Refused && (err.code === 'refused' || err.code === 'invalid')) {
+      return { ...(err.body as object), kind: err.code } as Saved;
+    }
+    throw err;
+  }
+}
+
+// saveValue saves one field on the revision the form was read from: a text, or the colours
+// by role.
+export const saveValue = (parent: string, field: string, value: string | Record<string, string>) =>
+  save('/v1/console/business', { parent, field, value });
+
+// saveImage saves one image, or with no file removes it.
+export async function saveImage(parent: string, field: Image, file: File | null): Promise<Saved> {
+  let bin = '';
+  if (file) {
+    for (const b of new Uint8Array(await file.arrayBuffer())) {
+      bin += String.fromCharCode(b);
+    }
+  }
+  return save('/v1/console/business/image', { parent, field, data: btoa(bin) });
+}
+
 export const signOut = () => call<unknown>('POST', '/v1/console/sign-out');
 
 function fromB64url(s: string): ArrayBuffer {

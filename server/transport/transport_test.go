@@ -479,7 +479,8 @@ func TestDismissalFailureIsNotSilent(t *testing.T) {
 // three on 4 September, and to five on 8 September (story 1.9: the transcript setting,
 // read and written). Each argument was specific and none generalises. This test makes the
 // next addition a deliberate act rather than a habit — if the count changes, somebody must
-// come here and say why.
+// come here and say why. GET /v1/theme.css is not a sixth: it is mounted from theme.go, as
+// the probes are from health.go, outside Route, with no turn and no database.
 func TestTheTransportIsStillFiveRoutesAndNoMore(t *testing.T) {
 	routes := []string{TurnPath, DismissPath, ConsentPath, SettingsReadPath, SettingsWritePath}
 	if len(routes) != 5 {

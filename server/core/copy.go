@@ -113,7 +113,7 @@ type Finding struct {
 	Term    string // the list's term as the pack writes it, or the construction's name
 	Passage string // the sentence holding the hit
 	Line    int    // 1-based, in the text that was checked
-	Field   string // a copy table's key or a transcript's turn; "" for a kind that is one text
+	Field   string // a copy table's key, a transcript's turn or a business's field; "" for a kind that is one text
 }
 
 var (
@@ -126,7 +126,8 @@ var (
 	ErrScope = errors.New("core: check scope")
 )
 
-// The requirement identifiers a finding can carry.
+// The identifiers a finding can carry: the requirements', then the two success criteria a
+// colour pair is held to and the name every key-shaped text is refused under.
 const (
 	rulePurpose      = "CCR-09"
 	ruleProfessional = "CCR-10"
@@ -134,6 +135,13 @@ const (
 	ruleApproval     = "CCR-12"
 	ruleFixedText    = "CCR-18"
 	ruleCondition    = "CCR-24"
+
+	ruleTextContrast    = "WCAG 2.2 SC 1.4.3"
+	ruleNonTextContrast = "WCAG 2.2 SC 1.4.11"
+
+	// RuleKeyShape is what a key-shaped text's statement is filed under. The finding itself
+	// names the key rule that matched.
+	RuleKeyShape = "key_shape"
 )
 
 // requirementLists are the rules whose lists every scope reads. NewLexicon refuses lists

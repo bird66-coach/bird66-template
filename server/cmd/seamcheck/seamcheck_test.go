@@ -783,7 +783,7 @@ func TestTheRouteListIsPinned(t *testing.T) {
 		return map[string]string{"transport/transport.go": "package transport\n\nimport \"net/http\"\n\n" +
 			"const TurnPath = \"POST /v1/turn\"\n\nfunc Route(mux *http.ServeMux, h http.Handler) {\n" + strings.Join(lines, "\n") + "\n}\n"}
 	}
-	nineteen := []string{
+	listed := []string{
 		"\tmux.Handle(TurnPath, h)",
 		"\tmux.Handle(\"POST /v1/pointer/dismiss\", h)",
 		"\tmux.Handle(\"POST /v1/consent/vendor\", h)",
@@ -803,21 +803,27 @@ func TestTheRouteListIsPinned(t *testing.T) {
 		"\tmux.Handle(\"POST /v1/console/sign-in/finish\", h)",
 		"\tmux.Handle(\"POST /v1/console/sign-out\", h)",
 		"\tmux.Handle(\"GET /v1/console/overview\", h)",
+		"\tmux.Handle(\"GET /v1/console/business\", h)",
+		"\tmux.Handle(\"POST /v1/console/business\", h)",
+		"\tmux.Handle(\"POST /v1/console/business/image\", h)",
+		"\tmux.Handle(\"GET /v1/console/business/image/{file}\", h)",
+		"\tmux.Handle(\"GET /v1/console/theme.css\", h)",
+		"\tmux.HandleFunc(\"GET /v1/theme.css\", nil)",
 	}
-	expect(t, "the nineteen routes, one through a constant", checkRoutes, nameRoutes, transport(nineteen...), 0)
-	expect(t, "a twentieth route", checkRoutes, nameRoutes, transport(append(nineteen, "\tmux.Handle(\"POST /v1/other\", h)")...), 1)
-	expect(t, "a missing route", checkRoutes, nameRoutes, transport(nineteen[:18]...), 1)
-	renamed := append([]string{}, nineteen...)
+	expect(t, "the twenty-five routes, one through a constant", checkRoutes, nameRoutes, transport(listed...), 0)
+	expect(t, "a twenty-sixth route", checkRoutes, nameRoutes, transport(append(listed, "\tmux.Handle(\"POST /v1/other\", h)")...), 1)
+	expect(t, "a missing route", checkRoutes, nameRoutes, transport(listed[:24]...), 1)
+	renamed := append([]string{}, listed...)
 	renamed[1] = "\tmux.Handle(\"POST /v1/pointer/hide\", h)"
 	expect(t, "a renamed route", checkRoutes, nameRoutes, transport(renamed...), 2)
 	expect(t, "a route outside transport", checkRoutes, nameRoutes,
-		withFiles(transport(nineteen...), map[string]string{"cmd/instance/main.go": "package main\n\nimport \"net/http\"\n\nfunc main() { http.HandleFunc(\"GET /health\", nil) }\n"}), 1)
+		withFiles(transport(listed...), map[string]string{"cmd/instance/main.go": "package main\n\nimport \"net/http\"\n\nfunc main() { http.HandleFunc(\"GET /health\", nil) }\n"}), 1)
 	// A same-named constant in another package under transport resolves in its own
 	// package, and cannot lend the listed pattern to an unlisted route.
-	shadow := withFiles(transport(nineteen...), map[string]string{"transport/admin/admin.go": "package admin\n\nimport \"net/http\"\n\n" +
+	shadow := withFiles(transport(listed...), map[string]string{"transport/admin/admin.go": "package admin\n\nimport \"net/http\"\n\n" +
 		"const TurnPath = \"POST /v1/admin/dump\"\n\nfunc Route(mux *http.ServeMux, h http.Handler) { mux.Handle(TurnPath, h) }\n"})
 	expect(t, "a same-named constant in a sub-package", checkRoutes, nameRoutes, shadow, 1)
-	unresolved := append([]string{}, nineteen[1:]...)
+	unresolved := append([]string{}, listed[1:]...)
 	unresolved = append(unresolved, "\tmux.Handle(pathFor(), h)")
 	expect(t, "a pattern that does not resolve", checkRoutes, nameRoutes, transport(unresolved...), 2)
 }

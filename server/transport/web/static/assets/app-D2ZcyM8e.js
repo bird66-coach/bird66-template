@@ -1,1 +1,0 @@
-import{c as e,d as t,u as n}from"./disclose-version--Akgnl_v.js";import"./legacy-Ap4FJ5BD.js";var r=t(`<div class="ground-dark"></div>`);function i(e){var t=r();n(e,t)}var a={"app.no_root":`the page has no root element`},o=document.getElementById(`root`);if(!o)throw Error(a[`app.no_root`]);e(i,{target:o});

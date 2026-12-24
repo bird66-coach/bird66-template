@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"mentor.example/server/core"
 )
 
 // The deny-list scanner is how AD-22 is enforced as absence rather than as intention.
@@ -889,9 +891,9 @@ func secretCases() map[string][]string {
 }
 
 func matchesRule(id, text string) bool {
-	for _, r := range secretRules {
-		if r.id == id {
-			return len(r.find([]byte(text))) > 0
+	for _, r := range core.KeyRules {
+		if r.ID == id {
+			return len(r.Find([]byte(text))) > 0
 		}
 	}
 	return false
@@ -899,15 +901,15 @@ func matchesRule(id, text string) bool {
 
 func TestEverySecretRuleFindsItsKey(t *testing.T) {
 	cases := secretCases()
-	for _, r := range secretRules {
-		values, ok := cases[r.id]
+	for _, r := range core.KeyRules {
+		values, ok := cases[r.ID]
 		if !ok {
-			t.Errorf("secret rule %s has no positive case", r.id)
+			t.Errorf("secret rule %s has no positive case", r.ID)
 			continue
 		}
 		for i, v := range values {
-			if len(r.find([]byte("key = "+v+"\n"))) == 0 {
-				t.Errorf("secret rule %s missed its key (case %d)", r.id, i)
+			if len(r.Find([]byte("key = "+v+"\n"))) == 0 {
+				t.Errorf("secret rule %s missed its key (case %d)", r.ID, i)
 			}
 		}
 	}
@@ -946,9 +948,9 @@ func TestDigestsAreNotSecrets(t *testing.T) {
 		"revision " + varied(hex, 40),
 		"md5 " + varied(hex, 32),
 	} {
-		for _, r := range secretRules {
-			if len(r.find([]byte(line))) > 0 {
-				t.Errorf("secret rule %s matches a digest: %s", r.id, line)
+		for _, r := range core.KeyRules {
+			if len(r.Find([]byte(line))) > 0 {
+				t.Errorf("secret rule %s matches a digest: %s", r.ID, line)
 			}
 		}
 	}
