@@ -4,7 +4,7 @@ baseline_commit: 55c7189
 
 # Story 3.1: The lexicon and claims checks
 
-Status: in-progress
+Status: review
 
 <!-- Created 7 October 2026 by bmad-create-story against 55c7189, which is main after Story 2.10's Group I merged (#2). Every cite below is against 55c7189 unless it names the archive or a URL. This is the first story created in this repository, and the first of Epic 3.
 
@@ -69,7 +69,7 @@ Rejected: Ruling 1 options B and C; Ruling 3 option B; Ruling 4 options A, B and
 
 ## Rulings taken under delegation — 24 December 2026
 
-The owner's standing instructions of 24 December 2026 to every unattended session say that no session waits on a question: the options are set out with their costs, the recommended one is taken, and it is recorded for the owner to ratify. The four rulings and the endorsement batch of 8 October are the owner's own, and none is retaken here. Four questions were open in this file when the create step shipped. The standing instructions raise the first two against the file as the owner read it, and the day's validation raised the third and the fourth. Each is taken below, and each is listed for ratification in this story's owner-queue file, `_bmad-output/implementation-artifacts/owner-queue/3-1-the-lexicon-and-claims-checks.md`.
+The owner's standing instructions of 24 December 2026 to every unattended session say that no session waits on a question: the options are set out with their costs, the recommended one is taken, and it is recorded for the owner to ratify. The four rulings and the endorsement batch of 8 October are the owner's own, and none is retaken here. Four questions were open in this file when the create step shipped. The standing instructions raise the first two against the file as the owner read it, and the day's validation raised the third and the fourth. A fifth was raised at development, the same day. Each is taken below, and each is listed for ratification in this story's owner-queue file, `_bmad-output/implementation-artifacts/owner-queue/3-1-the-lexicon-and-claims-checks.md`.
 
 **Delegated ruling 1: how development proceeds while the pack's signature waits.** Ruling 3 has the pack "re-signed by the owner as the development pull request's first commit", and Group A0, as the owner read it, put that signature before every other task. The standing instructions say that signing with the owner's key, the pack's signature included, is never done for him: a session builds everything that does not need the act, uses the test fixtures and test keys the tree already has, and leaves the act waiting. Three facts shape the choice (fact 16):
 - The tree's own pack cannot carry the five edits unsigned. The loader refuses a data file that does not match the hash its manifest gives (`server/adapters/pack/load.go:160-161`), and the pack job holds the tree's pack to its signature.
@@ -112,6 +112,15 @@ The options:
 - **Option B: `here` joins the words that may stand between.** The sentence passes, as the list said.
   - **Cost:** the guard reaches one word further, and each word added to it is one more way for a negation that belongs to another clause to mask a claim ("not here: guaranteed results"). That is the fault the twelve words were written to close, in the third validation round of October, and SM-C4 says loosening to cut refusals is not a fix.
 - **Why A:** it refuses more and not less, and the owner's words at the read were to ship tight by default. A refusal the owner finds too strict is loosened by one word, at his ruling; a guard that let a claim through would not show itself.
+
+**Delegated ruling 5: where a sentence ends for the negation guard.** Raised at development, on 24 December 2026, by the second validation round. Decision 4 says that the guard never crosses a sentence, and decision 5 splits sentences with `Sentences`, which was written for speech: it reads on past a full stop when the next word is lower case, or when a quote, a bracket or a no-break space follows the stop. So "no. guaranteed results" was one sentence, and the "no" let the claim through.
+- **Option A (taken): the guard ends at every full stop, question mark and exclamation mark, whatever follows it.** The splitter is untouched, and so are the passage and the frames.
+  - **Cost:** a disclaimer with a stop inside it is refused ("this is not... guaranteed"), and its writer moves a word.
+- **Option B: the splitter is changed.** Every reader would agree on what a sentence is.
+  - **Cost:** the splitter is the session's own, which paces what the coach speaks, and its rule for a lower-case word is there for abbreviations in speech. A copy check is no reason to change what a member hears.
+- **Option C: it is left, and recorded.**
+  - **Cost:** a claim passes that decision 4 names as a hit but for one capital letter.
+- **Why A:** it is what the endorsed text says, it refuses more and not less, and it touches nothing else. A comma, a colon or a dash between a negation and a claim ("No, guaranteed results") does not end the guard, as decision 4's rule is written; that is recorded in `deferred-work.md`.
 
 **What the standing instructions change in this file's own rules.** This file was written, and read by the owner, without them. In a session the autopilot runner starts, the runner's instructions hold wherever this file says otherwise. The places are:
 - **Accounts.** Precondition P3 and the Working rules, as the owner read them, had `gh` signed in as the owner's account and switched to the machine account for a push or a merge. Such a session's `gh` and its pushes already run as the machine account, and it never runs `gh auth switch`, `gh auth login` or `gh auth logout`: that setting is shared with other sessions on the machine. Before a commit, `git config user.name` prints the machine account. Both places are reworded below.
@@ -395,6 +404,7 @@ Nothing else changes: not a route, not the schema, not the output filter, not `l
 | `core` | `TestEveryKindHasOneCheckAndOneSerialisation` | every registry entry has both; `Canonical` is deterministic, escapes no HTML (an `&` in a copy table stays `&`), ends in one newline; a text kind's form |
 | `core` | `TestEveryIdentifierHasItsStatement` | every rule identifier a finding can carry has a statement sentence |
 | `core` | `TestTranscriptTurnsAreReadByKind` | a member turn holding "therapy" passes; a mentor turn holding it is CCR-10; a mentor turn holding "safe" passes (Ruling 4 D); a statement turn equal to the given statement passes; one byte off, by a case flip, is CCR-18; an unknown statement id is CCR-18 |
+| `core` | `TestATextThatIsNotUTF8IsRead` | added at development: bytes that are not UTF-8 neither stop the check nor hide a term after them, and the line is still the hit's |
 | `core` | `TestNewLexiconFailsClosed` | an empty list, an unknown profile, a list with no rule, a list with a rule that is not empty and is none of the four, lists missing any one of CCR-10, CCR-11 and CCR-24, and `operator_option` on a list that is not an approval list; each failure wraps `ErrLexicon` |
 | `core` | `TestPromptTextsCoverAssemble` | decision 11 |
 | `core` | `TestCheckPackRefusesTokenEqualTerms` | "Self-harm" beside "self harm" in one list is refused; the existing fixtures still pass |
@@ -512,18 +522,19 @@ Not put to the owner again.
 
 ### Group G — proofs
 
-- [ ] **G1.** The mutation table below, by a script in a scratch worktree reset to the tip. In the first pull request row 1's run is `TestTheTreeIsCleanUnderThePreparedLists` over the scratch worktree with the plant in the console's table; rows 37 (its second test), 41, 46 and 47 are run at Group S, and rows 1, 40 and 48 are run again there (S6).
-- [ ] **G2.** Every suite: `go test -race -count=1 ./...` on a scratch database with `INSTANCE_REQUIRE_DB=1`; the seam check (from `server/`, `seamcheck .`); the web checks; the Android and iOS unit tests (nothing of theirs changes; they are run because the story file says so). Then the console, walked in a browser (fact 18), in three legs:
+- [x] **G1.** The mutation table below, by a script in a scratch worktree reset to the tip. In the first pull request row 1's run is `TestTheTreeIsCleanUnderThePreparedLists` over the scratch worktree with the plant in the console's table; rows 37 (its second test), 41, 46 and 47 are run at Group S, and rows 1, 40 and 48 are run again there (S6).
+- [x] **G2.** Every suite: `go test -race -count=1 ./...` on a scratch database with `INSTANCE_REQUIRE_DB=1`; the seam check (from `server/`, `seamcheck .`); the web checks; the Android and iOS unit tests (nothing of theirs changes; they are run because the story file says so). Then the console, walked in a browser (fact 18), in three legs:
+  - [ ] **The iOS unit tests on this machine** wait for the owner: Xcode was updated here and asks for an administrator before it installs the components a simulator needs (the owner-queue file, "Acts waiting", act 4). The app and its tests were built (`xcodebuild build-for-testing`), and CI's `ios` job runs the suite on the pushed commit. Everything else this task names was run.
   - **The built console against a mock of its API,** on `http://localhost`, in a headless Chromium that can reach no other host: once on the build committed before Group D and once on D3's. Every state the code can render gives its title, its visible text and its accessible names: fact 18's list, with the two transient lines, the eight status messages and the narrow layout. The two captures are equal, byte for byte. Every line of the second is made of values of `web/console/copy.json`, the page's title and the values the mock sent; the eyebrow is compared in the capitals its CSS gives it (the table holds `console`, the capture reads `CONSOLE`). The script stays in `$SCRATCH` and is not committed; the captures, and what each state showed, go in the Dev Agent Record.
   - **A real local instance,** migrated on a scratch database and started as the README says: the signed-out Door opens in the browser with no error and every request on the origin, and `/readyz` answers 200.
   - **A signed-in session on a real instance** is walked only where it takes nothing of the owner's: in a Linux container with its own trust file, a relay the session runs there, which accepts the message and delivers it nowhere, an operator address it makes up under a reserved name (`example.com` or `.test`) and a virtual authenticator, on `localhost`. Nothing is sent to anyone. If the session cannot do that, the walk is written under "Tests waiting" in the owner-queue file, with what to do and what should be seen, and the pull request ships on the first two legs, which is how Story 2.8's shipped (2-8:466-479).
-- [ ] **G3.** The scans of the working rules, over every commit so far. Nothing is pushed yet: the record of Group H goes in the same pull request, and the push is task H3.
+- [x] **G3.** The scans of the working rules, over every commit so far. Nothing is pushed yet: the record of Group H goes in the same pull request, and the push is task H3.
 
 ### Group H — the record
 
-- [ ] **H1.** `deferred-work.md`: close dw:56 (passed to Epic 10, with the reason), dw:301, dw:316 and dw:333; answer dw:288 clause by clause and leave it open until Group S (the replacement of `lexicon.txt` passes to 6.7; the fold is chosen; the refined lists are Ruling 3 A's five edits and no more; the approval list's rule arrives with the signature); add this story's Owed items, and what waits for the owner's signature (Group S).
-- [ ] **H2.** The Dev Agent Record for the groups this pull request holds, with the File List and the Change Log. The owner-queue file gains the archive commit's identifier and anything refused. Status and the sprint row stay `in-progress`, and the row's comment says that Group S waits for the owner's signature and where the act is written. Commit: "Story 3.1 group H: the record of the first pull request".
-- [ ] **H3.** The scans again, over the record's commit. Then one push; the pull request is opened as the machine account, and every job is waited for. The run is named in the pull request's description and not in a further commit, since a further commit is a further push. A session the runner starts then merges the pull request as the runner's instructions say.
+- [x] **H1.** `deferred-work.md`: close dw:56 (passed to Epic 10, with the reason), dw:301, dw:316 and dw:333; answer dw:288 clause by clause and leave it open until Group S (the replacement of `lexicon.txt` passes to 6.7; the fold is chosen; the refined lists are Ruling 3 A's five edits and no more; the approval list's rule arrives with the signature); add this story's Owed items, and what waits for the owner's signature (Group S).
+- [x] **H2.** The Dev Agent Record for the groups this pull request holds, with the File List and the Change Log. The owner-queue file gains the archive commit's identifier and anything refused. Status and the sprint row stay `in-progress`, and the row's comment says that Group S waits for the owner's signature and where the act is written. (The runner's instructions of the night of 24 December name another word, as "What the standing instructions change" foresaw: both read `review` when the development step ends, and the pull request stays open for the review step, which merges it.) Commit: "Story 3.1 group H: the record of the first pull request".
+- [ ] **H3.** (Follows this record's commit, so its result is in the pull request's description and not here. The development step does not merge.) The scans again, over the record's commit. Then one push; the pull request is opened as the machine account, and every job is waited for. The run is named in the pull request's description and not in a further commit, since a further commit is a further push. A session the runner starts then merges the pull request as the runner's instructions say.
 
 ### Group S — at the owner's signature (the second pull request)
 
@@ -553,29 +564,29 @@ The rules are 2.6's: **(a)** mutates the product, and exactly the named tests go
 | 8 | matching by substring | `TestMatchingIsOnWordBoundaries`, and `TestThePromptsHoldNoListedTerm` with the tree's run ("heal" inside "health", in Block A) | the boundary assertions |
 | 9 | the fold dropped from the shared tokeniser | `TestCaseIsFolded`, `TestCheckPackRefusesTokenEqualTerms`, and `TestTheClaimsPatterns` at its one capitalised example ("No. Guaranteed results.") | the fold assertions |
 | 10 | a claim-phrase-only term matched everywhere | `TestClaimPhraseFrames`, its passing side, and `TestThePromptsHoldNoListedTerm` with the tree's run ("better than speech", in Block A) | the passing-side assertions |
-| 11 | the object frame narrowed to `your` alone | `TestClaimPhraseFrames`, its hitting side | those assertions |
+| 11 | the object frame narrowed to `your` alone | `TestClaimPhraseFrames`, its hitting side; seen beside it at the run: `TestEveryListTermIsRefusedInItsProfiles`, whose plants for "fix" and "treat" have `you` as their object | those assertions |
 | 12 | the `with/as/like/fairly` exception dropped | `TestClaimPhraseFrames`, the exception cases | those assertions |
 | 12b | the `for` and `than` rule dropped | `TestClaimPhraseFrames`, the five `for` and `than` passes (three in the verb frame: "fixes for members on older browsers", "we'll fix that for you", "did that fix it for you"; the two in the "better" frame) | those assertions |
 | 13 | the "better" frame dropped | `TestClaimPhraseFrames`, the "better" cases; `TestEveryListTermIsRefusedInItsProfiles`, its "better" plant; `TestTheClaimsPatterns`, the overlap case | the frame assertions |
 | 14 | the "get better at" exception dropped | `TestClaimPhraseFrames`, the two `get` passes ("get better at listening", "members get better answers") | those assertions |
 | 15 | a frame allowed across a sentence boundary | `TestClaimPhraseFrames`, the boundary case | that assertion |
-| 16 | the guarantee pattern dropped | `TestTheClaimsPatterns`, the CCR-12 cases | those assertions |
+| 16 | the guarantee pattern dropped | `TestTheClaimsPatterns`, the CCR-12 cases; seen beside it at the run: three of the command's tests, since the self-test's plant is no longer refused as a prompt: `TestTheCheckReadsEverySource`, `TestAMissingTableIsNotClean` and the tree's run | those assertions |
 | 17 | the negation guard dropped | `TestTheClaimsPatterns`, the disclaimer cases | those assertions |
-| 18 | the outcome-promise construction dropped | `TestTheClaimsPatterns`, the CCR-11 cases | those assertions |
-| 19 | one finding per span dropped | `TestTheClaimsPatterns`, the overlap cases | those assertions |
-| 20 | the percentage applied in the operator scope | `TestThePercentageRuleIsScaffoldOnly`, its three operator cases | those assertions |
+| 18 | the outcome-promise construction dropped | `TestTheClaimsPatterns`, the CCR-11 cases; seen beside it at the run: `TestTheRuleFollowsTheKind`, its outcome-promise cases | those assertions |
+| 19 | one finding per span dropped | `TestTheClaimsPatterns`, the overlap cases; seen beside it at the run: `TestTranscriptTurnsAreReadByKind`, whose "feel better" turn is then two findings | those assertions |
+| 20 | the percentage applied in the operator scope | `TestThePercentageRuleIsScaffoldOnly`, its three operator cases; seen beside it at the run: `TestTheApprovalListScope`, its percentage case | those assertions |
 | 21 | the percentage pattern dropped | `TestThePercentageRuleIsScaffoldOnly`, its scaffold cases, and `TestTheApprovalListScope`, its `AsScaffold` case | the scaffold assertions |
-| 22 | the fixed approval list left out of the operator scope | `TestTheApprovalListScope`, the two operator cases of "clinically proven", by default and under `ApprovalWordsPermitted` | those assertions |
+| 22 | the fixed approval list left out of the operator scope | `TestTheApprovalListScope`, the two operator cases of "clinically proven", by default and under `ApprovalWordsPermitted`; seen beside it at the run: `TestEveryListTermIsRefusedInItsProfiles`, the fixed list's terms | those assertions |
 | 22b | `ApprovalWordsPermitted` ignored, or applied to the fixed list | `TestTheApprovalListScope`, the option cases | those assertions |
-| 23 | the approval list applied to mentor turns | `TestTheApprovalListScope` and `TestTranscriptTurnsAreReadByKind`, the "safe" cases | those assertions |
+| 23 | the approval list applied to mentor turns | `TestTheApprovalListScope` and `TestTranscriptTurnsAreReadByKind`, the "safe" cases; seen beside it at the run: `TestTheClaimsPatterns`, which holds a mentor's guarantee to be the construction's | those assertions |
 | 24 | `AsScaffold` ignored | `TestTheApprovalListScope`, the `AsScaffold` cases | those assertions |
 | 24b | `AsScaffold` letting `ApprovalWordsPermitted` through | `TestTheApprovalListScope`, the case with both options | that assertion |
-| 25 | the scaffold scope reading one profile only | `TestEveryListTermIsRefusedInItsProfiles`, the union case | that assertion |
-| 26 | the intended-purpose kind's `Outcome` reset to CCR-11 | `TestTheRuleFollowsTheKind`, the CCR-09 case | that assertion |
+| 25 | the scaffold scope reading one profile only | `TestEveryListTermIsRefusedInItsProfiles`, the union case; seen beside it at the run: `TestTheRuleFollowsTheKind`, which reads a copy table under no profile | that assertion |
+| 26 | the intended-purpose kind's `Outcome` reset to CCR-11 | `TestTheRuleFollowsTheKind`, the CCR-09 case; seen beside it at the run: `TestEveryIdentifierHasItsStatement`, since no finding can then carry CCR-09 | that assertion |
 | 27 | an unregistered kind checked as scaffold copy | `TestTheRuleFollowsTheKind`, its unknown-kind case | that assertion |
 | 28 | a wrong value type checked as empty | `TestTheRuleFollowsTheKind`, its `ErrKindValue` case | that assertion |
 | 29 | the passage made the whole text | `TestThePassageIsTheSentence` | its passage assertion |
-| 30 | the line always 1 | `TestThePassageIsTheSentence`, its line case | that assertion |
+| 30 | the line always 1 | `TestThePassageIsTheSentence`, its line case; seen beside it at the run: `TestATextThatIsNotUTF8IsRead`, its later-line case | that assertion |
 | 31 | the paragraph join dropped (lines matched apart) | `TestThePassageIsTheSentence`, the hard-wrap case | that assertion |
 | 32 | `Canonical` with HTML escaping on, for the copy table | `TestEveryKindHasOneCheckAndOneSerialisation`, its `&` case | that assertion |
 | 33 | `Canonical` without the trailing newline | `TestEveryKindHasOneCheckAndOneSerialisation`, its newline case | that assertion |
@@ -598,6 +609,15 @@ The rules are 2.6's: **(a)** mutates the product, and exactly the named tests go
 | 49 | `listWire`'s `operator_option` moved after `terms` | `TestTheOptionalListFieldIsCarried`, its encoding case, and `TestThePreparedListsAreCanonicalAndLoad`, its byte comparison | those assertions |
 | 50 | until Group S: a sixth edit made to the prepared lists (a term no plant uses is removed, and the file kept canonical) | `TestThePreparedListsAreTheFiveEdits` | its assertion |
 | 51 | until Group S: the prepared file re-indented | `TestThePreparedListsAreCanonicalAndLoad`, its byte comparison | that assertion |
+| 52 | the negation guard reads on wherever the sentence splitter does | `TestTheClaimsPatterns`, the seven stops of delegated ruling 5 | that assertion |
+| 53 | a text that is not UTF-8 is read as it is | `TestATextThatIsNotUTF8IsRead`, which panics | that assertion |
+| 54 | a lexicon that `NewLexicon` did not make is read | `TestNewLexiconFailsClosed`, the zero lexicon | that assertion |
+| 55 | a term that names no profile compiles | `TestNewLexiconFailsClosed`, that case | that assertion |
+| 56 | a transcript's profile is held only when a mentor speaks | `TestTranscriptTurnsAreReadByKind`, its last case | that assertion |
+| 57 | only an ASCII space may stand before a percent sign | `TestThePercentageRuleIsScaffoldOnly`, the narrow and the thin space | that assertion |
+| 58 | in the source scan, in turn: an expression that opens with a comment is taken for a closing tag; a component named `Script` or `Style` is taken for the element; a slash after `++`, and one after a non-null `!`, opens a regular expression | `TestNoSourceCarriesLiteralCopy`, that plant | that assertion |
+
+Rows 52 to 58 were added at development, one for each fault the second validation round found and the session fixed. Where a cell says "seen beside it at the run", the run turned a test red that the table had not named; each is by construction, and none is a surprise about the product.
 
 Row 1 never touches the repository: the scratch worktree is reset after it. `TestTheTreesPackAwaitsItsSignature` has no row: no mutation of the product turns it red, only a pack that compiles does. Mutation 37 leaves it green, because the tree's lists also lack CCR-24.
 
@@ -659,17 +679,207 @@ Row 1 never touches the repository: the scratch worktree is reset after it. `Tes
 - **Story 11.2.** The setup agent's copy check is a command over a piece of text, a kind and the profile, calling `CheckKind` with `AsScaffold`, and adds a row for any repository file the agent writes. **Story 11.5.** The templates row; the templates' "no guarantee" disclaimers pass the negation guard.
 - **Story 12.1.** Runs `lexiconcheck -transcripts DIR` over each fixture run's transcripts, in `TranscriptTurn`'s shape, as a step of its own fixture job, and adds that clause to the fixture job's required-checks row; adds any speaker its runs need; **12.6** the report's text under the scaffold scope.
 - **Counsel (G-8).** Ruling 2's reading of "every prompt file"; Ruling 3 A's CCR-12 over approval words.
-- **The owner.** The signature of Group S and the push of the archive's commit (the owner-queue file, "Acts waiting"); the four delegated rulings to ratify; and the pack's next re-sign as final, with Ruling 3 A's edits inside it, before any member is served (dw:295).
+- **The owner.** The signature of Group S and the push of the archive's commit (the owner-queue file, "Acts waiting"); the five delegated rulings to ratify; and the pack's next re-sign as final, with Ruling 3 A's edits inside it, before any member is served (dw:295).
 
 ## Dev Agent Record
 
 ### Agent Model Used
 
+Two models, over three unattended sessions the autopilot runner started on 24 December 2026.
+
+- **Groups A0, A, C, D and E** (ca897f9 to e6123ef) were written on Claude Fable 5.2 (`claude-fable-5-2`), as their commits say. That session was cut off in its second validation round.
+- **The rest** was done on Claude Opus 5.6 (`claude-opus-5-6`): the merges of `main`, the fixes to the second round's findings (1210c2d), the proofs of Group G and this record.
+
+**For the review step:** it is meant to run on a model that did not write the code, and most of this code was written on Fable 5.2.
+
 ### Debug Log References
+
+Nothing is logged in the tree. The sessions kept their outputs under `$SCRATCH`, which is not committed: `review/` (the second round's three reports and probes), `walk/` (the console against a mock: the script, both captures, 97 screenshots of each build), `walk3/out/` (the signed-in walk on a real instance), `mut/` (the mutation script and `results.jsonl`), `fulltest.txt`, `android.txt`, `ios.txt`.
 
 ### Completion Notes List
 
+**What the first pull request holds.** Groups A0, A, C, D, E, G and H. Group S, with Groups B and F inside it, waits for the owner's signature on the pack (delegated ruling 1), so three things are not there yet: the instance compiles no lexicon, the `lexicon` job is not a required check (the second half of AC 6), and the built `lexiconcheck ..` on the tree exits 2, naming the list that has no rule, which is the right verdict on the pack as signed.
+
+**The acceptance criteria.**
+
+- **AC 1, 2, 3, 4, 5:** held by the `core` tests of the tests table, all green. AC 1's "every write" is Story 3.2's call to `CheckKind`.
+- **AC 6:** the first half. The command reads the coach prompt (11 texts) and the web copy tables and titles (83 strings), and prints "not read until" for the six sources that do not exist yet. Its run over the tree, under the prepared lists, is `TestTheTreeIsCleanUnderThePreparedLists`, inside the `test` job. The job of its own waits for Group S.
+- **AC 7:** each rule is planted in each profile (`TestEveryListTermIsRefusedInItsProfiles`, `TestTheRuleFollowsTheKind`), and mutation row 1's claim in the console's table turned the tree's run red.
+
+**Validation rounds.** Two, as `.autopilot/rounds-develop` counts them.
+
+1. Before any code: three read-only agents checked the story's cites and facts against dad89e1. 23 lines corrected; nothing in the design had moved.
+2. On the finished code at e6123ef: three agents (the core; the web tables, the scan and the command; an acceptance audit). The session was cut off before the second and third had probed all their candidates. What they found, and what was done:
+   - **Wrong, fixed:** a text that is not UTF-8 stopped the check with a panic. The negation guard crossed a full stop wherever the sentence splitter reads on (delegated ruling 5).
+   - **Failed open, fixed:** a zero `CompiledLexicon` passed every text; a term with no profile compiled and was never read; a transcript with no mentor's turn was answered clean under a profile that does not exist.
+   - **Missed, fixed:** a percent sign after a narrow or a thin space; and in the source scan, copy after a comment in an expression, copy inside a component named `Script` or `Style`, and copy after `i++ /` or `x! /` on one line. The four scan faults were candidates the round had not probed; the session planted each, saw the scan miss it, and then fixed it.
+   - **Left, and recorded in `deferred-work.md`:** the residuals of the matcher and of the scan.
+   - The web refactor was compared with the old sources by a script: every literal of the old sources is in the table byte for byte, no key is unused and none is missing.
+
+**No independent agent has re-read the fixes to round two's findings** (1210c2d), nor this record: the round limit is two. The review step is the first to read them.
+
+**The mutation table.** 74 rows were run (row 6b as ten, 22b, 43 and 58 as two, two and four) by one script in scratch worktrees at 1210c2d, over the five packages the story touches. Every row compiled, every row turned its named tests red, and every row's tests went green when only the assertions that had fired were put behind a constant-false condition. 64 rows turned exactly the named tests red; ten turned one more test red (row 16, three more), named in the table. For rows 25, 31 and 53 the failing line is not an assertion that can be wrapped, and the neutering returned early instead; for row 1 it is the run's own exit-1 condition, as the table has it. Rows 41, 46 and 47 and row 37's second test are Group S's and were not run.
+
+| Row | Mutation | Red (a) | Green once neutered (b) |
+|---|---|---|---|
+| 1 | a claim in the console table | `TestTheBuiltCopyIsTheTable`, `TestTheTreeIsCleanUnderThePreparedLists` | yes |
+| 2 | the claim in a text node | `TestNoSourceCarriesLiteralCopy` | yes |
+| 3 | the claim in a template-expression literal | `TestNoSourceCarriesLiteralCopy` | yes |
+| 4 | the claim in a plain aria-label | `TestNoSourceCarriesLiteralCopy` | yes |
+| 5 | a table string absent from the bundle | `TestTheBuiltCopyIsTheTable` | yes |
+| 6 | a table value with a no-break space | `TestTheBuiltCopyIsTheTable`, `TestTheCopyTablesAreWellFormed` | yes |
+| 6b.1 | shape rule without an ASCII apostrophe | `TestTheCopyTablesAreWellFormed` | yes |
+| 6b.2 | shape rule without an ASCII double quote | `TestTheCopyTablesAreWellFormed` | yes |
+| 6b.3 | shape rule without a backslash | `TestTheCopyTablesAreWellFormed` | yes |
+| 6b.4 | shape rule without a backtick | `TestTheCopyTablesAreWellFormed` | yes |
+| 6b.5 | shape rule without a dollar sign before a brace | `TestTheCopyTablesAreWellFormed` | yes |
+| 6b.6 | shape rule without a less-than sign | `TestTheCopyTablesAreWellFormed` | yes |
+| 6b.7 | shape rule without a no-break space | `TestTheCopyTablesAreWellFormed` | yes |
+| 6b.8 | shape rule without a line separator | `TestTheCopyTablesAreWellFormed` | yes |
+| 6b.9 | shape rule without a paragraph separator | `TestTheCopyTablesAreWellFormed` | yes |
+| 6b.10 | shape rule without control characters | `TestTheCopyTablesAreWellFormed` | yes |
+| 7 | only the last token inflected | `TestInflectionsAreGenerated` | yes |
+| 8 | matching by substring | `TestMatchingIsOnWordBoundaries`, `TestThePromptsHoldNoListedTerm`, `TestTheTreeIsCleanUnderThePreparedLists` | yes |
+| 9 | the fold dropped | `TestCaseIsFolded`, `TestCheckPackRefusesTokenEqualTerms`, `TestTheClaimsPatterns` | yes |
+| 10 | a claim-phrase-only term matched everywhere | `TestClaimPhraseFrames`, `TestThePromptsHoldNoListedTerm`, `TestTheTreeIsCleanUnderThePreparedLists` | yes |
+| 11 | the object frame narrowed to "your" | `TestClaimPhraseFrames`, `TestEveryListTermIsRefusedInItsProfiles` | yes |
+| 12 | the with/as/like/fairly exception dropped | `TestClaimPhraseFrames` | yes |
+| 12b | the for and than rule dropped | `TestClaimPhraseFrames` | yes |
+| 13 | the better frame dropped | `TestClaimPhraseFrames`, `TestEveryListTermIsRefusedInItsProfiles`, `TestTheClaimsPatterns` | yes |
+| 14 | the "get better at" exception dropped | `TestClaimPhraseFrames` | yes |
+| 15 | a frame allowed across a sentence boundary | `TestClaimPhraseFrames` | yes |
+| 16 | the guarantee pattern dropped | `TestAMissingTableIsNotClean`, `TestTheCheckReadsEverySource`, `TestTheClaimsPatterns`, `TestTheTreeIsCleanUnderThePreparedLists` | yes |
+| 17 | the negation guard dropped | `TestTheClaimsPatterns` | yes |
+| 18 | the outcome promise dropped | `TestTheClaimsPatterns`, `TestTheRuleFollowsTheKind` | yes |
+| 19 | one finding per span dropped | `TestTheClaimsPatterns`, `TestTranscriptTurnsAreReadByKind` | yes |
+| 20 | the percentage in the operator scope | `TestTheApprovalListScope`, `TestThePercentageRuleIsScaffoldOnly` | yes |
+| 21 | the percentage dropped | `TestTheApprovalListScope`, `TestThePercentageRuleIsScaffoldOnly` | yes |
+| 22 | the fixed list left out of the operator scope | `TestEveryListTermIsRefusedInItsProfiles`, `TestTheApprovalListScope` | yes |
+| 22b.1 | ApprovalWordsPermitted ignored | `TestTheApprovalListScope` | yes |
+| 22b.2 | ApprovalWordsPermitted applied to the fixed list | `TestTheApprovalListScope` | yes |
+| 23 | the approval lists applied to mentor turns | `TestTheApprovalListScope`, `TestTheClaimsPatterns`, `TestTranscriptTurnsAreReadByKind` | yes |
+| 24 | AsScaffold ignored | `TestTheApprovalListScope` | yes |
+| 24b | AsScaffold lets ApprovalWordsPermitted through | `TestTheApprovalListScope` | yes |
+| 25 | the scaffold scope reading one profile | `TestEveryListTermIsRefusedInItsProfiles`, `TestTheRuleFollowsTheKind` | yes |
+| 26 | the intended-purpose kind's outcome reset | `TestEveryIdentifierHasItsStatement`, `TestTheRuleFollowsTheKind` | yes |
+| 27 | an unregistered kind checked as scaffold copy | `TestTheRuleFollowsTheKind` | yes |
+| 28 | a wrong value type checked as empty | `TestTheRuleFollowsTheKind` | yes |
+| 29 | the passage made the whole text | `TestThePassageIsTheSentence` | yes |
+| 30 | the line always 1 | `TestATextThatIsNotUTF8IsRead`, `TestThePassageIsTheSentence` | yes |
+| 31 | the paragraph join dropped | `TestThePassageIsTheSentence` | yes |
+| 32 | Canonical with HTML escaping on | `TestEveryKindHasOneCheckAndOneSerialisation` | yes |
+| 33 | Canonical without the trailing newline | `TestEveryKindHasOneCheckAndOneSerialisation` | yes |
+| 34 | a rule statement removed | `TestEveryIdentifierHasItsStatement` | yes |
+| 35 | member turns scanned | `TestTranscriptTurnsAreReadByKind` | yes |
+| 36 | statement turns compared with EqualFold | `TestTranscriptTurnsAreReadByKind` | yes |
+| 37 | NewLexicon accepts a list with no rule | `TestNewLexiconFailsClosed` | yes |
+| 37b | operator_option accepted on a requirement list | `TestNewLexiconFailsClosed` | yes |
+| 38 | CheckPack's token-equal rule dropped | `TestCheckPackRefusesTokenEqualTerms` | yes |
+| 39 | PromptTexts drops Block C | `TestPromptTextsCoverAssemble` | yes |
+| 40 | Block A's old roles sentence restored | `TestThePromptsHoldNoListedTerm`, `TestTheTreeIsCleanUnderThePreparedLists` | yes |
+| 42 | the self-test skipped | `TestTheSelfTestFiresFirst` | yes |
+| 43.1 | the prompt row removed | `TestTheCheckReadsEverySource`, `TestTheTreeIsCleanUnderThePreparedLists` | yes |
+| 43.2 | the web row removed | `TestAMissingTableIsNotClean`, `TestTheCheckReadsEverySource`, `TestTheTreeIsCleanUnderThePreparedLists` | yes |
+| 44 | an inactive row read, its file missing | `TestTheCheckReadsEverySource`, `TestTheTreeIsCleanUnderThePreparedLists` | yes |
+| 45 | a missing table read as no strings | `TestAMissingTableIsNotClean` | yes |
+| 48 | fillTables drops OperatorOption | `TestTheOptionalListFieldIsCarried` | yes |
+| 49 | operator_option moved after terms | `TestTheOptionalListFieldIsCarried`, `TestThePreparedListsAreCanonicalAndLoad` | yes |
+| 50 | a sixth edit to the prepared lists | `TestThePreparedListsAreTheFiveEdits` | yes |
+| 51 | the prepared file re-indented | `TestThePreparedListsAreCanonicalAndLoad` | yes |
+| 52 | the guard reads on where the splitter does | `TestTheClaimsPatterns` | yes |
+| 53 | a text that is not UTF-8 read as it is | `TestATextThatIsNotUTF8IsRead` | yes |
+| 54 | a zero lexicon checks | `TestNewLexiconFailsClosed` | yes |
+| 55 | a term with no profile compiles | `TestNewLexiconFailsClosed` | yes |
+| 56 | a transcript's profile held only at a mentor's turn | `TestTranscriptTurnsAreReadByKind` | yes |
+| 57 | only an ASCII space before a percent sign | `TestThePercentageRuleIsScaffoldOnly` | yes |
+| 58.1 | an expression that opens with a comment read as a closing tag | `TestNoSourceCarriesLiteralCopy` | yes |
+| 58.2 | a component named Script or Style read as the element | `TestNoSourceCarriesLiteralCopy` | yes |
+| 58.3 | a slash after ++ read as a regular expression | `TestNoSourceCarriesLiteralCopy` | yes |
+| 58.4 | a slash after a non-null assertion read as a regular expression | `TestNoSourceCarriesLiteralCopy` | yes |
+
+**The suites.**
+
+- `go test -race -count=1 ./...` with a Postgres 18.6 container of the session's own, `INSTANCE_REQUIRE_DB=1` and `INSTANCE_REQUIRE_PASSWORD_AUTH=1`: every package passes. `gofmt -l` prints nothing, `go vet ./...` is clean, and the seam check prints "all 19 seam assertions pass".
+- `npm run check`: 149 files, no error and no warning. The committed static copy is, byte for byte, the build made in a Linux container on the pinned Node.
+- Android: `assembleDebug testDebugUnitTest assembleDebugAndroidTest`, 149 tests, none failed or skipped.
+- iOS: the app and its tests build. **The tests were not run on this machine** (task G2's first line); CI's `ios` job runs them. This story changes nothing under `ios/` or `android/`.
+
+**The console, walked in a browser.**
+
+- **Against a mock of its API,** in headless Chrome that could reach no host but `localhost`, on the build committed before Group D and on D3's: 97 states, which are fact 18's list with the two transient lines, the eight status messages, the narrow layout and both sides of its boundary. The titles, the visible text and the accessible names of all 97 are equal. **The two captures are not equal byte for byte:** they differ in one line of 6,207, in state 69, where an uncaught refusal is recorded with the minifier's one-letter name for its class ("O" before, "D" after), which no page shows. Three screenshots differ, each in one pixel by one step of one channel. In the second capture every visible line and every accessible name is made of values of `web/console/copy.json`, the title and the values the mock sent; the one row not shown is `console.no_root`, which is an exception's message and was seen as one in state 97. 475 requests, none off the origin.
+- **On a real instance, signed in,** in Linux containers on a Docker network with no way out: Postgres 18.6, the migrator, the instance, a relay of the session's own that accepted the message over STARTTLS and delivered it nowhere, a made-up operator address under `example.com`, and Chromium with a virtual authenticator. The signed-out Door opened and `/readyz` answered 200; the code was read from the relay's file, a passkey was made, the ten tabs were opened, and the walk signed out, signed in with the passkey and reloaded. 19 states, every line from the table, the title or the instance; 34 requests, none off the origin; no console message and no exception, but for the browser's own note that `/favicon.ico`, which this story does not touch, answers 404. So the walk's second and third legs are both done and nothing of it waits.
+
+**Decisions taken in development,** beside delegated ruling 5, each the session's own and open to be overturned:
+
+- **The command's self-test plants a claim on its own, and not in a copy of the source,** as decision 9 has it. The tests table wants the run to stop "before any source is read", and both cannot hold: a copy of the source is a source read. The plant under each kind proves the same thing, that the kind's check can refuse.
+- **The command prints "fixture transcripts: not read until Story 12.1",** the name of the row in the sources table, where decision 8 has "transcripts:".
+- **A finding has a sixth field, `Field`,** which names a copy table's key or a transcript's turn, and `core` has a second sentinel, `ErrScope`, for a scope, a profile or an option that does not exist. Decision 5 names five fields and no such error; without the first a finding in a table could not say where it is.
+- **`core` imports two standard packages it did not before,** `bytes` and `sort`. Both are on assertion 4's list, which is unchanged.
+
+**What was refused or could not be done.** Nothing was refused by a permission check. Xcode's install of its components asks for an administrator's password and was not given one.
+
 ### File List
+
+Against `origin/main` at d18be6b. In the archive, and not in this repository: the PRD, by the commit the owner-queue file names.
+
+- `.dockerignore` (changed)
+- `.gitattributes` (changed)
+- `_bmad-output/implementation-artifacts/3-1-the-lexicon-and-claims-checks.md` (changed)
+- `_bmad-output/implementation-artifacts/deferred-work.md` (changed)
+- `_bmad-output/implementation-artifacts/owner-queue/3-1-the-lexicon-and-claims-checks.md` (changed)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (changed)
+- `_bmad-output/planning-artifacts/epics.md` (changed)
+- `docs/decisions/CHANGESET-approval-words-and-stage-2026-10-08.md` (changed)
+- `pack-awaiting-signature/lexicon.json` (new)
+- `server/adapters/pack/load.go` (changed)
+- `server/adapters/pack/optional_test.go` (new)
+- `server/adapters/pack/prepared_test.go` (new)
+- `server/adapters/pack/wire.go` (changed)
+- `server/cmd/lexiconcheck/check_test.go` (new)
+- `server/cmd/lexiconcheck/main.go` (new)
+- `server/cmd/lexiconcheck/prompts_test.go` (new)
+- `server/cmd/lexiconcheck/testpack_test.go` (new)
+- `server/core/claims.go` (new)
+- `server/core/claims_test.go` (new)
+- `server/core/copy.go` (new)
+- `server/core/copy_test.go` (new)
+- `server/core/kinds.go` (new)
+- `server/core/kinds_test.go` (new)
+- `server/core/pack.go` (changed)
+- `server/core/pack_test.go` (changed)
+- `server/core/prompt.go` (changed)
+- `server/core/prompt_test.go` (changed)
+- `server/core/prompttexts.go` (new)
+- `server/core/prompttexts_test.go` (new)
+- `server/core/promptversions.go` (changed)
+- `server/core/seams.go` (changed)
+- `server/core/transcript.go` (new)
+- `server/core/transcript_test.go` (new)
+- `server/transport/web/site_test.go` (changed)
+- `server/transport/web/source_test.go` (changed)
+- `server/transport/web/static/app/index.html` (changed)
+- `server/transport/web/static/assets/app-D2ZcyM8e.js` (new)
+- `server/transport/web/static/assets/app-XNY1eCFu.js` (deleted)
+- `server/transport/web/static/assets/console-B_ljYGGN.js` (new)
+- `server/transport/web/static/assets/console-aAeXcpu2.js` (deleted)
+- `server/transport/web/static/assets/disclose-version--Akgnl_v.js` (renamed from `server/transport/web/static/assets/disclose-version-CylM1fI8.js`)
+- `server/transport/web/static/assets/embed-GESnf4EY.js` (new)
+- `server/transport/web/static/assets/embed-XNY1eCFu.js` (deleted)
+- `server/transport/web/static/assets/legacy-Ap4FJ5BD.js` (new)
+- `server/transport/web/static/assets/legacy-L-9zLNye.js` (deleted)
+- `server/transport/web/static/console/index.html` (changed)
+- `server/transport/web/static/embed/index.html` (changed)
+- `web/app/copy.json` (new)
+- `web/app/main.ts` (changed)
+- `web/console/Console.svelte` (changed)
+- `web/console/Door.svelte` (changed)
+- `web/console/Frame.svelte` (changed)
+- `web/console/Overview.svelte` (changed)
+- `web/console/copy.json` (new)
+- `web/console/main.ts` (changed)
+- `web/console/tabs.ts` (changed)
+- `web/embed/copy.json` (new)
+- `web/embed/main.ts` (changed)
 
 ### Change Log
 
@@ -678,3 +888,4 @@ Row 1 never touches the repository: the scratch worktree is reset after it. `Tes
 - 8 October 2026, after the read's two commits: main, which had moved to 80c4328 on 7 October before this file's first commit (PR #3, Story 2.10's code review of Groups G to J: the gate's history pass, its tests, the links test, the guide and the records), merged into the branch. Three of its files were ones this story then read or edited (`deferred-work.md`, `sprint-status.yaml`, Story 2.10's file), and from it the gate's history scan reads each commit object whole; no line cited then moved or changed, so the cites against 55c7189 stood. (Corrected on 24 December 2026: as first written this entry stood above the read's, and said that main moved during the read and that none of those files was one this story reads or edits. Since that day the file also cites `docs/setup-guide.md:57`, which that merge left as it was, and `server/cmd/boundary/history.go:115-125`, as that merge left it.)
 - 24 December 2026: the create step shipped by an unattended session on Fable 5.2 (claude-fable-5-2), under the owner's standing instructions of that day. main (6ad9877: Story 2.11 created, PR #7) merged into the branch. The four rulings of 8 October stand untouched. Four rulings taken under delegation: the pack's signature moves from the first commit of one pull request to the first commit of a second, and development ships in the two; the archive's commit carries the machine account's identity; the archived PRD's `updated:` line is left as it is; and a disclaimer on which decision 4's rule and its list of passes disagreed is a hit. Group S added; Groups A0, G and H rewritten; facts 16 to 18 added; the corrections of the day's validation made in place, with their counts in the header; the owner-queue file created. Status stays `ready-for-dev`.
 - 24 December 2026, the develop step, before any code: the file brought up to date against dad89e1, which is `main` after Story 2.11's first pull request merged (pull request 8) under this branch. Three read-only agents checked every cite into a file that merge changed, and every `prd:`, `rulings:`, `report:` and `brief:` cite against the archive. Nothing quoted had changed and nothing in the design had moved; the cites had, as fact 17 foresaw, and one family it had not foreseen. Corrected in place, 23 lines: every `epics:` cite outside the three places kept as put (84, 229 and 234 by 16 lines; 747 and on by 41), every `README.md` cite (two lines higher), `docs/setup-guide.md:57` (now :144), and the six `2-11:` cites (72-76, 136, 261, 263, 399, 619), with the two lists under References. Fact 17 is rewritten to say what has happened where it said what would; "How this file cites" gained the line that says so; and the correction of Ruling 4's `epics:` line names today's line as well. The header's record, the record of the read and "For the owner's read" keep the lines they were written with. Fact 17's look at the archive now reads with `--no-optional-locks`, since the plain command refreshes an index other sessions share. Status `in-progress`.
+- 24 December 2026, the develop step's record, by a third unattended session (Claude Opus 5.6, `claude-opus-5-6`): Groups A0, A, C, D, E, G and H done. The second validation round's findings fixed; delegated ruling 5 added; `TestATextThatIsNotUTF8IsRead` and mutation rows 52 to 58 added; ten rows of the mutation table name the second test their run turned red. `main` merged twice (5235d84, then d18be6b, Story 3.2's create step). Status and the sprint row read `review` under the runner's instructions, for the first pull request; Group S waits for the owner's signature.

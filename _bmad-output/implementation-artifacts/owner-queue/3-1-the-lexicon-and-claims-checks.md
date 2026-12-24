@@ -8,7 +8,7 @@ In the commands, `$ARCH` is what `git config --get scaffold.archive` prints in t
 
 ## Decisions to ratify
 
-Four, each taken under the standing instructions of 24 December 2026. Each is recorded in the story's section "Rulings taken under delegation", with its options and their costs. Rulings 1 to 4 and the endorsement batch were the owner's own, at the read of 8 October 2026, and none of them is retaken.
+Five, each taken under the standing instructions of 24 December 2026: four by the create step, and the fifth by the development step. Each is recorded in the story's section "Rulings taken under delegation", with its options and their costs. Rulings 1 to 4 and the endorsement batch were the owner's own, at the read of 8 October 2026, and none of them is retaken.
 
 1. **The pack's signature moves from the first commit of one pull request to the first commit of a second, and development ships in the two** (delegated ruling 1). Ruling 3 had the pack "re-signed by the owner as the development pull request's first commit". The standing instructions say a session never signs for the owner and builds everything that does not need the signature.
    - **What is built without it, in the first pull request:** the approved changeset applied; the five edits made to a copy of the lists that waits beside the pack, `pack-awaiting-signature/lexicon.json`; the whole matcher and the kinds in `core`; Block A reworded; the web copy tables; the check as a command, with its tests. A test inside the existing `test` job runs the whole check over the tree's prompts and built copy under the prepared lists, so a planted claim turns CI red from then on.
@@ -19,6 +19,7 @@ Four, each taken under the standing instructions of 24 December 2026. Each is re
 2. **An unattended session commits to the archive as the machine account, and does not push** (delegated ruling 2). The approved changeset's Edits 1 and 2 are made in the archived PRD at task A0.3. This follows Story 2.11's delegated ruling 4, taken the same day. To have it otherwise: say so before development starts, or amend the commit before pushing it (act 2).
 3. **The archived PRD's `updated:` line is left as it is** (delegated ruling 3). That line names the changesets applied to the PRD, and each of the last three changesets carried its own instruction to add its name there. The changeset approved at the read carries none, so development applies its three edits and does not touch the line. The other road was a second changeset, approved by an agent, for a line of bookkeeping. To have the name there: add it to the commit before pushing it (act 2).
 4. **"nothing here is guaranteed" is refused** (delegated ruling 4). Decision 4, which the owner endorsed at the read, has a rule for when a negation lets a guarantee word pass, and a list of sentences that pass. The list held this sentence and the rule refuses it, because "here" is not one of the twelve words the rule lets stand between. The rule was kept and the sentence moved to the refused list; "nothing is guaranteed here" passes. The other road was to let "here" stand between, which loosens the guard. To have that instead: say so, and development adds the word.
+5. **The negation guard ends at every full stop, question mark and exclamation mark** (delegated ruling 5, taken at development). Decision 4, which the owner endorsed, says that a "no" or a "not" never excuses a claim in another sentence. The sentence splitter reads on when the next word is lower case, so "no. guaranteed results" passed. It is refused now. The cost is that a disclaimer with a stop inside it ("this is not... guaranteed") is refused too. To have it otherwise: say so; the rule is one condition in `server/core/claims.go`.
 
 **Text the owner read that was corrected afterwards.** The validation of 24 December ran after the read. The section "For the owner's read" and the record of the read were left word for word, and the story lists, under "Text corrected where it stands, after the read", the places in them that are wrong in a line number or a name, each with its correction. Elsewhere the corrections were made where the text stands.
 
@@ -88,11 +89,15 @@ The signature first, since Group S waits on it; the push can be made as soon as 
    - Ruling 2 reads the floor's "every prompt file" as "every prompt a member can hear".
    - Ruling 3 A puts the approval words under CCR-12, whose text is about outcome guarantees; the story names this as a stretch.
 
+4. **Let Xcode install its components on the build machine.** Xcode was updated there, to 27.3, and has not finished: any use of a simulator starts an installer that asks for an administrator's password. No session gives one. This stops every story's iOS tests and simulator walks on that machine, not only this story's.
+   - Do: open Xcode once and accept the install it offers, or run `sudo xcodebuild -runFirstLaunch`.
+   - Seen: `xcodebuild -checkFirstLaunchStatus; echo $?` prints 0 (it printed 69 on 24 December 2026), and `xcrun simctl list runtimes` answers at once. If it lists no iOS runtime, `xcodebuild -downloadPlatform iOS` fetches one.
+
 **An older debt that the story's "Owed" list repeats:** the pack's re-sign as final, with these edits inside it, before any member is served (dw:295). Act 1 signs a draft.
 
 ## Tests waiting
 
-Each needs act 1, and nothing else of the owner: the session that builds Group S runs each and records what it saw. None can be run by an unattended session before it.
+The first three need act 1, and nothing else of the owner: the session that builds Group S runs each and records what it saw. None of the three can be run by an unattended session before it. The fourth needs act 4. The console's signed-in walk on a real instance is not here: the development step did it on 24 December 2026, in containers, and the story's record says what it showed.
 
 1. **The tree's own pack compiles, and the instance says so** (story, tasks S2 to S4). After act 1.
    - Seen: `pack/lexicon.json` equal to the prepared file byte for byte; the pack job's two tests green on the signed pack; the tripwire test `TestTheTreesPackAwaitsItsSignature` red, as written, and replaced; an instance on the signed pack answering `/readyz` with 200, and one on a pack with a rule-less list reporting `pack_lexicon`.
@@ -100,3 +105,6 @@ Each needs act 1, and nothing else of the owner: the session that builds Group S
    - Seen: the job in the workflow and its row in `ci/required-checks.tsv`; the built command over the tree exiting 0 with every row's count or "not read until" line; a planted claim in the console's copy table turning it red in a scratch worktree.
 3. **The deploy check on an instance that compiled its lists** (story, task S6). After act 1.
    - Seen: the deploy check green on the session's machine before the push (`go run ./cmd/deploysmoke run ..`, from `server/`, with `-work` and a directory Docker can mount where Docker runs in a virtual machine); the `deploy` job's run on the second pull request's head is named in that pull request's description.
+4. **The iOS unit tests on the build machine** (story, task G2). After act 4. CI's `ios` job runs the same suite on every push, on the Xcode the project pins, so this shows only that the build machine can run it again.
+   - Do, from `ios/`: `xcodebuild test -project Mentor.xcodeproj -scheme Mentor -destination "id=<a simulator's id from xcrun simctl list devices>" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO`.
+   - Seen: "TEST SUCCEEDED". On 24 December 2026 the app and its tests built there, and were not run.
