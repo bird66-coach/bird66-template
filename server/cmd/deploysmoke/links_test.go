@@ -31,10 +31,11 @@ var railwayLink = regexp.MustCompile(`(?i)https?://(?:[^\s/@)\]>"'` + "`" + `]+@
 // follows a hyphen that itself opens the text or follows no ASCII letter or digit (it may
 // follow another hyphen): so a dash before the address does not hide it, and another site
 // whose name only ends in "railway" (heritagerailway.com, docs-railway.com) is not read as
-// Railway's, unless two hyphens stand before the word (my--railway.com). That refuses
-// less than decision 6's "any match": the story's record says so. The first group is the
-// address, up to whitespace or the characters Markdown puts after a link; the second is
-// its path, which a slash opens, or the backslash a browser reads as one.
+// Railway's, unless two hyphens, an underscore or a letter outside ASCII stand before the
+// word (my--railway.com). Under the pattern's (?i), U+017F and U+212A count as the letters
+// s and k. That refuses less than decision 6's "any match": the story's record says so.
+// The first group is the address, up to whitespace or the characters Markdown puts after a
+// link; the second is its path, which a slash opens, or the backslash a browser reads as one.
 var railwayAddress = regexp.MustCompile(`(?i)(?:^-?|[^A-Za-z0-9-]|[^A-Za-z0-9]-)((?:[A-Za-z0-9-]+\.)*railway\.(?:com|app)\b(?::[0-9]+)?([/\\][^\s)\]>"'` + "`" + `]*)?)`)
 
 // The two refusals of Story 2.11's decision 6, as it gives them: the image of Railway's
@@ -58,7 +59,8 @@ var (
 // address; a dot after the host, or a colon with no port; a line break or a tab inside an
 // HTML attribute; a percent-encoded or mapped character in the host; a character that
 // ends the reading (an apostrophe, a bracket, a backtick) inside the address, before a
-// dot segment or before the query; a malformed escape beside a percent-encoded letter; a
+// dot segment or before the query; a malformed escape beside a percent-encoded letter, in
+// an address written with no scheme (with one, the link is refused as unreadable); a
 // Railway address written straight after a letter, a digit, a percent-encoded slash or a
 // single hyphen that follows one of those, which reads as another site's name; and, for
 // the query rule, a link written with no scheme, with a scheme and no two slashes after it,
@@ -86,12 +88,17 @@ func pathSegments(rawPath string) []string {
 // decision 6's pattern reads as ending it: anything but a letter, a digit, an underscore
 // or a hyphen. Most prose punctuation straight after an address is such a character. An
 // underscore and a hyphen are not, so that /deploy_logs and /deploy-logs stay other pages;
-// but nothing except underscores and hyphens after the word is closing emphasis or a
-// dash, and two hyphens straight after it are a dash, and those end the word as well.
+// but underscores and hyphens with no letter or digit straight after them are closing
+// emphasis or a dash, whatever punctuation follows, and two hyphens straight after the
+// word are a dash whatever follows, and those end the word as well.
 func opens(segment, word string) bool {
 	rest, ok := strings.CutPrefix(segment, word)
-	return ok && (strings.Trim(rest, "_-") == "" || strings.HasPrefix(rest, "--") ||
-		!strings.ContainsAny(rest[:1], "abcdefghijklmnopqrstuvwxyz0123456789_-"))
+	if !ok {
+		return false
+	}
+	after := strings.TrimLeft(rest, "_-")
+	return after == "" || strings.HasPrefix(rest, "--") ||
+		!strings.ContainsAny(after[:1], "abcdefghijklmnopqrstuvwxyz0123456789")
 }
 
 // The kinds of problem a Railway link can have.
@@ -119,6 +126,8 @@ func (p linkProblem) String() string {
 
 // railwayName is Railway's name where it opens a host, at its longest; hostGoesOn is what
 // makes the rest of the host another site's name: a dot or a hyphen, then a letter or a digit.
+// A letter outside ASCII straight after the name is not read so: it may be the sentence
+// going on in a script that puts no space after a link.
 var (
 	railwayName = regexp.MustCompile(`(?i)^(?:[a-z0-9-]+\.)*railway\.(?:com|app)`)
 	hostGoesOn  = regexp.MustCompile(`^[.-]+[\pL\pN]`)
@@ -126,9 +135,11 @@ var (
 
 // railwayHost reports whether host is railway.com or railway.app, or a subdomain of either.
 // The link pattern takes what follows the host with it, so the host Go parses may end in a
-// sentence's punctuation (a comma, closing emphasis, a dash) or in a character a browser
-// drops or maps: such a host is still Railway's. It is another site's only where the name
-// goes on.
+// sentence's punctuation (a comma, closing asterisks, an em dash) or in a character a
+// browser drops or maps: such a host is still Railway's. Where it opens with Railway's name
+// it is another site's only where hostGoesOn says the name goes on, which two hyphens and a
+// word do. An underscore straight after the host is not this function's to read: the link
+// pattern needs a word boundary there, and reads no link.
 func railwayHost(host string) bool {
 	name := railwayName.FindString(host)
 	return name != "" && !hostGoesOn.MatchString(host[len(name):])
@@ -136,8 +147,8 @@ func railwayHost(host string) bool {
 
 // railwayLinks returns the Railway links in body, the ones among them that carry a query
 // string, and the ones Go's parser cannot read as an address at all. A link that reads,
-// and whose host is another site's, is not Railway's: it is not counted, and it is not
-// held to the query rule.
+// and whose host railwayHost calls another site's, is not Railway's: it is not counted,
+// and it is not held to the query rule.
 func railwayLinks(body string) (links, queried, unread []string) {
 	for _, l := range railwayLink.FindAllString(body, -1) {
 		u, err := url.Parse(l)
@@ -279,6 +290,10 @@ func TestTheRailwayLinksCarryNoQuery(t *testing.T) {
 		{"_railway.com/template_", templateProblem},
 		{"__https://railway.com:443/new/template__", templateProblem},
 		{"The old way--railway.com/deploy--is gone.", templateProblem},
+		// The same with the sentence's punctuation after the closing emphasis.
+		{"It was at _https://railway.com/deploy_.", templateProblem},
+		{"See __https://railway.com:443/template__, which lists them.", templateProblem},
+		{"**_railway.com/new/template_**", templateProblem},
 		// A widened spelling before a semicolon, and before a full stop with no space after it.
 		{"See https://railway.com:443/deploy; it lists them.", templateProblem},
 		{"See https://railway.com:443/deploy.Then go on.", templateProblem},
@@ -318,6 +333,7 @@ func TestTheRailwayLinksCarryNoQuery(t *testing.T) {
 		"https://railway.com/new",
 		"the generated domain, `<name>.up.railway.app`",
 		"`<name>.up.railway.app/static/button.svg`",
+		"https://web-production-1a2b.up.railway.app/",
 		"See www.heritagerailway.com/deploy/timetable for trains.",
 		"https://docs.railway.com/deploy-logs",
 		"https://docs.railway.com/reference/template",
@@ -331,7 +347,9 @@ func TestTheRailwayLinksCarryNoQuery(t *testing.T) {
 		"https://docs.railway.com, and GitHub's",
 		"https://railway.com; then",
 		"https://railway.com\u2014the host",
+		// Pages whose paths only open like a template's, in spellings only the segments read.
 		"https://railway.com:443/new/templates",
+		"_https://docs.railway.com:443/deploy_logs_.",
 	} {
 		n, problems := linkProblems(allowed)
 		if len(problems) != 0 {
@@ -358,7 +376,7 @@ func TestTheRailwayLinksCarryNoQuery(t *testing.T) {
 	if n, _ := linkProblems("https://railway.app.railway.com/x"); n != 1 {
 		t.Fatalf("a subdomain of Railway's was counted as %d Railway links", n)
 	}
-	// Nor is its query string Railway's to refuse.
+	// Nor is another site's query string Railway's to refuse.
 	if n, problems := linkProblems("https://railway.com.example.org/?x=1"); n != 0 || len(problems) != 0 {
 		t.Fatalf("a link to another site with a query string was read as %d Railway links and %v", n, problems)
 	}
