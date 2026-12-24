@@ -24,8 +24,7 @@ func file(path, body string) File {
 		table = core.TableConfiguration
 	case strings.HasPrefix(path, "processor-terms/"):
 		table = core.TableProcessorTerms
-	}
-	if strings.HasPrefix(path, "overlays/") {
+	case strings.HasPrefix(path, "overlays/"):
 		table = core.TableOverlay
 	}
 	return File{core.SnapshotFile{Path: path, SHA256: core.HashOf([]byte(body))}, table, []byte(body)}
