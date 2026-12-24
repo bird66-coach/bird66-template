@@ -312,3 +312,25 @@ for any other purpose.
 
    END OF TERMS AND CONDITIONS
 ```
+
+## The voice service's models
+
+The repository carries none of these. The voice service's image (`voice/Dockerfile`) fetches them
+when it is built, at the revisions and SHA-256 hashes in `voice/weights.json`, and whoever builds
+that image holds a copy. Each is used as it is published, unchanged. Each licence's text is at its
+source.
+
+- **Parakeet TDT 0.6B v2**, the recogniser. By NVIDIA
+  (https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2), exported to ONNX by Ilya Stupakov
+  (https://huggingface.co/istupakov/parakeet-tdt-0.6b-v2-onnx). Licensed under the Creative Commons
+  Attribution 4.0 International licence (CC BY 4.0,
+  https://creativecommons.org/licenses/by/4.0/legalcode), which gives no warranty. The export is a
+  change of format made by its author; this repository changes nothing further.
+- **Chatterbox Turbo**, the voice engine's weights. By Resemble AI
+  (https://huggingface.co/ResembleAI/chatterbox-turbo). MIT.
+- **Smart Turn v3.2**, the end-of-turn detector. By Daily and the Pipecat contributors
+  (https://huggingface.co/pipecat-ai/smart-turn-v3). BSD 2-Clause, "Copyright (c) 2024–2025, Daily".
+- **Silero VAD 6.2.3**, the speech detector, inside the `silero-vad` package. By the Silero Team
+  (https://github.com/snakers4/silero-vad). MIT.
+- **Perth 1.0.1**, the watermark, inside the `resemble-perth` package. By Resemble AI
+  (https://github.com/resemble-ai/perth). MIT.

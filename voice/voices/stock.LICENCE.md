@@ -2,9 +2,9 @@
 
 ## What the file is
 
-`stock.wav` is a render of the built-in voice of Chatterbox **Turbo**, the model this voice service runs by default (`server.py`, `VOICE_MODEL=turbo`). It is 9.96 seconds of 16-bit PCM, mono, at 24 kHz.
+`stock.wav` is a render of the built-in voice of Chatterbox **Turbo**, the one model this voice service speaks with (`speak.py`). It is 9.96 seconds of 16-bit PCM, mono, at 24 kHz.
 
-It is used as the **reference clip**. `server.py` clones `voices/<name>.wav` for every request, so a member hears Turbo's clone of this clip speaking the instance's words. A member never hears the file itself.
+It is used as the **reference clip**. `speak.py` clones `voices/stock.wav` once, while the service loads, so a member hears Turbo's clone of this clip speaking the instance's words. A member never hears the file itself.
 
 SHA-256 of `stock.wav`:
 
@@ -15,10 +15,10 @@ SHA-256 of `stock.wav`:
 ## Where the voice comes from
 
 - The model repository: `ResembleAI/chatterbox-turbo` on Hugging Face (huggingface.co/ResembleAI/chatterbox-turbo), at snapshot revision `749d1c1a46eb10492095d68fbcf55691ccf137cd`.
-- The package: `chatterbox-tts==0.1.7` (`voice/requirements.txt`).
+- The package: `chatterbox-tts==0.1.7` (`voice/requirements.in`).
 - The built-in voice is the `conds.pt` file in that snapshot. The render passes no `audio_prompt_path`, so `generate` conditions on `conds.pt` alone.
 
-`from_pretrained` resolves the repository's `main` with no revision pin. The render used the cached snapshot above with `HF_HUB_OFFLINE=1`. SHA-256 of every file in that snapshot that the load reads:
+`from_pretrained`, which the render called, resolves the repository's `main` with no revision pin; the service loads the files `voice/weights.json` names, by revision and hash. The render used the cached snapshot above with `HF_HUB_OFFLINE=1`. SHA-256 of every file in that snapshot that the load reads:
 
 | File | SHA-256 |
 |---|---|
@@ -57,7 +57,7 @@ The passage was written for this repository. It is plain and names no one:
 
 ## How it was rendered
 
-On 29 September 2026, on an Apple Silicon Mac (macOS 26.6.2, arm64), device `mps`, torch 2.6.0, Python 3.12, in a fresh venv installed from `voice/requirements.txt`. The seed is `torch.manual_seed(0)`, set immediately before `generate` and after the model load. The environment set `HF_HUB_OFFLINE=1`. The command ran inside that venv, from a scratch directory outside the repository, with a scratch output path:
+On 29 September 2026, on an Apple Silicon Mac (macOS 26.6.2, arm64), device `mps`, torch 2.6.0, Python 3.12, in a fresh venv installed from the pinned requirements file this directory then held, which the lock files have replaced. The seed is `torch.manual_seed(0)`, set immediately before `generate` and after the model load. The environment set `HF_HUB_OFFLINE=1`. The command ran inside that venv, from a scratch directory outside the repository, with a scratch output path:
 
 ```bash
 HF_HUB_OFFLINE=1 python render_stock.py <scratch>/stock.wav
@@ -109,7 +109,7 @@ The output was copied to `voice/voices/stock.wav` unchanged. Two renders in sepa
 
 ## The watermark
 
-Chatterbox applies the Perth watermark inside `generate`; this repository adds no watermark step of its own (CCR-05). `perth.PerthImplicitWatermarker().get_watermark(wav, sample_rate=24000)` scores `stock.wav` **1.0**. The file it replaces scored 0.0.
+The render was marked by Chatterbox itself, which applies the Perth watermark inside `generate`. The service marks what it speaks in `speak.py`'s `mark()` instead (CCR-05). `perth.PerthImplicitWatermarker().get_watermark(wav, sample_rate=24000)` scores `stock.wav` **1.0**. The file it replaces scored 0.0.
 
 ## The CCR-60 residual
 

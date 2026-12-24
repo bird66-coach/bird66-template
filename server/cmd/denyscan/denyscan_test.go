@@ -774,7 +774,8 @@ func payload(pattern string, n int) string {
 // TestHashesDoNotMatchShortPatterns is deterministic where chance is not: for every row
 // whose pattern could occur inside a base64 hash, it builds a go.sum line and an npm
 // integrity value that carry the pattern, and asserts neither hits. Without the
-// blanking, every one of them would.
+// blanking, every one of them would. A pip hash is hex, and is held by the rows instead:
+// none may be hex digits alone.
 func TestHashesDoNotMatchShortPatterns(t *testing.T) {
 	rules, just := repoDenylist(t)
 	base64Class := func(s string) bool {
@@ -785,8 +786,18 @@ func TestHashesDoNotMatchShortPatterns(t *testing.T) {
 		}
 		return true
 	}
+	// pip's --hash=sha256:<hex> is not blanked, and need not be while no row is made of hex
+	// digits alone: such a row could match inside a hash by chance (Story 5.6; the voice
+	// service's locks hold thousands of them).
+	hexAlone := func(s string) bool { return s != "" && strings.Trim(s, "0123456789abcdef") == "" }
+	if !hexAlone("feed42") || hexAlone("feeds") {
+		t.Fatal("control: hexAlone does not tell hex digits from other letters")
+	}
 	checked := 0
 	for _, r := range rules {
+		if hexAlone(r.pattern) {
+			t.Errorf("row %q is hex digits alone, and would match inside a pip hash: blank --hash=sha256: payloads first", r.pattern)
+		}
 		if !base64Class(r.pattern) {
 			continue
 		}
