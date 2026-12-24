@@ -26,32 +26,34 @@ import (
 
 // The console's routes.
 const (
-	IndexPath               = "GET /{$}"
-	AssetsPath              = "GET /assets/{file}"
-	LicencesPath            = "GET /licences/{file}"
-	StatePath               = "GET /v1/console/state"
-	CodePath                = "POST /v1/console/enrolment/code"
-	VerifyPath              = "POST /v1/console/enrolment/verify"
-	PasskeyBeginPath        = "POST /v1/console/passkey/begin"
-	PasskeyFinishPath       = "POST /v1/console/passkey/finish"
-	SignInBeginPath         = "POST /v1/console/sign-in/begin"
-	SignInFinishPath        = "POST /v1/console/sign-in/finish"
-	SignOutPath             = "POST /v1/console/sign-out"
-	OverviewPath            = "GET /v1/console/overview"
-	BusinessPath            = "GET /v1/console/business"
-	BusinessSavePath        = "POST /v1/console/business"
-	ImageSavePath           = "POST /v1/console/business/image"
-	ImagePath               = "GET /v1/console/business/image/{file}"
-	DraftThemePath          = "GET /v1/console/theme.css"
-	RevisionsPath           = "GET /v1/console/revisions"
-	ExportPath              = "GET /v1/console/revisions/export"
-	PublishStatePath        = "GET /v1/console/publish"
-	PublishPath             = "POST /v1/console/publish"
-	GitHubBeginPath         = "POST /v1/console/github/begin"
-	GitHubFinishPath        = "POST /v1/console/github/finish"
-	SessionCookie           = "__Host-console-session"
-	EnrolCookie             = "__Host-console-enrol"
-	maxBody           int64 = 64 << 10
+	IndexPath                = "GET /{$}"
+	AssetsPath               = "GET /assets/{file}"
+	LicencesPath             = "GET /licences/{file}"
+	StatePath                = "GET /v1/console/state"
+	CodePath                 = "POST /v1/console/enrolment/code"
+	VerifyPath               = "POST /v1/console/enrolment/verify"
+	PasskeyBeginPath         = "POST /v1/console/passkey/begin"
+	PasskeyFinishPath        = "POST /v1/console/passkey/finish"
+	SignInBeginPath          = "POST /v1/console/sign-in/begin"
+	SignInFinishPath         = "POST /v1/console/sign-in/finish"
+	SignOutPath              = "POST /v1/console/sign-out"
+	OverviewPath             = "GET /v1/console/overview"
+	BusinessPath             = "GET /v1/console/business"
+	BusinessSavePath         = "POST /v1/console/business"
+	ImageSavePath            = "POST /v1/console/business/image"
+	ImagePath                = "GET /v1/console/business/image/{file}"
+	DraftThemePath           = "GET /v1/console/theme.css"
+	ProcessorsPath           = "GET /v1/console/processors"
+	ProcessorsSavePath       = "POST /v1/console/processors"
+	RevisionsPath            = "GET /v1/console/revisions"
+	ExportPath               = "GET /v1/console/revisions/export"
+	PublishStatePath         = "GET /v1/console/publish"
+	PublishPath              = "POST /v1/console/publish"
+	GitHubBeginPath          = "POST /v1/console/github/begin"
+	GitHubFinishPath         = "POST /v1/console/github/finish"
+	SessionCookie            = "__Host-console-session"
+	EnrolCookie              = "__Host-console-enrol"
+	maxBody            int64 = 64 << 10
 	// maxImageBody is the image route's: the larger slot's limit in base64, and room for
 	// the rest of the body.
 	maxImageBody int64 = 1441792
@@ -78,6 +80,7 @@ var Routes = []struct {
 	{SignOutPath, Operator}, {OverviewPath, Operator},
 	{BusinessPath, Operator}, {BusinessSavePath, Operator}, {ImageSavePath, Operator},
 	{ImagePath, Operator}, {DraftThemePath, Operator},
+	{ProcessorsPath, Operator}, {ProcessorsSavePath, Operator},
 	{RevisionsPath, Operator}, {ExportPath, Operator}, {PublishStatePath, Operator}, {PublishPath, Operator},
 	{GitHubBeginPath, Operator}, {GitHubFinishPath, Operator},
 }
@@ -125,9 +128,12 @@ type Settings struct {
 	Door     door
 	Overview func(ctx context.Context) Overview
 	Write    writePath
-	Publish  publisher
-	Connect  connector
-	Log      *slog.Logger
+	// Processors is what the Vendors and processors tab reads: the write path's records
+	// beside the parties in use and what is served, which the composition root holds.
+	Processors func(ctx context.Context) (app.Processors, error)
+	Publish    publisher
+	Connect    connector
+	Log        *slog.Logger
 
 	// Site is the built web site; nil means web.Static().
 	Site fs.FS
@@ -181,6 +187,8 @@ func Register(mux *http.ServeMux, s Settings) {
 	mux.Handle(ImageSavePath, g.guard(Operator, http.HandlerFunc(g.saveImage)))
 	mux.Handle(ImagePath, g.guard(Operator, http.HandlerFunc(g.image)))
 	mux.Handle(DraftThemePath, g.guard(Operator, http.HandlerFunc(g.draftTheme)))
+	mux.Handle(ProcessorsPath, g.guard(Operator, http.HandlerFunc(g.processors)))
+	mux.Handle(ProcessorsSavePath, g.guard(Operator, http.HandlerFunc(g.saveProcessor)))
 	mux.Handle(RevisionsPath, g.guard(Operator, http.HandlerFunc(g.revisions)))
 	mux.Handle(ExportPath, g.guard(Operator, http.HandlerFunc(g.export)))
 	mux.Handle(PublishStatePath, g.guard(Operator, http.HandlerFunc(g.publishState)))

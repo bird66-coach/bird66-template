@@ -64,6 +64,8 @@ type fakeWriter struct {
 	author  app.Author
 	parent  string
 	change  app.Change
+
+	processors app.Processors
 }
 
 func (f *fakeWriter) Save(_ context.Context, author app.Author, parent string, change app.Change) (app.Saved, error) {
@@ -114,6 +116,10 @@ func serverWith(t *testing.T) (*http.ServeMux, *fakeDoor, *fakeWriter) {
 		Publish: &fakePublisher{reached: f.reached, written: "{}"}, Connect: &fakeConnector{reached: f.reached},
 		Log:      slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Overview: func(context.Context) Overview { *f.reached++; return Overview{} },
+		Processors: func(context.Context) (app.Processors, error) {
+			*f.reached++
+			return f.processors, f.err
+		},
 	})
 	return mux, d, f
 }
@@ -134,6 +140,9 @@ func request(pattern string) *http.Request {
 	if method == http.MethodPost {
 		// Every POST's handler can parse it: each reads its own members.
 		body = strings.NewReader(`{"code":"123456","parent":"","field":"name","value":"x","data":"","revision_id":"r1","organisation":false,"state":"s"}`)
+		if pattern == ProcessorsSavePath { // which takes its own members and no other
+			body = strings.NewReader(`{"parent":"","field":"processor_terms","value":{"role":"mail_relay","vendor":"","host":"mail.example","record":null}}`)
+		}
 	}
 	r := httptest.NewRequest(method, "https://"+host+p, body)
 	if method == http.MethodPost {
@@ -390,8 +399,8 @@ func unguarded(src string) []string {
 }
 
 func TestEveryRouteIsGuarded(t *testing.T) {
-	if len(Routes) != 23 {
-		t.Fatalf("%d routes, want twenty-three", len(Routes))
+	if len(Routes) != 25 {
+		t.Fatalf("%d routes, want twenty-five", len(Routes))
 	}
 	// Every registration in the source passes through guard; a plant without it is found.
 	if got := unguarded("\tmux.Handle(StatePath, http.HandlerFunc(g.state))\n\tmux.HandleFunc(\"GET /x\", g.state)\n"); len(got) != 2 {

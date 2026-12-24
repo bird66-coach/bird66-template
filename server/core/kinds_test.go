@@ -28,6 +28,14 @@ func valueFor(t *testing.T, kind Kind, text string) any {
 		// Closed words and no text: the same setting whatever text is asked for.
 		return ProfileSetting{Profile: ProfileWellbeing, CoursePosition: PositionHidden}
 	}
+	if kind == KindProcessorTerms {
+		// The text stands as a company's name, on one line.
+		r := completeTerms(Party{Role: RoleMailRelay, Host: "mail.example"})
+		if text = strings.TrimSpace(text); text != "" {
+			r.Name = text
+		}
+		return []ProcessorTerms{r}
+	}
 	t.Fatalf("the kind %q is registered and this test has no value for it: add one", kind)
 	return nil
 }
@@ -46,10 +54,18 @@ func checkKind(t *testing.T, l *CompiledLexicon, kind Kind, profile Profile, val
 // rule there and the outcome list's everywhere else.
 func TestTheRuleFollowsTheKind(t *testing.T) {
 	l := compile(t, testLists())
-	if len(Kinds()) < 7 {
-		t.Fatalf("the registry holds %d kinds, want at least seven", len(Kinds()))
+	if len(Kinds()) < 8 {
+		t.Fatalf("the registry holds %d kinds, want at least eight", len(Kinds()))
 	}
 	for _, e := range Kinds() {
+		if e.Kind == KindProcessorTerms {
+			// Its texts are other companies' names, which the lists do not read: a claim that
+			// every kind below is refused for passes here.
+			if got := checkKind(t, l, e.Kind, ProfileWellbeing, valueFor(t, e.Kind, say("a page about", "depression", "today."))); len(got) != 0 {
+				t.Errorf("%s: %v, want no finding", e.Kind, rulesOf(got))
+			}
+			continue
+		}
 		if e.Kind == KindBrandImage || e.Kind == KindProfile {
 			// No text to read: its check finds nothing, whatever it is handed.
 			if got := checkKind(t, l, e.Kind, ProfileWellbeing, valueFor(t, e.Kind, "")); len(got) != 0 {

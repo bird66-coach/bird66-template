@@ -91,30 +91,41 @@ func TestTheHistoryIsReadInItsOwnOrder(t *testing.T) {
 	}
 }
 
-// TestASnapshotIsReadFromBothFileTables holds Snapshot to the two tables a snapshot stands
-// in: the profile is a configuration file, and a published snapshot carries it with the rest.
-func TestASnapshotIsReadFromBothFileTables(t *testing.T) {
+// TestASnapshotIsReadFromEveryFileTable holds Snapshot, and the export's reading, to the three
+// tables a snapshot stands in: the profile is a configuration file and the processor terms
+// have a table of their own, and a published snapshot carries them with the rest.
+func TestASnapshotIsReadFromEveryFileTable(t *testing.T) {
 	super, store := setup(t)
 	ctx := context.Background()
 	business, profile := file("branding/business.json", "{}\n"), file("configuration/profile.json", "{\n  \"schema\": {\n    \"profile\": \"core\"\n  }\n}\n")
-	d := draftOn(t, "", []File{business, profile}, []File{business, profile}, nil)
+	terms := file("processor-terms/records.json", "{}\n")
+	all := []File{business, profile, terms}
+	d := draftOn(t, "", all, all, nil)
 	if err := store.SaveDraft(ctx, d); err != nil {
 		t.Fatal(err)
 	}
 	snap, err := store.Snapshot(ctx, d.RevisionID)
-	if err != nil || len(snap.Files) != 2 || !slices.Equal(snap.Bodies[profile.Path], profile.Body) || !slices.Equal(snap.Bodies[business.Path], business.Body) {
-		t.Fatalf("Snapshot = %+v, %v; want both tables' files", snap, err)
+	if err != nil || len(snap.Files) != 3 || !slices.Equal(snap.Bodies[profile.Path], profile.Body) || !slices.Equal(snap.Bodies[terms.Path], terms.Body) || !slices.Equal(snap.Bodies[business.Path], business.Body) {
+		t.Fatalf("Snapshot = %+v, %v; want the three tables' files", snap, err)
 	}
 	if _, err := core.VerifySnapshot(snap); err != nil {
-		t.Errorf("a snapshot of both tables does not verify: %v", err)
+		t.Errorf("a snapshot of three tables does not verify: %v", err)
 	}
-	// A path met in both tables cannot be read whole, so it is not read at all.
+	if err := store.EachRevision(ctx, func(r Row, files []core.SnapshotFile) error {
+		if id, err := core.RevisionID(r.ParentID, files); err != nil || id != r.RevisionID || len(files) != 3 {
+			t.Errorf("the export's files %+v make the identifier %s, %v", files, id, err)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// A path met in two tables cannot be read whole, so it is not read at all.
 	if _, err := super.ExecContext(ctx, `INSERT INTO content_file (revision_id, path, body, sha256) VALUES ($1, $2, $3, $4)`,
 		d.RevisionID, profile.Path, profile.Body, profile.SHA256); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := store.Snapshot(ctx, d.RevisionID); !errors.Is(err, ErrRevision) {
-		t.Errorf("a path in both tables: %v, want ErrRevision", err)
+		t.Errorf("a path in two tables: %v, want ErrRevision", err)
 	}
 }
 

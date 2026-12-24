@@ -1,5 +1,7 @@
-// What the operator has typed or chosen on the Business tab and not yet saved. It is held here, and
-// not in the form, because a session that ends puts the door in the form's place: after the
+import type { ProcessorRecord } from './api';
+
+// What the operator has typed or chosen on a tab and not yet saved. It is held here, and not
+// in the form, because a session that ends puts the door in the form's place: after the
 // sign-in the form finds it again. It is held in memory only, never in the browser's
 // storage, so a reload loses it. It is the one copy: a save that answers after the form was
 // replaced sees what was typed in the new one.
@@ -10,8 +12,14 @@ export const unsaved = $state<{
   texts: Partial<Record<TextField, string>>;
   choices: Partial<Record<ChoiceField, string>>;
   colours: Record<string, string> | null;
+  // The processor terms: the changes to each record, by the party it is made for, and the
+  // record being added.
+  records: Record<string, Partial<ProcessorRecord>>;
+  adding: Partial<ProcessorRecord & { role: string; vendor: string; host: string }>;
 }>({
   texts: {},
   choices: {},
   colours: null,
+  records: {},
+  adding: {},
 });
