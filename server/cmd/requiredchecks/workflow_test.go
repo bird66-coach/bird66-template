@@ -26,11 +26,15 @@ const (
 	workflowPath = "../../../.github/workflows/ci.yml"
 	checksPath   = "../../../ci/required-checks.tsv"
 
-	// The build gate's exact lines (Story 1.6, B9).
+	// The build gate's exact lines.
 	gateName   = `    name: ${{ github.event_name == 'pull_request' && 'build gate' || 'build gate (push)' }}`
 	postIf     = `        if: ${{ !cancelled() && github.event_name == 'push' && !github.event.deleted && github.event.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}`
-	postState  = `          STATE: "${{ steps.verdict.outcome == 'success' && steps.verdict.outputs.state == 'success' && 'success' || 'failure' }}"`
+	postState  = `          STATE: "${{ steps.guard.outcome == 'success' && steps.verdict.outcome == 'success' && steps.verdict.outputs.state == 'success' && steps.report.outcome == 'success' && 'success' || 'failure' }}"`
+	postDesc   = `          DESCRIPTION: "${{ steps.guard.outcome != 'success' && 'the content-only guard refused this push or did not run; see the build gate, first the guard step' || !steps.verdict.outputs.description && 'no verdict; see the required-checks step' || steps.report.outcome != 'success' && 'the report was not committed to conformance-reports; see the report step' || steps.verdict.outputs.description }}"`
 	gateJobKey = "build-gate"
+
+	// The branch the reports live on, written by the report step alone.
+	reportBranch = "refs/heads/conformance-reports"
 )
 
 func rawWorkflow(t *testing.T) string {
@@ -215,10 +219,12 @@ func TestNoJobIsSkippedOrAdvisory(t *testing.T) {
 }
 
 // stepIfs are the only step-level conditions the workflow may hold: the two history
-// steps, denyscan's and the boundary gate's, run after a failed tip scan, and the post
-// step runs only on a push to the default branch. Any other step-level `if:` could skip a
-// check's step while its job reports success (code review of 30 September 2026).
-var stepIfs = []string{"        if: ${{ !cancelled() }}", "        if: ${{ !cancelled() }}", postIf}
+// steps, denyscan's and the boundary gate's, run after a failed tip scan, and the build
+// gate's report step and post step run only on a push to the default branch, under one
+// condition. Any other step-level `if:` could skip a check's step while its job reports
+// success (code review of 30 September 2026). The report step is no check, and the status
+// is `failure` when it did not succeed.
+var stepIfs = []string{"        if: ${{ !cancelled() }}", "        if: ${{ !cancelled() }}", postIf, postIf}
 
 func TestNoStepIsSkipped(t *testing.T) {
 	var found []string
@@ -280,8 +286,9 @@ var checkingLines = map[string][]string{
 		"- run: go run ./cmd/deploysmoke run ..",
 	},
 	gateJobKey: {
+		`identity="$(../ci/build-identity.sh git)"`,
 		`go build -o "$RUNNER_TEMP/requiredchecks" ./cmd/requiredchecks`,
-		`"$RUNNER_TEMP/requiredchecks" -output "$GITHUB_OUTPUT" ../ci/required-checks.tsv`,
+		`"$RUNNER_TEMP/requiredchecks" -commit "$GITHUB_SHA" -build-identity "$identity" -report "$RUNNER_TEMP/report.json" -output "$GITHUB_OUTPUT" ../ci/required-checks.tsv`,
 	},
 }
 
@@ -485,8 +492,8 @@ func TestTheStatusIsPostedOnceFromTheDefaultBranch(t *testing.T) {
 		t.Errorf("the workflow's permissions are %q, want exactly contents: read", strings.Join(top, "\n"))
 	}
 	gate, ok := block(bodies[gateJobKey], "    permissions:")
-	if !ok || strings.Join(gate, "\n") != "    permissions:\n      contents: read\n      statuses: write" {
-		t.Errorf("the build gate's permissions are %q, want exactly contents: read and statuses: write", strings.Join(gate, "\n"))
+	if !ok || strings.Join(gate, "\n") != "    permissions:\n      contents: write\n      statuses: write" {
+		t.Errorf("the build gate's permissions are %q, want exactly contents: write, for the report, and statuses: write", strings.Join(gate, "\n"))
 	}
 	if strings.Contains(text, "write-all") {
 		t.Error("the workflow holds write-all")
@@ -523,10 +530,224 @@ func TestTheStatusIsPostedOnceFromTheDefaultBranch(t *testing.T) {
 		if !holdsLine(step, postState) {
 			t.Errorf("the posting step's STATE is not exactly\n%s", postState)
 		}
+		if !holdsLine(step, postDesc) {
+			t.Errorf("the posting step's DESCRIPTION is not exactly\n%s", postDesc)
+		}
 	}
 	if posting != 1 {
 		t.Errorf("%d build gate steps post a status, want exactly one", posting)
 	}
+}
+
+// stepID is the id a step's lines give it, or "".
+func stepID(step []string) string {
+	for _, l := range step {
+		if id, ok := strings.CutPrefix(l, "        id: "); ok {
+			return id
+		}
+	}
+	return ""
+}
+
+// gateStep returns the build gate's step with the id given, and its place in the job.
+func gateStep(t *testing.T, id string) (int, []string) {
+	t.Helper()
+	at, found := -1, []string(nil)
+	for i, step := range steps(jobBody(t, gateJobKey)) {
+		if stepID(step) != id {
+			continue
+		}
+		if at >= 0 {
+			t.Fatalf("two of the build gate's steps have the id %q", id)
+		}
+		at, found = i, step
+	}
+	if at < 0 {
+		t.Fatalf("no step of the build gate has the id %q", id)
+	}
+	return at, found
+}
+
+// stepScript takes a step's `run: |` block out of the workflow file as GitHub reads it:
+// the raw lines, comments and blank lines kept, less the block's own indent.
+func stepScript(t *testing.T, id string) string {
+	t.Helper()
+	lines := strings.Split(rawWorkflow(t), "\n")
+	at := -1
+	for i, l := range lines {
+		if l == "        id: "+id {
+			if at >= 0 {
+				t.Fatalf("two steps have the id %q", id)
+			}
+			at = i
+		}
+	}
+	if at < 0 {
+		t.Fatalf("no step has the id %q", id)
+	}
+	const indent = "          "
+	var out []string
+	in := false
+	for _, l := range lines[at+1:] {
+		switch {
+		case !in:
+			if strings.HasPrefix(l, "      - ") {
+				t.Fatalf("the step %q has no `run: |` block", id)
+			}
+			in = l == "        run: |"
+			continue
+		case l == "":
+			out = append(out, "")
+			continue
+		case strings.HasPrefix(l, indent):
+			out = append(out, l[len(indent):])
+			continue
+		}
+		break
+	}
+	return strings.TrimRight(strings.Join(out, "\n"), "\n") + "\n"
+}
+
+// guardEnv is the guard step's env: block, whole: what the event hands the script.
+const guardEnv = `        env:
+          EVENT: ${{ github.event_name }}
+          ACTOR: ${{ github.actor }}
+          SENDER_TYPE: ${{ github.event.sender.type }}
+          DELETED: ${{ github.event.deleted }}
+          CREATED: ${{ github.event.created }}
+          FORCED: ${{ github.event.forced }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}`
+
+// TestTheGuardComesFirst: the content-only guard runs straight after the build gate's
+// checkout, so nothing from a tree it refuses runs beside the job's write token (AD-13),
+// and nothing can skip it or make it advisory.
+func TestTheGuardComesFirst(t *testing.T) {
+	gate := steps(jobBody(t, gateJobKey))
+	if !strings.Contains(gate[0][0], "uses: actions/checkout@") {
+		t.Errorf("the build gate's first step is %q, want the checkout", strings.TrimSpace(gate[0][0]))
+	}
+	for _, want := range []string{"          fetch-depth: 0", "          persist-credentials: false"} {
+		if !holdsLine(gate[0], want) {
+			t.Errorf("the build gate's checkout does not hold %q", strings.TrimSpace(want))
+		}
+	}
+	at, guard := gateStep(t, "guard")
+	if at != 1 {
+		t.Errorf("the guard is the build gate's step %d, want its second, straight after the checkout", at+1)
+	}
+	for _, l := range guard {
+		if strings.HasPrefix(l, "        if:") || strings.HasPrefix(l, "        continue-on-error:") || strings.HasPrefix(l, "        shell:") {
+			t.Errorf("the guard step holds %q: it may be neither skipped nor advisory, and runs in the default shell", strings.TrimSpace(l))
+		}
+	}
+	if !holdsLine(guard, "        working-directory: .") {
+		t.Error("the guard does not run from the repository's root")
+	}
+	if env, ok := block(guard, "        env:"); !ok || strings.Join(env, "\n") != guardEnv {
+		t.Errorf("the guard's env is\n%s\nwant exactly\n%s", strings.Join(env, "\n"), guardEnv)
+	}
+	if script := stepScript(t, "guard"); strings.Contains(script, "${{") {
+		t.Error("the guard's script holds an expression: a value from the event would be read as code")
+	}
+}
+
+// TestTheTokenIsNamedInTwoSteps: the run's token goes to the report step and the post
+// step, and no step that builds or runs the tree's own code is given it by name.
+func TestTheTokenIsNamedInTwoSteps(t *testing.T) {
+	text := code(t)
+	if n := len(regexp.MustCompile(`github\s*\.\s*token|github\s*\[|GITHUB_TOKEN`).FindAllString(text, -1)); n != 2 {
+		t.Errorf("the workflow names the run's token %d times, want twice", n)
+	}
+	const line = "          GH_TOKEN: ${{ github.token }}"
+	if n := strings.Count(text, "GH_TOKEN:"); n != 2 {
+		t.Errorf("GH_TOKEN is set %d times, want twice", n)
+	}
+	holding := 0
+	for _, step := range steps(jobBody(t, gateJobKey)) {
+		if !holdsLine(step, line) {
+			continue
+		}
+		holding++
+		if stepID(step) != "report" && !strings.Contains(strings.Join(step, "\n"), "/statuses/") {
+			t.Errorf("the step %q is given the token; only the report step and the post step are", strings.TrimSpace(step[0]))
+		}
+	}
+	if holding != 2 {
+		t.Errorf("%d of the build gate's steps hold %q, want two", holding, strings.TrimSpace(line))
+	}
+}
+
+// forcedPush is a push that can discard what the branch holds: a force flag, or a refspec
+// that opens with a plus sign.
+var forcedPush = regexp.MustCompile(`git push\b.*(\s--force|\s-[a-z]*f\b|\s--mirror|\s--delete|\s"?\+)`)
+
+// TestTheReportIsCommittedBeforeTheStatus: the report step sits between the verdict and
+// the post step, under the post step's own condition, and adds to its one branch.
+func TestTheReportIsCommittedBeforeTheStatus(t *testing.T) {
+	verdict, _ := gateStep(t, "verdict")
+	at, step := gateStep(t, "report")
+	posting := -1
+	for i, s := range steps(jobBody(t, gateJobKey)) {
+		if strings.Contains(strings.Join(s, "\n"), "/statuses/") {
+			posting = i
+		}
+	}
+	if !(verdict < at && at < posting) {
+		t.Errorf("the verdict, the report and the post are steps %d, %d and %d; the report comes between the two", verdict+1, at+1, posting+1)
+	}
+	if !holdsLine(step, postIf) {
+		t.Errorf("the report step's condition is not the post step's:\n%s", postIf)
+	}
+	if !holdsLine(step, "        working-directory: .") {
+		t.Error("the report step does not run from the repository's root")
+	}
+	script := stepScript(t, "report")
+	if n := strings.Count(script, reportBranch); n != 1 {
+		t.Errorf("the report step names %s %d times, want once", reportBranch, n)
+	}
+	if n := strings.Count(code(t), "refs/heads/conformance-reports"); n != 1 {
+		t.Errorf("the workflow names the reports' branch %d times outside its comments and names, want once", n)
+	}
+	if n := strings.Count(script, "git push"); n != 1 {
+		t.Errorf("the report step pushes in %d places, want one", n)
+	}
+	for _, l := range strings.Split(script, "\n") {
+		if forcedPush.MatchString(l) {
+			t.Errorf("the report step forces its push: %q", strings.TrimSpace(l))
+		}
+	}
+	if strings.Contains(script, "${{") {
+		t.Error("the report step's script holds an expression")
+	}
+	// Controls: each way of forcing a push is seen, and a plain one is not.
+	for _, l := range []string{`git push --force "$remote" "$c:$b"`, `git push -f "$remote" "$c:$b"`, `git push -qf "$remote" x`, `git push --force-with-lease "$remote" x`, `git push "$remote" "+$c:$b"`, `git push "$remote" +x:y`} {
+		if !forcedPush.MatchString(l) {
+			t.Errorf("control: %q was not seen as forced", l)
+		}
+	}
+	if forcedPush.MatchString(`git push --quiet "$remote" "$commit:$branch"`) {
+		t.Error("control: a plain push was seen as forced")
+	}
+}
+
+// fixedSentences are the quoted sentences of the post step's DESCRIPTION: what the status
+// says when it does not carry the verdict's own description.
+func fixedSentences(t *testing.T) []string {
+	t.Helper()
+	var out []string
+	for _, l := range jobBody(t, gateJobKey) {
+		if !strings.HasPrefix(l, "          DESCRIPTION: ") {
+			continue
+		}
+		for _, m := range regexp.MustCompile(`'([^']*)'`).FindAllStringSubmatch(l, -1) {
+			if m[1] != "success" {
+				out = append(out, m[1])
+			}
+		}
+	}
+	return out
 }
 
 func TestTheBuildGateIsNamedPerEvent(t *testing.T) {
@@ -696,8 +917,8 @@ func TestTheParsersSeeTheWorkflow(t *testing.T) {
 	if got := fmt.Sprint(keys); !strings.Contains(got, "format vet test seams denyscan ios android") || !strings.HasSuffix(got, " build-gate]") {
 		t.Errorf("the jobs parsed are %s", got)
 	}
-	if n := len(steps(bodies[gateJobKey])); n < 4 {
-		t.Errorf("the build gate parsed into %d steps; it has at least 4", n)
+	if n := len(steps(bodies[gateJobKey])); n < 6 {
+		t.Errorf("the build gate parsed into %d steps; it has at least 6", n)
 	}
 	for _, job := range keys {
 		if len(bodies[job]) < 5 {

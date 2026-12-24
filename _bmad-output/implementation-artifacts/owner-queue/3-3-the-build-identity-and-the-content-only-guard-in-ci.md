@@ -4,6 +4,10 @@ Everything Story 3.3 leaves for the owner, in one place. Started by the create s
 
 The story file is `_bmad-output/implementation-artifacts/3-3-the-build-identity-and-the-content-only-guard-in-ci.md`; "the story" below means that file. This file names no other business and not the owner.
 
+**Developed on 25 December 2026.** The three decisions below are built as recorded, and nothing new came up for the owner to decide. The guide's section "Watch paths" now holds the lines act 1 gives. The guard's tests plant 32 pushes, not 29. The act and the four tests still wait.
+
+**Reviewed on 25 December 2026,** unattended, on Fable 5.1. Four patches to code and tests, none of which needs the owner. Two rulings taken at the review are recorded in the story under "Rulings taken under delegation at the code review" and listed below as items 4 and 5. Decision 2 gains a cost the review found wider than recorded. Nothing new waits as an act or a test.
+
 Nothing here holds development back. The three decisions are taken and development builds on them; the one act and the four tests come after development has merged, and three of the four need a Railway project.
 
 ## Decisions to ratify
@@ -18,16 +22,21 @@ Three, each taken under the standing instructions of 24 December 2026. Each is r
    - **What it costs:** the build gate builds and runs the tree's own verdict program before the two steps that use the token. The guard runs first, so a bot's tree never runs there; a person's tree is the operator's own code. The token can write any branch the repository's rulesets do not protect.
    - **The road not taken:** a second job that holds both write permissions and runs nothing from the tree. It is the stronger design. It was not taken because it rewrites what was endorsed at Story 1.6 (the status is posted "by the build gate job alone") and most of the tests that hold the workflow's shape.
    - To have the second job: say so before development starts, or ask for it as a story of its own afterwards.
-3. **"A planted App push turns the status red" is closed by tests now and by one real push at Story 3.4** (delegated ruling 3). No App exists until Story 3.4 makes one, and registering one is the owner's act. The tests take the guard's script out of the workflow file and run it against 29 planted pushes, and pin its place in the job and the expression that turns the status.
+   - **Found wider at the code review (review ruling 1):** the guard holds pushes alone. A pull request's run from a branch in your repository builds and runs that branch's own verdict program in this job, beside the token. So a branch a bot pushed, whose push the guard refused, has its code run beside the write token as soon as anyone opens a pull request from it; the README says not to. A forged report alone passes nothing at Story 3.4, which checks the report against the status; `statuses: write` carried the same exposure since Story 1.6. The second job closes this too. The review kept option A and recorded this.
+3. **"A planted App push turns the status red" is closed by tests now and by one real push at Story 3.4** (delegated ruling 3). No App exists until Story 3.4 makes one, and registering one is the owner's act. The tests take the guard's script out of the workflow file and run it against 32 planted pushes (the story's 29 and three more), and pin its place in the job and the expression that turns the status.
    - **What it costs:** until Story 3.4, nobody has seen GitHub hand a bot's push the two values the guard reads. GitHub documents both by example only.
    - **The roads not taken:** the owner registers a throwaway App on a scratch copy now (about half an hour, and a private key to make and destroy); or the story stays open until Story 3.4, which cannot start without it.
    - To have the real push now: do test 4 below with any App of the owner's own, and say so.
+4. **A bot's merge of the default branch into its own branch is refused** (review ruling 2). The guard compares each commit with its first parent, so a merge that brings in a person's code commit from the default branch is refused even though the two ends of the push agree outside `content/`. It fails closed. The alternative, accepting a merge that agrees with any one of its parents, is safe and was not taken: Story 3.4 chooses the shape of the App's pushes and can ask for it.
+5. **Every patch finding of the review was applied** (review ruling 3), each with a test that would have caught it, as the standing instruction says. They are listed in the story under "Review Findings".
 
 **Three things that are not decisions, and the owner should know** (the story, under "For the owner's read"):
 
 - Every commit outside `content/` rebuilds and redeploys the instance, a commit to a document included. The architecture's formula covers every tracked file outside `content/`, so the watch paths cannot be narrowed to the code.
-- The guard detects and does not undo. A refused push stays on its branch with a `failure` status, and the next commit merged on top would carry it. The README will say that the operator reverts it first.
-- A refused push's other jobs still run its tree, each with a read-only token, and can write the Actions cache that later runs read. Nothing in the architecture covers that. Development records it in `deferred-work.md` for the owner to place.
+- The guard detects and does not undo. A refused push stays on its branch with a `failure` status, and the next commit merged on top would carry it. The README says that the operator reverts it first.
+- A refused push's other jobs still run its tree, each with a read-only token, and can write the Actions cache that later runs read. Nothing in the architecture covers that. It is recorded in `deferred-work.md`, under Story 3.3's development, for the owner to place.
+- **The guard stands only while the App cannot edit the workflow file** (found at the code review). A run uses the workflow of the commit that was pushed, so an App that held GitHub's Workflows permission could push a commit that removes the guard. The architecture gives the App no such permission; Story 3.4 must register it without, and `deferred-work.md` says so.
+- **`conformance-reports` can be deleted by anything that holds Contents write** (found at the code review). The guard lets a bot's branch deletion through, and the guide forbids every ruleset on that branch because none has been tested with the report step. A ruleset that only restricts deletions and blocks force pushes should not refuse the step's push, which only adds a commit on the branch's tip; whether to set one is yours to read, and is owed in `deferred-work.md` to Story 12.6.
 
 ## Changesets to ratify
 

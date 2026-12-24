@@ -95,6 +95,11 @@ func (c *check) run(ctx context.Context, work string) (err error) {
 	if _, err := os.Stat(filepath.Join(c.root, "Dockerfile")); err != nil {
 		return fmt.Errorf("%w: %s holds no Dockerfile", errCannotRun, c.root)
 	}
+	// The tree's identity is read before the build, so what is compared is the tree as built.
+	tree, err := treeIdentity(ctx, c.root)
+	if err != nil {
+		return err
+	}
 	c.tag = randomHex(4)
 	c.removeLeftovers(ctx, anyRun)
 	defer c.removeLeftovers(context.WithoutCancel(ctx), c.own())
@@ -127,16 +132,20 @@ func (c *check) run(ctx context.Context, work string) (err error) {
 		return err
 	}
 
-	log, noRoute, err := c.deploy(ctx, release)
+	log, instanceLog, noRoute, err := c.deploy(ctx, release)
 	if err != nil {
 		return fmt.Errorf("release: %w", err)
 	}
+	if err := sameIdentity(instanceLog, tree); err != nil {
+		return fmt.Errorf("release: %w", err)
+	}
+	c.step("release: the image's build identity is the tree's: %s", tree)
 	if err := releaseVerdict(log, probeIP, noRoute); err != nil {
 		return err
 	}
 	c.step("release: the recorder was shown recording, and nothing reached outside: no name, no connection, no packet without a route")
 
-	log, noRoute, err = c.deploy(ctx, planted)
+	log, _, noRoute, err = c.deploy(ctx, planted)
 	if err != nil {
 		return fmt.Errorf("planted: %w", err)
 	}
@@ -206,9 +215,9 @@ func (c *check) byteCheck(ctx context.Context, image string, wantPlant bool) err
 
 // deploy runs one image the way the setup guide's deploy runs it, on a fresh internal
 // network with a fresh Postgres: the migrator to completion, then the instance, then the probe, which ends
-// by showing the recorder recording. It returns the recorder's log and the instance's count
-// of packets sent with no route. On a failure it prints the end of every container's log.
-func (c *check) deploy(ctx context.Context, image string) (log string, noRoute uint64, err error) {
+// by showing the recorder recording. It returns the recorder's log, the instance's own log
+// and the instance's count of packets sent with no route. On a failure it prints the end of every container's log.
+func (c *check) deploy(ctx context.Context, image string) (log, instanceLog string, noRoute uint64, err error) {
 	c.removeContainers(ctx, c.own())
 	network := c.name("net")
 	db, recorder, migrator, instance, prober := c.name("db"), c.name("recorder"), c.name("migrate"), c.name("instance"), c.name("probe")
@@ -226,14 +235,14 @@ func (c *check) deploy(ctx context.Context, image string) (log string, noRoute u
 	// A network that cannot be made (the subnet in use by another run or by the host) is
 	// the check unable to run, not the product failing.
 	if _, out, err := docker(ctx, nil, "network", "create", "--internal", "--subnet", subnet, "--label", c.own(), network); err != nil {
-		return "", 0, fmt.Errorf("%w: creating the network: %v\n%s", errCannotRun, err, out)
+		return "", "", 0, fmt.Errorf("%w: creating the network: %v\n%s", errCannotRun, err, out)
 	}
 	internal, _, err := docker(ctx, nil, "network", "inspect", "--format", "{{.Internal}}", network)
 	if err != nil {
-		return "", 0, fmt.Errorf("inspecting the network: %v", err)
+		return "", "", 0, fmt.Errorf("inspecting the network: %v", err)
 	}
 	if strings.TrimSpace(internal) != "true" {
-		return "", 0, fmt.Errorf("the network %s is not internal: it would have a route out, so the check refuses to run", network)
+		return "", "", 0, fmt.Errorf("the network %s is not internal: it would have a route out, so the check refuses to run", network)
 	}
 	c.step("%s: an internal network, with no route out", image)
 
@@ -255,13 +264,13 @@ func (c *check) deploy(ctx context.Context, image string) (log string, noRoute u
 			"install -o postgres -g postgres -m 644 /tls/server.crt /tmp/server.crt && "+
 			"exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/tmp/server.crt -c ssl_key_file=/tmp/server.key")
 	if _, out, err := docker(ctx, []string{"POSTGRES_PASSWORD=" + password}, pgArgs...); err != nil {
-		return "", 0, fmt.Errorf("starting Postgres: %v\n%s", err, out)
+		return "", "", 0, fmt.Errorf("starting Postgres: %v\n%s", err, out)
 	}
 	if err := waitFor(ctx, 60*time.Second, func() error {
 		_, _, err := docker(ctx, nil, "exec", db, "pg_isready", "-h", "127.0.0.1", "-U", "postgres")
 		return err
 	}); err != nil {
-		return "", 0, errors.New("Postgres was not ready within 60 s")
+		return "", "", 0, errors.New("Postgres was not ready within 60 s")
 	}
 	c.step("%s: Postgres 18 ready, with TLS", image)
 
@@ -269,7 +278,7 @@ func (c *check) deploy(ctx context.Context, image string) (log string, noRoute u
 	recArgs = append(recArgs, tool...)
 	recArgs = append(recArgs, runtimeImage, "/deploysmoke", "watch", "-answer", recorderIP)
 	if _, out, err := docker(ctx, nil, recArgs...); err != nil {
-		return "", 0, fmt.Errorf("starting the recorder: %v\n%s", err, out)
+		return "", "", 0, fmt.Errorf("starting the recorder: %v\n%s", err, out)
 	}
 	var recorderErr string
 	if err := waitFor(ctx, 20*time.Second, func() error {
@@ -280,7 +289,7 @@ func (c *check) deploy(ctx context.Context, image string) (log string, noRoute u
 		}
 		return errors.New("not yet")
 	}); err != nil {
-		return "", 0, fmt.Errorf("the recorder did not start:\n%s", tail(recorderErr, 5))
+		return "", "", 0, fmt.Errorf("the recorder did not start:\n%s", tail(recorderErr, 5))
 	}
 
 	superURL := (&url.URL{
@@ -292,10 +301,10 @@ func (c *check) deploy(ctx context.Context, image string) (log string, noRoute u
 	migArgs = append(migArgs, "-e", "DATABASE_URL", "-e", "INSTANCE_SECRET", image, "/migrate")
 	_, migOut, err := docker(ctx, []string{"DATABASE_URL=" + superURL, "INSTANCE_SECRET=" + secret}, migArgs...)
 	if err != nil {
-		return "", 0, fmt.Errorf("the migrator did not exit 0: %v\n%s", err, tail(migOut, 20))
+		return "", "", 0, fmt.Errorf("the migrator did not exit 0: %v\n%s", err, tail(migOut, 20))
 	}
 	if !strings.Contains(migOut, "msg=migrated") {
-		return "", 0, fmt.Errorf("the migrator exited 0 without logging migrated:\n%s", tail(migOut, 20))
+		return "", "", 0, fmt.Errorf("the migrator exited 0 without logging migrated:\n%s", tail(migOut, 20))
 	}
 	c.step("%s: the migrator exited 0 having migrated", image)
 
@@ -316,7 +325,7 @@ func (c *check) deploy(ctx context.Context, image string) (log string, noRoute u
 	}
 	insArgs = append(insArgs, image)
 	if _, out, err := docker(ctx, env, insArgs...); err != nil {
-		return "", 0, fmt.Errorf("starting the instance: %v\n%s", err, out)
+		return "", "", 0, fmt.Errorf("starting the instance: %v\n%s", err, out)
 	}
 
 	// The probe resolves names through the recorder too, for its canary.
@@ -326,7 +335,7 @@ func (c *check) deploy(ctx context.Context, image string) (log string, noRoute u
 	proArgs = append(proArgs, runtimeImage, "/deploysmoke", "probe", "-addr", instanceIP+":8080", "-host", consoleHost, "-recorder", recorderIP)
 	probeOut, _, err := docker(ctx, nil, proArgs...)
 	if err != nil {
-		return "", 0, fmt.Errorf("the probe failed: %s", strings.TrimSpace(probeOut))
+		return "", "", 0, fmt.Errorf("the probe failed: %s", strings.TrimSpace(probeOut))
 	}
 	c.step("%s: ready within 120 s; the console's page served; no operator enrolled; the canary recorded", image)
 
@@ -336,7 +345,7 @@ func (c *check) deploy(ctx context.Context, image string) (log string, noRoute u
 	// and the story that adds one adds its plant.
 	select {
 	case <-ctx.Done():
-		return "", 0, ctx.Err()
+		return "", "", 0, ctx.Err()
 	case <-time.After(12 * time.Second):
 	}
 
@@ -346,23 +355,28 @@ func (c *check) deploy(ctx context.Context, image string) (log string, noRoute u
 	cntArgs = append(cntArgs, runtimeImage, "/deploysmoke", "counters")
 	cntOut, cntErr, err := docker(ctx, nil, cntArgs...)
 	if err != nil {
-		return "", 0, fmt.Errorf("reading the instance's counters: %v\n%s", err, cntErr)
+		return "", "", 0, fmt.Errorf("reading the instance's counters: %v\n%s", err, cntErr)
 	}
 	if noRoute, err = parseCounter(cntOut); err != nil {
-		return "", 0, err
+		return "", "", 0, err
 	}
 
 	// The recorder must still be running when its log is read: a recorder that exited
 	// leaves a log that is silent from its exit, which is not a clean log.
 	running, _, err := docker(ctx, nil, "inspect", "--format", "{{.State.Running}}", recorder)
 	if err != nil || strings.TrimSpace(running) != "true" {
-		return "", 0, fmt.Errorf("the recorder is not running at the end of the run (%q, %v)", strings.TrimSpace(running), err)
+		return "", "", 0, fmt.Errorf("the recorder is not running at the end of the run (%q, %v)", strings.TrimSpace(running), err)
 	}
 	log, _, err = docker(ctx, nil, "logs", recorder)
 	if err != nil {
-		return "", 0, fmt.Errorf("reading the recorder: %v", err)
+		return "", "", 0, fmt.Errorf("reading the recorder: %v", err)
 	}
-	return log, noRoute, nil
+	// The instance writes its log to standard error.
+	_, instanceLog, err = docker(ctx, nil, "logs", instance)
+	if err != nil {
+		return "", "", 0, fmt.Errorf("reading the instance's log: %v", err)
+	}
+	return log, instanceLog, noRoute, nil
 }
 
 // removeContainers removes every container carrying the label filter.
