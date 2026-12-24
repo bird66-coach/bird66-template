@@ -61,6 +61,7 @@ type fakeWriter struct {
 	reached *int
 	err     error
 	read    app.Business
+	safety  app.Safety
 	author  app.Author
 	parent  string
 	change  app.Change
@@ -84,6 +85,10 @@ func (f *fakeWriter) Image(_ context.Context, slot string) (string, []byte, erro
 		return "", nil, f.err
 	}
 	return "image/png", []byte("a png"), nil
+}
+func (f *fakeWriter) Safety(context.Context) (app.Safety, error) {
+	*f.reached++
+	return f.safety, f.err
 }
 func (f *fakeWriter) DraftStylesheet(context.Context) (string, error) {
 	*f.reached++

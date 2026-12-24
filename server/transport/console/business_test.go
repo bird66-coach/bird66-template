@@ -186,6 +186,7 @@ func TestTheImageRouteTakesALargerBody(t *testing.T) {
 		{BusinessSavePath, `{"parent":"","field":"name","value":"x","pad":"` + pad + `"}`, http.StatusBadRequest},
 		{VerifyPath, `{"code":"123456","pad":"` + pad + `"}`, http.StatusBadRequest},
 		{PasskeyFinishPath, `{"ceremony":"c","credential":{},"pad":"` + pad + `"}`, http.StatusBadRequest},
+		// The markets route refuses the pad's key, so its limit has its own test.
 		{SignInFinishPath, `{"ceremony":"c","credential":{},"pad":"` + pad + `"}`, http.StatusBadRequest},
 		{ImageSavePath, `{"parent":"","field":"logo","data":"","pad":"` + strings.Repeat(pad, 15) + `"}`, http.StatusBadRequest},
 	} {

@@ -43,6 +43,8 @@ const (
 	ImageSavePath           = "POST /v1/console/business/image"
 	ImagePath               = "GET /v1/console/business/image/{file}"
 	DraftThemePath          = "GET /v1/console/theme.css"
+	MarketsPath             = "GET /v1/console/markets"
+	MarketsSavePath         = "POST /v1/console/markets"
 	RevisionsPath           = "GET /v1/console/revisions"
 	ExportPath              = "GET /v1/console/revisions/export"
 	PublishStatePath        = "GET /v1/console/publish"
@@ -55,6 +57,9 @@ const (
 	// maxImageBody is the image route's: the larger slot's limit in base64, and room for
 	// the rest of the body.
 	maxImageBody int64 = 1441792
+	// maxMarketsBody is the Markets and safety route's: the longest list there is, in
+	// four-byte characters, with room for its keys.
+	maxMarketsBody int64 = 512 << 10
 )
 
 // Audience is who a route serves.
@@ -78,6 +83,7 @@ var Routes = []struct {
 	{SignOutPath, Operator}, {OverviewPath, Operator},
 	{BusinessPath, Operator}, {BusinessSavePath, Operator}, {ImageSavePath, Operator},
 	{ImagePath, Operator}, {DraftThemePath, Operator},
+	{MarketsPath, Operator}, {MarketsSavePath, Operator},
 	{RevisionsPath, Operator}, {ExportPath, Operator}, {PublishStatePath, Operator}, {PublishPath, Operator},
 	{GitHubBeginPath, Operator}, {GitHubFinishPath, Operator},
 }
@@ -88,6 +94,14 @@ type Overview struct {
 	GPU        GPU        `json:"gpu"`
 	Sessions   string     `json:"sessions"`
 	Publishing Publishing `json:"publishing"`
+	Ceiling    Ceiling    `json:"spend_ceiling"`
+}
+
+// Ceiling is the instance's spend ceiling in whole US dollars a UTC day: the one in force,
+// null when nothing is served, and the draft's, null when the store did not answer.
+type Ceiling struct {
+	Served *int `json:"served"`
+	Draft  *int `json:"draft"`
 }
 
 // Publishing is where publishing stands: the word of why it is off, or that a draft is
@@ -147,13 +161,14 @@ type door interface {
 	SignOut(id string)
 }
 
-// writePath is the checked write path and what the Business tab reads of it, as app's
+// writePath is the checked write path and what the two tabs that edit a draft read of it, as app's
 // Writer provides them.
 type writePath interface {
 	Save(ctx context.Context, author app.Author, parent string, change app.Change) (app.Saved, error)
 	Business(ctx context.Context) (app.Business, error)
 	Image(ctx context.Context, slot string) (contentType string, body []byte, err error)
 	DraftStylesheet(ctx context.Context) (string, error)
+	Safety(ctx context.Context) (app.Safety, error)
 }
 
 type group struct{ Settings }
@@ -181,6 +196,8 @@ func Register(mux *http.ServeMux, s Settings) {
 	mux.Handle(ImageSavePath, g.guard(Operator, http.HandlerFunc(g.saveImage)))
 	mux.Handle(ImagePath, g.guard(Operator, http.HandlerFunc(g.image)))
 	mux.Handle(DraftThemePath, g.guard(Operator, http.HandlerFunc(g.draftTheme)))
+	mux.Handle(MarketsPath, g.guard(Operator, http.HandlerFunc(g.markets)))
+	mux.Handle(MarketsSavePath, g.guard(Operator, http.HandlerFunc(g.saveMarkets)))
 	mux.Handle(RevisionsPath, g.guard(Operator, http.HandlerFunc(g.revisions)))
 	mux.Handle(ExportPath, g.guard(Operator, http.HandlerFunc(g.export)))
 	mux.Handle(PublishStatePath, g.guard(Operator, http.HandlerFunc(g.publishState)))
@@ -217,8 +234,11 @@ func operatorOf(ctx context.Context) string {
 
 // bodyLimit is how much of a request's body a route reads.
 func bodyLimit(pattern string) int64 {
-	if pattern == ImageSavePath {
+	switch pattern {
+	case ImageSavePath:
 		return maxImageBody
+	case MarketsSavePath:
+		return maxMarketsBody
 	}
 	return maxBody
 }

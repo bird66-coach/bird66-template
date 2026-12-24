@@ -184,6 +184,13 @@ var textChecks = []string{core.CheckShape, core.CheckKeyShapes, core.CheckLexico
 // core.ContentPaths. The Markets and safety tab's nine are in markets.go.
 var fields = append(ownFields, safetyFields...)
 
+func fieldAt(name string) int {
+	return slices.IndexFunc(fields, func(f field) bool { return f.name == name })
+}
+
+// HasField reports whether a save knows the field.
+func HasField(name string) bool { return fieldAt(name) >= 0 }
+
 var ownFields = []field{
 	{
 		name: core.FieldName, kind: core.KindBusiness, checks: textChecks, value: businessValue,
@@ -360,7 +367,7 @@ func (w *Writer) Save(ctx context.Context, author Author, parent string, change 
 	}
 	now := w.now()
 
-	i := slices.IndexFunc(fields, func(f field) bool { return f.name == change.Field })
+	i := fieldAt(change.Field)
 	if i < 0 {
 		return Saved{}, &Invalid{Reason: reasonUnknownField}
 	}
