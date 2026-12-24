@@ -4,7 +4,7 @@ baseline_commit: 80c4328
 
 # Story 2.11: Deploy from the operator's own copy of a private template
 
-Status: drafted
+Status: ready-for-dev
 
 <!-- Created 24 December 2026 by bmad-create-story against 80c4328, which is main after Story 2.10's code review of Groups G to J merged (#3). Every cite below is against 80c4328 unless it names the archive, the changeset or a URL.
 
@@ -14,7 +14,7 @@ Four parallel read-only extractions, each made against the tree and none taken f
 - **The earlier records:** Stories 2.9 and 2.10 whole (facts, decisions, records, what each left owed), Story 1.8's Rulings 2 and 3.
 - **GitHub and Railway as documented today:** GitHub's pages on template repositories, rulesets, Actions billing, secret scanning and outside collaborators, and Railway's documentation whole (https://docs.railway.com/llms-full.txt), all read 24 December 2026.
 
-**The owner's instruction.** The nine rulings of 24 December 2026 are settled and are not put again. The changeset they produced is APPROVED as written and is carried in this story's pull request unapplied: development applies it. Routine engineering choices are taken and recorded below, each with its cost. Seven questions are the owner's and are listed first. Status stays `drafted` until the owner has read this file.
+**The owner's instruction.** The nine rulings of 24 December 2026 are settled and are not put again. The changeset they produced is APPROVED as written and is carried in this story's pull request unapplied: development applies it. Routine engineering choices are taken and recorded below, each with its cost. Seven questions are the owner's and are listed first. Status stayed `drafted` until the owner had read this file; the read was taken on 24 December 2026 and its rulings are recorded below.
 
 **Validation.** Two rounds by independent read-only agents, 24 December 2026. Round one, three agents (every cite and count against the tree; the design as the developer meets it; the GitHub and Railway statements against the saved pages): about 300 cites and claims checked; 17 wrong, 33 imprecise or overstated, 2 blockers, 9 gaps and 3 owner-level points taken without saying so; all corrected. Round two, one agent on the revised text: about 185 items checked; 0 wrong, 5 inconsistent, 6 imprecise; all corrected. That agent also staged the notice of Ruling 5 in a scratch clone and ran both gates: each exit 0.
 
@@ -28,6 +28,21 @@ Every finding was applied or answered in this file. -->
 - `guide:N` is `docs/setup-guide.md`; `readme:N` is `README.md`; `dw:N` is `_bmad-output/implementation-artifacts/deferred-work.md`; `2-9:N` and `2-10:N` are those story files.
 - `GH:` is a page of GitHub's documentation and `RW:` a page of Railway's, each read 24 December 2026.
 - Code as `path:line` under the repository root.
+
+## Owner rulings taken at the read — 24 December 2026
+
+Put one at a time on pull request 7, as below, each with its recommendation.
+- **Ruling 1: option A.** The machine account is turned into an outside collaborator with Read for the test and generates the private copy into its own account, by the command line and by the web page; the deploy is made from the owner's Railway account by the guide alone; the owner then restores the machine account's membership and Write. The four costs stand as put: a first-time operator's deploy is owed to the first accepted operator; development pauses while the account is at Read; the copy's ruleset step is written but not shown unless that account is put on GitHub Pro; every push to the copy is held by Railway for approval, and the owner's GitHub account never commits to the copy.
+- **Ruling 2: option A.** The guide states the paid GitHub plan as a requirement in "What you need", before any step, and says in one sentence what stays open without it. Whether the business model needs a line on what an operator pays GitHub was not ruled and stays the owner's to say.
+- **Ruling 3: option A.** The organisation moves to GitHub Team, two seats. The plan and its payment are the owner's step. Secret scanning is not bought back (decision 9); the owner did not ask for it.
+- **Ruling 4: option A.** The workflow stays as it is; the owner puts a payment method and a spending limit on the organisation; the guide tells the operator the cost of a run.
+- **Ruling 5: option A.** The notice is the text in the block below, as a root `LICENSE` committed by the machine account, with the README's two-sentence "Licence" section saying the wording awaits counsel.
+- **Ruling 6: option A.** The tree is left as it is for this story. No operator is invited before a licence exists (G-1).
+- **Ruling 7: option A.** Development prepares the two-edit residue changeset in its first pull request, PROPOSED, and applies it in the second only once the owner approves it.
+- **The reading of "updates reach it as pull requests": confirmed.** This story builds no update route; the guide says nothing reaches a copy unless the operator brings it in; how the supplier offers updates is milestone two (Edit 4h).
+- **Decisions 1 to 9: endorsed as recorded,** in one answer, none pulled out.
+
+Rejected: ruling 1 options B and C; ruling 2 option B; ruling 3 option B; ruling 4 options B and C; ruling 5 options B, C and D; ruling 6 option B; ruling 7 option B. Not put, because they are the owner's own steps and not rulings: unpublishing and deleting the Railway template, and the other steps listed under "Steps only the owner takes". The section below is kept as it was put.
 
 ## For the owner's read
 
@@ -331,7 +346,7 @@ Not put to the owner again.
 
 ### Preconditions
 
-- [ ] **P1.** The owner has read this file and ruled on Rulings 1 to 7. Status is `ready-for-dev`.
+- [x] **P1.** The owner has read this file and ruled on Rulings 1 to 7. Status is `ready-for-dev`. (24 December 2026.)
 - [ ] **P2.** `git status -sb` is clean on a branch `story/2-11-develop` cut from `main` after this file's pull request merged; `git config --get scaffold.archive` prints the archive's path; `git config user.name` prints the machine account's name.
 - [ ] **P3.** The gates are green on that tip, locally: the boundary gate and denyscan built to `$SCRATCH` and run on the tree, each read by its exit status.
 - [ ] **P4.** A Docker engine runs, for AC 10.
@@ -522,3 +537,4 @@ Rows 17 and 18 are run in `$SCRATCH` and never committed.
 ### Change Log
 
 - 24 December 2026: created against 80c4328; CHANGESET-private-template-2026-12-24 carried, APPROVED and unapplied; seven rulings listed for the owner's read; status drafted.
+- 24 December 2026: the owner's read on pull request 7; Rulings 1 to 7 each option A, the reading on updates confirmed, decisions 1 to 9 endorsed; status ready-for-dev.

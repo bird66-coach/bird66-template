@@ -1,5 +1,5 @@
 # generated: 2026-09-27T20:20+1000
-# last_updated: 2026-12-24T18:00+1100
+# last_updated: 2026-12-24T13:28+1100
 # project: mentor-scaffold
 # project_key: NOKEY
 # tracking_system: file-system
@@ -49,7 +49,7 @@
 # - Size-flagged stories (2.6, 3.4, 3.8, 4.5, 5.6, 9.6, 12.1) may be split at create-story time.
 
 generated: 2026-09-27T20:20+1000
-last_updated: 2026-12-24T18:00+1100
+last_updated: 2026-12-24T13:28+1100
 project: mentor-scaffold
 project_key: NOKEY
 tracking_system: file-system
@@ -82,7 +82,7 @@ development_status:
   2-8-operator-sign-in-and-the-empty-console: done  # code review 6 Oct 2026 on Fable 5.1: 21 patches, 5 deferred, 8 dismissed, 34 of 37 mutation rows held (3 explored); developed 5 Oct 2026, PR #147 (CI 12 of 12); created 5 Oct 2026 against d09e36f; decisions taken by the developer at the owner's instruction (no ruling put; dw:205, dw:224, dw:246 left owed); story and development in one PR
   2-9-one-button-deploy-with-the-supplier-switched-off: done  # code review 7 Oct 2026 on Fable 5.1: 18 patches in four commits (the recorder's canary and the no-route count, the pins and the guide test, the lock's keepalives, the guide), 2 deferred, 9 dismissed, 34 mutation rows (17 added) held; developed 6-7 Oct 2026 from 89d8e13 (#150 merged), PR #151: deploy check green in CI and locally, every mutation row held, test template deployed on Railway (AC 2 seen); owner's read 6 Oct 2026: questions 1-3 approved, CHANGESET-deploy-and-publication-2026-10-06 APPROVED (publication becomes 2.10; PRD and AD-19 corrected), applied by dev Group A; created 6 Oct 2026 against 49e7487, three validation rounds; routine decisions taken at the owner's standing instruction
   2-10-publish-the-template-from-a-new-repository: done  # code review of Groups G to J 7 Oct 2026 on Fable 5.1: 1 ruling (a tag ruleset), 14 patches, 1 deferred, 3 dismissed, 4 mutation rows held; Groups G to J 7 Oct 2026 in this repository, I2 and I4 (the second person's deploy and eject) deferred by the owner and owed, the rest done (#1 the identity pass, #2 the button and the record); the template published on Railway; Groups A to F done in the development repository; owner's read 7 Oct 2026 on PR #153: ruling 1 A (publish now, earnings to the owner's neutrally named workspace until the entity exists), ruling 2 A (machine account), CHANGESET-publication-2026-10-07 Edits 1-4 APPROVED, Edit 5 not applied; created 7 Oct 2026 against 7491498 (#152 merged), three validation rounds; added 6 October 2026 by CHANGESET-deploy-and-publication-2026-10-06
-  2-11-deploy-from-the-operators-own-copy-of-a-private-template: drafted  # created 24 Dec 2026 against 80c4328: CHANGESET-private-template-2026-12-24 carried APPROVED and unapplied (development applies it); seven rulings for the owner's read; awaiting the owner's manual draft->approved read
+  2-11-deploy-from-the-operators-own-copy-of-a-private-template: ready-for-dev  # owner's read 24 Dec 2026 on pull request 7: rulings 1 to 7 each option A, the reading on updates confirmed, decisions 1 to 9 endorsed; created 24 Dec 2026 against 80c4328: CHANGESET-private-template-2026-12-24 carried APPROVED and unapplied (development applies it); seven rulings for the owner's read
   epic-2-retrospective: optional
 
   # Epic 3: The operator builds the business and publishes through CI
