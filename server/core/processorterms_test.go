@@ -258,6 +258,15 @@ func TestTheProcessorTermsFormIsPinned(t *testing.T) {
 	if back, err := SnapshotProcessorTerms(map[string][]byte{PathProcessorTerms: []byte(termsFile)}); err != nil || !reflect.DeepEqual(back, want) {
 		t.Errorf("the snapshot's records are %+v, %v", back, err)
 	}
+	// Within a role the vendor comes before the host.
+	byVendor := []ProcessorTerms{
+		{Party: Party{RoleModelVendor, "openai", "a.example"}, Name: "Oakfield"},
+		{Party: Party{RoleModelVendor, "anthropic", "z.example"}, Name: "Oakfield"},
+	}
+	got, err = Canonical(KindProcessorTerms, byVendor)
+	if err != nil || strings.Index(string(got), "z.example") > strings.Index(string(got), "a.example") {
+		t.Errorf("two vendors of one role are stored as\n%s\n%v; want them by vendor", got, err)
+	}
 	if back, err := SnapshotProcessorTerms(nil); err != nil || back != nil {
 		t.Errorf("a snapshot with no file: %+v, %v; want no record", back, err)
 	}

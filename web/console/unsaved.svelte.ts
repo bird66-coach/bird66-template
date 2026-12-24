@@ -12,7 +12,7 @@ export const unsaved = $state<{
   texts: Partial<Record<TextField, string>>;
   choices: Partial<Record<ChoiceField, string>>;
   colours: Record<string, string> | null;
-  // The processor terms: the changes to each party's record, by the party's key, and the
+  // The processor terms: the changes to each record, by the party it is made for, and the
   // record being added.
   records: Record<string, Partial<ProcessorRecord>>;
   adding: Partial<ProcessorRecord & { role: string; vendor: string; host: string }>;

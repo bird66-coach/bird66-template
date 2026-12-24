@@ -112,7 +112,8 @@ func TestADraftSaveLeavesTheServedStylesheet(t *testing.T) {
 	quiet := newLogger(io.Discard, slog.LevelError)
 	held := lexicon
 	var served app.Served
-	h := routes(config.Config{Console: config.ConsoleConfig{Origin: consoleOrigin, Host: consoleHost}},
+	h := routes(config.Config{Console: config.ConsoleConfig{Origin: consoleOrigin, Host: consoleHost,
+		Mail: config.MailConfig{Host: "smtp.mail.example"}}},
 		draftDoor{}, console.New(pools.DB(roles.Console)), &served, loadPack(goodPack(t), quiet),
 		func() *core.CompiledLexicon { return held }, false, func() error { return nil }, time.Now, quiet)
 	read := func(host, path string) string {
@@ -157,6 +158,27 @@ func TestADraftSaveLeavesTheServedStylesheet(t *testing.T) {
 	if got, chosen := served.Profile(); chosen || got != (core.ProfileSetting{}) {
 		t.Errorf("a drafted profile is served as %+v, chosen %v", got, chosen)
 	}
+
+	// A record complete in the draft is read as that, for the relay the configuration names,
+	// and the relay is not served until the record is.
+	w = consolePost(h, "/v1/console/processors", `{"parent":"`+saved.RevisionID+`","field":"processor_terms","value":{"role":"mail_relay","vendor":"",`+
+		`"host":"mail.example","record":{"name":"Example Mail","terms_version":"v1","training":"off","human_access":"none","dpa":"2026-01-01","retention":""}}}`)
+	if err := json.Unmarshal(w.Body.Bytes(), &saved); err != nil || w.Code != http.StatusOK {
+		t.Fatalf("the record's save answered %d %s", w.Code, w.Body.String())
+	}
+	relay := func(served, label string) {
+		t.Helper()
+		if got := read(consoleHost, "/v1/console/processors"); !strings.Contains(got, `"host":"smtp.mail.example","in_use":true,"record":{"name":"Example Mail"`) ||
+			!strings.Contains(got, `"record_host":"mail.example","draft":{"may_serve":true,"missing":[]},"served":`+served+`,"label":"`+label+`"`) {
+			t.Errorf("the read of the relay is %s; want served %s and %s", got, served, label)
+		}
+	}
+	relay(`{"may_serve":false,"missing":["record"]}`, "may_not_serve")
+	if err := served.Set(nil, nil, []core.ProcessorTerms{{Party: core.Party{Role: core.RoleMailRelay, Host: "mail.example"},
+		Name: "Example Mail", TermsVersion: "v1", Training: "off", HumanAccess: "none", DPA: "2026-01-01"}}); err != nil {
+		t.Fatal(err)
+	}
+	relay(`{"may_serve":true,"missing":[]}`, "may_serve")
 
 	// The lexicon's function is asked at every save.
 	held = nil

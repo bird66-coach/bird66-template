@@ -81,7 +81,7 @@ func (g *group) processors(w http.ResponseWriter, r *http.Request) {
 }
 
 // saveProcessor saves one party's record, or with a null record removes it. Every object has
-// exactly its own keys: a key left out would otherwise be read as an answer taken back.
+// exactly its own keys: a key left out would otherwise be read as an answer taken back. Of a key given twice the last is read.
 func (g *group) saveProcessor(w http.ResponseWriter, r *http.Request) {
 	var raw json.RawMessage
 	if !decode(r, &raw) {

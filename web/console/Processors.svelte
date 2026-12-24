@@ -1,7 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import {
-    processors,
     Refused,
     saveProcessor,
     type Finding,
@@ -17,11 +16,24 @@
 
   // The Vendors and processors tab: a card for each party this instance reaches and for each
   // other record of the draft, and a form that adds a record. Each record is saved by itself,
-  // as one draft revision. moved tells the frame that the draft moved on.
-  let { moved, onSignedOut }: { moved: () => Promise<boolean>; onSignedOut: () => void } = $props();
+  // as one draft revision. view is what the frame last read, read reads it again, and moved
+  // has the frame read the rest of the draft.
+  let {
+    view,
+    unavailable,
+    read,
+    moved,
+    onSignedOut,
+  }: {
+    view: Processors | null;
+    unavailable: boolean;
+    read: () => Promise<boolean>;
+    moved: () => Promise<boolean>;
+    onSignedOut: () => void;
+  } = $props();
 
-  // Every word this component shows is a row of copy.json, but for what the operator recorded
-  // and a finding's own text.
+  // Every word this component shows is a row of copy.json, but for a host, what the operator
+  // recorded and a finding's own text.
   const t = {
     reading: copy['console.business.reading'],
     unavailable: copy['console.business.unavailable'],
@@ -60,6 +72,8 @@
     removed: copy['console.processors.removed'],
     waits: copy['console.processors.waits'],
     takenAway: copy['console.processors.taken_away'],
+    removalMoved: copy['console.processors.status.removal_moved'],
+    recordedAlready: copy['console.processors.invalid.recorded_already'],
   };
 
   // The words for each value the instance names.
@@ -142,10 +156,15 @@
   const adding = 'add';
   const keyOf = (p: Party) => [p.role, p.vendor, p.host].join('.');
 
-  let view = $state<Processors | null>(null);
-  let unavailable = $state(false);
+  // A card that has a record saves and removes that record, by the host it was made for; one
+  // that has none makes a record for the party's own host. What is typed on the card is held
+  // by that same host, so it never lands on another record.
+  const target = (p: Party) => ({ role: p.role, vendor: p.vendor, host: p.record_host || p.host });
+  const typedKey = (p: Party) => [p.role, p.vendor, p.record_host || p.host].join('.');
+
   let busy = $state(false);
-  type Answer = { field: string; message: string } | { findings: Finding[]; more: number };
+  // unread is said after a save that was stored when the tab could not be read again.
+  type Answer = { field: string; message: string; unread?: boolean } | { findings: Finding[]; more: number };
   let answers = $state<Record<string, Answer>>({});
   // What is said of a record whose card went with it.
   let gone = $state('');
@@ -157,22 +176,7 @@
 
   const kindOf = (role = '', vendor = '') => view?.options.find((o) => o.role === role && o.vendor === vendor);
 
-  // load reads the tab again and reports whether it did.
-  async function load(): Promise<boolean> {
-    try {
-      view = await processors();
-      unavailable = false;
-      return true;
-    } catch (err) {
-      if (err instanceof Refused && err.code === 'signed_out') {
-        onSignedOut();
-      }
-      unavailable = true;
-      return false;
-    }
-  }
-
-  onMount(() => void load());
+  onMount(() => void read());
 
   // The record a form shows: what is stored, under what was typed over it. An answer the kind
   // of party does not take is not shown, so it is not sent either.
@@ -201,10 +205,11 @@
 
   function type(key: string, part: keyof ProcessorRecord, value: string) {
     edited(key);
-    if (key === adding) {
-      unsaved.adding[part] = value;
+    const p = view?.parties.find((p) => keyOf(p) === key);
+    if (p) {
+      unsaved.records[typedKey(p)] = { ...unsaved.records[typedKey(p)], [part]: value };
     } else {
-      unsaved.records[key] = { ...unsaved.records[key], [part]: value };
+      unsaved.adding[part] = value;
     }
   }
 
@@ -217,17 +222,28 @@
   }
 
   // run saves under one form and shows the answer there. The operator can go on typing while
-  // it is on its way: typed is what the form then held, and done runs only when the save was
-  // stored, with whether the form still holds it and whether the tab was read again.
-  async function run(key: string, save: (parent: string) => Promise<Saved>, done: (same: boolean, again: boolean) => void) {
+  // it is on its way: typed reads what the form holds, and done runs only when the save was
+  // stored, with whether the form still holds it and whether the tab was read again. moving
+  // is what is said when the draft had moved on.
+  async function run(
+    key: string,
+    typed: () => unknown,
+    moving: string,
+    save: (parent: string) => Promise<Saved>,
+    done: (same: boolean, again: boolean) => void,
+  ) {
     if (!view) {
       return;
     }
-    const typed = () => JSON.stringify(key === adding ? unsaved.adding : unsaved.records[key]);
-    const sent = typed();
+    const sent = JSON.stringify(typed());
     busy = true;
+    // What was said of a removal is no longer news once something else is saved.
     gone = '';
-    delete answers[key];
+    for (const [at, given] of Object.entries(answers)) {
+      if (at === key || ('message' in given && given.message === t.removed)) {
+        delete answers[at];
+      }
+    }
     try {
       const saved = await save(view.revision_id);
       if (saved.kind === 'refused') {
@@ -235,8 +251,8 @@
       } else if (saved.kind === 'invalid') {
         answers[key] = { field: saved.field, message: reasons[saved.reason] ?? t.otherInvalid };
       } else {
-        const [again] = await Promise.all([load(), moved()]);
-        done(typed() === sent, again);
+        const [again] = await Promise.all([read(), moved()]);
+        done(JSON.stringify(typed()) === sent, again);
       }
     } catch (err) {
       const code = err instanceof Refused ? err.code : '';
@@ -245,32 +261,43 @@
         return;
       }
       if (code === 'draft_moved') {
-        await Promise.all([load(), moved()]);
+        const [again] = await Promise.all([read(), moved()]);
+        if (again && key !== adding && !view.parties.some((p) => keyOf(p) === key)) {
+          // The newer draft no longer holds this card's record, so the card is not there to
+          // say it.
+          await sayGone();
+          return;
+        }
       }
-      answers[key] = { field: '', message: failures[code] ?? t.failed };
+      answers[key] = { field: '', message: code === 'draft_moved' ? moving : (failures[code] ?? t.failed) };
     } finally {
       busy = false;
     }
   }
 
-  const saved = { field: '', message: t.saved };
-
-  // A card that has a record saves and removes that record, by the host it was made for; one
-  // that has none makes a record for the party's own host.
-  const target = (p: Party) => ({ role: p.role, vendor: p.vendor, host: p.record_host || p.host });
+  // sayGone says that a record is gone beside the other records, where its card was. The
+  // button went with the card, and the keyboard's place with it.
+  async function sayGone() {
+    gone = t.removed;
+    await tick();
+    document.getElementById('processors-gone')?.focus();
+  }
 
   function saveCard(p: Party) {
     const key = keyOf(p);
-    const record = shownRecord(kindOf(p.role, p.vendor), p.record, unsaved.records[key] ?? {});
+    const held = typedKey(p);
+    const record = shownRecord(kindOf(p.role, p.vendor), p.record, unsaved.records[held] ?? {});
     return run(
       key,
+      () => unsaved.records[held],
+      failures.draft_moved,
       (parent) => saveProcessor(parent, target(p), record),
       (same, again) => {
         if (same) {
           if (again) {
-            delete unsaved.records[key];
+            delete unsaved.records[held];
           }
-          answers[key] = saved;
+          answers[key] = { field: '', message: t.saved, unread: !again };
         }
       },
     );
@@ -278,33 +305,48 @@
 
   function removeCard(p: Party) {
     const key = keyOf(p);
+    const held = typedKey(p);
     return run(
       key,
+      () => null,
+      t.removalMoved,
       (parent) => saveProcessor(parent, target(p), null),
-      async () => {
-        delete unsaved.records[key];
-        if (p.in_use) {
-          answers[key] = { field: '', message: t.removed };
-        } else {
-          gone = t.removed;
+      async (_, again) => {
+        delete unsaved.records[held];
+        const left = view?.parties.find((row) => keyOf(row) === key);
+        if (!left) {
+          await sayGone();
+          return;
         }
-        // The button went with the record, and the keyboard's place with it.
+        // A wider record that is complete may speak for the party now, and then nothing is
+        // taken from it.
+        const covered = again && left.draft.may_serve;
+        answers[key] = { field: '', message: covered ? t.saved : t.removed, unread: !again };
         await tick();
-        document.getElementById(p.in_use ? 'foot-' + key : 'processors-gone')?.focus();
+        document.getElementById('foot-' + key)?.focus();
       },
     );
   }
 
   function saveNew() {
     const { role = '', vendor = '', host = '', ...typed } = unsaved.adding;
+    // A save replaces the record of the same party, so one that is there is not added again:
+    // it would lose what the form leaves out.
+    const name = host.toLowerCase().replace(/\.$/, '');
+    if (view?.parties.some((p) => p.record && p.role === role && p.vendor === vendor && p.record_host === name)) {
+      answers[adding] = { field: 'host', message: t.recordedAlready };
+      return;
+    }
     const record = shownRecord(kindOf(role, vendor), null, typed);
     return run(
       adding,
+      () => unsaved.adding,
+      failures.draft_moved,
       (parent) => saveProcessor(parent, { role, vendor, host }, record),
-      (same) => {
+      (same, again) => {
         if (same) {
           unsaved.adding = {};
-          answers[adding] = saved;
+          answers[adding] = { field: '', message: t.saved, unread: !again };
         }
       },
     );
@@ -317,6 +359,9 @@
     }
     return p.draft.may_serve ? t.waits : p.record ? t.takenAway : t.removed;
   }
+
+  // The ids that name a card's form: its party and its host.
+  const partyIds = (key: string) => ['party', 'host-of'].map((what) => [what, key].join('-')).join(' ');
 
   // The ids of what describes a part: its explanation where it has one, and its fault.
   const described = (part: string, key: string, explained: boolean) =>
@@ -357,8 +402,8 @@
       id={part + '-' + key}
       type="text"
       autocomplete="off"
-      maxlength={view?.limits[part]}
       aria-describedby={described(part, key, explain.length > 0)}
+      aria-invalid={faultAt(key, part) !== ''}
       {value}
       oninput={(event) => type(key, part, event.currentTarget.value)}
     />
@@ -412,6 +457,7 @@
       id={'dpa-' + key}
       type="date"
       aria-describedby={described('dpa', key, true)}
+      aria-invalid={faultAt(key, 'dpa') !== ''}
       value={record.dpa}
       oninput={(event) => type(key, 'dpa', event.currentTarget.value)}
     />
@@ -430,6 +476,9 @@
       <Refusal findings={given.findings} more={given.more} field="processor_terms" {labels} />
     {:else}
       <p>{faultAtFoot(key, kind)}</p>
+      {#if given?.unread}
+        <p>{t.unavailable}</p>
+      {/if}
     {/if}
   </div>
 {/snippet}
@@ -446,7 +495,7 @@
     {#if p.record}
       <p class="value">{p.record.name}</p>
     {/if}
-    <p class="note">{t.host} <span class="value">{p.host}</span></p>
+    <p class="note">{t.host} <span class="value" id={'host-of-' + key}>{p.host}</span></p>
     <p class="note">{receives[p.role]}</p>
     <p class="label">{standings[p.label]}</p>
     {#if p.draft.missing.length > 0}
@@ -466,8 +515,8 @@
       <p class="note">{t.madeFor}<span class="value">{p.record_host}</span>{t.covers}</p>
     {/if}
     {#if kind && !p.draft.missing.includes('host_name')}
-      <form aria-labelledby={'party-' + key} onsubmit={(event) => (event.preventDefault(), saveCard(p))}>
-        {@render parts(key, kind, shownRecord(kind, p.record, unsaved.records[key] ?? {}))}
+      <form aria-labelledby={partyIds(key)} onsubmit={(event) => (event.preventDefault(), saveCard(p))}>
+        {@render parts(key, kind, shownRecord(kind, p.record, unsaved.records[typedKey(p)] ?? {}))}
         {#if p.record}
           <p class="note">{t.hostChange}</p>
         {/if}
@@ -484,6 +533,9 @@
 {/snippet}
 
 {#if view}
+  {#if unavailable}
+    <p class="note" role="status">{t.unavailable}</p>
+  {/if}
   {@const kind = kindOf(unsaved.adding.role, unsaved.adding.vendor)}
   <div class="page">
     <p>{t.explain}</p>
@@ -521,6 +573,7 @@
           <select
             id="role-add"
             aria-describedby="fault-role-add"
+            aria-invalid={faultAt(adding, 'role') !== ''}
             value={unsaved.adding.role ?? ''}
             onchange={(event) => place('role', event.currentTarget.value)}
           >
@@ -537,6 +590,7 @@
             <select
               id="vendor-add"
               aria-describedby="fault-vendor-add"
+              aria-invalid={faultAt(adding, 'vendor') !== ''}
               value={unsaved.adding.vendor ?? ''}
               onchange={(event) => place('vendor', event.currentTarget.value)}
             >
@@ -560,6 +614,7 @@
               autocapitalize="none"
               spellcheck="false"
               aria-describedby={described('host', adding, true)}
+              aria-invalid={faultAt(adding, 'host') !== ''}
               value={unsaved.adding.host ?? ''}
               oninput={(event) => place('host', event.currentTarget.value)}
             />
