@@ -4,7 +4,7 @@ baseline_commit: 5235d84
 
 # Story 3.2: The checked write path, draft revisions and the Business page
 
-Status: in-progress
+Status: review
 
 <!-- Created 24 December 2026 by bmad-create-story. It was drafted against 6ad9877 and, when `main` moved during validation, re-based twice: on dad89e1, which is main after Story 3.1's create step (#4) and Story 2.11's first development pull request (#8), and after the last validation round on 5235d84, which adds the build-order changeset (#9) and Story 2.11's code review (#10). Every cite below is against 5235d84 unless it names the archive, a changeset or a URL; the archive is read at its own `main`, 0fe4d38. The second re-base moved six cites, into the sprint file and Story 2.11's file, each read again at its new line.
 
@@ -457,15 +457,15 @@ Not put to the owner again.
 
 ### Preconditions
 
-- [ ] **P1.** Story 3.1's first pull request is merged to `main` (Ruling 12): `git grep -n 'CheckKind(' -- 'server/core/*.go'` on that tip finds the method (3.1's design puts it in `kinds.go`). If it does not, stop: write `failed: Story 3.1's first pull request is not on main` to the result file the runner names, and change nothing else. Record the word Story 3.1's sprint row reads: `done` is what the Order line asks for (epics:408; Ruling 12). Any other word with the code on `main` is recorded and does not stop this story, since under the standing instructions it is the code review, and not the develop step, that merges a story's pull request. Then read each name of fact 1 from the merged tree, and record every difference from this file in the Dev Agent Record before Group A: the `Profile` values' names, `CheckText`'s receiver and signature, how an entry joins the registry and what value `KindIntendedPurpose` holds, the rule statements' name and shape, whether `Finding` already has a field for the struct field, whether `web/console/copy.json` and its three tests exist and how a component reads a row of the table, and whether Story 3.1's record shows its signed-in walk made (3-1:517) and by what commands.
-- [ ] **P2.** The counts of fact 22, taken from the tree on the day: the console's routes, the seam check's route list and its assertions ("all N seam assertions pass"), the required checks, the newest migration. Record each. Every count in this file's tasks is "today's, plus this story's".
-- [ ] **P3.** `git status -sb` is clean on the development branch the runner names, cut from `main` after this file's pull request merged; `git config --get scaffold.archive` prints the archive's path; `git config user.name` prints the machine account's name.
-- [ ] **P4.** The boundary gate and denyscan, built to `$SCRATCH`, each exit 0 on that tip.
-- [ ] **P5.** A local Postgres answers for the database tests (`README.md:54-55`); CI runs them on 18. `UNIQUE NULLS NOT DISTINCT` needs 15 or later: record the local version.
-- [ ] **P6.** `web/` builds on a Node that `web/package.json`'s `engines` allows (`>=24.13.0 <25`; CI takes 24.21.0 from `web/.node-version`): `npm ci`, `npm run check`, `npm run build`, and the copy equals the committed one before anything is changed. Record the version.
-- [ ] **P7.** A Docker engine runs, for the deploy check. If none does, record that and read the `deploy` job of the pull request's run.
-- [ ] **P8.** The acceptance text, read again on the day at the heading "Story 3.2" in the epics: a later pull request of Story 2.11's may have moved it. See that no word of it differs from this file's, and record its line numbers.
-- [ ] **P9.** Whether Story 3.1's Group S has merged, read from the tree: `server/cmd/lexiconcheck` holds `TestTheTreesPackCompiles` if it has and `TestTheTreesPackAwaitsItsSignature` if it has not (3-1:401-402). Record which, and where `cmd/instance` holds the compiled lexicon if it has. If it has, the lexicon's function reads what that holds (task E4), and the walk may take the tree's pack. If it has not, the function returns nil, every save on a running instance answers 503 `checks_unavailable`, which is decision 1's first step working, and the walk builds its own lists (decision 18). The tests build their own lists either way (3-1:635). The pack's later re-signing as final (dw:295; 3-1:660) gates no save. Read it again before the pull request is opened and whenever `main` is merged in: if Group S has merged meanwhile, merge `main` (never a rebase), point the function at what task B1 holds, and take the "has merged" side of tasks E4, G4, H2 and H3; no line for Group S is then left in `deferred-work.md`.
+- [x] **P1.** Story 3.1's first pull request is merged to `main` (Ruling 12): `git grep -n 'CheckKind(' -- 'server/core/*.go'` on that tip finds the method (3.1's design puts it in `kinds.go`). If it does not, stop: write `failed: Story 3.1's first pull request is not on main` to the result file the runner names, and change nothing else. Record the word Story 3.1's sprint row reads: `done` is what the Order line asks for (epics:408; Ruling 12). Any other word with the code on `main` is recorded and does not stop this story, since under the standing instructions it is the code review, and not the develop step, that merges a story's pull request. Then read each name of fact 1 from the merged tree, and record every difference from this file in the Dev Agent Record before Group A: the `Profile` values' names, `CheckText`'s receiver and signature, how an entry joins the registry and what value `KindIntendedPurpose` holds, the rule statements' name and shape, whether `Finding` already has a field for the struct field, whether `web/console/copy.json` and its three tests exist and how a component reads a row of the table, and whether Story 3.1's record shows its signed-in walk made (3-1:517) and by what commands.
+- [x] **P2.** The counts of fact 22, taken from the tree on the day: the console's routes, the seam check's route list and its assertions ("all N seam assertions pass"), the required checks, the newest migration. Record each. Every count in this file's tasks is "today's, plus this story's".
+- [x] **P3.** `git status -sb` is clean on the development branch the runner names, cut from `main` after this file's pull request merged; `git config --get scaffold.archive` prints the archive's path; `git config user.name` prints the machine account's name.
+- [x] **P4.** The boundary gate and denyscan, built to `$SCRATCH`, each exit 0 on that tip.
+- [x] **P5.** A local Postgres answers for the database tests (`README.md:54-55`); CI runs them on 18. `UNIQUE NULLS NOT DISTINCT` needs 15 or later: record the local version.
+- [x] **P6.** `web/` builds on a Node that `web/package.json`'s `engines` allows (`>=24.13.0 <25`; CI takes 24.21.0 from `web/.node-version`): `npm ci`, `npm run check`, `npm run build`, and the copy equals the committed one before anything is changed. Record the version.
+- [x] **P7.** A Docker engine runs, for the deploy check. If none does, record that and read the `deploy` job of the pull request's run.
+- [x] **P8.** The acceptance text, read again on the day at the heading "Story 3.2" in the epics: a later pull request of Story 2.11's may have moved it. See that no word of it differs from this file's, and record its line numbers.
+- [x] **P9.** Whether Story 3.1's Group S has merged, read from the tree: `server/cmd/lexiconcheck` holds `TestTheTreesPackCompiles` if it has and `TestTheTreesPackAwaitsItsSignature` if it has not (3-1:401-402). Record which, and where `cmd/instance` holds the compiled lexicon if it has. If it has, the lexicon's function reads what that holds (task E4), and the walk may take the tree's pack. If it has not, the function returns nil, every save on a running instance answers 503 `checks_unavailable`, which is decision 1's first step working, and the walk builds its own lists (decision 18). The tests build their own lists either way (3-1:635). The pack's later re-signing as final (dw:295; 3-1:660) gates no save. Read it again before the pull request is opened and whenever `main` is merged in: if Group S has merged meanwhile, merge `main` (never a rebase), point the function at what task B1 holds, and take the "has merged" side of tasks E4, G4, H2 and H3; no line for Group S is then left in `deferred-work.md`.
 
 ### Working rules
 
@@ -535,18 +535,18 @@ Not put to the owner again.
 
 ### Group G: proofs
 
-- [ ] **G1.** The mutation table, each row both ways, in a scratch worktree.
-- [ ] **G2.** `gofmt -l .` prints nothing; `go build ./...`; `go vet ./...` and `go vet -tags egressplant ./cmd/instance` (`README.md:69`), Docker or no Docker; `INSTANCE_REQUIRE_DB=1 … go test -race -count=1 ./...`; the schema gate; the isolation gate; the seam check; the required-checks tests; the web build equal to the committed copy.
-- [ ] **G3.** The deploy check, locally if Docker runs, and in CI.
-- [ ] **G4.** The walk (decision 18). Record what each of these showed: the empty tab; one save with the lexicon's function returning nil, answering 503 `checks_unavailable` and showing its line under the field, which before Story 3.1's Group S is a running instance's own state (fact 2); a name saved and shown in the top bar; a tagline holding a planted claim, with the refusal block under it, and after a reload the field holding what it held before; a key-shaped value, with the passage withheld and the one statement; a domain that is not a host name, with the host the console answers at shown under the field; a statement saved and read back; one role's colour set so that a pair fails, with the reason; a passing set, with the console's colours changed after the save and unchanged at the door; a logo and a backdrop uploaded and shown from their routes; a second logo uploaded over the first, and the second shown; a file that is not an image; a file over its slot's limit, refused by the form before it is sent; two tabs saving on one parent; a save after the session ended: the stand-in ends the session, the page shows the door, the door's sign-in is pressed with the stand-in's credential (decision 18), without a reload, and the field holds what was typed. In the browser's console, no policy violation on any screen. Afterwards the command is deleted and the walk's database and roles are dropped (decision 18); if the walk changed a product file, tasks G1 and G2 are run again for it.
-- [ ] **G5.** The scans and both gates over the tip and the pushed range.
+- [x] **G1.** The mutation table, each row both ways, in a scratch worktree.
+- [x] **G2.** `gofmt -l .` prints nothing; `go build ./...`; `go vet ./...` and `go vet -tags egressplant ./cmd/instance` (`README.md:69`), Docker or no Docker; `INSTANCE_REQUIRE_DB=1 … go test -race -count=1 ./...`; the schema gate; the isolation gate; the seam check; the required-checks tests; the web build equal to the committed copy.
+- [x] **G3.** The deploy check, locally if Docker runs, and in CI.
+- [x] **G4.** The walk (decision 18). Record what each of these showed: the empty tab; one save with the lexicon's function returning nil, answering 503 `checks_unavailable` and showing its line under the field, which before Story 3.1's Group S is a running instance's own state (fact 2); a name saved and shown in the top bar; a tagline holding a planted claim, with the refusal block under it, and after a reload the field holding what it held before; a key-shaped value, with the passage withheld and the one statement; a domain that is not a host name, with the host the console answers at shown under the field; a statement saved and read back; one role's colour set so that a pair fails, with the reason; a passing set, with the console's colours changed after the save and unchanged at the door; a logo and a backdrop uploaded and shown from their routes; a second logo uploaded over the first, and the second shown; a file that is not an image; a file over its slot's limit, refused by the form before it is sent; two tabs saving on one parent; a save after the session ended: the stand-in ends the session, the page shows the door, the door's sign-in is pressed with the stand-in's credential (decision 18), without a reload, and the field holds what was typed. In the browser's console, no policy violation on any screen. Afterwards the command is deleted and the walk's database and roles are dropped (decision 18); if the walk changed a product file, tasks G1 and G2 are run again for it.
+- [x] **G5.** The scans and both gates over the tip and the pushed range.
 
 ### Group H: the record
 
-- [ ] **H1.** The Dev Agent Record: what P1 found, each decision that changed in the building, the walk's record, the mutation table's results.
-- [ ] **H2.** `deferred-work.md`: dw:103 rewritten as Story 3.4's; dw:238's two halves (the `checks` shape and the status words are held here; whether a failure's reason is one of the results stays Story 3.4's); dw:239 met for this story's kinds, and open for every later kind; dw:317 and dw:334 closed, with dw:317's remainder; dw:246 met for `revision` and `content_file` by the migration and the chain-shape test, with no schedule change, since the schedule file holds no constraint (fact 4), and dw:260 met for both, each line staying open for the other tables; dw:247 does not arise, since no column is added; dw:202 and dw:302 read: this story neither meets nor closes either, and one line under each says so; if Story 3.1's Group S has not merged (P9), one new line for it: the function in `cmd/instance` that returns nil, by its name, which that session points at the lexicon its task B1 compiles; the function that makes the pack state, by its name, inside which that compile belongs; and the test that is red until both are so (Ruling 12); every line of "Owed to later stories" below.
-- [ ] **H3.** The owner-queue file: what the walk and the deploy leave for the owner, each with the exact screen or command and what should be seen; act 2's commands, as Story 2.11's record and the guide then give them, or, if its task F6 is still unticked and neither gives them (2-11:575-576), written out beside act 2 (in a clone of the copy, as the machine account: fetch the template's `main`, take its tree as one new commit on the copy's `main`, push), with a line saying that they have not been run and that Story 2.11's own record of F6 replaces them when it exists; whether Story 3.1's Group S had merged (P9); and the words of the CCR-60 line as built, if they changed.
-- [ ] **H4.** Status `review`; the sprint row. An unattended session leaves its pull request open, green and unmerged: the code review merges it.
+- [x] **H1.** The Dev Agent Record: what P1 found, each decision that changed in the building, the walk's record, the mutation table's results.
+- [x] **H2.** `deferred-work.md`: dw:103 rewritten as Story 3.4's; dw:238's two halves (the `checks` shape and the status words are held here; whether a failure's reason is one of the results stays Story 3.4's); dw:239 met for this story's kinds, and open for every later kind; dw:317 and dw:334 closed, with dw:317's remainder; dw:246 met for `revision` and `content_file` by the migration and the chain-shape test, with no schedule change, since the schedule file holds no constraint (fact 4), and dw:260 met for both, each line staying open for the other tables; dw:247 does not arise, since no column is added; dw:202 and dw:302 read: this story neither meets nor closes either, and one line under each says so; if Story 3.1's Group S has not merged (P9), one new line for it: the function in `cmd/instance` that returns nil, by its name, which that session points at the lexicon its task B1 compiles; the function that makes the pack state, by its name, inside which that compile belongs; and the test that is red until both are so (Ruling 12); every line of "Owed to later stories" below.
+- [x] **H3.** The owner-queue file: what the walk and the deploy leave for the owner, each with the exact screen or command and what should be seen; act 2's commands, as Story 2.11's record and the guide then give them, or, if its task F6 is still unticked and neither gives them (2-11:575-576), written out beside act 2 (in a clone of the copy, as the machine account: fetch the template's `main`, take its tree as one new commit on the copy's `main`, push), with a line saying that they have not been run and that Story 2.11's own record of F6 replaces them when it exists; whether Story 3.1's Group S had merged (P9); and the words of the CCR-60 line as built, if they changed.
+- [x] **H4.** Status `review`; the sprint row. An unattended session leaves its pull request open, green and unmerged: the code review merges it.
 
 ## Guards made to fail on purpose — the mutation table
 
@@ -688,12 +688,175 @@ The rules are 2.6's: **(a)** mutates the product, and exactly the named tests go
 
 ### Agent Model Used
 
+Claude Opus 5.6 (`claude-opus-5-6`), 25 December 2026, in one unattended session on `story/3-2-develop`.
+
 ### Debug Log References
+
+**What the preconditions found.**
+
+- **P1.** Story 3.1's first pull request is on `main` as 6907936 and its sprint row reads `done`. The names of fact 1 are in `core` as this file has them.
+- **P2.** Before this story: 12 console routes, 19 route patterns on the seam check's list, 19 seam assertions, newest migration 0004, and 14 required checks (`ci/required-checks.tsv`). After it: 17, 25, 19, 0005 and 14.
+- **P3, P4.** The tree was clean, the archive's path and the machine account's name were set, and both gates exited 0.
+- **P5, P6, P7.** Postgres 17.11 here (CI runs 18). Node 24.13.0; the unchanged tree's web build equalled the committed copy. Docker engine 29.5.2.
+- **P8.** No word of the acceptance text differs from this file's; the heading is at epics:810.
+- **P9.** Story 3.1's Group S has not merged: `server/cmd/lexiconcheck` holds `TestTheTreesPackAwaitsItsSignature`. Read again after `main` was merged in at 650667d, with the same answer. So `(*packState).lexicon` in `server/cmd/instance/main.go` returns nil, and every save on a running instance answers 503.
+
+**The mutation table (task G1).** One script in a scratch worktree at ea6c528: each row's edit made, its packages tested, the named tests skipped, the packages tested again, the files restored byte for byte, `git status` clean at the end. All 48 rows (47 numbers, row 10 in two halves) went red in every test they name, and no (a) left the suite green. The 44 rows that have a (b) went green in it. For a row that changes the migration, the file's pin moved with it.
+
+| Rows | (a) went red in | Result |
+|---|---|---|
+| 4, 5, 7, 8, 9, 11, 13, 16 to 23, 26 to 32, 38, 40 to 44, 46, 47 | exactly the tests named | as listed |
+| 12, 14, 15, 24, 25, 39 | the tests named, and the isolation gate's four tests that read the migrated chain | as listed |
+| 35, 36, 37 | exactly the tests named; 35 was made on the GET, so the POST test is not among them | as listed |
+| 34 | the isolation gate's same four, `TestARunRevokesEveryGrantItDoesNotMake`, `TestTheGrantsAreExactlyTheMatrix` | as listed |
+| 1 | the test named, and four more that save a refused value: `TestAColourPairUnderAAIsRefusedWithTheReason`, `TestAPlantedClaimInTheTaglineIsRefused`, `TestARefusalIsCutAtTwelve`, `TestTwoStaleFieldsAreMendedInTwoSaves` | wider than listed |
+| 2 | and `TestADraftSaveLeavesTheServedStylesheet` | wider than listed |
+| 3 | and `TestARefusedSaveStoresNothing`, `TestTheRuleFollowsTheKind`, `TestTwoStaleFieldsAreMendedInTwoSaves` | wider than listed |
+| 6 | and `TestAColourPairUnderAAIsRefusedWithTheReason`, `TestServedThemeKeepsTheOldValueOnAFault`, `TestTheBusinessCheckReportsTheField` | wider than listed |
+| 10a | and `TestAnUnchangedSaveStoresNothing`, `TestSaveDraftWritesOneSnapshot` | wider than listed |
+| 10b | and `TestAnUnchangedSaveStoresNothing`, `TestASlotHoldsOneImage` | wider than listed |
+| 33 | and `TestASecondChildIsRefused` | wider than listed |
+| 45 | and `TestARefusedSaveStoresNothing`, `TestAnInvalidValueIsNamedByItsReason`, `TestTwoStaleFieldsAreMendedInTwoSaves` | wider than listed |
+
+In the eight wider rows the extra tests read the same behaviour from another side, and the (b) run is green only once they are skipped too. Each row ran the packages its edit can reach, not the whole module.
+
+**The local checks (task G2),** on the merge of `main`, 650667d. `gofmt -l .` empty; `go build ./...`, `go vet ./...` and `go vet -tags egressplant ./cmd/instance` exit 0; the seam check, 19 of 19; the schema gate, 24 tables and 124 columns; the isolation gate, "grants as expected"; the web build equal to the committed copy. `INSTANCE_REQUIRE_DB=1 go test -race -count=1 ./...` ran twice. **The first run failed in one test**, `TestOneCopyBecomesReadyWhenTheSchemaIsApplied` ("/readyz never answered 200"). The test is Story 2.2's and this story does not change it; it waits a fixed short time, and the machine's load average was 37 from other work. It then passed eight times in eight alone, and the second full run passed in all 35 packages at the same load. The cause is read from that and was not proven.
+
+**The deploy check (task G3),** from a clean scratch worktree at 650667d: "deploy check passed: migrated, ready, console served, nothing reached outside; planted calls caught: 3 of 3", on Postgres 18.
+
+**The walk (task G4).** Headless Chrome against decision 18's scratch command on `localhost`, with lists made for the walk and the page's passkey call replaced by a stand-in's. It was made three times, again after each change to the web; this is the last.
+
+| Step | What was seen |
+|---|---|
+| The empty tab | four text fields, 15, 7 and 6 colour roles under the three grounds, a logo and a backdrop |
+| A save with no lexicon | 503; under the field, "Nothing was stored: this instance holds no checks to read the value with yet. What you typed is kept."; the typed text stayed |
+| A name | saved, and shown in the top bar, on another tab too |
+| A tagline with a planted claim | the refusal block: the passage, `CCR-10`, the statement; after a reload the field held its earlier value |
+| A key-shaped value | the passage withheld, the rule's name, the one statement |
+| A domain | a bad one: its reason, and "This console answers at localhost:8732"; a good one stored in lower case |
+| The statement | saved, and read back trimmed |
+| Colours | a failing pair: three findings with ratios 1.25, 1.19 and 1.12 and SC 1.4.3; a passing set changed the signed-in console's button, and the door kept the default |
+| Images | a 120 by 40 logo and a 400 by 200 backdrop shown from their routes; a second logo shown over the first; the backdrop removed; a file that is no image refused; a file over the limit refused by the form with no request sent |
+| Two tabs on one parent | 409, its line, the typed text kept, the other's name in the bar; the next save went through |
+| A save after the session ended | the door in the default colours; signed in without a reload; the field held the typed text, and it saved |
+| Typing while a save is on its way, on the tab and after leaving it | the newer text kept, and not called saved |
+| 390 pixels wide | no overflow |
+
+The browser's console held network status lines only (a missing favicon, and the 503, 422, 409 and 401 answers the walk asked for): no policy violation and no exception. The command was never committed; the walk's database and roles were dropped, and a query for them returned none.
+
+**The validation round.** One, by two read-only agents on the cheaper model, over the finished code. The server reader found nothing that contradicts a decision. The web reader found two faults in `Business.svelte`: a save that answered after a change of tab dropped newer typed text, and "saved as draft" showed beside text typed while the save was on its way. Both were mended in ea6c528. **No independent agent re-checked those two mends;** the walk's last run did. What else the round found is in `deferred-work.md` or below.
 
 ### Completion Notes List
 
+1. **What now exists.** `app.Writer.Save` is the one path by which an operator's text, colours and images are stored: shape, key shapes, the head, the kind's check, then one revision with its whole snapshot. Migration 0005 holds the revision vocabulary, the single line of history, and the refusal of every change but five status arrows. The Business tab saves the name, tagline, domain, statement, 28 colour roles and two images. `GET /v1/theme.css` serves the member stylesheet, empty until Story 3.4.
+2. **The spine's Identifiers row was changed** under CHANGESET-revision-identifier-2026-12-24 (task A0), whose status reads applied. The memlog line is the archive's 855e1b3.
+3. **No new ruling was taken in development.** The twelve delegated rulings are built as written.
+4. **What differs from the design.**
+   - `unsaved.ts` is `unsaved.svelte.ts`: reactive, and the one copy of what is typed, which the validation round's two faults asked for.
+   - "saved as draft" goes when its field is typed in again. The walk found that it stayed.
+   - Each image has a line that gives its limits.
+   - The two log messages are "draft refused" (the field and the count) and "draft not saved" (the error). A 422 for an invalid value, a 409 and the 503 for absent checks have the access log's line alone.
+   - Tests beyond the table: `TestAStoredFileThatDoesNotParseIsAStoreFailure`, `TestStoredColoursAreLowerCaseAndTheFirstFaultIsTheAnswer`, `TestTheContentPathsHoldEveryOperatorKind`, `TestASaveFillsTheChangeByTheValuesType`, `TestTheReadAnswersTheTabsKeys`, `TestTheImageRouteAnswersTheStoredBytes`.
+5. **Two limits, left as they are.** Text that is not UTF-8 cannot reach `not_utf8` over HTTP, since the JSON reader puts U+FFFD in its place first; the check holds for any other caller. When a save succeeds and the read after it fails, the page keeps the old parent, and its next save answers 409 with the typed text kept.
+6. **The comment above CI's isolation job** (`.github/workflows/ci.yml:439`) lists that gate's plants and does not name the fifth, which this story adds. The workflow is not among this story's files.
+7. **Not verified.** Nothing ran behind the real door or on a deployed instance, and no save has been made with the pack's own lists. Those wait in the owner-queue file.
+8. The skill's last step offers a code review through a tool this session does not have. The runner starts the review.
+
 ### File List
+
+**Added**
+
+- `server/app/business.go`
+- `server/app/served.go`
+- `server/app/write.go`
+- `server/app/write_test.go`
+- `server/cmd/instance/business_test.go`
+- `server/core/brandimage.go`
+- `server/core/brandimage_test.go`
+- `server/core/business.go`
+- `server/core/business_test.go`
+- `server/core/colours_test.go`
+- `server/core/keyshapes.go`
+- `server/core/keyshapes_test.go`
+- `server/core/manifest.go`
+- `server/core/manifest_test.go`
+- `server/core/shape.go`
+- `server/core/theme.go`
+- `server/storage/console/revision.go`
+- `server/storage/console/revision_test.go`
+- `server/storage/isolationgate/revision_test.go`
+- `server/storage/schema/revision_test.go`
+- `server/storage/schema/sql/0005_revision_guards.sql`
+- `server/transport/console/business_test.go`
+- `server/transport/theme.go`
+- `server/transport/theme_test.go`
+- `server/transport/web/static/assets/app-B3uPmOUI.js`
+- `server/transport/web/static/assets/console-CoFVRSsV.js`
+- `server/transport/web/static/assets/console-DUgQosez.css`
+- `server/transport/web/static/assets/disclose-version-YOOgXBZv.js`
+- `server/transport/web/static/assets/embed-DLukifkQ.js`
+- `server/transport/web/static/assets/legacy-Bbrfjz0z.js`
+- `web/console/Business.svelte`
+- `web/console/Refusal.svelte`
+- `web/console/unsaved.svelte.ts`
+
+**Changed**
+
+- `_bmad-output/implementation-artifacts/3-2-the-checked-write-path-draft-revisions-and-the-business-page.md`
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/implementation-artifacts/owner-queue/3-2-the-checked-write-path-draft-revisions-and-the-business-page.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/planning-artifacts/architecture/architecture-mentor-scaffold-2026-09-27/ARCHITECTURE-SPINE.md`
+- `docs/decisions/CHANGESET-revision-identifier-2026-12-24.md`
+- `server/app/doc.go`
+- `server/cmd/denyscan/denyscan_test.go`
+- `server/cmd/denyscan/history.go`
+- `server/cmd/denyscan/main.go`
+- `server/cmd/instance/console.go`
+- `server/cmd/instance/console_test.go`
+- `server/cmd/instance/logger.go`
+- `server/cmd/instance/main.go`
+- `server/cmd/seamcheck/layout.go`
+- `server/cmd/seamcheck/seamcheck_test.go`
+- `server/core/copy.go`
+- `server/core/kinds.go`
+- `server/core/kinds_test.go`
+- `server/core/theme_test.go`
+- `server/storage/console/console.go`
+- `server/storage/isolationgate/compare_test.go`
+- `server/storage/isolationgate/isolationgate.go`
+- `server/storage/isolationgate/read_test.go`
+- `server/storage/migrate/migrate.go`
+- `server/storage/migrate/migrate_test.go`
+- `server/storage/schema/pins_test.go`
+- `server/storage/schema/schema_test.go`
+- `server/storage/schema/version_test.go`
+- `server/transport/console/console.go`
+- `server/transport/console/console_test.go`
+- `server/transport/transport_test.go`
+- `server/transport/web/site_test.go`
+- `server/transport/web/static/app/index.html`
+- `server/transport/web/static/console/index.html`
+- `server/transport/web/static/embed/index.html`
+- `web/app/index.html`
+- `web/console/Frame.svelte`
+- `web/console/api.ts`
+- `web/console/copy.json`
+- `web/console/tabs.ts`
+- `web/embed/index.html`
+
+**Removed** (built files whose hashed names moved)
+
+- `server/transport/web/static/assets/app-D2ZcyM8e.js`
+- `server/transport/web/static/assets/console-B_ljYGGN.js`
+- `server/transport/web/static/assets/console-BrVPD63w.css`
+- `server/transport/web/static/assets/disclose-version--Akgnl_v.js`
+- `server/transport/web/static/assets/embed-GESnf4EY.js`
+- `server/transport/web/static/assets/legacy-Ap4FJ5BD.js`
+
+**Outside this repository:** one line added to the spine's `.memlog.md` in the archive, commit 855e1b3 there, not pushed.
 
 ### Change Log
 
 - 24 December 2026: created by an unattended session under the owner's standing instructions of that day, drafted against 6ad9877 and re-based on dad89e1 and then 5235d84 as `main` moved. Twelve rulings listed for the owner's read and each taken under delegation; CHANGESET-revision-identifier-2026-12-24 written, approved under delegation and carried unapplied; the owner-queue file started. Status ready-for-dev.
+- 25 December 2026: developed by an unattended session after `main` had moved from the baseline 5235d84 to hold Story 3.1's first pull request, Story 3.3 (the build identity), Story 5.1's protocols and the create steps of Stories 3.3 to 3.8, 4.1, 4.2, 5.1, 5.2 and 5.6. The last two of those (9e47392 and 0614afb) were merged in at 650667d. Every task ticked; 48 mutation rows held; the walk made; one validation round. Status review.
