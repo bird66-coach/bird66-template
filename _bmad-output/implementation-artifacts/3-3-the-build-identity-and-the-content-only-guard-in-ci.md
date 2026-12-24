@@ -4,7 +4,7 @@ baseline_commit: 5235d84
 
 # Story 3.3: The build identity and the content-only guard in CI
 
-Status: review
+Status: done
 
 <!-- Created 24 December 2026 by bmad-create-story against 5235d84, which is main after Story 2.11's code review merged (#10). Every cite below is against 5235d84 unless it names the archive or a URL. The extraction began at 7faeac7 and the draft was written at dad89e1, by a session that stopped before validating it. A second session brought the branch to 5235d84 and found again every cite the two later merges (#9, #10) could have moved; it was stopped before its validation answered. A third session ran the validation below, corrected what it found and shipped.
 
@@ -53,6 +53,21 @@ The owner's standing instructions of 24 December 2026 to every unattended sessio
 - **The options:** A, the tests of decision 14 now and one real push when Story 3.4 has made the App; B, the owner registers a throwaway App on a scratch copy now; C, the story stays open until Story 3.4.
 - **The reason:** the instance's App is made by Story 3.4's flow (epics:855). Registering an App is the owner's act and is never done for him. The guard's logic, its place in the job and the expression that turns the status are all text in one file, and all three can be held now.
 - **Its cost:** until that push is made, nobody has seen GitHub give a bot's push the `github.actor` and the `sender.type` the guard reads. Both are documented by example only (fact 8). The owner-queue file lists the push as a test waiting.
+
+## Rulings taken under delegation at the code review — 25 December 2026
+
+The code review ran unattended under the same instructions, on Fable 5.1. Three questions the review would have put to the owner were taken as follows; each is listed in the owner-queue file.
+
+**Review ruling 1: delegated ruling 2's cost is wider than its record says, and option A is kept.** The guard holds pushes alone. A pull request's run, from a branch in this repository, builds and runs that branch's own verdict program and identity script in the build gate, whose token now carries `contents: write` beside `statuses: write`; so a branch a bot pushed, whose push the guard refused, has its code run beside the write token as soon as a pull request is opened from it. The story's Traps name the case (Dev Notes) and the README tells the operator not to open such a pull request.
+- **The options:** A, keep the gate as it is and record the cost; B, build delegated ruling 2's option B now, a second job that holds both write permissions and runs nothing from the tree; C, make the guard also hold a pull request's run, which would refuse every person's pull request that changes code.
+- **The choice:** A. B rewrites the job the owner endorsed at Story 1.6 and most of the shape tests, and is a story of its own; C fails the workflow's purpose. The exposure that `contents: write` adds is bounded by the one `statuses: write` already had: a forged report alone passes nothing at Story 3.4, which checks the report against the status's description.
+- **Its cost:** the one recorded here, until option B is built. The owner-queue file carries it under decision 2.
+
+**Review ruling 2: the guard compares a merge commit with its first parent alone, as decision 8 says, and a bot's merge of the default branch into its branch is refused.** The Edge Case Hunter showed the case: a person lands a code commit on the default branch, the bot merges that branch into its own and pushes; the two ends agree outside `content/`, but the merge against its first parent shows the person's code, and the push is refused. Accepting a merge that agrees with any one parent would pass it, and would still be safe, since every commit in the range is checked against its own parent.
+- **The options:** A, keep the first-parent rule and record for Story 3.4 that the App must not push merges of the default branch; B, accept a merge that agrees with any one of its parents.
+- **The choice:** A. It fails closed, it is what decision 8 and the planted case "a merge that brings code in through its second parent" pin, and Story 3.4 chooses the shape of the App's pushes and can ask for B then.
+
+**Review ruling 3: every finding routed to a patch was applied, without a per-finding question.** The skill asks how to handle the patches; the standing instruction answers it: apply them all, each with a test that would have caught it, and record them below under "Review Findings".
 
 ## For the owner's read
 
@@ -291,7 +306,7 @@ Nothing else changes: no trigger, no job, no row of `ci/required-checks.tsv`, no
 | `TestTheGuardComesFirst` | the same | the gate's first step is the checkout, with `fetch-depth: 0` and `persist-credentials: false`; its second is the guard, with an `id`, no `if:`, no `continue-on-error`, its `env:` lines exactly, and no `${{` in its script |
 | `TestTheTokenIsNamedInTwoSteps` | the same | `github.token` twice, in the report step and the post step |
 | `TestTheReportIsCommittedBeforeTheStatus` | the same | the report step comes after the verdict and before the post step, carries `postIf`, names the branch once, and holds no forced push |
-| `TestTheGuardHoldsABotsPush` | `guard_test.go` | the workflow's own guard script, 29 cases, from two directories, and REFUSED in the last line of every refusal |
+| `TestTheGuardHoldsABotsPush` | `guard_test.go` | the workflow's own guard script, 32 cases (the 29 and three more), from two directories, and REFUSED in the last line of every refusal |
 | `TestTheReportStepCommitsTheReport` | `reportstep_test.go` | the workflow's own report script, nine cases |
 | `TestTheIgnoreFilesAgree` | `server/cmd/deploysmoke/ignore_test.go` | `.dockerignore` against `.gitignore`; `.git` and `content` named; no allow-list |
 | `TestEveryImageIsPinned`, `TestTheImageTakesItsIdentityFromTheTree` | `pins_test.go` | the stage, its three lines, the linker flag on the instance's build alone, and no `ARG` but `EGRESS_PLANT` |
@@ -404,6 +419,24 @@ The report and post steps run only for a push to the default branch, so their fi
 - [ ] **H3.** No workflow run exists for the report's commit or for the `conformance-reports` branch (`gh run list --branch conformance-reports` prints nothing).
 - [ ] **H4.** If the report step failed, the status reads `failure` and `main` is red: fix forward at once, in a pull request of its own, and record what GitHub answered. This is the one part of the story no local test can run.
 
+### Review Findings
+
+Code review of 25 December 2026, on Fable 5.1. Three reviewers in parallel, once (the Blind Hunter, the Edge Case Hunter and the Acceptance Auditor), 24 raw findings, merged into 18, and one of the review's own from the mutation runs. Each was read against the tree before it was rated.
+
+- [x] [Review][Decision] Delegated ruling 2's cost reaches pull-request runs — taken as review ruling 1, option A kept; recorded for the owner under decision 2 of the owner-queue file.
+- [x] [Review][Decision] A bot's merge of the default branch is refused by the first-parent rule — taken as review ruling 2, the rule kept; owed to Story 3.4 in `deferred-work.md`.
+- [x] [Review][Patch] `.dockerignore` can keep a tracked file out of the build context in a form `.gitignore` allows, and no test saw it [`server/cmd/deploysmoke/ignore_test.go`] — Docker's patterns know neither a directory from a file (`**/build` keeps out a tracked file named `build`; `content` a tracked root file of that name) nor a tracked file from an ignored one. `TestTheIgnoreFilesAgree` now reads every `.dockerignore` line as Docker does over every tracked file, with planted controls for each form of line; mutation rows 41 and 42.
+- [x] [Review][Patch] `ci/build-identity.sh` in `git` mode hashed an unmerged index once per stage and exited 0 [`ci/build-identity.sh`] — reproduced: a conflicted path listed three times, `files=4`, an identity no formula gives. The script refuses an index that holds an unmerged path; `TestTheBuildIdentity` plants a conflicted merge; mutation row 43.
+- [x] [Review][Patch] The guide said a report is committed for every push to the default branch, passed or failed [`docs/setup-guide.md`, "Watch paths"] — a push the guard refused reaches no verdict and gets none, as the README says. One sentence added.
+- [x] [Review][Patch] `TestTheLoggedIdentityIsRead` accepted the generic "not 64 characters" sentence for `none` as well as the dedicated one [`server/cmd/deploysmoke/identity_test.go`] — found by the review's mutation run (row 36, in the form that drops the sentence about the linker's flag). The `none` case now expects that sentence; mutation row 44.
+- [x] [Review][Patch] The guard stands only while the App cannot edit the workflow file, and no record of this story said so — fact 8 and the spine (spine:166) give the App no Workflows permission; written into `deferred-work.md` for Story 3.4 and into the owner-queue file.
+- [x] [Review][Patch] An App that pushed with a user-to-server token would arrive as a person — written into `deferred-work.md` for Story 3.4: the App pushes with its installation token.
+- [x] [Review][Patch] The owner-queue file and the tests table said 29 planted pushes where the code holds 32 — both corrected; decision 14's 29 stands as the create step's text, with the departure declared in the record.
+- [x] [Review][Patch] `TestTheIgnoreFilesAgree` reads the repository, which the testing standards allowed to one test alone — the standard now names both.
+- [x] [Review][Patch] The controls of `TestTheImageTakesItsIdentityFromTheTree` plant into the live `Dockerfile`'s text, against the testing standards' "never from the live file" — declared below under "What the review leaves as it found it"; each control checks its anchor occurs once, and a rewrite over a fixed text would change nothing the test proves.
+- [x] [Review][Defer] The guide forbids every ruleset on `conformance-reports`, and a bot's deletion of a branch passes the guard, so the record Story 3.4 reads is deletable by anything holding `contents: write` [`docs/setup-guide.md`] — deferred to the owner's read and Story 12.6: a ruleset that only restricts deletions and force pushes would not refuse the report step's fast-forward push, but none has been tested.
+- Dismissed, 7: the report step's sleep after its last attempt (the post step has the same, since Story 1.6); a local deploy check in a worktree that holds `.autopilot/` fails on the identity (the check is run from a scratch worktree, as task F2 says, and the message names the cause); symbolic links and gitlinks under `content/` pass the guard (decision 8's cost, already owed to the story that loads `content/`); `walk` mode's exit code for an unreadable file is the hasher's (the `Dockerfile`'s check still fails the build); three absence checks without a planted control (`${{` absent from two scripts, no `planted` file: string checks that cannot fail silently); decision 2's "one call" of the hasher (`xargs` may split past the argument limit; the lines are sorted afterwards, so the answer is the same); and the Acceptance Auditor's doubt that mutation row 29 would not go red on its named cases (it did: the file, the link and the submodule named `content`).
+
 ## Guards made to fail on purpose — the mutation table
 
 Each row is run twice: (a) with the mutation, the named test or check must fail and name the fault; (b) restored, it must pass. A row whose (a) passes is a finding, not a result. Every row is run in a scratch worktree.
@@ -450,6 +483,15 @@ Each row is run twice: (a) with the mutation, the named test or check must fail 
 | 38 | The guide's section moved above "Wait for CI" | the same |
 | 39 | `\|\| true` taken off the guard's listing of files | `TestTheGuardHoldsABotsPush`: thousands of files changed; the step fails without saying REFUSED |
 | 40 | A failed fetch ends the report step | `TestTheReportStepCommitsTheReport`: a fetch that fails once |
+| 41 | `.dockerignore` and `.gitignore` both name `static`, a tracked directory, in agreement | `TestTheIgnoreFilesAgree`: the line keeps a tracked file out of the build context (code review) |
+| 42 | `.dockerignore` gains `docs` | `TestTheIgnoreFilesAgree`, before Docker is started (code review; row 9 at the test) |
+| 43 | The unmerged-index refusal taken out of the script | `TestTheBuildIdentity`: an unmerged index (code review) |
+| 44 | The deploy check's reader drops its sentence for `none` | `TestTheLoggedIdentityIsRead` (code review) |
+| 45 | A fixed sentence of `DESCRIPTION` gains the word "safe" | `TestTheCopyClaimsNothing` (code review) |
+| 46 | The identity's line taken out of the verdict step | `TestEveryJobRunsItsCheck` (code review) |
+| 47 | A configuration variable named `INSTANCE_BUILD_IDENTITY` | `TestNoConfigurationKeySetsTheBuildIdentity` (code review) |
+| 48 | `git` mode lists with `find` | `TestTheBuildIdentity`: git reads the tracked files alone (code review) |
+| 49 | The deploy check's reader takes the first of two `starting` lines | `TestTheLoggedIdentityIsRead` (code review) |
 
 Rows 30 and 31 bite only on the cases as listed. A forced push that rewrites history is refused by the ancestor check as well, and a rewind that drops a code commit by the comparison of the two ends, so each case is planted to break one rule alone.
 
@@ -480,7 +522,7 @@ Rows 30 and 31 bite only on the cases as listed. A forced push that rewrites his
 - Go tests sit beside what they test, read files by relative path from the package, and plant from fixed in-test text, never from the live file. The two tests that run the workflow's scripts are the exception by design: the text they run is the workflow's own, taken from the file.
 - A test added here runs in the `test` job with the race detector. No test may skip: a machine without `bash` or `git` fails.
 - Every absence test has a planted control.
-- A scratch repository shuts out the machine's git configuration and names its author in the environment; no test reads or writes the repository it runs in, but for `TestTheBuildIdentityOfThisTree`, which only reads.
+- A scratch repository shuts out the machine's git configuration and names its author in the environment; no test reads or writes the repository it runs in, but for `TestTheBuildIdentityOfThisTree` and `TestTheIgnoreFilesAgree`, which only read (the second lists the tracked files).
 - The deploy check is run locally before the pull request and read in CI after it.
 
 ### Reference texts, run on 24 December 2026
@@ -733,6 +775,8 @@ The nine cases, against a bare repository on disk with `sleep` replaced so that 
 
 Claude Opus 5.6 (`claude-opus-5-6`), 24 and 25 December 2026, in one unattended session on `story/3-3-develop`.
 
+Code review: Claude Fable 5.1 (`claude-fable-5-1`), 25 December 2026, in one unattended session on the same branch.
+
 ### Debug Log References
 
 **The story against the tree, before the first edit.** `git diff 5235d84 HEAD` held documents only (Stories 3.2's and 3.3's files and one changeset), so every cite of code, workflow, guide and README stood as written, and nothing in this file was corrected. Neither Story 3.1's pull requests nor Story 2.11's second had merged: there are thirteen jobs and rows, and no `server/lexiconcheck` row. P1 to P7 held; the Docker engine is a virtual machine with the legacy builder and no `buildx`.
@@ -787,6 +831,20 @@ Nine more rows were run the same way, each red and then green: `--ignore-submodu
 - Groups B and C are one commit: the program's new flags and the workflow line that passes them are not true apart. The validation round's corrections are a commit of their own.
 - F4 is read after the push and recorded in the pull request; Group H is the review step's.
 
+### Code Review Record
+
+**Model and session.** Claude Fable 5.1 (`claude-fable-5-1`), 25 December 2026, one unattended session on `story/3-3-develop`, the development's branch, against pull request #17 before its merge. `main` had not moved since the development's merge of it.
+
+**Run by the review itself, not taken from the record.** `go test -count=1` on the four touched packages, then `go test -race -count=1 ./...` with `INSTANCE_REQUIRE_DB=1` against a local Postgres (32 packages ok); gofmt, `go vet` with and without `egressplant`; the seam check (19 of 19); the boundary gate and denyscan on the tree and with `-history HEAD -exclude origin/main` (0 hits each); the deploy check from a scratch worktree of the review's commit, which ended "deploy check passed … planted calls caught: 3 of 3" with "release: the image's build identity is the tree's", and once more with `docs` added to `.dockerignore` (mutation row 9 at the deploy check), which ended "deploy check FAILED: release: the image's build identity is … and the tree's is …", as wanted. CI on the development's head, bd41b82: every job green on both runs, read on GitHub. No simulator and no browser: the story touches no app and no screen.
+
+**The mutation sample (instruction 7), by one script in scratch worktrees,** each row's edit applied, its one test run, the file restored byte for byte and `git status` clean at the end: 36 runs. Every fifth row (5, 10, 15, 20, 25, 30, 35, 40), every row that guards the gate or a refusal (7, 12, 17, 19 to 24, 26 to 29, 31 to 34, 36, 39), row 9 both at the test (`TestTheIgnoreFilesAgree`) and at the deploy check, and one row for each test the development added without a row: the copy rule over a fixed sentence (`TestTheCopyClaimsNothing`), the identity's line taken out of the verdict step (`TestEveryJobRunsItsCheck`), a configuration variable named `INSTANCE_BUILD_IDENTITY` (`TestNoConfigurationKeySetsTheBuildIdentity`), `git` mode listing with `find` (`TestTheBuildIdentity`), and a reader that takes the first of two `starting` lines (`TestTheLoggedIdentityIsRead`). 35 went red naming the fault. One did not: row 36 in the form that drops the reader's sentence for `none` stayed green, because the test accepted the generic sentence too; the test now pins the dedicated one (the fourth patch), and in the form that returns `none` as an identity the row was red before and after. Row 29 went red on its named cases. The review's own rows 41 to 44 were run on its commit, red then green. Rows whose code the review did not change were not run again.
+
+**Counts.** Findings: 24 raw from the three reviewers, 18 after merging, plus 1 of the review's own; 2 taken as review rulings, 9 patched (4 in code or a test, 5 in the records), 1 deferred, 7 dismissed. Mutation rows: 36 run, 35 red at first, 1 finding, fixed. Validation rounds: one, the three reviewers in parallel, as `.autopilot/rounds-review` records; no second round. **No independent agent re-read the review's patches or its records:** the four code patches were run (their tests, the mutation rows above, the deploy check and the whole suite), not re-read.
+
+**What the review leaves as it found it.** The controls of `TestTheImageTakesItsIdentityFromTheTree` plant into the live `Dockerfile`'s text; decision 14's "29 cases" stands as the create step's text, with 32 in the code and the record; the report step sleeps after its last attempt, as the post step has since Story 1.6; the guard compares a merge with its first parent (review ruling 2).
+
+**Group H** is read after this pull request's merge, in a pull request of its own that ticks H1 to H4 and records what GitHub showed, since the ticks cannot be written before the merge they describe.
+
 ### File List
 
 - `.dockerignore` (rewritten)
@@ -821,3 +879,4 @@ Nine more rows were run the same way, each red and then green: `--ignore-submodu
 
 - 24 December 2026: created by an unattended session under the owner's standing instructions of that day, against dad89e1, brought to 5235d84 by a second session and validated and shipped by a third, the same day. Three rulings taken under delegation. No governing document edited and no changeset carried. Status `ready-for-dev`.
 - 25 December 2026: developed. The tree had not moved under the story's cites, and none was corrected. Every task but F4 and Group H is done; one validation round, seven faults and eleven imprecisions reported and corrected, no second round. Status `review`.
+- 25 December 2026: code review on Fable 5.1, unattended. Three reviewers once; 19 findings, 9 patched, 2 taken as review rulings, 1 deferred, 7 dismissed; 36 mutation rows run, one finding, fixed. Group H owed to a pull request after the merge. Status `done`.

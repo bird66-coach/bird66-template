@@ -21,7 +21,7 @@ func TestTheLoggedIdentityIsRead(t *testing.T) {
 		t.Errorf("one identity on both sides was refused: %v", err)
 	}
 	for _, c := range []struct{ name, log, want string }{
-		{"none", before + line("none") + after, "build_identity=none"},
+		{"none", before + line("none") + after, "build_identity=none: the image was built without the linker's flag"},
 		{"two starting lines", line(id) + line(id), "2 starting lines"},
 		{"no starting line", before + after, "0 starting lines"},
 		{"an empty log", "", "0 starting lines"},
