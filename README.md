@@ -180,3 +180,7 @@ The instance secret derives every database role's password and the key that seal
 3. Once the migrator has logged `migrated`, and the instance has logged `previous secret no longer in use` (or never logged `previous secret in use`), remove `INSTANCE_SECRET_PREVIOUS` from both.
 
 Set the two variables on each service separately: a variable shared by both changes both at once, which breaks the order. A migrator run whose secret matches neither the roles' stored passwords nor, during a rotation, the previous secret stops before changing anything, with the reason `unknown_password`: a mistyped secret moves nothing. Supply the secret the roles are under as `INSTANCE_SECRET_PREVIOUS`.
+
+## Licence
+
+All rights are reserved: see `LICENSE`, and `THIRD-PARTY-NOTICES.md` for the components that keep their own licences. The notice's wording awaits counsel's review (G-1).
