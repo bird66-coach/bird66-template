@@ -58,12 +58,9 @@ func (x *press) start(build string) {
 		GitHub:     github.New(github.Settings{Base: x.hub.URL, Repository: githubtest.Repository, AppID: githubtest.AppID, Key: x.hub.Key, Now: clock}),
 		Repository: githubtest.Repository, Store: x.store, Build: build, Served: x.served, Now: clock, Ready: func() error { return x.ready },
 		Lexicon: func() *core.CompiledLexicon { return x.lexicon },
-		Pack:    func() core.Pack { return core.Pack{Version: packVersion, Hash: packHash} },
+		Pack:    func() core.Pack { return x.pack },
 		Log:     slog.New(slog.NewTextHandler(&x.log, nil)),
 	})
-	// The test's pack is a name and a hash, which the real function refuses; cmd/instance
-	// runs the whole over a signed one.
-	x.p.compose = func(p core.Pack, _ core.Overlays) (core.Pack, error) { return p, nil }
 }
 
 func (x *press) pass() {
@@ -997,49 +994,79 @@ func TestARefusedPublishClosesTheGate(t *testing.T) {
 	}
 }
 
+// TestAnOverlayThePackRefuses serves a snapshot with an overlay, and then runs the same
+// instance on a later pack that has the operator's language, and on one that no longer covers
+// a market the operator serves.
 func TestAnOverlayThePackRefuses(t *testing.T) {
 	x := newPress(t)
-	refuse := func(core.Pack, core.Overlays) (core.Pack, error) { return core.Pack{}, core.ErrOverlayWeakens }
+	french := testPack()
+	french.Statements = append(french.Statements, packStatements("fr")...)
+	bare := testPack()
+	bare.Resources = bare.Resources[1:]
+
 	older, _ := x.land("Example Workshop")
+	x.save(Change{Field: "crisis_statements", Statements: []StatementSet{frenchSet()}})
+	x.save(Change{Field: "crisis_resources", Resources: []ResourceRow{serviceRow("FR", "fr")}})
+	x.save(Change{Field: "markets", Markets: []string{"FR", "US"}})
+	x.save(Change{Field: "break_prompt_minutes", Text: "45"})
+	x.save(Change{Field: "no_decision_turn", Text: "on"})
 	id, _ := x.land("Example Studio")
+	now, _ := x.served.Current()
+	if n := len(now.Pack.Resources); n != 3 || !now.Pack.Resources[2].Resources[0].Operator || len(now.Pack.Statements) != 10 || !now.Pack.Statements[9].Operator {
+		t.Errorf("the pack served is not the composed one: %d entries, %d statements", n, len(now.Pack.Statements))
+	}
+	if !slices.Equal(now.Markets, core.Markets{"FR", "US"}) || now.Limits != (core.Limits{BreakPromptMinutes: 45, SpendCeilingUSD: 50}) || now.Options.NoDecisionTurn != "on" {
+		t.Errorf("served beside it: %v, %+v, %+v", now.Markets, now.Limits, now.Options)
+	}
 	draft := x.save(Change{Field: "name", Text: "Example Room"}).RevisionID
 
-	x.p.compose = refuse
-	objects := x.hub.Objects()
-	_, err := x.p.Publish(context.Background(), draft)
-	var blocked *Blocked
-	if !errors.As(err, &blocked) || blocked.Word != wordOverlayRefused || x.hub.Objects() != objects {
-		t.Errorf("at publish: %v, with %d objects made", err, x.hub.Objects()-objects)
-	}
-	x.at(draft, "draft")
-	x.serves(id)
+	for _, c := range []struct {
+		name  string
+		pack  core.Pack
+		want  Finding
+		words string
+	}{
+		{"a pack that covers French", french, Finding{Field: "crisis_statements", Label: "fr", Rule: "CCR-18", Passage: frenchSet().RiskToSelf}, wordOverlayRefused},
+		{"a pack that covers no market", bare, Finding{Field: "markets", Label: "US", Rule: "CCR-19", Passage: "US"}, wordMarketUncovered},
+	} {
+		x.pack = c.pack
+		objects := x.hub.Objects()
+		_, err := x.p.Publish(context.Background(), draft)
+		var refusal *Refusal
+		c.want.Statement, _ = core.RuleStatement(c.want.Rule)
+		if !errors.As(err, &refusal) || !slices.Equal(refusal.Findings, []Finding{c.want}) || x.hub.Objects() != objects {
+			t.Errorf("%s: at a publish %v, %+v, with %d objects made; want %+v", c.name, err, refusal, x.hub.Objects()-objects, c.want)
+		}
+		x.at(draft, "draft")
+		x.serves(id)
 
-	// At a start, by the log alone and by GitHub.
-	for _, build := range []string{testBuild, otherBuild} {
-		x.start(build)
-		x.p.compose = refuse
-		x.hub.Result(x.hub.Head(), build, "success")
+		// At a start, by the log alone and by GitHub.
+		for _, build := range []string{testBuild, otherBuild} {
+			x.start(build)
+			x.hub.Result(x.hub.Head(), build, "success")
+			x.pass()
+			x.pass()
+			if _, ok := x.served.Current(); ok {
+				t.Errorf("%s: a composition that was refused is served", c.name)
+			}
+			if st := x.state(); st.Unserved != c.words || st.Served != "" || x.shown(id).Reason != c.words {
+				t.Errorf("%s: the state is %+v, want %s", c.name, st, c.words)
+			}
+			if r := x.shown(older); r.Reason != "" {
+				t.Errorf("%s: an older revision is given the newest's fault: %s", c.name, r.Reason)
+			}
+		}
+		x.at(id, "passed")
+		x.pack = testPack()
+		x.start(testBuild)
+		x.hub.Result(x.hub.Head(), testBuild, "success")
 		x.pass()
-		x.pass()
-		if _, ok := x.served.Current(); ok {
-			t.Error("a composition the pack refused is served")
-		}
-		if st := x.state(); st.Unserved != wordOverlayRefused || st.Served != "" || x.shown(id).Reason != wordOverlayRefused {
-			t.Errorf("the state is %+v", st)
-		}
-		if r := x.shown(older); r.Reason != "" {
-			t.Errorf("an older revision is given the newest's fault: %s", r.Reason)
-		}
+		x.serves(id)
 	}
-	x.at(id, "passed")
 
 	// One that passes while the pack refuses it is recorded as passed, and is not served.
-	x.start(testBuild)
-	x.hub.Result(x.hub.Head(), testBuild, "success")
-	x.pass()
-	x.serves(id)
 	commit := x.publish(draft)
-	x.p.compose = refuse
+	x.pack = french
 	x.hub.Result(commit, testBuild, "success")
 	x.pass()
 	x.at(draft, "passed")
@@ -1107,6 +1134,8 @@ func TestTheExport(t *testing.T) {
 	}
 	first, commit := x.land("Example Studio")
 	second := x.save(Change{Field: "intended_purpose", Text: "A place to practise."}).RevisionID
+	third := x.save(Change{Field: "closures", Closures: []ClosureRow{{Code: "US-TX"}}}).RevisionID
+	fourth := x.save(Change{Field: "spend_ceiling_usd", Text: "75"}).RevisionID
 	var out bytes.Buffer
 	if err := x.p.Export(ctx, &out); err != nil {
 		t.Fatal(err)
@@ -1115,7 +1144,7 @@ func TestTheExport(t *testing.T) {
 		Schema    int
 		Revisions []map[string]any
 	}
-	if err := json.Unmarshal(out.Bytes(), &got); err != nil || got.Schema != 1 || len(got.Revisions) != 2 {
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil || got.Schema != 1 || len(got.Revisions) != 4 {
 		t.Fatalf("%v: %s", err, out.String())
 	}
 	for i, want := range []struct {
@@ -1123,12 +1152,16 @@ func TestTheExport(t *testing.T) {
 		parent any
 		commit any
 		status string
-		files  int
-	}{{first, nil, commit, "passed", 1}, {second, first, nil, "draft", 2}} {
+		kind   string
+		files  int // of every file table
+	}{
+		{first, nil, commit, "passed", "content", 1}, {second, first, nil, "draft", "content", 2},
+		{third, second, nil, "draft", "overlay", 3}, {fourth, third, nil, "draft", "configuration", 4},
+	} {
 		r := got.Revisions[i]
 		files, _ := r["files"].([]any)
 		if len(r) != 10 || r["revision_id"] != want.id || r["parent_id"] != want.parent || r["commit_sha"] != want.commit || r["status"] != want.status ||
-			r["author"] != "operator:"+operator.ID || r["change_kind"] != "content" || r["created_at"] != "2026-12-25T01:02:03.456Z" || len(files) != want.files {
+			r["author"] != "operator:"+operator.ID || r["change_kind"] != want.kind || r["created_at"] != "2026-12-25T01:02:03.456Z" || len(files) != want.files {
 			t.Errorf("row %d is %v", i, r)
 		}
 		if checks, ok := r["checks"].(map[string]any); !ok || checks["pack_hash"] != packHash {

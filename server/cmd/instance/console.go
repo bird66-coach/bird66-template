@@ -77,7 +77,7 @@ func routes(cfg config.Config, door consoleDoor, store *console.Store, ps *packS
 	consolehttp.Register(mux, consolehttp.Settings{
 		Host: cfg.Console.Host, Origin: cfg.Console.Origin, Door: door, Log: log,
 		Overview: overviewOf(ps, voiceConfigured, pub.publisher.State),
-		Write:    app.NewWriter(store, lexicon, ps.identity, now),
+		Write:    app.NewWriter(store, lexicon, ps.verified, now),
 		Publish:  pub.publisher, Connect: pub.connector,
 	})
 	log.Info("console mounted")

@@ -27,6 +27,9 @@ type Snapshot struct {
 	Profile     core.ProfileSetting // the profile the snapshot names, the zero value while it names none
 	HasProfile  bool
 	Pack        core.Pack // the verified pack with the snapshot's additions
+	Markets     core.Markets
+	Limits      core.Limits // the defaults where the snapshot holds none, so there is always a ceiling
+	Options     core.Options
 }
 
 // Served holds the served snapshot in memory. The zero value serves none: the member
@@ -79,21 +82,35 @@ func stylesheet(colours map[string]string) (string, error) {
 	return css, nil
 }
 
-// compose is core.Compose, as a value a test can put another in the place of: no story
-// writes an overlay yet, so none can be refused by it.
-type compose func(core.Pack, core.Overlays) (core.Pack, error)
+// compose is core.CheckOverlays, as a value a test can put another in the place of.
+type compose func(pack core.Pack, files map[string][]byte) (core.Pack, error)
 
-// overlaysOf is the additions a snapshot holds. No kind of overlay has a path until Story
-// 3.8, so every snapshot holds none.
-func overlaysOf(core.Snapshot) core.Overlays { return core.Overlays{} }
+// overlayWord is the word for a snapshot whose additions may not be served: a list the pack
+// refuses, a served market with no cover, or a file this build does not read.
+func overlayWord(err error) string {
+	var uncovered core.UncoveredError
+	switch {
+	case errors.As(err, &uncovered):
+		return wordMarketUncovered
+	case errors.Is(err, core.ErrKindValue):
+		return wordSnapshotDamaged
+	}
+	return wordOverlayRefused
+}
 
 // servable makes what is served from a verified snapshot, or says in one word why it may
 // not be. The colours and the profile are read again here, whatever passed when the
 // snapshot was published: the release serving it may not be the one that checked it.
 func servable(s core.Snapshot, promptHash string, pack core.Pack, with compose) (Snapshot, string, error) {
-	composed, err := with(pack, overlaysOf(s))
+	composed, err := with(pack, s.Bodies)
 	if err != nil {
-		return Snapshot{}, wordOverlayRefused, fmt.Errorf("app: %w", err)
+		return Snapshot{}, overlayWord(err), fmt.Errorf("app: %w", err)
+	}
+	markets, errMarkets := core.SnapshotMarkets(s.Bodies)
+	limits, errLimits := core.SnapshotLimits(s.Bodies)
+	options, errOptions := core.SnapshotOptions(s.Bodies)
+	if err := errors.Join(errMarkets, errLimits, errOptions); err != nil {
+		return Snapshot{}, wordSnapshotDamaged, fmt.Errorf("app: %w", err)
 	}
 	var b core.Business
 	if body, ok := s.Bodies[core.PathBusiness]; ok {
@@ -112,5 +129,6 @@ func servable(s core.Snapshot, promptHash string, pack core.Pack, with compose) 
 	return Snapshot{
 		RevisionID: s.RevisionID, ContentHash: s.ContentHash, PromptHash: promptHash,
 		Stylesheet: css, Profile: setting, HasProfile: chosen, Pack: composed,
+		Markets: markets, Limits: limits, Options: options,
 	}, "", nil
 }

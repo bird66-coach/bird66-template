@@ -31,8 +31,8 @@ func TestARefusalCarriesItsFindings(t *testing.T) {
 		{Field: "tagline", Rule: "modal-token", Statement: "Never stored.", Withheld: true},
 	}}
 	wantRefusal := map[string]any{"error": "refused", "more": 1.0, "findings": []any{
-		map[string]any{"field": "tagline", "passage": "A \"quoted\" <claim>.", "rule": "CCR-10", "statement": "The rule, stated.", "withheld": false},
-		map[string]any{"field": "tagline", "passage": "", "rule": "modal-token", "statement": "Never stored.", "withheld": true},
+		map[string]any{"field": "tagline", "label": "", "passage": "A \"quoted\" <claim>.", "rule": "CCR-10", "statement": "The rule, stated.", "withheld": false},
+		map[string]any{"field": "tagline", "label": "", "passage": "", "rule": "modal-token", "statement": "Never stored.", "withheld": true},
 	}}
 	// A refused profile lists every passage: more than twelve pass through whole.
 	whole := &app.Refusal{}
@@ -40,7 +40,7 @@ func TestARefusalCarriesItsFindings(t *testing.T) {
 	for i := range 15 {
 		passage := strings.Repeat("a", i+1)
 		whole.Findings = append(whole.Findings, app.Finding{Field: "name", Passage: passage, Rule: "CCR-11", Statement: "s"})
-		wantWhole = append(wantWhole, map[string]any{"field": "name", "passage": passage, "rule": "CCR-11", "statement": "s", "withheld": false})
+		wantWhole = append(wantWhole, map[string]any{"field": "name", "label": "", "passage": passage, "rule": "CCR-11", "statement": "s", "withheld": false})
 	}
 	const value, image = `{"parent":"r1","field":"tagline","value":"x"}`, `{"parent":"r1","field":"logo","data":"YQ=="}`
 	for _, c := range []struct {
@@ -53,6 +53,7 @@ func TestARefusalCarriesItsFindings(t *testing.T) {
 		{"a refusal", refusal, 422, wantRefusal},
 		{"a refused profile", whole, 422, map[string]any{"error": "refused", "more": 0.0, "findings": wantWhole}},
 		{"an invalid value", &app.Invalid{Field: "tagline", Reason: "too_long"}, 422, map[string]any{"error": "invalid", "field": "tagline", "reason": "too_long"}},
+		{"an invalid row", &app.Invalid{Field: "markets", Reason: "not_a_country", Row: 2}, 422, map[string]any{"error": "invalid", "field": "markets", "reason": "not_a_country", "row": 2.0}},
 		{"a moved draft", app.ErrDraftMoved, 409, map[string]any{"error": "draft_moved"}},
 		{"no lexicon", app.ErrChecksUnavailable, 503, map[string]any{"error": "checks_unavailable"}},
 		{"a store failure", app.ErrStore, 503, map[string]any{"error": "store_unavailable"}},

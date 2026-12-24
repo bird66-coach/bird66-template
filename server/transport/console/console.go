@@ -655,10 +655,21 @@ func startsWith(raw json.RawMessage, c byte) bool { return len(raw) > 0 && raw[0
 
 type findingBody struct {
 	Field     string `json:"field"`
+	Label     string `json:"label"`
 	Passage   string `json:"passage"`
 	Rule      string `json:"rule"`
 	Statement string `json:"statement"`
 	Withheld  bool   `json:"withheld"`
+}
+
+// invalidBody names the row of a list the reason is about, counted from one, and leaves the
+// key out for a value that is no list.
+func invalidBody(i *app.Invalid) map[string]any {
+	body := map[string]any{"error": "invalid", "field": i.Field, "reason": i.Reason}
+	if i.Row > 0 {
+		body["row"] = i.Row
+	}
+	return body
 }
 
 func refuseFindings(w http.ResponseWriter, refusal *app.Refusal) {
@@ -683,7 +694,7 @@ func (g *group) save(w http.ResponseWriter, r *http.Request, parent string, chan
 		g.Log.Info("draft refused", "field", change.Field, "findings", len(refusal.Findings)+refusal.More)
 		refuseFindings(w, refusal)
 	case errors.As(err, &invalid):
-		replyStatus(w, http.StatusUnprocessableEntity, map[string]string{"error": "invalid", "field": invalid.Field, "reason": invalid.Reason})
+		replyStatus(w, http.StatusUnprocessableEntity, invalidBody(invalid))
 	case errors.Is(err, app.ErrDraftMoved):
 		refuse(w, http.StatusConflict, "draft_moved")
 	case errors.Is(err, app.ErrChecksUnavailable):

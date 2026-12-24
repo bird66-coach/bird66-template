@@ -59,7 +59,7 @@ func draftOf(t *testing.T, base, prefix string, s secret.Secrets, name string) s
 	}
 	defer pools.Close()
 	ps := loadPack(goodPack(t), newLogger(io.Discard, slog.LevelError))
-	w := app.NewWriter(console.New(pools.DB(roles.Console)), testLexicon(t), ps.identity, time.Now)
+	w := app.NewWriter(console.New(pools.DB(roles.Console)), testLexicon(t), ps.verified, time.Now)
 	saved, err := w.Save(context.Background(), app.Author{Kind: "operator", ID: "abcdefghijklmnopqrstuvwxyz"}, "", app.Change{Field: "name", Text: name})
 	if err != nil {
 		t.Fatal(err)

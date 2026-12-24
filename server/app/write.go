@@ -32,14 +32,20 @@ var (
 // Author is who saves: a kind of author and its identifier.
 type Author struct{ Kind, ID string }
 
-// Change is one field and its new value. A field takes one of the three members: a text
-// field Text, "colours" Colours, an image slot Image. An empty value clears the field, and
-// for the last two "empty" is a made, empty map or slice: nil is a member not handed in.
+// Change is one field and its new value. A field takes one of the members: a text field
+// Text, "colours" Colours, an image slot Image, and each list of the Markets and safety tab
+// its own. An empty value clears the field, but for a limit and an option, which are set to
+// another value and never cleared. For every member but Text "empty" is a made, empty map or
+// slice: nil is a member not handed in.
 type Change struct {
-	Field   string
-	Text    string
-	Colours map[string]string
-	Image   []byte
+	Field      string
+	Text       string
+	Colours    map[string]string
+	Image      []byte
+	Markets    []string
+	Resources  []ResourceRow
+	Statements []StatementSet
+	Closures   []ClosureRow
 }
 
 // Saved is a save that passed. Unchanged is one that would have stored what is stored
@@ -50,9 +56,12 @@ type Saved struct {
 }
 
 // Finding is one passage a check refused, the rule that refused it, and that rule stated.
-// Withheld is a passage that is not repeated, because it is shaped like a key.
+// Label is the row of a list the passage is in, by the name its operator knows it by, and is
+// empty for every other field. Withheld is a passage that is not repeated, because it is
+// shaped like a key.
 type Finding struct {
 	Field     string
+	Label     string
 	Passage   string
 	Rule      string
 	Statement string
@@ -69,8 +78,13 @@ type Refusal struct {
 // Error names no passage and no field: a refusal's text can reach a log.
 func (r *Refusal) Error() string { return "app: the checks refused the value" }
 
-// Invalid is a value that is not of its field's shape: the field and one fixed word.
-type Invalid struct{ Field, Reason string }
+// Invalid is a value that is not of its field's shape: the field, one fixed word, and in a
+// list the row, counted from 1. Row is 0 for a field that is no list.
+type Invalid struct {
+	Field  string
+	Reason string
+	Row    int
+}
 
 func (i *Invalid) Error() string { return "app: invalid value: " + i.Reason }
 
@@ -91,6 +105,13 @@ type values struct {
 	purpose  string
 	setting  core.ProfileSetting
 	image    core.BrandImage
+
+	markets    core.Markets
+	limits     core.Limits
+	options    core.Options
+	resources  []core.CrisisEntry
+	statements []core.PackStatement
+	closures   []core.Jurisdiction
 }
 
 // checkedUnder is the profile a draft is checked under: the one it holds, and teaching while
@@ -108,7 +129,17 @@ const (
 	takesText member = iota
 	takesColours
 	takesImage
+	takesMarkets
+	takesResources
+	takesStatements
+	takesClosures
 )
+
+// desk is what a value is read beside: the verified pack and the time of the save.
+type desk struct {
+	pack core.Pack
+	now  time.Time
+}
 
 // field is one field an operator can save: the kind it is checked as, the slot it fills when
 // that kind is an image, the member of a Change it takes, and the checks a save of it runs.
@@ -120,38 +151,55 @@ type field struct {
 	checks []string
 
 	// shape holds the value to its field's shape and returns how it is laid over the head's.
-	shape func(c Change) (func(v *values), error)
+	shape func(c Change, d desk) (func(v *values), error)
 	// value is the kind's value once laid, or nil when nothing is left to store.
 	value func(v values) any
 
 	// bar is the reason the head's own values refuse the field whatever it is given, or
 	// empty. Nil is a field no head bars.
 	bar func(v values) string
-	// rechecks marks the field that decides what every check reads: a save of it checks the
-	// whole draft again, and is refused for any passage in it.
-	rechecks bool
+	// rechecks reports whether the value, once laid, narrows what every check lets through:
+	// the save then checks the whole draft again, and is refused for any passage in it. Nil is
+	// a field that decides nothing of the kind.
+	rechecks func(v values) bool
+	// force is the value in force, stored or default. A save that leaves it as it was stores
+	// nothing. Nil is a field with no default, whose file says it.
+	force func(v values) any
+
+	// texts are a list's texts, for the key shapes, each with its row's label. Nil is a field
+	// whose one text is the change's.
+	texts func(c Change) []labelled
+	// overlay is the changed list alone, as the pack is asked about it. Nil is no overlay.
+	overlay func(v values) core.Overlays
+	// option marks an option: a save of it appends the option_change event.
+	option bool
 }
+
+// labelled is one text of a list and its row's label.
+type labelled struct{ label, text string }
 
 var textChecks = []string{core.CheckShape, core.CheckKeyShapes, core.CheckLexicon}
 
 // fields is every field. A story that brings one adds its line here and its kind's path to
-// core.ContentPaths; Save does not change.
-var fields = []field{
+// core.ContentPaths. The Markets and safety tab's nine are in markets.go.
+var fields = append(ownFields, safetyFields...)
+
+var ownFields = []field{
 	{
 		name: core.FieldName, kind: core.KindBusiness, checks: textChecks, value: businessValue,
-		shape: func(c Change) (func(*values), error) {
+		shape: func(c Change, _ desk) (func(*values), error) {
 			return func(v *values) { v.business.Name = c.Text }, core.NameShape(c.Text)
 		},
 	},
 	{
 		name: core.FieldTagline, kind: core.KindBusiness, checks: textChecks, value: businessValue,
-		shape: func(c Change) (func(*values), error) {
+		shape: func(c Change, _ desk) (func(*values), error) {
 			return func(v *values) { v.business.Tagline = c.Text }, core.TaglineShape(c.Text)
 		},
 	},
 	{
 		name: core.FieldDomain, kind: core.KindBusiness, checks: textChecks, value: businessValue,
-		shape: func(c Change) (func(*values), error) {
+		shape: func(c Change, _ desk) (func(*values), error) {
 			var host string
 			var err error
 			if c.Text != "" {
@@ -163,14 +211,14 @@ var fields = []field{
 	{
 		name: core.FieldColours, kind: core.KindBusiness, takes: takesColours, value: businessValue,
 		checks: []string{core.CheckShape, core.CheckContrast},
-		shape: func(c Change) (func(*values), error) {
+		shape: func(c Change, _ desk) (func(*values), error) {
 			colours, err := core.StoredColours(c.Colours)
 			return func(v *values) { v.business.Colours = colours }, err
 		},
 	},
 	{
 		name: core.FieldPurpose, kind: core.KindIntendedPurpose, checks: textChecks,
-		shape: func(c Change) (func(*values), error) {
+		shape: func(c Change, _ desk) (func(*values), error) {
 			return func(v *values) { v.purpose = core.PurposeText(c.Text) }, core.PurposeShape(c.Text)
 		},
 		value: func(v values) any {
@@ -183,8 +231,9 @@ var fields = []field{
 	imageField(core.SlotLogo),
 	imageField(core.SlotBackdrop),
 	{
-		name: core.FieldProfile, kind: core.KindProfile, checks: []string{core.CheckShape}, value: settingValue, rechecks: true,
-		shape: func(c Change) (func(*values), error) {
+		name: core.FieldProfile, kind: core.KindProfile, checks: []string{core.CheckShape}, value: settingValue,
+		rechecks: func(values) bool { return true }, force: settingValue,
+		shape: func(c Change, _ desk) (func(*values), error) {
 			chosen, err := core.ChooseProfile(c.Text)
 			return func(v *values) {
 				if v.setting.Profile != chosen.Profile { // the same one again keeps its course position
@@ -195,7 +244,7 @@ var fields = []field{
 	},
 	{
 		name: core.FieldCoursePosition, kind: core.KindProfile, checks: []string{core.CheckShape}, value: settingValue,
-		shape: func(c Change) (func(*values), error) {
+		shape: func(c Change, _ desk) (func(*values), error) {
 			position, err := core.ChoosePosition(c.Text)
 			return func(v *values) { v.setting.CoursePosition = position }, err
 		},
@@ -220,7 +269,7 @@ func businessValue(v values) any {
 func imageField(slot string) field {
 	return field{
 		name: slot, kind: core.KindBrandImage, slot: slot, takes: takesImage, checks: []string{core.CheckShape},
-		shape: func(c Change) (func(*values), error) {
+		shape: func(c Change, _ desk) (func(*values), error) {
 			var stored core.BrandImage
 			var err error
 			if len(c.Image) > 0 {
@@ -237,16 +286,18 @@ func imageField(slot string) field {
 	}
 }
 
-// fits reports whether the member the change fills is the one the field takes.
+// fits reports whether the member the change fills is the one the field takes. An empty text
+// is a text, so it fits a field that takes one, and any other member handed in does not.
 func (f field) fits(c Change) bool {
-	switch f.takes {
-	case takesColours:
-		return c.Colours != nil && c.Text == "" && c.Image == nil
-	case takesImage:
-		return c.Image != nil && c.Text == "" && c.Colours == nil
-	default:
-		return c.Colours == nil && c.Image == nil
+	for m, given := range map[member]bool{
+		takesText: c.Text != "", takesColours: c.Colours != nil, takesImage: c.Image != nil, takesMarkets: c.Markets != nil,
+		takesResources: c.Resources != nil, takesStatements: c.Statements != nil, takesClosures: c.Closures != nil,
+	} {
+		if given != (m == f.takes) && !(m == takesText && f.takes == takesText) {
+			return false
+		}
 	}
+	return true
 }
 
 // paths is every path the field's value may be stored at, all in one file table: one path,
@@ -264,7 +315,9 @@ func (f field) paths() (paths []string, table string) {
 // checked, and for a value cleared only those that read the empty value. Clearing a text
 // reads its shape and its key shapes; clearing the colours reads their shape; clearing an
 // image decodes nothing. The kind's check, the lexicon or the contrast, never runs over a
-// value that is no longer there, and the record says so (decision 7).
+// value that is no longer there, and the pack is asked nothing of a list with no row, and the
+// record says so (decision 7). The coverage rule does run: a list taken out can uncover a
+// market.
 func (f field) ran(checked bool) []string {
 	if checked {
 		return f.checks
@@ -272,7 +325,7 @@ func (f field) ran(checked bool) []string {
 	var out []string
 	for _, c := range f.checks {
 		switch {
-		case c == core.CheckLexicon || c == core.CheckContrast:
+		case c == core.CheckLexicon || c == core.CheckContrast || c == core.CheckCompose:
 		case c == core.CheckShape && f.takes == takesImage:
 		default:
 			out = append(out, c)
@@ -285,14 +338,14 @@ func (f field) ran(checked bool) []string {
 type Writer struct {
 	store   *console.Store
 	lexicon func() *core.CompiledLexicon
-	pack    func() (version, hash string)
+	pack    func() *core.Pack
 	now     func() time.Time
 }
 
 // NewWriter returns the write path over the console role's store. lexicon returns the lists
-// compiled from the loaded pack, or nil while there are none; pack returns the loaded pack's
-// version and hash.
-func NewWriter(store *console.Store, lexicon func() *core.CompiledLexicon, pack func() (version, hash string), now func() time.Time) *Writer {
+// compiled from the loaded pack, or nil while there are none; pack returns the pack the
+// loader verified, or nil while there is none.
+func NewWriter(store *console.Store, lexicon func() *core.CompiledLexicon, pack func() *core.Pack, now func() time.Time) *Writer {
 	return &Writer{store: store, lexicon: lexicon, pack: pack, now: now}
 }
 
@@ -301,10 +354,11 @@ func NewWriter(store *console.Store, lexicon func() *core.CompiledLexicon, pack 
 // read, empty when there was none. A failure is *Invalid, *Refusal or one of this package's
 // errors, and on every failure nothing is stored.
 func (w *Writer) Save(ctx context.Context, author Author, parent string, change Change) (Saved, error) {
-	lexicon := w.lexicon()
-	if lexicon == nil {
+	lexicon, pack := w.lexicon(), w.pack()
+	if lexicon == nil || pack == nil {
 		return Saved{}, ErrChecksUnavailable
 	}
+	now := w.now()
 
 	i := slices.IndexFunc(fields, func(f field) bool { return f.name == change.Field })
 	if i < 0 {
@@ -314,17 +368,24 @@ func (w *Writer) Save(ctx context.Context, author Author, parent string, change 
 	if !f.fits(change) {
 		return Saved{}, &Invalid{Field: f.name, Reason: reasonWrongValue}
 	}
-	lay, err := f.shape(change)
+	lay, err := f.shape(change, desk{*pack, now})
 	if err != nil {
-		var fault core.ShapeFault
-		if errors.As(err, &fault) {
-			return Saved{}, &Invalid{Field: f.name, Reason: string(fault)}
+		if bad := invalid(f.name, err); bad != nil {
+			return Saved{}, bad
 		}
 		return Saved{}, failed("shape")
 	}
 
 	if slices.Contains(f.checks, core.CheckKeyShapes) {
-		if found := keyShapes(f.name, change.Text); len(found) > 0 {
+		texts := []labelled{{text: change.Text}}
+		if f.texts != nil {
+			texts = f.texts(change)
+		}
+		var found []Finding
+		for _, t := range texts {
+			found = append(found, keyShapes(f.name, t)...)
+		}
+		if len(found) > 0 {
 			return Saved{}, refusal(found)
 		}
 	}
@@ -343,16 +404,20 @@ func (w *Writer) Save(ctx context.Context, author Author, parent string, change 
 		}
 	}
 	paths, table := f.paths()
-	stored := held.setting
+	before := held
 	lay(&held)
-	if f.rechecks && held.setting == stored {
+	if f.force != nil && f.force(held) == f.force(before) {
 		return Saved{RevisionID: head.RevisionID, Unchanged: true}, nil
 	}
 	under := held.checkedUnder()
 	value := f.value(held)
 	ran := core.Passed(f.kind, f.ran(value != nil)...)
 	if value != nil {
-		found, err := lexicon.CheckKind(f.kind, under, value)
+		var opts []core.CheckOption
+		if held.options.PermitsApprovalWords() {
+			opts = append(opts, core.ApprovalWordsPermitted)
+		}
+		found, err := lexicon.CheckKind(f.kind, under, value, opts...)
 		if err != nil {
 			return Saved{}, failed("check")
 		}
@@ -360,7 +425,15 @@ func (w *Writer) Save(ctx context.Context, author Author, parent string, change 
 			return Saved{}, refusal(own)
 		}
 	}
-	if f.rechecks {
+	if err := composes(f, *pack, held); err != nil {
+		return Saved{}, err
+	}
+	if slices.Contains(f.checks, core.CheckCoverage) {
+		if err := covers(f, *pack, head.Bodies, held); err != nil {
+			return Saved{}, err
+		}
+	}
+	if f.rechecks != nil && f.rechecks(held) {
 		rest, err := w.recheck(ctx, lexicon, under, head.RevisionID, paths)
 		if err != nil {
 			return Saved{}, err
@@ -386,24 +459,24 @@ func (w *Writer) Save(ctx context.Context, author Author, parent string, change 
 	if draft.ContentHash, err = core.ContentHash(files); err != nil {
 		return Saved{}, failed("content hash")
 	}
-	before, err := core.ContentHash(head.Files)
+	was, err := core.ContentHash(head.Files)
 	if err != nil {
 		return Saved{}, failed("content hash")
 	}
-	if draft.ContentHash == before {
+	if draft.ContentHash == was {
 		return Saved{RevisionID: head.RevisionID, Unchanged: true}, nil
 	}
 
 	if draft.RevisionID, err = core.RevisionID(head.RevisionID, files); err != nil {
 		return Saved{}, failed("manifest")
 	}
-	version, hash := w.pack()
-	if draft.Checks, err = core.ChecksRecord(under, version, hash, f.name, ran); err != nil {
+	if draft.Checks, err = core.ChecksRecord(under, pack.Version, pack.Hash, f.name, ran); err != nil {
 		return Saved{}, failed("checks record")
 	}
 	draft.Author = author.Kind + ":" + author.ID
 	draft.ChangeKind = changeKind(table)
-	draft.CreatedAt = w.now().UTC()
+	draft.CreatedAt = now.UTC()
+	draft.OptionChange = f.option
 	switch err := w.store.SaveDraft(ctx, draft); {
 	case errors.Is(err, console.ErrParentTaken):
 		return Saved{}, ErrDraftMoved
@@ -442,8 +515,11 @@ func (w *Writer) recheck(ctx context.Context, lexicon *core.CompiledLexicon, und
 
 // changeKind is the kind of change a revision records, by the table its save wrote to.
 func changeKind(table string) string {
-	if table == core.TableConfiguration {
+	switch table {
+	case core.TableConfiguration:
 		return "configuration"
+	case core.TableOverlay:
+		return "overlay"
 	}
 	return "content"
 }
@@ -487,6 +563,16 @@ func (w *Writer) head(ctx context.Context) (console.Head, values, error) {
 	if v.setting, _, err = core.SnapshotProfile(head.Bodies); err != nil {
 		return console.Head{}, values{}, failed("stored profile file")
 	}
+	if v.markets, err = core.SnapshotMarkets(head.Bodies); err != nil {
+		return console.Head{}, values{}, failed("stored markets file")
+	}
+	if v.limits, err = core.SnapshotLimits(head.Bodies); err != nil {
+		return console.Head{}, values{}, failed("stored limits file")
+	}
+	if v.options, err = core.SnapshotOptions(head.Bodies); err != nil {
+		return console.Head{}, values{}, failed("stored options file")
+	}
+	v.lists(head.Bodies)
 	return head, v, nil
 }
 
@@ -514,16 +600,16 @@ func ownFindings(f field, found []core.Finding) []Finding {
 // finding is a core finding as this package hands it on, with its rule stated.
 func finding(c core.Finding) Finding {
 	statement, _ := core.RuleStatement(c.Rule)
-	return Finding{Field: c.Field, Passage: c.Passage, Rule: c.Rule, Statement: statement}
+	return Finding{Field: c.Field, Label: c.Label, Passage: c.Passage, Rule: c.Rule, Statement: statement}
 }
 
 // keyShapes is a finding for each key rule the text matches. It names the rule and withholds
 // the passage, so the answer does not carry the key again.
-func keyShapes(name, text string) []Finding {
+func keyShapes(name string, t labelled) []Finding {
 	statement, _ := core.RuleStatement(core.RuleKeyShape)
 	var out []Finding
-	for _, rule := range core.KeyShapes(text) {
-		out = append(out, Finding{Field: name, Rule: rule, Statement: statement, Withheld: true})
+	for _, rule := range core.KeyShapes(t.text) {
+		out = append(out, Finding{Field: name, Label: t.label, Rule: rule, Statement: statement, Withheld: true})
 	}
 	return out
 }

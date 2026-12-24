@@ -644,3 +644,13 @@ func ComposeStored(p Pack, files map[string][]byte) (composed Pack, refused map[
 	composed, err = Compose(p, o)
 	return composed, refused, err
 }
+
+// MarketRows, StatementRows and ClosureRows hold a list to its form, as its kind's check
+// does, and need neither the lists nor the pack. A fault is a RowFault.
+func MarketRows(m Markets) error { _, err := marketsValue(m); return err }
+
+// StatementRows is MarketRows for the crisis statements. A row is one language's five.
+func StatementRows(ss []PackStatement) error { _, err := statementsValue(ss); return err }
+
+// ClosureRows is MarketRows for the closures.
+func ClosureRows(rows []Jurisdiction) error { _, err := closuresValue(rows); return err }
