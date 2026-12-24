@@ -11,6 +11,7 @@ server/denyscan
 server/deploysmoke
 server/instance
 server/isolationgate
+server/lexiconcheck
 server/migrate
 server/packsign
 server/requiredchecks

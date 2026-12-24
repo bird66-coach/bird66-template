@@ -1,15 +1,262 @@
-// Command lexiconcheck is the CI lexicon and claims check (story 3.1).
+// Command lexiconcheck is the CI lexicon and claims check (story 3.1, decision 9).
 //
-// This is the stub the first test was written against: the command itself is built in
-// the story's next group.
+//	lexiconcheck ROOT
+//
+// ROOT is the repository. The command loads the pack the binary embeds, compiles its
+// lexicon lists, and reads every source in its table with the same function the instance
+// uses on an operator's content, core's CheckKind: the coach prompt under the prompt kind,
+// and each surface's copy table and page title under the scaffold-copy kind. A source that
+// does not exist yet is in the table too, and every run says it was not read.
+//
+// It exits 0 when no source holds a listed term or a claim, 1 when one does, and 2 when it
+// could not check: the pack did not load, its lists did not compile, a planted claim was
+// not refused, or a file a source names is missing. A missing file is never "0 read".
+//
+// # Its proof of running
+//
+// Before any source is read, the command plants a claim under each kind it is about to
+// read and requires the refusal. A check that could not refuse its own plant would report
+// every tree clean, so that is exit 2. The claim is built from fragments at run time: no
+// file in the repository holds it whole.
 package main
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
+	"io/fs"
 	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+
+	"mentor.example/server/adapters/pack"
+	"mentor.example/server/core"
 )
 
 func main() {
-	fmt.Fprintln(os.Stderr, "lexiconcheck: not built yet")
-	os.Exit(2)
+	if len(os.Args) != 2 {
+		fmt.Fprintln(os.Stderr, "usage: lexiconcheck ROOT")
+		os.Exit(2)
+	}
+	os.Exit(run(check{
+		root:    os.Args[1],
+		loader:  pack.Loader{FS: pack.Embedded(), Keys: pack.SupplierKeys},
+		compile: compile,
+		prompts: core.PromptTexts,
+	}, os.Stdout, os.Stderr))
+}
+
+// lexicon is what the check needs of the compiled lists.
+type lexicon interface {
+	CheckKind(kind core.Kind, profile core.Profile, value any, opts ...core.CheckOption) ([]core.Finding, error)
+}
+
+func compile(lists []core.LexiconList) (lexicon, error) { return core.NewLexicon(lists) }
+
+// check is one run's inputs. main gives it the embedded pack under the compiled keys; a
+// test gives it a pack of its own, and the prompts or the compiled lists it needs.
+type check struct {
+	root    string
+	loader  pack.Loader
+	compile func([]core.LexiconList) (lexicon, error)
+	prompts func() []string
+}
+
+// The profile the check passes. Both kinds it reads take every profile's terms, since one
+// build serves both kinds of instance, so the argument does not narrow anything.
+const anyProfile = core.ProfileWellbeing
+
+// part is one thing a source holds: where it is, and the value its kind checks.
+type part struct {
+	where string // the file, or the text's number
+	value any
+	count int // how many strings or texts it holds
+}
+
+// source is one row of the sources table.
+type source struct {
+	name  string
+	kind  core.Kind
+	unit  string                        // what an active row counts
+	until string                        // an inactive row: the story or epic that adds it
+	read  func(c check) ([]part, error) // an active row: what it reads
+}
+
+// sources is the table (story 3.1, decision 9). The story that creates a source makes its
+// row active; until then the row says so in every run's output.
+var sources = []source{
+	{name: "the coach prompt", kind: core.KindPrompt, unit: "texts", read: promptTexts},
+	{name: "the web copy tables and titles", kind: core.KindScaffoldCopy, unit: "strings", read: webCopy},
+	{name: "fixture transcripts", kind: core.KindTranscript, until: "Story 12.1"},
+	{name: "the published snapshot", until: "Story 3.4"},
+	{name: "the shells' copy", kind: core.KindScaffoldCopy, until: "Epic 10"},
+	{name: "store listing text", kind: core.KindScaffoldCopy, until: "Story 10.7"},
+	{name: "document templates", kind: core.KindScaffoldCopy, until: "Story 11.5"},
+	{name: "the conformance report's text", kind: core.KindScaffoldCopy, until: "Story 12.6"},
+}
+
+// surfaces are the three web surfaces, each with a copy table and a built page.
+var surfaces = []string{"app", "embed", "console"}
+
+func promptTexts(c check) ([]part, error) {
+	var parts []part
+	for i, text := range c.prompts() {
+		parts = append(parts, part{where: fmt.Sprintf("text %d", i+1), value: text, count: 1})
+	}
+	if len(parts) == 0 {
+		return nil, errors.New("the coach prompt has no text")
+	}
+	return parts, nil
+}
+
+var pageTitle = regexp.MustCompile(`(?is)<title>(.*?)</title>`)
+
+// webCopy reads each surface's copy table and the title of its built page. The title is
+// the only copy a page holds outside its table.
+func webCopy(c check) ([]part, error) {
+	var parts []part
+	for _, surface := range surfaces {
+		rel := filepath.Join("web", surface, "copy.json")
+		raw, err := os.ReadFile(filepath.Join(c.root, rel))
+		if err != nil {
+			return nil, missing(rel, err)
+		}
+		var table map[string]string
+		if err := json.Unmarshal(raw, &table); err != nil {
+			return nil, fmt.Errorf("%s is not a flat table of strings: %v", rel, err)
+		}
+		if len(table) == 0 {
+			return nil, fmt.Errorf("%s holds no string", rel)
+		}
+		parts = append(parts, part{where: rel, value: table, count: len(table)})
+	}
+	for _, surface := range surfaces {
+		rel := filepath.Join("server", "transport", "web", "static", surface, "index.html")
+		raw, err := os.ReadFile(filepath.Join(c.root, rel))
+		if err != nil {
+			return nil, missing(rel, err)
+		}
+		m := pageTitle.FindSubmatch(raw)
+		if m == nil || strings.TrimSpace(string(m[1])) == "" {
+			return nil, fmt.Errorf("%s has no title", rel)
+		}
+		parts = append(parts, part{where: rel, value: map[string]string{"title": strings.TrimSpace(string(m[1]))}, count: 1})
+	}
+	return parts, nil
+}
+
+func missing(rel string, err error) error {
+	if errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("%s is missing", rel)
+	}
+	return fmt.Errorf("%s: %v", rel, err)
+}
+
+// planted is the claim the self-test plants: a guarantee and an outcome in one sentence.
+func planted() string { return strings.Join([]string{"guar", "anteed to cu", "re you"}, "") }
+
+// plantedRules are the two rules a refusal of the planted claim names: the guarantee is a
+// claim (CCR-12) and the outcome a listed term (CCR-11).
+var plantedRules = []string{"CCR-11", "CCR-12"}
+
+// selfTest plants the claim under each kind an active row reads and requires the refusal.
+func selfTest(lex lexicon) error {
+	var kinds []core.Kind
+	for _, s := range sources {
+		if s.until == "" && !slices.Contains(kinds, s.kind) {
+			kinds = append(kinds, s.kind)
+		}
+	}
+	for _, kind := range kinds {
+		var value any
+		switch kind {
+		case core.KindPrompt:
+			value = planted()
+		case core.KindScaffoldCopy:
+			value = map[string]string{"lexiconcheck.self_test": planted()}
+		default:
+			return fmt.Errorf("the self-test has no plant for the kind %s", kind)
+		}
+		findings, err := lex.CheckKind(kind, anyProfile, value)
+		if err != nil {
+			return fmt.Errorf("the self-test's plant under the kind %s: %v", kind, err)
+		}
+		var rules []string
+		for _, f := range findings {
+			rules = append(rules, f.Rule)
+		}
+		for _, want := range plantedRules {
+			if !slices.Contains(rules, want) {
+				return fmt.Errorf("the self-test's planted claim was not refused under the kind %s: no %s finding (found %q)", kind, want, rules)
+			}
+		}
+	}
+	return nil
+}
+
+// run is the whole check. It writes the report to out and anything that stopped it to
+// errOut, and returns the exit code.
+func run(c check, out, errOut io.Writer) int {
+	fail := func(format string, args ...any) int {
+		fmt.Fprintf(errOut, "lexiconcheck: "+format+"\n", args...)
+		return 2
+	}
+
+	p, err := c.loader.Load()
+	if err != nil {
+		return fail("the pack did not load: %v", err)
+	}
+	lex, err := c.compile(p.Lexicon)
+	if err != nil {
+		return fail("the pack's lexicon lists do not compile: %v", err)
+	}
+	if err := selfTest(lex); err != nil {
+		return fail("%v", err)
+	}
+	fmt.Fprintln(out, "self-test: the planted claim was refused under each kind read")
+
+	hits, read, waiting := 0, 0, 0
+	for _, s := range sources {
+		if s.until != "" {
+			waiting++
+			fmt.Fprintf(out, "%s: not read until %s\n", s.name, s.until)
+			continue
+		}
+		parts, err := s.read(c)
+		if err != nil {
+			return fail("%s: %v", s.name, err)
+		}
+		count := 0
+		for _, pt := range parts {
+			count += pt.count
+			findings, err := lex.CheckKind(s.kind, anyProfile, pt.value)
+			if err != nil {
+				return fail("%s: %s: %v", s.name, pt.where, err)
+			}
+			for _, f := range findings {
+				hits++
+				at := fmt.Sprintf("line %d", f.Line)
+				if f.Field != "" {
+					at = f.Field
+				}
+				list := ""
+				if f.List != "" {
+					list = " (" + f.List + ")"
+				}
+				fmt.Fprintf(out, "HIT %s: %s: %s: %s%s %q in: %s\n", s.name, pt.where, at, f.Rule, list, f.Term, f.Passage)
+			}
+		}
+		read++
+		fmt.Fprintf(out, "%s: %d %s\n", s.name, count, s.unit)
+	}
+
+	if hits > 0 {
+		fmt.Fprintf(out, "lexiconcheck: %d hits; each line above names its source, its key or line, its rule and its passage\n", hits)
+		return 1
+	}
+	fmt.Fprintf(out, "lexiconcheck: no listed term and no claim in %d sources; %d sources are not read yet\n", read, waiting)
+	return 0
 }

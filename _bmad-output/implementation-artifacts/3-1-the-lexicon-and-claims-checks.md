@@ -499,9 +499,9 @@ Not put to the owner again.
 
 ### Group E — the command (decision 9)
 
-- [ ] **E1.** `cmd/lexiconcheck`: the sources table with its active and inactive rows, the self-test, the printed counts, exit codes 0, 1, 2. Its tests, with the one helper that builds the test pack over the prepared lists. `.dockerignore` gains `server/lexiconcheck` beside the eleven rows of `:9-19`; no test holds that list.
-- [ ] **E2.** Until Group S the built `lexiconcheck ..` on the tree exits 2 and names the list that has no rule: that is the right verdict on the pack as signed, and it is recorded. The same run under the prepared lists is `TestTheTreeIsCleanUnderThePreparedLists`: exit 0, with every row's count or "not read until" line.
-- [ ] **E3.** Commit: "Story 3.1 group E: the CI lexicon check reads the prompts and the built copy".
+- [x] **E1.** `cmd/lexiconcheck`: the sources table with its active and inactive rows, the self-test, the printed counts, exit codes 0, 1, 2. Its tests, with the one helper that builds the test pack over the prepared lists. `.dockerignore` gains `server/lexiconcheck` beside the eleven rows of `:9-19`; no test holds that list.
+- [x] **E2.** Until Group S the built `lexiconcheck ..` on the tree exits 2 and names the list that has no rule: that is the right verdict on the pack as signed, and it is recorded. The same run under the prepared lists is `TestTheTreeIsCleanUnderThePreparedLists`: exit 0, with every row's count or "not read until" line.
+- [x] **E3.** Commit: "Story 3.1 group E: the CI lexicon check reads the prompts and the built copy".
 
 ### Group F — CI (decision 10)
 
