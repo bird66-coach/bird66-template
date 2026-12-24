@@ -8,3 +8,8 @@ server/adapters/pack/pack/** -text
 # a line ending in either.
 server/transport/web/static/** -text
 web/public/licences/** -text
+
+# protocolcheck compares the protocol's schemas with their embedded copy byte for byte, so no
+# checkout may convert a line ending in either.
+protocol/** -text
+server/transport/protocol/schemas/** -text

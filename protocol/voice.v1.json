@@ -1,0 +1,182 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The voice protocol, major 1",
+  "description": "The messages between the instance and the voice service, major 1. Every message is one JSON object in one WebSocket text frame, with a constant type. The instance opens every connection with hello. No message carries a member, a pseudonym or a session identifier, and none carries an end-of-turn verdict, a confidence, a level or any other reading of the voice: a finished turn is known by its transcript arriving. Within a major a schema may gain an optional field, a new message or a new enum value, and nothing else; anything else is a new major, in a new file. A receiver ignores a field it does not know. The voice service answers a type it does not know with an error of message_invalid. The instance has no error to send on this socket: it ignores a type it does not know, and treats an unknown code as internal_error. Closed objects here say what a sender may send; they do not tell a receiver to refuse.",
+  "oneOf": [
+    { "$ref": "#/$defs/from_instance" },
+    { "$ref": "#/$defs/from_voice_service" }
+  ],
+  "$defs": {
+    "from_instance": {
+      "description": "Every message the instance may send.",
+      "oneOf": [
+        { "$ref": "#/$defs/hello" },
+        { "$ref": "#/$defs/speech_chunk_up" },
+        { "$ref": "#/$defs/speech_request" }
+      ]
+    },
+    "from_voice_service": {
+      "description": "Every message the voice service may send.",
+      "oneOf": [
+        { "$ref": "#/$defs/starting" },
+        { "$ref": "#/$defs/ready" },
+        { "$ref": "#/$defs/transcript" },
+        { "$ref": "#/$defs/speech_chunk_down" },
+        { "$ref": "#/$defs/error" }
+      ]
+    },
+    "hello": {
+      "description": "The first message of every connection.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "Always hello.",
+          "const": "hello"
+        },
+        "protocol": {
+          "description": "The protocol major the instance speaks.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "reference_sample": {
+          "description": "For a cloned voice, the sample to speak in, sent once per connection. At most twenty seconds of 24 kHz signed 16-bit little-endian PCM, one channel, no header, whole samples. In the JSON it is standard base64 with padding. Without it the service speaks in its stock voice.",
+          "type": "string",
+          "contentEncoding": "base64",
+          "maxLength": 1280000,
+          "x-audio": { "sample_rate": 24000, "channels": 1, "bits": 16, "byte_order": "little", "max_seconds": 20 }
+        }
+      },
+      "required": ["type", "protocol"],
+      "additionalProperties": false
+    },
+    "speech_chunk_up": {
+      "description": "The next piece of audio to listen to.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "Always speech_chunk.",
+          "const": "speech_chunk"
+        },
+        "audio": {
+          "description": "At most one second of 16 kHz signed 16-bit little-endian PCM, one channel, no header, whole samples. In the JSON it is standard base64 with padding.",
+          "type": "string",
+          "contentEncoding": "base64",
+          "maxLength": 42668,
+          "x-audio": { "sample_rate": 16000, "channels": 1, "bits": 16, "byte_order": "little", "max_seconds": 1 }
+        }
+      },
+      "required": ["type", "audio"],
+      "additionalProperties": false
+    },
+    "speech_request": {
+      "description": "One sentence to speak.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "Always speech_request.",
+          "const": "speech_request"
+        },
+        "utterance": {
+          "description": "The number the instance gives this sentence. It names a sentence within one conversation, and no person or session.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "text": {
+          "description": "The words to speak.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16000
+        }
+      },
+      "required": ["type", "utterance", "text"],
+      "additionalProperties": false
+    },
+    "starting": {
+      "description": "The models are still loading.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "Always starting.",
+          "const": "starting"
+        }
+      },
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "ready": {
+      "description": "Both models, the one that listens and the one that speaks, are loaded.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "Always ready.",
+          "const": "ready"
+        }
+      },
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "transcript": {
+      "description": "One finished member turn, as text.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "Always transcript.",
+          "const": "transcript"
+        },
+        "text": {
+          "description": "The words.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16000
+        }
+      },
+      "required": ["type", "text"],
+      "additionalProperties": false
+    },
+    "speech_chunk_down": {
+      "description": "The next piece of the audio that speaks a requested sentence. It has passed the mark step.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "Always speech_chunk.",
+          "const": "speech_chunk"
+        },
+        "utterance": {
+          "description": "The number of the request this audio speaks.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "last": {
+          "description": "Whether this is the last piece of that sentence's audio.",
+          "type": "boolean"
+        },
+        "audio": {
+          "description": "At most one second of 24 kHz signed 16-bit little-endian PCM, one channel, no header, whole samples. In the JSON it is standard base64 with padding.",
+          "type": "string",
+          "contentEncoding": "base64",
+          "maxLength": 64000,
+          "x-audio": { "sample_rate": 24000, "channels": 1, "bits": 16, "byte_order": "little", "max_seconds": 1 }
+        }
+      },
+      "required": ["type", "utterance", "last", "audio"],
+      "additionalProperties": false
+    },
+    "error": {
+      "description": "The voice service refused something or failed. It carries a code and no words.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "Always error.",
+          "const": "error"
+        },
+        "code": {
+          "description": "What went wrong. The instance treats a code it does not know as internal_error.",
+          "type": "string",
+          "enum": ["protocol_unsupported", "message_invalid", "internal_error"]
+        }
+      },
+      "required": ["type", "code"],
+      "additionalProperties": false
+    }
+  }
+}

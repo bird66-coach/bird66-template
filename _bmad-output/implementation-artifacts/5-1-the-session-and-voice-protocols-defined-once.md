@@ -4,7 +4,7 @@ baseline_commit: 5235d84
 
 # Story 5.1: The session and voice protocols, defined once
 
-Status: ready-for-dev
+Status: in-progress
 
 <!-- Created 24 December 2026 by bmad-create-story against 5235d84, which was `main` that day. Every cite below is against 5235d84 unless it names the archive or a URL. The first story of Epic 5. It starts before Epics 3 and 4 finish, as CHANGESET-build-order-2026-12-24 allows: it builds on nothing unbuilt.
 
