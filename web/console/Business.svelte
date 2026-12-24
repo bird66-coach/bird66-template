@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Refused, saveImage, saveValue, type Business, type Finding, type Image, type Saved } from './api';
   import Refusal from './Refusal.svelte';
-  import { unsaved, type TextField } from './unsaved';
+  import { unsaved, type TextField } from './unsaved.svelte';
   import copy from './copy.json';
 
   // The Business tab: each field is saved by itself, as one draft revision. draft is the head
@@ -79,15 +79,13 @@
     store_unavailable: copy['console.business.status.store_unavailable'],
   };
 
-  // What was typed and not saved, and each field's last answer.
-  let typed = $state<Partial<Record<TextField, string>>>({ ...unsaved.texts });
-  let ownColours = $state<Record<string, string> | null>(unsaved.colours);
+  // The files chosen, and each field's last answer.
   let files = $state<Partial<Record<Image, File>>>({});
   type Answer = { message: string } | { findings: Finding[]; more: number };
   let answers = $state<Record<string, Answer>>({});
   let busy = $state(false);
 
-  const colours = $derived(ownColours ?? draft?.colours ?? {});
+  const colours = $derived(unsaved.colours ?? draft?.colours ?? {});
 
   // edited takes "saved as draft" away from a field that no longer shows what was saved. A
   // refusal stays while the operator mends what it quotes.
@@ -100,7 +98,6 @@
 
   function type(field: TextField, value: string) {
     edited(field);
-    typed[field] = value;
     unsaved.texts[field] = value;
   }
 
@@ -112,14 +109,21 @@
     } else {
       next[role] = value;
     }
-    ownColours = next;
     unsaved.colours = next;
   }
 
-  // run saves one field and shows its answer under it. stored is called once the value is
-  // stored and the head read again, to let go of what was typed. imageRoute reads a body the
-  // instance could not take as a file over the limit, which is what cuts one.
-  async function run(field: string, save: (parent: string) => Promise<Saved>, stored: () => void, imageRoute = false) {
+  // run saves one field and shows its answer under it. The operator can go on typing while
+  // it is on its way: shown says whether the field still shows what was sent, and only then
+  // is it called saved. release lets go of what was typed, once the head was read again.
+  // imageRoute reads a body the instance could not take as a file over the limit, which is
+  // what cuts one.
+  async function run(
+    field: string,
+    save: (parent: string) => Promise<Saved>,
+    shown: () => boolean,
+    release: () => void,
+    imageRoute = false,
+  ) {
     if (!draft) {
       return;
     }
@@ -132,10 +136,13 @@
       } else if (saved.kind === 'invalid') {
         answers[field] = { message: reasons[saved.reason] ?? t.otherInvalid };
       } else {
-        if (await read()) {
-          stored();
+        const again = await read();
+        if (shown()) {
+          if (again) {
+            release();
+          }
+          answers[field] = { message: t.saved };
         }
-        answers[field] = { message: t.saved };
       }
     } catch (err) {
       const code = err instanceof Refused ? err.code : '';
@@ -153,16 +160,12 @@
   }
 
   function saveText(field: TextField) {
-    const value = typed[field] ?? draft?.[field] ?? '';
+    const value = unsaved.texts[field] ?? draft?.[field] ?? '';
     return run(
       field,
       (parent) => saveValue(parent, field, value),
-      () => {
-        if (typed[field] === value) {
-          delete typed[field];
-          delete unsaved.texts[field];
-        }
-      },
+      () => (unsaved.texts[field] ?? value) === value,
+      () => delete unsaved.texts[field],
     );
   }
 
@@ -171,12 +174,8 @@
     return run(
       'colours',
       (parent) => saveValue(parent, 'colours', value),
-      () => {
-        if (ownColours === value) {
-          ownColours = null;
-          unsaved.colours = null;
-        }
-      },
+      () => (unsaved.colours ?? value) === value,
+      () => (unsaved.colours = null),
     );
   }
 
@@ -190,10 +189,20 @@
       answers[field] = { message: t.imageTooLarge };
       return;
     }
-    return run(field, (parent) => saveImage(parent, field, file), () => {}, true);
+    return sendImage(field, file);
   }
 
-  const removeFile = (field: Image) => run(field, (parent) => saveImage(parent, field, null), () => {}, true);
+  // sendImage saves a file, or with none removes the image.
+  function sendImage(field: Image, file: File | null) {
+    const chosen = files[field];
+    return run(
+      field,
+      (parent) => saveImage(parent, field, file),
+      () => files[field] === chosen,
+      () => {},
+      true,
+    );
+  }
 </script>
 
 {#snippet answer(field: string)}
@@ -217,7 +226,7 @@
             id={'field-' + row.field}
             rows="6"
             aria-describedby={'answer-' + row.field}
-            value={typed[row.field] ?? draft[row.field]}
+            value={unsaved.texts[row.field] ?? draft[row.field]}
             oninput={(event) => type(row.field, event.currentTarget.value)}
           ></textarea>
         {:else}
@@ -226,7 +235,7 @@
             type="text"
             autocomplete="off"
             aria-describedby={'answer-' + row.field}
-            value={typed[row.field] ?? draft[row.field]}
+            value={unsaved.texts[row.field] ?? draft[row.field]}
             oninput={(event) => type(row.field, event.currentTarget.value)}
           />
         {/if}
@@ -296,7 +305,7 @@
         <div class="actions">
           <button class="primary" type="button" disabled={busy} onclick={() => saveFile(row.field)}>{t.save}</button>
           {#if draft[row.field]}
-            <button class="text" type="button" disabled={busy} onclick={() => removeFile(row.field)}>{t.remove}</button>
+            <button class="text" type="button" disabled={busy} onclick={() => sendImage(row.field, null)}>{t.remove}</button>
           {/if}
         </div>
       </section>
