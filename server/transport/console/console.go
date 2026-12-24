@@ -7,6 +7,7 @@ package console
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
@@ -18,6 +19,7 @@ import (
 	"strings"
 	"time"
 
+	"mentor.example/server/app"
 	"mentor.example/server/identity/operator"
 	"mentor.example/server/transport/web"
 )
@@ -36,9 +38,17 @@ const (
 	SignInFinishPath        = "POST /v1/console/sign-in/finish"
 	SignOutPath             = "POST /v1/console/sign-out"
 	OverviewPath            = "GET /v1/console/overview"
+	BusinessPath            = "GET /v1/console/business"
+	BusinessSavePath        = "POST /v1/console/business"
+	ImageSavePath           = "POST /v1/console/business/image"
+	ImagePath               = "GET /v1/console/business/image/{file}"
+	DraftThemePath          = "GET /v1/console/theme.css"
 	SessionCookie           = "__Host-console-session"
 	EnrolCookie             = "__Host-console-enrol"
 	maxBody           int64 = 64 << 10
+	// maxImageBody is the image route's: the larger slot's limit in base64, and room for
+	// the rest of the body.
+	maxImageBody int64 = 1441792
 )
 
 // Audience is who a route serves.
@@ -60,6 +70,8 @@ var Routes = []struct {
 	{CodePath, Door}, {VerifyPath, Door}, {PasskeyBeginPath, Door}, {PasskeyFinishPath, Door},
 	{SignInBeginPath, Door}, {SignInFinishPath, Door},
 	{SignOutPath, Operator}, {OverviewPath, Operator},
+	{BusinessPath, Operator}, {BusinessSavePath, Operator}, {ImageSavePath, Operator},
+	{ImagePath, Operator}, {DraftThemePath, Operator},
 }
 
 // Overview is what the console's Overview shows.
@@ -92,6 +104,7 @@ type Settings struct {
 
 	Door     door
 	Overview func(ctx context.Context) Overview
+	Write    writePath
 	Log      *slog.Logger
 
 	// Site is the built web site; nil means web.Static().
@@ -110,6 +123,15 @@ type door interface {
 	FinishSignIn(ctx context.Context, ceremony string, body []byte) (string, error)
 	Session(id string) (string, bool)
 	SignOut(id string)
+}
+
+// writePath is the checked write path and what the Business tab reads of it, as app's
+// Writer provides them.
+type writePath interface {
+	Save(ctx context.Context, author app.Author, parent string, change app.Change) (app.Saved, error)
+	Business(ctx context.Context) (app.Business, error)
+	Image(ctx context.Context, slot string) (contentType string, body []byte, err error)
+	DraftStylesheet(ctx context.Context) (string, error)
 }
 
 type group struct{ Settings }
@@ -132,6 +154,11 @@ func Register(mux *http.ServeMux, s Settings) {
 	mux.Handle(SignInFinishPath, g.guard(Door, http.HandlerFunc(g.signInFinish)))
 	mux.Handle(SignOutPath, g.guard(Operator, http.HandlerFunc(g.signOut)))
 	mux.Handle(OverviewPath, g.guard(Operator, http.HandlerFunc(g.overview)))
+	mux.Handle(BusinessPath, g.guard(Operator, http.HandlerFunc(g.business)))
+	mux.Handle(BusinessSavePath, g.guard(Operator, http.HandlerFunc(g.saveValue)))
+	mux.Handle(ImageSavePath, g.guard(Operator, http.HandlerFunc(g.saveImage)))
+	mux.Handle(ImagePath, g.guard(Operator, http.HandlerFunc(g.image)))
+	mux.Handle(DraftThemePath, g.guard(Operator, http.HandlerFunc(g.draftTheme)))
 }
 
 // policy is every console response's content policy: nothing but the console's own
@@ -149,6 +176,20 @@ func headers(h http.Header) {
 }
 
 type operatorKey struct{}
+
+// operatorOf is the signed-in operator's identifier, as guard left it on an operator route.
+func operatorOf(ctx context.Context) string {
+	op, _ := ctx.Value(operatorKey{}).(string)
+	return op
+}
+
+// bodyLimit is how much of a request's body a route reads.
+func bodyLimit(pattern string) int64 {
+	if pattern == ImageSavePath {
+		return maxImageBody
+	}
+	return maxBody
+}
 
 // HostMatches reports whether a request's host names the console's host: the same name,
 // case apart, with the origin's default port (443 for https, 80 for http) counted as
@@ -190,7 +231,7 @@ func (g *group) guard(aud Audience, next http.Handler) http.Handler {
 				refuse(w, http.StatusUnsupportedMediaType, "not_json")
 				return
 			}
-			r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+			r.Body = http.MaxBytesReader(w, r.Body, bodyLimit(r.Pattern))
 		}
 		if aud == Operator {
 			c, err := r.Cookie(SessionCookie)
@@ -474,4 +515,168 @@ func (g *group) signOut(w http.ResponseWriter, r *http.Request) {
 
 func (g *group) overview(w http.ResponseWriter, r *http.Request) {
 	reply(w, g.Overview(r.Context()))
+}
+
+// businessBody is the Business tab's read.
+type businessBody struct {
+	RevisionID      string            `json:"revision_id"`
+	Name            string            `json:"name"`
+	Tagline         string            `json:"tagline"`
+	Domain          string            `json:"domain"`
+	IntendedPurpose string            `json:"intended_purpose"`
+	Colours         map[string]string `json:"colours"`
+	Logo            bool              `json:"logo"`
+	Backdrop        bool              `json:"backdrop"`
+	Defaults        []roleBody        `json:"defaults"`
+	Limits          struct {
+		Logo     limitsBody `json:"logo"`
+		Backdrop limitsBody `json:"backdrop"`
+	} `json:"limits"`
+	Host string `json:"host"`
+}
+
+type roleBody struct {
+	Name   string `json:"role"`
+	Ground string `json:"ground"`
+	Value  string `json:"value"`
+}
+
+type limitsBody struct {
+	Bytes int `json:"bytes"`
+	Side  int `json:"side"`
+}
+
+func (g *group) business(w http.ResponseWriter, r *http.Request) {
+	b, err := g.Write.Business(r.Context())
+	if err != nil {
+		refuse(w, http.StatusServiceUnavailable, "store_unavailable")
+		return
+	}
+	body := businessBody{
+		RevisionID: b.RevisionID, Name: b.Name, Tagline: b.Tagline, Domain: b.Domain,
+		IntendedPurpose: b.IntendedPurpose, Colours: b.Colours, Logo: b.Logo, Backdrop: b.Backdrop,
+		Defaults: make([]roleBody, 0, len(b.Defaults)), Host: g.Host,
+	}
+	if body.Colours == nil {
+		body.Colours = map[string]string{}
+	}
+	for _, d := range b.Defaults {
+		body.Defaults = append(body.Defaults, roleBody(d))
+	}
+	body.Limits.Logo, body.Limits.Backdrop = limitsBody(b.LogoLimits), limitsBody(b.BackdropLimits)
+	reply(w, body)
+}
+
+// saveValue saves a text field or the colours. The value's JSON type says which member of
+// the change it fills, and is told from the raw value: the decoder takes null into a string
+// or a map and reports nothing.
+func (g *group) saveValue(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Parent string          `json:"parent"`
+		Field  string          `json:"field"`
+		Value  json.RawMessage `json:"value"`
+	}
+	if !decode(r, &body) {
+		refuse(w, http.StatusBadRequest, "bad_request")
+		return
+	}
+	change := app.Change{Field: body.Field}
+	ok := false
+	switch {
+	case startsWith(body.Value, '"'):
+		ok = json.Unmarshal(body.Value, &change.Text) == nil
+	case startsWith(body.Value, '{'):
+		ok = json.Unmarshal(body.Value, &change.Colours) == nil
+	}
+	if !ok {
+		refuse(w, http.StatusBadRequest, "bad_request")
+		return
+	}
+	g.save(w, r, body.Parent, change)
+}
+
+// saveImage saves an image slot. Only an empty string of data removes the image.
+func (g *group) saveImage(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Parent string          `json:"parent"`
+		Field  string          `json:"field"`
+		Data   json.RawMessage `json:"data"`
+	}
+	var data string
+	if !decode(r, &body) || !startsWith(body.Data, '"') || json.Unmarshal(body.Data, &data) != nil {
+		refuse(w, http.StatusBadRequest, "bad_request")
+		return
+	}
+	upload, err := base64.StdEncoding.DecodeString(data)
+	if err != nil {
+		refuse(w, http.StatusBadRequest, "bad_request")
+		return
+	}
+	g.save(w, r, body.Parent, app.Change{Field: body.Field, Image: upload})
+}
+
+func startsWith(raw json.RawMessage, c byte) bool { return len(raw) > 0 && raw[0] == c }
+
+type findingBody struct {
+	Field     string `json:"field"`
+	Passage   string `json:"passage"`
+	Rule      string `json:"rule"`
+	Statement string `json:"statement"`
+	Withheld  bool   `json:"withheld"`
+}
+
+// save hands the change to the write path as the signed-in operator and answers for it. The
+// log gets the field and the count of a refusal, and never a passage or a value.
+func (g *group) save(w http.ResponseWriter, r *http.Request, parent string, change app.Change) {
+	saved, err := g.Write.Save(r.Context(), app.Author{Kind: "operator", ID: operatorOf(r.Context())}, parent, change)
+	var refusal *app.Refusal
+	var invalid *app.Invalid
+	switch {
+	case err == nil:
+		reply(w, map[string]any{"revision_id": saved.RevisionID, "unchanged": saved.Unchanged})
+	case errors.As(err, &refusal):
+		findings := make([]findingBody, 0, len(refusal.Findings))
+		for _, f := range refusal.Findings {
+			findings = append(findings, findingBody(f))
+		}
+		// The write path refuses only a field it knows, so its name is not the caller's text.
+		g.Log.Info("draft refused", "field", change.Field, "findings", len(refusal.Findings)+refusal.More)
+		replyStatus(w, http.StatusUnprocessableEntity, map[string]any{"error": "refused", "findings": findings, "more": refusal.More})
+	case errors.As(err, &invalid):
+		replyStatus(w, http.StatusUnprocessableEntity, map[string]string{"error": "invalid", "field": invalid.Field, "reason": invalid.Reason})
+	case errors.Is(err, app.ErrDraftMoved):
+		refuse(w, http.StatusConflict, "draft_moved")
+	case errors.Is(err, app.ErrChecksUnavailable):
+		refuse(w, http.StatusServiceUnavailable, "checks_unavailable")
+	default:
+		g.Log.Error("draft not saved", "error", err)
+		refuse(w, http.StatusServiceUnavailable, "store_unavailable")
+	}
+}
+
+func (g *group) image(w http.ResponseWriter, r *http.Request) {
+	contentType, body, err := g.Write.Image(r.Context(), r.PathValue("file"))
+	if err != nil {
+		refuse(w, http.StatusServiceUnavailable, "store_unavailable")
+		return
+	}
+	if contentType == "" {
+		refuse(w, http.StatusNotFound, "not_found")
+		return
+	}
+	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(body)
+}
+
+// draftTheme is the head draft's colours over the console's own theme.
+func (g *group) draftTheme(w http.ResponseWriter, r *http.Request) {
+	css, err := g.Write.DraftStylesheet(r.Context())
+	if err != nil {
+		refuse(w, http.StatusServiceUnavailable, "store_unavailable")
+		return
+	}
+	w.Header().Set("Content-Type", "text/css; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = io.WriteString(w, css)
 }

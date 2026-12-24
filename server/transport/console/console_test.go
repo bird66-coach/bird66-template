@@ -12,6 +12,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"mentor.example/server/app"
 	"mentor.example/server/identity/operator"
 )
 
@@ -54,24 +55,66 @@ func (f *fakeDoor) FinishSignIn(context.Context, string, []byte) (string, error)
 func (f *fakeDoor) Session(id string) (string, bool) { return "op0001", id == live }
 func (f *fakeDoor) SignOut(string)                   { f.reached++ }
 
+// fakeWriter is the write path. It counts its calls with the overview's, holds a logo, and
+// answers a save with err, or with a new revision. It keeps what the last save handed it.
+type fakeWriter struct {
+	reached *int
+	err     error
+	read    app.Business
+	author  app.Author
+	parent  string
+	change  app.Change
+}
+
+func (f *fakeWriter) Save(_ context.Context, author app.Author, parent string, change app.Change) (app.Saved, error) {
+	*f.reached++
+	f.author, f.parent, f.change = author, parent, change
+	if f.err != nil {
+		return app.Saved{}, f.err
+	}
+	return app.Saved{RevisionID: "r2"}, nil
+}
+func (f *fakeWriter) Business(context.Context) (app.Business, error) {
+	*f.reached++
+	return f.read, f.err
+}
+func (f *fakeWriter) Image(_ context.Context, slot string) (string, []byte, error) {
+	*f.reached++
+	if slot != "logo" || f.err != nil {
+		return "", nil, f.err
+	}
+	return "image/png", []byte("a png"), nil
+}
+func (f *fakeWriter) DraftStylesheet(context.Context) (string, error) {
+	*f.reached++
+	return "html:root{--bg:#ffffff;}\n", f.err
+}
+
 var site = fstest.MapFS{
 	"console/index.html":  {Data: []byte("<!doctype html><title>Console</title>")},
 	"assets/a.js":         {Data: []byte("x")},
 	"licences/bundled.md": {Data: []byte("x")},
 }
 
-// server returns the console's mux and its door, with the overview counted as reached.
+// server returns the console's mux and its door, and a count of the calls that reached the
+// overview or the write path.
 func server(t *testing.T) (*http.ServeMux, *fakeDoor, *int) {
 	t.Helper()
-	d := &fakeDoor{}
-	overviews := 0
+	mux, d, f := serverWith(t)
+	return mux, d, f.reached
+}
+
+// serverWith is server, with the write path itself.
+func serverWith(t *testing.T) (*http.ServeMux, *fakeDoor, *fakeWriter) {
+	t.Helper()
+	d, f := &fakeDoor{}, &fakeWriter{reached: new(int)}
 	mux := http.NewServeMux()
 	Register(mux, Settings{
-		Host: host, Origin: origin, Door: d, Site: site,
+		Host: host, Origin: origin, Door: d, Site: site, Write: f,
 		Log:      slog.New(slog.NewTextHandler(io.Discard, nil)),
-		Overview: func(context.Context) Overview { overviews++; return Overview{} },
+		Overview: func(context.Context) Overview { *f.reached++; return Overview{} },
 	})
-	return mux, d, &overviews
+	return mux, d, f
 }
 
 // request builds a well-formed request for a route: on the console's host, with its
@@ -79,13 +122,17 @@ func server(t *testing.T) (*http.ServeMux, *fakeDoor, *int) {
 func request(pattern string) *http.Request {
 	method, p, _ := strings.Cut(pattern, " ")
 	p = strings.ReplaceAll(p, "{$}", "")
+	if pattern == ImagePath {
+		p = strings.ReplaceAll(p, "{file}", "logo")
+	}
 	p = strings.ReplaceAll(p, "{file}", "a.js")
 	if strings.HasPrefix(p, "/licences/") {
 		p = "/licences/bundled.md"
 	}
 	var body io.Reader
 	if method == http.MethodPost {
-		body = strings.NewReader(`{"code":"123456"}`)
+		// Every POST's handler can parse it: each reads its own members.
+		body = strings.NewReader(`{"code":"123456","parent":"","field":"name","value":"x","data":""}`)
 	}
 	r := httptest.NewRequest(method, "https://"+host+p, body)
 	if method == http.MethodPost {
@@ -119,7 +166,7 @@ func TestEveryConsoleRouteRefusesAMemberCredential(t *testing.T) {
 	for _, route := range Routes {
 		for name, add := range forms {
 			t.Run(route.Pattern+" with "+name, func(t *testing.T) {
-				mux, d, overviews := server(t)
+				mux, d, others := server(t)
 				r := request(route.Pattern)
 				r.AddCookie(&http.Cookie{Name: SessionCookie, Value: live})
 				add(r)
@@ -127,7 +174,7 @@ func TestEveryConsoleRouteRefusesAMemberCredential(t *testing.T) {
 				if w.Code != http.StatusForbidden || errorCode(t, w) != "wrong_audience" {
 					t.Fatalf("got %d %q, want 403 wrong_audience", w.Code, w.Body.String())
 				}
-				if d.reached != 0 || *overviews != 0 {
+				if d.reached != 0 || *others != 0 {
 					t.Fatal("the handler was reached")
 				}
 			})
@@ -138,7 +185,7 @@ func TestEveryConsoleRouteRefusesAMemberCredential(t *testing.T) {
 func TestTheConsoleAnswersOnlyOnItsHost(t *testing.T) {
 	for _, route := range Routes {
 		t.Run(route.Pattern, func(t *testing.T) {
-			mux, d, overviews := server(t)
+			mux, d, others := server(t)
 			for _, other := range []string{"app.example.test", host + ":8443", "console.example.test.evil.test"} {
 				r := request(route.Pattern)
 				r.Host = other
@@ -147,7 +194,7 @@ func TestTheConsoleAnswersOnlyOnItsHost(t *testing.T) {
 					t.Fatalf("on %s: %d, want 404", other, w.Code)
 				}
 			}
-			if d.reached != 0 || *overviews != 0 {
+			if d.reached != 0 || *others != 0 {
 				t.Fatal("the handler was reached on another host")
 			}
 			// A proxy that names the origin's default port, or the host in another case,
@@ -173,7 +220,7 @@ func TestOperatorRoutesNeedASession(t *testing.T) {
 			continue
 		}
 		t.Run(route.Pattern, func(t *testing.T) {
-			mux, d, overviews := server(t)
+			mux, d, others := server(t)
 			for _, c := range []*http.Cookie{nil, {Name: SessionCookie, Value: "stale"}} {
 				r := request(route.Pattern)
 				if c != nil {
@@ -183,7 +230,7 @@ func TestOperatorRoutesNeedASession(t *testing.T) {
 					t.Fatalf("with cookie %v: %d, want 401 signed_out", c, w.Code)
 				}
 			}
-			if d.reached != 0 || *overviews != 0 {
+			if d.reached != 0 || *others != 0 {
 				t.Fatal("the handler was reached without a session")
 			}
 			r := request(route.Pattern)
@@ -191,7 +238,7 @@ func TestOperatorRoutesNeedASession(t *testing.T) {
 			if w := serve(mux, r); w.Code >= 400 {
 				t.Fatalf("with a session: %d", w.Code)
 			}
-			if d.reached+*overviews == 0 {
+			if d.reached+*others == 0 {
 				t.Fatal("the handler was not reached with a session")
 			}
 		})
@@ -204,7 +251,7 @@ func TestPostsNeedTheConsoleOrigin(t *testing.T) {
 			continue
 		}
 		t.Run(route.Pattern, func(t *testing.T) {
-			mux, d, _ := server(t)
+			mux, d, others := server(t)
 			for name, change := range map[string]func(*http.Request){
 				"no origin":       func(r *http.Request) { r.Header.Del("Origin") },
 				"another origin":  func(r *http.Request) { r.Header.Set("Origin", "https://app.example.test") },
@@ -219,7 +266,7 @@ func TestPostsNeedTheConsoleOrigin(t *testing.T) {
 					t.Errorf("%s: %d, want a refusal", name, w.Code)
 				}
 			}
-			if d.reached != 0 {
+			if d.reached != 0 || *others != 0 {
 				t.Fatal("the handler was reached")
 			}
 		})
@@ -339,8 +386,8 @@ func unguarded(src string) []string {
 }
 
 func TestEveryRouteIsGuarded(t *testing.T) {
-	if len(Routes) != 12 {
-		t.Fatalf("%d routes, want twelve", len(Routes))
+	if len(Routes) != 17 {
+		t.Fatalf("%d routes, want seventeen", len(Routes))
 	}
 	// Every registration in the source passes through guard; a plant without it is found.
 	if got := unguarded("\tmux.Handle(StatePath, http.HandlerFunc(g.state))\n\tmux.HandleFunc(\"GET /x\", g.state)\n"); len(got) != 2 {

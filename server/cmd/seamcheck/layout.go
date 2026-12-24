@@ -899,6 +899,13 @@ var routes = []string{
 	"POST /v1/console/sign-in/finish",
 	"POST /v1/console/sign-out",
 	"GET /v1/console/overview",
+	"GET /v1/console/business",
+	"POST /v1/console/business",
+	"POST /v1/console/business/image",
+	"GET /v1/console/business/image/{file}",
+	"GET /v1/console/theme.css",
+	// The served theme's stylesheet, which the member surfaces link.
+	"GET /v1/theme.css",
 }
 
 func checkRoutes(t *sourceTree) []failure {
