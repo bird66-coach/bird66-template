@@ -1,4 +1,4 @@
--- 0007: a processor terms file's row is held as the application writes it (Story 4.1; AD-10,
+-- 0008: a processor terms file's row is held as the application writes it (Story 4.1; AD-10,
 -- AD-13, AD-18). 0005 gave processor_terms_file its foreign key and the triggers that refuse
 -- a change, and left its vocabulary to the first writer.
 --

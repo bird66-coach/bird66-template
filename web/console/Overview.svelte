@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { overview, Refused, type Overview } from './api';
+  import { sentence, short } from './words';
   import copy from './copy.json';
 
   // Every word this component shows is a row of copy.json. The pack's line is runs of
@@ -19,6 +20,13 @@
     packRefused: copy['console.overview.pack.refused'],
     gpuConfigured: copy['console.overview.gpu.configured'],
     gpuNotConfigured: copy['console.overview.gpu.not_configured'],
+    publishing: copy['console.overview.publishing.label'],
+    publishingUnknown: copy['console.overview.publishing.unknown'],
+    ready: copy['console.overview.publishing.ready'],
+    served: copy['console.overview.publishing.served'],
+    noneServed: copy['console.overview.publishing.none_served'],
+    unserved: copy['console.revisions.publish.unserved'],
+    seeCommit: copy['console.revisions.publish.see_commit'],
     noSession: copy['console.overview.sessions.none'],
   };
 
@@ -47,6 +55,7 @@
       <li>{t.pack}</li>
       <li>{t.gpu}</li>
       <li>{t.sessions}</li>
+      <li>{t.publishing}</li>
     </ul>
   </section>
   <section class="detail card" aria-label={t.detailLabel} aria-live="polite">
@@ -70,6 +79,27 @@
         {/if}
         <dt>{t.sessions}</dt>
         <dd>{t.noSession}</dd>
+        <dt>{t.publishing}</dt>
+        {#if data.publishing.known}
+          <dd>
+            {data.publishing.gate ? sentence(data.publishing.gate) : t.ready}
+            {#if data.publishing.page}
+              <a href={data.publishing.page} target="_blank" rel="noreferrer">{t.seeCommit}</a>
+            {/if}
+          </dd>
+          <dd>
+            {#if data.publishing.served}
+              {t.served}<span class="value">{short(data.publishing.served)}</span>
+            {:else}
+              {t.noneServed}
+            {/if}
+          </dd>
+          {#if data.publishing.unserved}
+            <dd>{t.unserved}{sentence(data.publishing.unserved)}</dd>
+          {/if}
+        {:else}
+          <dd>{t.publishingUnknown}</dd>
+        {/if}
       </dl>
     {:else}
       <p>{t.reading}</p>
@@ -121,6 +151,12 @@
   p {
     margin: 0;
     color: var(--fg-3);
+  }
+  a {
+    color: var(--link);
+  }
+  a:hover {
+    color: var(--link-hover);
   }
   .value {
     color: var(--fg-1);

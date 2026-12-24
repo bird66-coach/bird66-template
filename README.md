@@ -193,6 +193,9 @@ The instance reads these. It also refuses to start while any variable, under any
 | `INSTANCE_MAIL_USERNAME` | none: no authentication | no | — |
 | `INSTANCE_MAIL_PASSWORD` | none | with a username | it is set without a username, or unset with one |
 | `INSTANCE_MAIL_FROM` | none | with the console | it is not one plain address |
+| `INSTANCE_GITHUB_REPOSITORY` | none: nothing can be published | with either of the two below | it is not `owner/name` as GitHub writes them. With it set, `api.github.com` joins the outbound allow-list |
+| `INSTANCE_GITHUB_APP_ID` | none: no GitHub App is connected | with the private key | it is not a number, or it is set without the private key |
+| `INSTANCE_GITHUB_APP_PRIVATE_KEY` | none | with the App's id | it is not the PEM text of an RSA private key of at least 2048 bits, or it is set without the id. A value on one line may write its line breaks as `\n` |
 
 An endpoint URL is `https`, or `http` to `localhost`, `127.0.0.1` or `::1`, with an ASCII host, a port from 1 to 65535 when one is given, and no user information, query or fragment.
 

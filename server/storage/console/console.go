@@ -1,6 +1,7 @@
 // Package console is the console role's typed store. It appends to a log only through the
 // definer function the console role holds EXECUTE on, and it reads and adds revisions and
-// their files (revision.go). It changes and removes nothing: the role holds no privilege to.
+// their files (revision.go). It removes nothing, and of what is written it changes a
+// revision's status and commit alone (publish.go): the role holds no privilege to do more.
 package console
 
 import (

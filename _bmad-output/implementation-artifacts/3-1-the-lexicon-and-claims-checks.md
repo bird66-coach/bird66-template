@@ -416,7 +416,7 @@ Nothing else changes: not a route, not the schema, not the output filter, not `l
    | the coach prompt | prompt | every text `core.PromptTexts()` returns | this story |
    | the web copy tables and titles | scaffold copy | `web/{app,embed,console}/copy.json`; `<title>` of `server/transport/web/static/{app,embed,console}/index.html` | this story |
    | fixture transcripts | transcript | inactive in this job; `lexiconcheck -transcripts DIR` is the mode the fixture job's own step calls over the transcripts its run wrote | Story 12.1 |
-   | the published snapshot | operator kinds | inactive: `content/`, each file by its kind, under the profile the snapshot's configuration names | Story 3.4 (the profile from 3.5) |
+   | the published snapshot | operator kinds | active since Story 3.4 (25 December 2026): `content/`, each file by its kind, under the profile the snapshot's configuration names, and `core` until Story 3.5 writes one; a `content/` with no manifest, or with a file the manifest does not name, fails the run; a tree with no `content/` has nothing to read | Story 3.4 (the profile from 3.5) |
    | the shells' copy | scaffold copy | inactive: the seven contract labels and the plist strings are the shells' literals | Epic 10 (10.1, 10.4) |
    | store listing text | scaffold copy | inactive | Story 10.7 |
    | document templates | scaffold copy | inactive | Story 11.5 |

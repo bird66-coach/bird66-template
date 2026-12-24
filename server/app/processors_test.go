@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -265,6 +266,27 @@ func storedRecords(t *testing.T, b *bench) []core.ProcessorTerms {
 	return records
 }
 
+// serve serves the head as the publisher does: from the store, through servable.
+func (b *bench) serve(s *Served) {
+	b.t.Helper()
+	next, word, err := b.servable(b.read().RevisionID, nil)
+	if err != nil {
+		b.t.Fatal(word, err)
+	}
+	s.Set(next)
+}
+
+// servable makes what is served of a stored revision, with some of its files changed.
+func (b *bench) servable(id string, change map[string][]byte) (Snapshot, string, error) {
+	b.t.Helper()
+	snap, err := b.store.Snapshot(context.Background(), id)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	maps.Copy(snap.Bodies, change)
+	return servable(snap, "", core.Pack{}, func(p core.Pack, _ core.Overlays) (core.Pack, error) { return p, nil })
+}
+
 func TestServedAnswersForAParty(t *testing.T) {
 	b := newBench(t)
 	relay := core.Party{Role: "mail_relay", Host: "smtp.mail.example"}
@@ -275,40 +297,45 @@ func TestServedAnswersForAParty(t *testing.T) {
 			t.Errorf("%s: %v, %v; want %v, %v", name, ok, got, may, missing)
 		}
 	}
-	serve := func() {
-		t.Helper()
-		if err := s.Set(map[string]string{"bg": "#ffffff"}, nil, storedRecords(t, b)); err != nil {
-			t.Fatal(err)
-		}
-	}
 	asks("before anything is served", false, "record")
 	b.save(recordOf("mail_relay", "", "mail.example", ProcessorRecord{Name: "Oakfield Mail", Training: "off", HumanAccess: "none", DPA: "2026-04-01"}))
 	asks("an unfinished draft", false, "record")
-	serve()
+	b.serve(&s)
 	asks("an unfinished record served", false, "terms_version")
 	b.save(recordOf("mail_relay", "", "mail.example", whole))
 	asks("a complete draft", false, "terms_version")
-	serve()
+	b.serve(&s)
 	asks("a complete record served", true)
 
-	// A fault leaves what was served, and a caller's list is not the served one.
-	broken := storedRecords(t, b)
-	broken[0].Host = "192.0.2.7"
-	if err := s.Set(nil, nil, broken); !errors.Is(err, ErrServedProcessorTerms) || s.Stylesheet() == "" {
-		t.Errorf("a record that may not be stored: %v, and the stylesheet %q", err, s.Stylesheet())
+	// Records that do not read are no snapshot to serve, and never "none".
+	broken := map[string][]byte{core.PathProcessorTerms: []byte("{\n  \"records\": []\n}\n")}
+	if next, word, err := b.servable(b.read().RevisionID, broken); !errors.Is(err, ErrServedProcessorTerms) || word != wordTermsRefused || next.RevisionID != "" {
+		t.Errorf("a file of records that does not read: %+v, %q, %v", next, word, err)
 	}
-	asks("after a fault", true)
-	mine := storedRecords(t, b)
-	if err := s.Set(nil, nil, mine); err != nil {
-		t.Fatal(err)
-	}
-	mine[0].DPA = ""
-	asks("after the caller changed its list", true)
 
 	b.save(removal("mail_relay", "", "mail.example"))
 	asks("a removal in the draft", true)
-	serve()
+	b.serve(&s)
 	asks("a snapshot without the file", false, "record")
+}
+
+// TestAPublishedRecordIsServed takes a record the whole way: a draft that holds one is
+// published, its commit holds the file, and it speaks for its party once the commit passed.
+func TestAPublishedRecordIsServed(t *testing.T) {
+	x := newPress(t)
+	relay := core.Party{Role: "mail_relay", Host: "smtp.mail.example"}
+	id := x.save(recordOf("mail_relay", "", "mail.example", whole)).RevisionID
+	commit := x.publish(id)
+	x.pass()
+	if ok, missing := x.served.MayServe(relay); ok || !slices.Equal(missing, []core.TermsItem{core.ItemRecord}) {
+		t.Errorf("published and not yet passed: %v, %v", ok, missing)
+	}
+	x.hub.Result(commit, testBuild, "success")
+	x.pass()
+	x.serves(id)
+	if ok, missing := x.served.MayServe(relay); !ok {
+		t.Errorf("passed and served: %v is missing", missing)
+	}
 }
 
 func TestTheProcessorsRead(t *testing.T) {
@@ -371,9 +398,7 @@ func TestTheProcessorsRead(t *testing.T) {
 		row(near, &whole, "gpu.example", yes, no("record"), mayNot), row(far, &whole, "gpu.example", yes, no("record"), mayNot),
 	}, others...)...)
 
-	if err := s.Set(nil, nil, storedRecords(t, b)); err != nil {
-		t.Fatal(err)
-	}
+	b.serve(&s)
 	others[0].Served, others[1].Served = no("zero_retention"), four
 	reads("served", append([]ProcessorParty{
 		row(model, &whole, "model.example", yes, yes, may), row(relay, &whole, "smtp.mail.example", yes, yes, may),

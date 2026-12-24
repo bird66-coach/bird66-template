@@ -67,7 +67,6 @@ func runOver(c check) (code int, out, errOut string) {
 // The lines every run prints for the sources that do not exist yet.
 var wantNotRead = []string{
 	"fixture transcripts: not read until Story 12.1",
-	"the published snapshot: not read until Story 3.4",
 	"the shells' copy: not read until Epic 10",
 	"store listing text: not read until Story 10.7",
 	"document templates: not read until Story 11.5",
@@ -122,7 +121,7 @@ func TestTheTreeIsCleanUnderThePreparedLists(t *testing.T) {
 		`(?m)^self-test: the planted claim was refused under each kind read$`,
 		`(?m)^the coach prompt: [1-9][0-9]* texts$`,
 		`(?m)^the web copy tables and titles: [1-9][0-9]* strings$`,
-		`(?m)^lexiconcheck: no listed term and no claim in 2 sources; 6 sources are not read yet$`,
+		`(?m)^lexiconcheck: no listed term and no claim in 2 sources; 5 sources are not read yet$`,
 	} {
 		if !regexp.MustCompile(form).MatchString(out) {
 			t.Errorf("the run printed no line of the form %s\n%s", form, out)
@@ -238,6 +237,10 @@ func TestTheCheckReadsEverySource(t *testing.T) {
 type neverHits struct{}
 
 func (neverHits) CheckKind(core.Kind, core.Profile, any, ...core.CheckOption) ([]core.Finding, error) {
+	return nil, nil
+}
+
+func (neverHits) CheckSnapshot(core.Profile, map[string][]byte) ([]core.Finding, error) {
 	return nil, nil
 }
 

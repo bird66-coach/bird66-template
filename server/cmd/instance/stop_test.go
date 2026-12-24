@@ -82,7 +82,7 @@ func TestAServeFailureStopsTheInstance(t *testing.T) {
 	if !strings.Contains(out.String(), `msg="serving failed"`) {
 		t.Errorf("no \"serving failed\" line:\n%s", out.String())
 	}
-	want := []string{"not_ready", "maintenance_stopped", "served", "closed"}
+	want := []string{"not_ready", "maintenance_stopped", "publishing_stopped", "served", "closed"}
 	if got := rec.got(); strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Errorf("steps = %q, want %q", got, want)
 	}
@@ -136,7 +136,7 @@ func TestAShutdownPastItsBoundClosesConnectionsBeforeTheLockGoes(t *testing.T) {
 			t.Fatal("the connection was still open after the lock was released")
 		}
 	}
-	want := []string{"not_ready", "maintenance_stopped", "served", "closed"}
+	want := []string{"not_ready", "maintenance_stopped", "publishing_stopped", "served", "closed"}
 	if got := rec.got(); strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Errorf("steps = %q, want %q", got, want)
 	}

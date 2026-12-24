@@ -60,15 +60,14 @@ func newDoor(cfg config.Config, pools *roles.Pools) (consoleDoor, error) {
 // the console's own origin split off to the console's. The probes answer on both. The write
 // path is built here, once, over the console store; lexicon is asked at every save.
 //
-// served is what the member surfaces take from the served snapshot. It starts with the
-// default theme and no profile, and nothing sets it: a draft never reaches a member surface,
-// and serving a snapshot is Story 3.4's.
-func routes(cfg config.Config, door consoleDoor, store *console.Store, served *app.Served, ps *packState,
-	lexicon func() *core.CompiledLexicon, voiceConfigured bool, ready func() error,
+// The member surfaces read what the publisher serves, and nothing else sets it: a draft
+// never reaches one.
+func routes(cfg config.Config, door consoleDoor, store *console.Store, ps *packState,
+	lexicon func() *core.CompiledLexicon, pub publishing, voiceConfigured bool, ready func() error,
 	now func() time.Time, log *slog.Logger) http.Handler {
 	member := http.NewServeMux()
 	transport.Health(member, ready)
-	transport.Theme(member, served)
+	transport.Theme(member, pub.publisher.Served)
 	if door == nil {
 		log.Info("console not configured")
 		return member
@@ -78,10 +77,11 @@ func routes(cfg config.Config, door consoleDoor, store *console.Store, served *a
 	transport.Health(mux, ready)
 	consolehttp.Register(mux, consolehttp.Settings{
 		Host: cfg.Console.Host, Origin: cfg.Console.Origin, Door: door, Log: log,
-		Overview: overviewOf(ps, voiceConfigured),
+		Overview: overviewOf(ps, voiceConfigured, pub.publisher.State),
 		Write:    write,
+		Publish:  pub.publisher, Connect: pub.connector,
 		Processors: func(ctx context.Context) (app.Processors, error) {
-			return write.Processors(ctx, inUse, served)
+			return write.Processors(ctx, inUse, pub.publisher.Served)
 		},
 	})
 	log.Info("console mounted")
@@ -101,15 +101,18 @@ func split(consoleHost, consoleOrigin string, console, app http.Handler) http.Ha
 }
 
 // overviewOf is the Overview's state: the pack this process loaded, or why it was refused;
-// whether a GPU is configured; and that no member session can start, since no session route
-// is mounted.
-func overviewOf(ps *packState, voiceConfigured bool) func(context.Context) consolehttp.Overview {
-	return func(context.Context) consolehttp.Overview {
+// whether a GPU is configured; that no member session can start, since no session route is
+// mounted; and where publishing stands.
+func overviewOf(ps *packState, voiceConfigured bool, state func(context.Context) (app.PublishState, error)) func(context.Context) consolehttp.Overview {
+	return func(ctx context.Context) consolehttp.Overview {
 		o := consolehttp.Overview{GPU: consolehttp.GPU{Configured: voiceConfigured}, Sessions: "unavailable"}
 		if ps.err != nil {
 			o.Pack = consolehttp.Pack{State: "refused", Reason: reasonOf(ps.err)}
 		} else {
 			o.Pack = consolehttp.Pack{State: "verified", Version: ps.pack.Version, Hash: ps.pack.Hash, Draft: ps.pack.Draft}
+		}
+		if st, err := state(ctx); err == nil {
+			o.Publishing = consolehttp.Publishing{Known: true, Gate: st.Gate, Page: st.GatePage, Served: st.Served, Unserved: st.Unserved}
 		}
 		return o
 	}

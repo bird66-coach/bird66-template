@@ -55,7 +55,7 @@ func TestLogScanPath7ARefusedDraft(t *testing.T) {
 	mux := http.NewServeMux()
 	consolehttp.Register(mux, consolehttp.Settings{
 		Host: consoleHost, Origin: consoleOrigin, Door: plantedDoor{}, Log: newLogger(&out, slog.LevelDebug),
-		Overview: overviewOf(&packState{}, false), Write: plantedWriter{},
+		Overview: overviewOf(&packState{}, false, noState), Write: plantedWriter{},
 	})
 	w := consolePost(mux, "/v1/console/business", `{"parent":"","field":"tagline","value":"`+planted["body"]+`"}`)
 	if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), planted["words"]) || !strings.Contains(w.Body.String(), planted["body"]) {
@@ -111,11 +111,11 @@ func TestADraftSaveLeavesTheServedStylesheet(t *testing.T) {
 	}
 	quiet := newLogger(io.Discard, slog.LevelError)
 	held := lexicon
-	var served app.Served
-	h := routes(config.Config{Console: config.ConsoleConfig{Origin: consoleOrigin, Host: consoleHost,
-		Mail: config.MailConfig{Host: "smtp.mail.example"}}},
-		draftDoor{}, console.New(pools.DB(roles.Console)), &served, loadPack(goodPack(t), quiet),
-		func() *core.CompiledLexicon { return held }, false, func() error { return nil }, time.Now, quiet)
+	cfg := config.Config{Console: config.ConsoleConfig{Origin: consoleOrigin, Host: consoleHost,
+		Mail: config.MailConfig{Host: "smtp.mail.example"}}}
+	store, ps, checks := console.New(pools.DB(roles.Console)), loadPack(goodPack(t), quiet), func() *core.CompiledLexicon { return held }
+	pub := newPublishing(context.Background(), always, cfg, "", store, ps, checks, noIdentity, time.Now, quiet)
+	h := routes(cfg, draftDoor{}, store, ps, checks, pub, false, func() error { return nil }, time.Now, quiet)
 	read := func(host, path string) string {
 		t.Helper()
 		r := httptest.NewRequest(http.MethodGet, "https://"+host+path, nil)
@@ -155,7 +155,7 @@ func TestADraftSaveLeavesTheServedStylesheet(t *testing.T) {
 	if got := read(consoleHost, "/v1/console/business"); !strings.Contains(got, `"profile":"teaching_profile"`) {
 		t.Errorf("the console's read after the save is %s", got)
 	}
-	if got, chosen := served.Profile(); chosen || got != (core.ProfileSetting{}) {
+	if got, chosen := pub.publisher.Served.Profile(); chosen || got != (core.ProfileSetting{}) {
 		t.Errorf("a drafted profile is served as %+v, chosen %v", got, chosen)
 	}
 
@@ -174,10 +174,8 @@ func TestADraftSaveLeavesTheServedStylesheet(t *testing.T) {
 		}
 	}
 	relay(`{"may_serve":false,"missing":["record"]}`, "may_not_serve")
-	if err := served.Set(nil, nil, []core.ProcessorTerms{{Party: core.Party{Role: core.RoleMailRelay, Host: "mail.example"},
-		Name: "Example Mail", TermsVersion: "v1", Training: "off", HumanAccess: "none", DPA: "2026-01-01"}}); err != nil {
-		t.Fatal(err)
-	}
+	pub.publisher.Served.Set(app.Snapshot{ProcessorTerms: []core.ProcessorTerms{{Party: core.Party{Role: core.RoleMailRelay, Host: "mail.example"},
+		Name: "Example Mail", TermsVersion: "v1", Training: "off", HumanAccess: "none", DPA: "2026-01-01"}}})
 	relay(`{"may_serve":true,"missing":[]}`, "may_serve")
 
 	// The lexicon's function is asked at every save.

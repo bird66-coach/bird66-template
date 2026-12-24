@@ -29,8 +29,6 @@ func TestTheServedStylesheetIsTheServedTheme(t *testing.T) {
 		}
 	}
 	read("")
-	if err := served.Set(map[string]string{"bg": "#ffffff"}, nil, nil); err != nil {
-		t.Fatal(err)
-	}
+	served.Set(app.Snapshot{Stylesheet: "html:root{--bg:#ffffff;}\n"})
 	read("html:root{--bg:#ffffff;}\n")
 }

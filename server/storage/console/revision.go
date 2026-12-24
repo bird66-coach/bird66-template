@@ -91,7 +91,7 @@ func twice(path string) error {
 // Files returns every file of a revision, by path: its whole snapshot, bodies and all. A
 // revision that is not there has none. A path met in two tables is an error, as it is in
 // Head: the database keeps every other path out of configuration_file (0006) and
-// processor_terms_file (0007) and nothing out of content_file, so this is where a stray
+// processor_terms_file (0008) and nothing out of content_file, so this is where a stray
 // would show.
 func (s *Store) Files(ctx context.Context, revisionID string) (map[string][]byte, error) {
 	rows, err := s.db.QueryContext(ctx,
