@@ -19,17 +19,22 @@ import (
 
 const readmePath = "../../../README.md"
 
-// railwayLink is any http or https link whose host is railway.com or railway.app, or a
-// subdomain of either, in any case and with or without a userinfo part. It stops at
-// whitespace and at the characters Markdown puts after a link.
+// railwayLink is any http or https link whose host is, or opens with, railway.com or
+// railway.app or a subdomain of either, in any case and with or without a userinfo part.
+// It stops at whitespace and at the characters Markdown puts after a link. railwayLinks
+// keeps the ones whose host is Railway's.
 var railwayLink = regexp.MustCompile(`(?i)https?://(?:[^\s/@)\]>"'` + "`" + `]+@)?(?:[A-Za-z0-9-]+\.)*railway\.(?:com|app)\b[^\s)\]>"'` + "`" + `]*`)
 
 // railwayAddress is railway.com or railway.app, or a subdomain of either, wherever it is
 // written: linked or in prose, with or without a scheme or a port, in any case. The host
-// opens the text or follows a character no host name holds, so another site whose name
-// ends in "railway" is not read as Railway's. The first group is the address, up to
-// whitespace or the characters Markdown puts after a link; the second is its path.
-var railwayAddress = regexp.MustCompile(`(?i)(?:^|[^A-Za-z0-9-])((?:[A-Za-z0-9-]+\.)*railway\.(?:com|app)\b(?::[0-9]+)?(/[^\s)\]>"'` + "`" + `]*)?)`)
+// opens the text, or follows a character that is no ASCII letter, digit or hyphen, or
+// follows a hyphen that itself follows none: so a dash before the address does not hide
+// it, and another site whose name only ends in "railway" (heritagerailway.com,
+// docs-railway.com) is not read as Railway's. That spares less than decision 6's "any
+// match": the story's record says so. The first group is the address, up to whitespace or
+// the characters Markdown puts after a link; the second is its path, which a slash opens,
+// or the backslash a browser reads as one.
+var railwayAddress = regexp.MustCompile(`(?i)(?:^-?|[^A-Za-z0-9-]|[^A-Za-z0-9]-)((?:[A-Za-z0-9-]+\.)*railway\.(?:com|app)\b(?::[0-9]+)?([/\\][^\s)\]>"'` + "`" + `]*)?)`)
 
 // The two refusals of Story 2.11's decision 6, as it gives them: the image of Railway's
 // deploy button, and the address of a template in any of Railway's forms. /deployments and
@@ -39,22 +44,29 @@ var (
 	templateAddress = regexp.MustCompile(`(?i)railway\.(?:com|app)/(?:deploy|new/template|template)(?:[^A-Za-z0-9_-]|$)`)
 )
 
-// pathSegments returns an address's path as a lenient server would read it: without its
-// query and fragment, percent-decoded once, with empty and dot segments resolved, in lower
-// case. The two patterns above read the text as written, and a numbered port after the
-// host, a doubled slash, a dot segment or a percent-encoded letter is a way past them;
-// none of those four is a way past this reading.
+// pathSegments returns an address's path as a lenient server or a browser would read it:
+// without its query and fragment, with a backslash read as a slash, percent-decoded once,
+// with empty and dot segments resolved, in lower case. The two patterns above read the
+// text as written, and a numbered port after the host, a doubled slash, a dot segment, a
+// percent-encoded letter or a backslash is a way past them. linkProblems reads these
+// segments as well, and ends a word where decision 6's patterns end it, so the
+// punctuation of a sentence straight after such an address does not hide it.
 //
 // What is left, and passes: a backslash escape or a character reference inside a Markdown
 // address; a dot after the host, or a colon with no port; a line break or a tab inside an
-// HTML attribute; a backslash written for a slash in the path; and, for the query rule, a
-// link written with no scheme. GitHub renders the first four as the live address. None is
-// written by accident, and a reader of the rendered page would see the button, so they are
-// named here and not chased (Story 2.11, decision 6).
+// HTML attribute; a percent-encoded or mapped character in the host; a character that
+// ends the reading (an apostrophe, a bracket, a backtick) inside the address, before a
+// dot segment or before the query; a Railway address written straight after a letter, a
+// digit or a percent-encoded slash, which reads as another site's name; and, for the
+// query rule, a link written with no scheme, with a scheme and no two slashes after it,
+// or with two "@" before the host. GitHub renders several of these as the live address.
+// None is written by accident, so they are named here and not chased (Story 2.11,
+// decision 6).
 func pathSegments(rawPath string) []string {
 	if i := strings.IndexAny(rawPath, "?#"); i >= 0 {
 		rawPath = rawPath[:i]
 	}
+	rawPath = strings.ReplaceAll(rawPath, `\`, "/")
 	if decoded, err := url.PathUnescape(rawPath); err == nil {
 		rawPath = decoded
 	}
@@ -65,6 +77,14 @@ func pathSegments(rawPath string) []string {
 		}
 	}
 	return segments
+}
+
+// opens reports whether a path segment is word, or word followed by a character that
+// decision 6's pattern reads as ending it: anything but a letter, a digit, an underscore
+// or a hyphen. Prose punctuation straight after an address is such a character.
+func opens(segment, word string) bool {
+	rest, ok := strings.CutPrefix(segment, word)
+	return ok && (rest == "" || !strings.ContainsAny(rest[:1], "abcdefghijklmnopqrstuvwxyz0123456789_-"))
 }
 
 // The kinds of problem a Railway link can have.
@@ -82,7 +102,7 @@ func (p linkProblem) String() string {
 	case queryProblem:
 		return fmt.Sprintf("the Railway link %q carries a query string", p.text)
 	case unreadProblem:
-		return fmt.Sprintf("the Railway link %q cannot be read as an address, so nothing shows it carries no query string", p.text)
+		return fmt.Sprintf("the Railway link %q cannot be read as an address: write it so that it can be, with no query string", p.text)
 	case buttonProblem:
 		return fmt.Sprintf("a deploy button is present: %q is the button's image", p.text)
 	default:
@@ -90,12 +110,27 @@ func (p linkProblem) String() string {
 	}
 }
 
+// railwayHost reports whether host is railway.com or railway.app, or a subdomain of either.
+func railwayHost(host string) bool {
+	host = strings.TrimSuffix(strings.ToLower(host), ".")
+	for _, d := range []string{"railway.com", "railway.app"} {
+		if host == d || strings.HasSuffix(host, "."+d) {
+			return true
+		}
+	}
+	return false
+}
+
 // railwayLinks returns every Railway link in body, the links among them that carry a
-// query string, and the ones that cannot be read as an address at all.
+// query string, and the ones Go's parser cannot read as an address at all. A link that
+// reads, and whose host is another site's, is not Railway's and is not counted.
 func railwayLinks(body string) (links, queried, unread []string) {
 	for _, l := range railwayLink.FindAllString(body, -1) {
-		links = append(links, l)
 		u, err := url.Parse(l)
+		if err == nil && !railwayHost(u.Hostname()) {
+			continue
+		}
+		links = append(links, l)
 		switch {
 		case err != nil:
 			unread = append(unread, l)
@@ -121,11 +156,11 @@ func linkProblems(body string) (read int, problems []linkProblem) {
 	}
 	for _, m := range railwayAddress.FindAllStringSubmatch(body, -1) {
 		address, segments := m[1], pathSegments(m[2])
-		if buttonImage.MatchString(address) || len(segments) > 0 && segments[0] == "button.svg" {
+		if buttonImage.MatchString(address) || len(segments) > 0 && strings.HasPrefix(segments[0], "button.svg") {
 			problems = append(problems, linkProblem{buttonProblem, address})
 		}
-		template := len(segments) > 0 && (segments[0] == "deploy" || segments[0] == "template") ||
-			len(segments) > 1 && segments[0] == "new" && segments[1] == "template"
+		template := len(segments) > 0 && (opens(segments[0], "deploy") || opens(segments[0], "template")) ||
+			len(segments) > 1 && segments[0] == "new" && opens(segments[1], "template")
 		if templateAddress.MatchString(address) || template {
 			problems = append(problems, linkProblem{templateProblem, address})
 		}
@@ -212,8 +247,28 @@ func TestTheRailwayLinksCarryNoQuery(t *testing.T) {
 		{"https://railway.com//deploy#x", templateProblem},
 		// The address with a comma after it, which only decision 6's own pattern reads.
 		{"see railway.com/deploy, which lists them", templateProblem},
-		// A link no address parser reads is refused as unread, not as carrying a query.
+		// The widened spellings with prose punctuation straight after them.
+		{"See https://railway.com:443/deploy.", templateProblem},
+		{"see railway.com//deploy, which lists them", templateProblem},
+		{"**https://railway.com:443/new/template**", templateProblem},
+		{"It was at https://railway.com:443/template.", templateProblem},
+		{"The image was https://railway.com//button.svg.", buttonProblem},
+		// Decision 6's own patterns, where only they read: an address inside another's path.
+		{"https://railway.com/x,Railway.App/Button.svg", buttonProblem},
+		{"https://railway.com/x,Railway.App/Deploy/abc", templateProblem},
+		{"https://railway.com/x,Railway.App/New/Template/abc", templateProblem},
+		{"https://railway.com/x,Railway.App/Template/abc", templateProblem},
+		// A link Go's parser does not read is refused as unread, not as carrying a query.
+		// A browser reads its backslash as a slash, so it is the button's image as well,
+		// and so is the image reached through a backslash and a dot segment.
 		{`<img src="https://railway.com\button.svg">`, unreadProblem},
+		{`<img src="https://railway.com\button.svg">`, buttonProblem},
+		{`<img src="https://railway.com/x\../button.svg">`, buttonProblem},
+		// An address that opens the text, one inside underscore emphasis and one straight
+		// after a dash, each in a spelling only the segments read.
+		{"railway.com:443/deploy/abc", templateProblem},
+		{"_railway.com:443/deploy/abc_", templateProblem},
+		{"The old way--railway.com:443/deploy/abc--is gone.", templateProblem},
 	} {
 		if _, problems := linkProblems(c.text); !slices.Contains(kinds(problems), c.kind) {
 			t.Fatalf("the control was not refused as %s: %q -> %v", c.kind, c.text, problems)
@@ -240,6 +295,14 @@ func TestTheRailwayLinksCarryNoQuery(t *testing.T) {
 		"the generated domain, `<name>.up.railway.app`",
 		"`<name>.up.railway.app/static/button.svg`",
 		"See www.heritagerailway.com/deploy/timetable for trains.",
+		"https://docs.railway.com/deploy-logs",
+		"https://docs.railway.com/reference/template",
+		"https://railway.com/new/github",
+		"See docs-railway.com/deploy/x and 1railway.com/deploy/x, which are other sites.",
+		"https://docs.railway.com/deploy_logs",
+		"https://docs.railway.com/deploy2",
+		// A fragment is no part of the path: the dot segment in this one resolves nothing.
+		"the page docs.railway.com/x#/../deploy",
 	} {
 		n, problems := linkProblems(allowed)
 		if len(problems) != 0 {
@@ -250,12 +313,23 @@ func TestTheRailwayLinksCarryNoQuery(t *testing.T) {
 		}
 	}
 
+	// The problem quotes the address alone, without the character before it.
+	if _, problems := linkProblems("(railway.com/deploy/abc)"); len(problems) != 1 || problems[0].text != "railway.com/deploy/abc" {
+		t.Fatalf("the address in brackets was read as %v, want it quoted alone", problems)
+	}
+
+	// A link to another site whose name opens with Railway's is not counted as a Railway link.
+	if n, _ := linkProblems("https://railway.com.example.org/x"); n != 0 {
+		t.Fatalf("a link to another site was counted as %d Railway links", n)
+	}
+
 	// A link with a referral code or any other query string is refused as before.
 	for _, planted := range []string{
 		"[Deploy](https://railway.com/deploy/abc?referralCode=x)",
 		"[Deploy](HTTPS://RAILWAY.COM/deploy/abc?referralCode=x)",
 		"[Deploy](https://Railway.app/deploy/abc?referralCode=x)",
 		"[Deploy](https://user@railway.com/deploy/abc?ref=x)",
+		"[Railway](https://railway.com./?referralCode=abc)",
 	} {
 		if _, queried, _ := railwayLinks(planted); len(queried) != 1 {
 			t.Fatalf("the control was not refused: %q", planted)

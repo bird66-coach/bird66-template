@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"unicode"
 
 	"mentor.example/server/config"
 )
@@ -51,9 +50,10 @@ func credentialed(value string, allowed []string) bool {
 }
 
 // templateFunction is a value only a Railway template fills: the secret function as
-// Railway writes it, with its bracket straight after its name, or any function call inside
-// a reference's braces however it is spaced. A value that says "a new secret (the output
-// of ...)" holds no function and is not refused.
+// Railway writes it, with its bracket straight after its name, or a function call that
+// opens a reference's braces, however it is spaced. A value that says "a new secret (the
+// output of ...)" holds no function and is not refused; nor is "secret (32)", with a space
+// and outside a reference's braces, which is not Railway's form.
 var templateFunction = regexp.MustCompile(`(?i)secret\(|\$\{\{\s*[A-Za-z_][A-Za-z0-9_]*\s*\(`)
 
 // leftToATemplate says why a value is one only a template would fill, or returns "". No
@@ -211,16 +211,18 @@ func TestTheGuideMatchesConfig(t *testing.T) {
 	}
 	migrator = map[string]string{
 		"DATABASE_URL":    "${{Postgres.DATABASE_URL}}?sslmode=require",
-		"INSTANCE_SECRET": "yours: the output of `openssl rand -hex 32",
+		"INSTANCE_SECRET": "yours: the output of openssl rand -hex 32",
 	}
 	if problems := guideProblems(instance, migrator, names); len(problems) != 0 {
 		t.Fatalf("the clean tables the plants start from have problems: %q", problems)
 	}
 	// Honest values that speak of a secret, with a bracketed remark after the word, hold no
-	// template function.
+	// template function; and a value that only holds the word "prompted" is not the bare
+	// word a template's variable carries.
 	for _, honest := range []string{
 		"yours: a new secret (the output of `openssl rand -hex 32`)",
 		"yours: your relay's secret (its API key)",
+		"yours: the address you are prompted for at sign-in",
 	} {
 		if why := leftToATemplate(honest); why != "" {
 			t.Fatalf("the honest value %q was refused: it %s", honest, why)
@@ -256,6 +258,9 @@ func TestTheGuideMatchesConfig(t *testing.T) {
 		{"the migrator's secret as the template function", nil, func(m map[string]string) { m["INSTANCE_SECRET"] = "${{secret(64, \"abcdef0123456789\")}}" }, "rule 5"},
 		{"the migrator's secret as the template function, spaced", nil, func(m map[string]string) { m["INSTANCE_SECRET"] = "${{ Secret (32) }}" }, "rule 5"},
 		{"the migrator's secret as the function with no braces", nil, func(m map[string]string) { m["INSTANCE_SECRET"] = "secret(32)" }, "rule 5"},
+		{"the function with no braces, after other words", nil, func(m map[string]string) { m["INSTANCE_SECRET"] = "generated: secret(32)" }, "rule 5"},
+		{"the function with no braces, in capitals", nil, func(m map[string]string) { m["INSTANCE_SECRET"] = "SECRET(32)" }, "rule 5"},
+		{"the function with no braces, after an underscore", nil, func(m map[string]string) { m["INSTANCE_SECRET"] = "my_secret(32)" }, "rule 5"},
 		{"another template function on the instance", func(m map[string]string) { m["PORT"] = "${{randomInt(1024, 65535)}}" }, nil, "rule 5"},
 	} {
 		i, m := clone(instance), clone(migrator)
@@ -296,7 +301,7 @@ const supplierSentence = "The supplier receives nothing from Railway about you, 
 
 // refusedPhrases are what the guide no longer describes: eject, a marketplace and a
 // template's author. Two are Story 2.11's decision 6 widened. The first needs "eject" to
-// open the line or to follow anything but a letter, so "rejected" is not refused, and
+// open the line or to follow anything but an ASCII letter, so "rejected" is not refused, and
 // Markdown's underscore emphasis, which a word boundary reads as part of the word, does
 // not hide it. In the third the apostrophe may be the typeset one.
 var refusedPhrases = []*regexp.Regexp{
@@ -335,10 +340,12 @@ func walkProblems(guide string) []string {
 		problems = append(problems, fmt.Sprintf("sentence missing: the guide does not say %q", supplierSentence))
 	}
 	for i, l := range lines {
-		for _, r := range refusedPhrases {
+		for k, r := range refusedPhrases {
 			if m := r.FindString(l); m != "" {
 				// The first pattern may take the character before the word with it.
-				m = strings.TrimLeftFunc(m, func(c rune) bool { return !unicode.IsLetter(c) })
+				if k == 0 {
+					m = m[len(m)-len("eject"):]
+				}
 				problems = append(problems, fmt.Sprintf("refused phrase: line %d holds %q", i+1, m))
 			}
 		}
@@ -411,22 +418,36 @@ func TestTheGuideWalksTheOperatorsOwnCopy(t *testing.T) {
 		{"a heading repeated lower down", add("## Wait for CI"), "heading twice"},
 		{"a heading at another level", replace("## Wait for CI", "### Wait for CI"), "heading missing"},
 		{"a heading with more on its line", replace("## Wait for CI", "## Wait for CI on both services"), "heading missing"},
+		{"a heading with spaces after it", replace("## Wait for CI\n", "## Wait for CI  \n"), "heading missing"},
 		{"the sentence deleted", replace(supplierSentence, ""), "sentence missing"},
 		{"the sentence reworded", replace("receives nothing from Railway", "receives no report from Railway"), "sentence missing"},
 		{"the sentence in capitals", replace(supplierSentence, strings.ToUpper(supplierSentence)), "sentence missing"},
+		{"the sentence with another end", replace("your project or your deploys.", "your project or your billing."), "sentence missing"},
+		{"the sentence run on", replace(supplierSentence, strings.TrimSuffix(supplierSentence, ".")+" and so on."), "sentence missing"},
 		{"eject as a step, in underscore emphasis", add("1. __Eject both services to your own GitHub.__"), "refused phrase"},
 		{"eject as a button's name, in underscore emphasis", add("In each service's settings click _Eject_."), "refused phrase"},
 		{"a Template Author, in capitals", add("What a Template Author sees is not described."), "refused phrase"},
 		{"eject as a step", add("1. **Eject both services to your own GitHub.**"), "refused phrase"},
+		{"eject opening a line", add("Eject both services to your own GitHub."), "refused phrase"},
 		{"a service that is not ejected", add("A service that is not ejected never deploys a new commit."), "refused phrase"},
 		{"the marketplace", add("The template is published on Railway's marketplace."), "refused phrase"},
 		{"the marketplace in capitals", add("See the MARKETPLACE card."), "refused phrase"},
+		{"marketplaces", add("Railway's marketplaces list it."), "refused phrase"},
+		{"template authors", add("Railway pays template authors a share."), "refused phrase"},
 		{"a template author", add("What Railway reports to a template author is listed here."), "refused phrase"},
 		{"the template's author", add("## What Railway tells the template's author"), "refused phrase"},
 		{"the template’s author, with a typeset apostrophe", add("Railway shows the template’s author a total."), "refused phrase"},
 		{"the template-author share", add("The template-author share is the supplier's only income."), "refused phrase"},
 	}
-	for _, h := range walkHeadings {
+	// The five are written out here, not taken from walkHeadings: a line dropped from that
+	// list would drop its own plant with it.
+	for _, h := range []string{
+		"## Your own private repository",
+		"## The Railway project",
+		"## Wait for CI",
+		"## Protect your default branch",
+		"## What the supplier receives",
+	} {
 		plants = append(plants, plant{"the heading " + h + " deleted", replace(h+"\n", ""), "heading missing"})
 	}
 	for _, c := range plants {
@@ -438,6 +459,13 @@ func TestTheGuideWalksTheOperatorsOwnCopy(t *testing.T) {
 			if !strings.HasPrefix(p, c.kind+":") {
 				t.Errorf("%s: caught as %q, want %s only", c.name, p, c.kind)
 			}
+		}
+	}
+	// The message quotes the word as it is written, without the character before it.
+	for _, line := range []string{"In each service's settings click _Eject_.", "Un café: éeject."} {
+		problems := walkProblems(add(line)(clean))
+		if len(problems) != 1 || !strings.HasSuffix(problems[0], `holds "Eject"`) && !strings.HasSuffix(problems[0], `holds "eject"`) {
+			t.Errorf("%q: reported as %q, want the word quoted alone", line, problems)
 		}
 	}
 }
