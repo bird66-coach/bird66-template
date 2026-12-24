@@ -135,9 +135,11 @@ func TestARunningInstanceServesWhatPassed(t *testing.T) {
 	commit := land(t, super, base, prefix, s, hub, id)
 	hub.Result(commit, instanceBuild, "success")
 
-	key := rand.Int63()
+	// One pack for both starts: the fixture signs the second it is made in, and another pack
+	// is not what this build has served.
+	key, held := rand.Int63(), goodPack(t)
 	as := func(o *options) { o.identity, o.gitHub = instanceBuild, hub.URL }
-	c := startWith(t, cfg, prefix, key, goodPack(t), as)
+	c := startWith(t, cfg, prefix, key, held, as)
 	line := `msg="revision served" revision=` + id + ` commit=` + commit
 	waitFor(t, "the revision is served", func() bool { return strings.Contains(c.out.String(), line) })
 	if _, message, ok := hub.Tag("revision-" + id); !ok || !strings.HasSuffix(message, "build "+instanceBuild+"\n") {
@@ -146,7 +148,7 @@ func TestARunningInstanceServesWhatPassed(t *testing.T) {
 	c.stop(t)
 
 	hub.Silence(true)
-	c = startWith(t, cfg, prefix, key, goodPack(t), as)
+	c = startWith(t, cfg, prefix, key, held, as)
 	waitFor(t, "it is served again without GitHub", func() bool { return strings.Contains(c.out.String(), line) })
 	if status(t, c.base+"/v1/theme.css") != 200 {
 		t.Error("the member stylesheet does not answer")
