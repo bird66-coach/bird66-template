@@ -307,6 +307,7 @@ func TestAnInvalidValueIsNamedByItsReason(t *testing.T) {
 		{"two lines of tagline", "tagline", "not_one_line", Change{Field: "tagline", Text: "a\nb"}},
 		{"a tab", "name", "control_character", Change{Field: "name", Text: "a\tb"}},
 		{"a carriage return", "intended_purpose", "control_character", Change{Field: "intended_purpose", Text: "a\r\nb"}},
+		{"a trailing tab", "intended_purpose", "control_character", Change{Field: "intended_purpose", Text: "a\t"}},
 		{"a long domain", "domain", "too_long", Change{Field: "domain", Text: host(254)}},
 		{"a long label", "domain", "not_a_host_name", Change{Field: "domain", Text: long(64) + ".example"}},
 		{"five digits", "colours", "not_a_colour", Change{Field: "colours", Colours: map[string]string{"bg": "#12345"}}},
@@ -333,6 +334,11 @@ func TestAnInvalidValueIsNamedByItsReason(t *testing.T) {
 	name, statement := strings.Repeat("é", 80), "One line.\n"+long(1990)
 	b.save(Change{Field: "name", Text: name})
 	b.save(Change{Field: "tagline", Text: long(160)})
+	// The statement's bound is on what is stored: the newline a text area ends in is no part of it.
+	b.save(Change{Field: "intended_purpose", Text: long(2000) + "\n"})
+	if got := b.read().IntendedPurpose; got != long(2000) {
+		t.Errorf("two thousand characters and a newline read back as %d characters", len(got))
+	}
 	b.save(Change{Field: "intended_purpose", Text: statement})
 	b.save(Change{Field: "domain", Text: strings.ToUpper(host(253))})
 	b.save(Change{Field: "colours", Colours: map[string]string{"bg": "#FFFFFF"}})
@@ -460,7 +466,11 @@ func TestTheChecksRecordNamesWhatRan(t *testing.T) {
 	b := newBench(t)
 	record := func(field, kind string, checks ...string) string {
 		s := "{\n  \"checks_version\": 1,\n  \"profile\": \"core\",\n  \"pack_version\": \"" + packVersion +
-			"\",\n  \"pack_hash\": \"" + packHash + "\",\n  \"field\": \"" + field + "\",\n  \"results\": [\n"
+			"\",\n  \"pack_hash\": \"" + packHash + "\",\n  \"field\": \"" + field + "\",\n  \"results\": "
+		if len(checks) == 0 {
+			return s + "[]\n}\n"
+		}
+		s += "[\n"
 		for i, c := range checks {
 			s += "    {\n      \"check\": \"" + c + "\",\n      \"kind\": \"" + kind + "\",\n      \"result\": \"passed\"\n    }"
 			if i < len(checks)-1 {
@@ -479,6 +489,13 @@ func TestTheChecksRecordNamesWhatRan(t *testing.T) {
 		{Change{Field: "colours", Colours: map[string]string{"bg": "#ffffff"}}, record("colours", "business", "shape", "contrast")},
 		{Change{Field: "intended_purpose", Text: "A place to practise."}, record("intended_purpose", "intended_purpose", "shape", "key_shapes", "lexicon")},
 		{Change{Field: "logo", Image: encoded(t, "png")}, record("logo", "brand_image", "shape")},
+		// A clearing save records the checks it ran and no other: the kind's check does not run
+		// over a value that is no longer there, and nothing is decoded for an image removed.
+		{Change{Field: "intended_purpose", Text: ""}, record("intended_purpose", "intended_purpose", "shape", "key_shapes")},
+		{Change{Field: "logo", Image: []byte{}}, record("logo", "brand_image")},
+		{Change{Field: "name", Text: ""}, record("name", "business", "shape", "key_shapes", "lexicon")},
+		{Change{Field: "colours", Colours: map[string]string{}}, record("colours", "business", "shape", "contrast")},
+		{Change{Field: "domain", Text: ""}, record("domain", "business", "shape", "key_shapes")},
 	} {
 		saved := b.save(c.change)
 		var got string

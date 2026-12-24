@@ -61,9 +61,22 @@ func NameShape(text string) error { return textShape(text, maxName, false) }
 // TaglineShape holds a tagline to its bound: one line of at most 160 characters.
 func TaglineShape(text string) error { return textShape(text, maxTagline, false) }
 
-// PurposeShape holds an intended-purpose statement to its bound: at most two thousand characters,
-// line feeds among them and no other control character.
-func PurposeShape(text string) error { return textShape(text, maxPurpose, true) }
+// PurposeShape holds an intended-purpose statement to its bound: at most two thousand
+// characters once its trailing whitespace is trimmed, as PurposeText stores it, line feeds
+// among them and no other control character anywhere in what was typed, the trimmed end
+// included.
+func PurposeShape(text string) error {
+	if !utf8.ValidString(text) {
+		return FaultNotUTF8
+	}
+	if err := textShape(PurposeText(text), maxPurpose, true); err != nil {
+		return err
+	}
+	if strings.ContainsFunc(text, func(r rune) bool { return unicode.IsControl(r) && r != '\n' }) {
+		return FaultControlCharacter
+	}
+	return nil
+}
 
 // HostName holds a domain to a host name's form and returns it lower-cased: at most 253
 // octets, two or more labels of ASCII letters, digits and inner hyphens, each of 1 to 63

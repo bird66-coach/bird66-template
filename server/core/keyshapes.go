@@ -3,6 +3,7 @@ package core
 import (
 	"bytes"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -87,11 +88,22 @@ var KeyRules = []KeyRule{
 
 // KeyShapes returns the names of the rules that match text, in the table's order, and
 // nothing of the text: a caller that shows, logs or stores the result reveals no value.
+// The text is read as typed and, when it holds a format character, again with every one
+// taken out, as the lexicon reads it (normalise): a key split by a zero-width space or a
+// joiner is invisible where it stands and is a key once copied.
 func KeyShapes(text string) []string {
+	bodies := [][]byte{[]byte(text)}
+	if strings.ContainsFunc(text, isFormat) {
+		bodies = append(bodies, []byte(strings.Map(func(r rune) rune {
+			if isFormat(r) {
+				return -1
+			}
+			return r
+		}, text)))
+	}
 	var out []string
-	body := []byte(text)
 	for _, r := range KeyRules {
-		if len(r.Find(body)) > 0 {
+		if slices.ContainsFunc(bodies, func(body []byte) bool { return len(r.Find(body)) > 0 }) {
 			out = append(out, r.ID)
 		}
 	}

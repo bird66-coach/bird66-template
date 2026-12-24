@@ -220,6 +220,27 @@ func (f field) paths() []string {
 	return out
 }
 
+// ran is the checks a save of the field ran: every one of its checks when a value was
+// checked, and for a value cleared only those that read the empty value. Clearing a text
+// reads its shape and its key shapes; clearing the colours reads their shape; clearing an
+// image decodes nothing. The kind's check, the lexicon or the contrast, never runs over a
+// value that is no longer there, and the record says so (decision 7).
+func (f field) ran(checked bool) []string {
+	if checked {
+		return f.checks
+	}
+	var out []string
+	for _, c := range f.checks {
+		switch {
+		case c == core.CheckLexicon || c == core.CheckContrast:
+		case c == core.CheckShape && f.takes == takesImage:
+		default:
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
 // Writer is the write path and what the console reads of it.
 type Writer struct {
 	store   *console.Store
@@ -318,7 +339,7 @@ func (w *Writer) Save(ctx context.Context, author Author, parent string, change 
 		return Saved{}, failed("manifest")
 	}
 	version, hash := w.pack()
-	if draft.Checks, err = core.ChecksRecord(profile, version, hash, f.name, f.kind, f.checks...); err != nil {
+	if draft.Checks, err = core.ChecksRecord(profile, version, hash, f.name, f.kind, f.ran(value != nil)...); err != nil {
 		return Saved{}, failed("checks record")
 	}
 	draft.Author = author.Kind + ":" + author.ID

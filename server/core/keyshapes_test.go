@@ -70,6 +70,14 @@ func TestKeyShapesNameTheRuleAndNeverTheText(t *testing.T) {
 	if len(ids) != 14 || len(plants) != 14 {
 		t.Errorf("%d rules and %d plants, want fourteen of each", len(ids), len(plants))
 	}
+	// A key split by format characters is still a key: KeyShapes reads the text with them
+	// taken out too, as the lexicon does.
+	for id, plant := range plants {
+		split := plant[:7] + "\u200b" + plant[7:11] + "\u2060" + plant[11:]
+		if got := KeyShapes("the key is " + split + " and no more"); !slices.Contains(got, id) {
+			t.Errorf("%s: its plant split by two format characters gave %v, not its name", id, got)
+		}
+	}
 	for _, text := range []string{"", "A quiet place to practise", "postgres" + "://app:password@db.example.internal/app"} {
 		if got := KeyShapes(text); len(got) != 0 {
 			t.Errorf("%q: %v, want nothing", text, got)
