@@ -190,6 +190,9 @@
     if (shelf.busy) {
       return;
     }
+    if (!shelf.file) {
+      shelf.uploaded = null; // the last upload's "saved" is not this change's
+    }
     shelf.removed = await run('remove', (parent) => removeDocument(parent, id), () => t.saved);
     asking = '';
     await tick();
@@ -290,6 +293,7 @@
 <style>
   .page {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-5);
     max-width: var(--space-reading-max);
   }
@@ -299,6 +303,7 @@
   }
   .card {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     justify-items: start;
     gap: var(--space-3);
     padding: var(--space-5);
@@ -363,12 +368,11 @@
     align-items: center;
     gap: var(--space-2) var(--space-4);
   }
-  .name {
-    flex: 1;
-    min-width: 12rem;
-  }
+  .name,
   .ask p {
     flex-basis: 100%;
+  }
+  .ask p {
     color: var(--fg-2);
     overflow-wrap: anywhere;
   }
