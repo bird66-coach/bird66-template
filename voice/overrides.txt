@@ -1,0 +1,6 @@
+# Two packages the voice engine declares and the service never uses: a web interface, with a
+# telemetry interface among the thirty-odd packages it brings, and a commit hook. The marker
+# is never true, so neither is installed. Before a new release of the engine is taken, check
+# that both are still unused.
+gradio ; python_version < "0"
+pre-commit ; python_version < "0"

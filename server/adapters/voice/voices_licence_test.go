@@ -12,24 +12,24 @@ import (
 // TestEveryVoiceSampleHasItsLicenceBesideIt holds that every reference clip the voice
 // service can clone is a stock sample whose licence is recorded beside it.
 //
-// Each tts/voices/<name>.wav needs tts/voices/<name>.LICENCE.md, and the licence must
+// Each voice/voices/<name>.wav needs voice/voices/<name>.LICENCE.md, and the licence must
 // carry the wav's SHA-256, so a sample swapped for another without its record fails here
 // rather than shipping under the old one's licence. An empty directory fails too: the
-// service always clones a file (tts/server.py), so a template with no sample cannot speak.
+// service always clones a file (voice/speak.py), so a template with no sample cannot speak.
 func TestEveryVoiceSampleHasItsLicenceBesideIt(t *testing.T) {
-	dir := filepath.Join(voicesRepoRoot(t), "tts", "voices")
+	dir := filepath.Join(voicesRepoRoot(t), "voice", "voices")
 	wavs, err := filepath.Glob(filepath.Join(dir, "*.wav"))
 	if err != nil {
 		t.Fatalf("glob %s: %v", dir, err)
 	}
 	if len(wavs) == 0 {
-		t.Fatalf("tts/voices/ holds no wav: the voice service has nothing to clone and this check would pass on nothing")
+		t.Fatalf("voice/voices/ holds no wav: the voice service has nothing to clone and this check would pass on nothing")
 	}
 	for _, wav := range wavs {
 		name := strings.TrimSuffix(filepath.Base(wav), ".wav")
 		licence := filepath.Join(dir, name+".LICENCE.md")
 		if _, err := os.Stat(licence); err != nil {
-			t.Fatalf("tts/voices/%s.wav has no licence beside it: tts/voices/%s.LICENCE.md is missing", name, name)
+			t.Fatalf("voice/voices/%s.wav has no licence beside it: voice/voices/%s.LICENCE.md is missing", name, name)
 		}
 		audio, err := os.ReadFile(wav)
 		if err != nil {
@@ -42,7 +42,7 @@ func TestEveryVoiceSampleHasItsLicenceBesideIt(t *testing.T) {
 		sum := sha256.Sum256(audio)
 		digest := hex.EncodeToString(sum[:])
 		if !strings.Contains(string(text), digest) {
-			t.Errorf("tts/voices/%s.LICENCE.md does not record the SHA-256 of %s.wav (%s): the sample changed without its record", name, name, digest)
+			t.Errorf("voice/voices/%s.LICENCE.md does not record the SHA-256 of %s.wav (%s): the sample changed without its record", name, name, digest)
 		}
 	}
 }

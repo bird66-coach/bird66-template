@@ -1,0 +1,19 @@
+# What the voice service asks for by name. lock.sh turns this, constraints.txt and
+# overrides.txt into the three lock files, which are what an image installs.
+
+# Speaking: the voice engine, on the torch it pins, and the mark.
+chatterbox-tts==0.1.7
+torch==2.6.0
+torchaudio==2.6.0
+resemble-perth==1.0.1
+# The mark's package imports pkg_resources, which setuptools 82 removed.
+setuptools<82
+
+# Listening: the speech detector and the recogniser. The recogniser's package is held at
+# 0.10.2, the last release that carries no speaker model. The runtime, onnxruntime or
+# onnxruntime-gpu 1.24.4, differs by build, so lock.sh adds it.
+silero-vad==6.2.3
+onnx-asr==0.10.2
+
+# The socket.
+websockets==17.4
