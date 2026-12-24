@@ -11,7 +11,7 @@
     type Service,
     type StatementSet,
   } from './api';
-  import { businessLabels, marketsLabels } from './labels';
+  import { businessLabels, knowledgeLabels, marketsLabels } from './labels';
   import { country, language, named, place, region } from './places';
   import Refusal from './Refusal.svelte';
   import { unsavedMarkets as unsaved, type Lists } from './unsaved.svelte';
@@ -145,7 +145,7 @@
     refused: copy['console.markets.word.refused'],
   };
 
-  const labels = { ...businessLabels, ...marketsLabels, ...optionNames };
+  const labels = { ...businessLabels, ...knowledgeLabels, ...marketsLabels, ...optionNames };
 
   // What is said for each reason word an invalid value comes back with, and for each other
   // refusal the instance names.

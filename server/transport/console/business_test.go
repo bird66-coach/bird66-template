@@ -42,7 +42,11 @@ func TestARefusalCarriesItsFindings(t *testing.T) {
 		whole.Findings = append(whole.Findings, app.Finding{Field: "name", Passage: passage, Rule: "CCR-11", Statement: "s"})
 		wantWhole = append(wantWhole, map[string]any{"field": "name", "label": "", "passage": passage, "rule": "CCR-11", "statement": "s", "withheld": false})
 	}
+	refusal.Findings = append(refusal.Findings, app.Finding{Field: "document", Label: "Course notes", Passage: "p", Rule: "CCR-24", Statement: "s"})
+	wantRefusal["findings"] = append(wantRefusal["findings"].([]any),
+		map[string]any{"field": "document", "label": "Course notes", "passage": "p", "rule": "CCR-24", "statement": "s", "withheld": false})
 	const value, image = `{"parent":"r1","field":"tagline","value":"x"}`, `{"parent":"r1","field":"logo","data":"YQ=="}`
+	const removal = `{"parent":"r1","document":"` + kept + `"}`
 	for _, c := range []struct {
 		name   string
 		err    error
@@ -55,11 +59,13 @@ func TestARefusalCarriesItsFindings(t *testing.T) {
 		{"an invalid value", &app.Invalid{Field: "tagline", Reason: "too_long"}, 422, map[string]any{"error": "invalid", "field": "tagline", "reason": "too_long"}},
 		{"an invalid row", &app.Invalid{Field: "markets", Reason: "not_a_country", Row: 2}, 422, map[string]any{"error": "invalid", "field": "markets", "reason": "not_a_country", "row": 2.0}},
 		{"a moved draft", app.ErrDraftMoved, 409, map[string]any{"error": "draft_moved"}},
+		{"no room", &app.Invalid{Field: "document_add", Reason: "over_budget", Size: 12, Room: 0}, 422, map[string]any{"error": "invalid", "field": "document_add", "reason": "over_budget", "size": 12.0, "room": 0.0}},
+		{"a file being read", app.ErrBusy, 503, map[string]any{"error": "busy"}},
 		{"no lexicon", app.ErrChecksUnavailable, 503, map[string]any{"error": "checks_unavailable"}},
 		{"a store failure", app.ErrStore, 503, map[string]any{"error": "store_unavailable"}},
 		{"any other failure", errors.New("x"), 503, map[string]any{"error": "store_unavailable"}},
 	} {
-		for pattern, body := range map[string]string{BusinessSavePath: value, ImageSavePath: image} {
+		for pattern, body := range map[string]string{BusinessSavePath: value, ImageSavePath: image, DocumentRemovePath: removal} {
 			mux, _, f := serverWith(t)
 			f.err = c.err
 			w := serve(mux, signedIn(pattern, body))
@@ -184,6 +190,7 @@ func TestTheImageRouteTakesALargerBody(t *testing.T) {
 	}{
 		{ImageSavePath, `{"parent":"","field":"logo","data":"","pad":"` + pad + `"}`, http.StatusOK},
 		{BusinessSavePath, `{"parent":"","field":"name","value":"x","pad":"` + pad + `"}`, http.StatusBadRequest},
+		{DocumentRemovePath, `{"parent":"","document":"x","pad":"` + pad + `"}`, http.StatusBadRequest},
 		{VerifyPath, `{"code":"123456","pad":"` + pad + `"}`, http.StatusBadRequest},
 		{PasskeyFinishPath, `{"ceremony":"c","credential":{},"pad":"` + pad + `"}`, http.StatusBadRequest},
 		// The markets route refuses the pad's key, so its limit has its own test.
@@ -199,7 +206,8 @@ func TestTheImageRouteTakesALargerBody(t *testing.T) {
 			t.Errorf("%s with %d bytes: %q, and the handler reached", c.pattern, len(c.body), w.Body.String())
 		}
 	}
-	// The four that read no body are not cases: the code, both begins and the sign-out.
+	// The four that read no body are not cases: the code, both begins and the sign-out. Nor is
+	// DocumentAddPath, whose limit is larger again (TestTheKnowledgeRoutes).
 }
 
 func TestTheDraftStylesheetNeedsASession(t *testing.T) {

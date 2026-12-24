@@ -268,10 +268,14 @@ func (v *values) lists(files map[string][]byte) {
 	}
 }
 
-// invalid is a fault of form as this package answers it, or nil for an error that is none.
+// invalid is a fault of form as this package answers it, or nil for an error that is none. A
+// fault that names no field is the field's own.
 func invalid(field string, err error) *Invalid {
 	var named *Invalid
 	if errors.As(err, &named) {
+		if named.Field == "" {
+			named.Field = field
+		}
 		return named
 	}
 	var fault core.ShapeFault
@@ -299,7 +303,7 @@ func composes(f field, pack core.Pack, held values) error {
 	case !errors.As(err, &refused):
 		return failed("compose")
 	case errors.Is(err, core.ErrOverlayWeakens):
-		return refusal([]Finding{overlayFinding(refused, o)})
+		return refusal([]Finding{overlayFinding(refused, o)}, maxFindings)
 	}
 	// The form has passed, so this is a rule of the pack's that the form does not know.
 	row := refused.Row
@@ -366,12 +370,12 @@ func composedFinding(err error, files map[string][]byte) (Finding, bool) {
 // list, and each other stored list that composes with the pack by itself.
 func covers(f field, pack core.Pack, stored map[string][]byte, held values) error {
 	after := maps.Clone(stored)
-	paths, _ := f.paths()
+	paths, table := f.paths(held)
 	for _, path := range paths {
 		delete(after, path)
 	}
 	if value := f.value(held); value != nil {
-		written, err := f.file(value)
+		written, err := f.file(value, paths[0], table)
 		if err != nil {
 			return failed("canonical form")
 		}
@@ -396,7 +400,7 @@ func covers(f field, pack core.Pack, stored map[string][]byte, held values) erro
 		found = append(found, uncoveredFinding(f.name, u))
 	}
 	if len(found) > 0 {
-		return refusal(found)
+		return refusal(found, maxFindings)
 	}
 	return nil
 }

@@ -85,6 +85,7 @@
   const labels: Record<string, string> = {
     ...Object.fromEntries([...texts, ...images].map((row) => [row.field, row.label])),
     colours: t.colours,
+    document: copy['console.knowledge.document'],
   };
 
   // What is said for each reason word an invalid value comes back with, and for each other

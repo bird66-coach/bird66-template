@@ -488,11 +488,11 @@ func (p *Publisher) checked(snap core.Snapshot) error {
 		for _, f := range found {
 			out = append(out, finding(f))
 		}
-		return refusal(out)
+		return refusal(out, maxFindings)
 	}
 	if _, err := p.compose(p.Pack(), snap.Bodies); err != nil {
 		if one, ok := composedFinding(err, snap.Bodies); ok {
-			return refusal([]Finding{one})
+			return refusal([]Finding{one}, maxFindings)
 		}
 		return &Blocked{Word: overlayWord(err)}
 	}

@@ -10,6 +10,9 @@ export const businessLabels: Record<string, string> = {
   profile: copy['console.business.profile.heading'],
 };
 
+// A passage in a document is shown with the document's name after this.
+export const knowledgeLabels: Record<string, string> = { document: copy['console.knowledge.document'] };
+
 export const marketsLabels: Record<string, string> = {
   markets: copy['console.markets.served.heading'],
   crisis_resources: copy['console.markets.resources.heading'],

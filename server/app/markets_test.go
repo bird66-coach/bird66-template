@@ -491,6 +491,25 @@ func TestApprovalWordsArePermittedByTheOption(t *testing.T) {
 	}
 }
 
+// A document is content like any other: the option reaches its text, and turning the option
+// back is refused for it, by the name its operator gave it.
+func TestApprovalWordsInADocumentFollowTheOption(t *testing.T) {
+	b := newBench(t)
+	const line = "Our endorsed method."
+	doc := uploading("AU", line)
+	if r := refused[*Refusal](b, "by default", doc); r.Findings[0].Rule != "CCR-12" {
+		t.Errorf("by default: %+v", r.Findings)
+	}
+	b.save(Change{Field: "approval_words", Text: "permitted"})
+	b.save(doc)
+	r := refused[*Refusal](b, "back to refused", Change{Field: "approval_words", Text: "refused"})
+	if len(r.Findings) != 1 || r.Findings[0].Field != "document" || r.Findings[0].Label != "AU" || r.Findings[0].Passage != line {
+		t.Errorf("back to refused lists %+v, want the document's passage under its name", r.Findings)
+	}
+	b.save(remove(b.knowledge().Documents[0].ID))
+	b.save(Change{Field: "approval_words", Text: "refused"})
+}
+
 func TestTheMarketsRead(t *testing.T) {
 	b := newBench(t)
 	s := b.safety()

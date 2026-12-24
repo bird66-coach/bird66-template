@@ -73,6 +73,7 @@ var kinds = []KindEntry{
 	{Kind: KindCrisisResources, Operator: true, Scope: ScopeOperator, Rules: Rules{Outcome: ruleOutcome}, Check: checkResourceFile, Canonical: canonicalResources},
 	{Kind: KindCrisisStatements, Operator: true, Scope: ScopeOperator, Rules: Rules{Outcome: ruleOutcome}, Check: checkStatementFile, Canonical: canonicalStatements},
 	{Kind: KindClosures, Operator: true, Scope: ScopeOperator, Rules: Rules{Outcome: ruleOutcome}, Check: checkClosures, Canonical: canonicalClosures},
+	{Kind: KindKnowledgeDocument, Operator: true, Scope: ScopeOperator, Rules: Rules{Outcome: ruleOutcome}, Check: checkDocument, Canonical: canonicalDocument},
 	{Kind: KindProcessorTerms, Operator: true, Scope: ScopeOperator, Rules: Rules{Outcome: ruleOutcome}, Check: checkProcessorTerms, Canonical: canonicalProcessorTerms},
 }
 
@@ -158,7 +159,8 @@ func Canonical(kind Kind, value any) ([]byte, error) {
 // declared order and a map's keys sorted, two-space indent, no HTML escaping, one trailing
 // newline. A kind that carries a date writes it as the pack does, through its own field
 // type, never as a bare time. An image is neither: its form is the bytes that are stored,
-// which are never made again (brandimage.go).
+// which are never made again (brandimage.go). Nor is a document, which is a name and a text
+// for a person to read (document.go).
 
 func canonicalText(value any) ([]byte, error) {
 	text, ok := value.(string)

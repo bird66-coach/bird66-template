@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	cryptorand "crypto/rand"
 	"database/sql"
 	"encoding/json"
 	"io"
@@ -17,6 +18,7 @@ import (
 	"mentor.example/server/app"
 	"mentor.example/server/config"
 	"mentor.example/server/core"
+	"mentor.example/server/infra/extract"
 	"mentor.example/server/infra/github"
 	"mentor.example/server/infra/github/githubtest"
 	"mentor.example/server/storage/console"
@@ -59,7 +61,8 @@ func draftOf(t *testing.T, base, prefix string, s secret.Secrets, name string) s
 	}
 	defer pools.Close()
 	ps := loadPack(goodPack(t), newLogger(io.Discard, slog.LevelError))
-	w := app.NewWriter(console.New(pools.DB(roles.Console)), testLexicon(t), ps.verified, time.Now)
+	w := app.NewWriter(console.New(pools.DB(roles.Console)), testLexicon(t), ps.verified, time.Now,
+		app.DocumentSettings{Extract: extract.Text, Random: cryptorand.Reader})
 	saved, err := w.Save(context.Background(), app.Author{Kind: "operator", ID: "abcdefghijklmnopqrstuvwxyz"}, "", app.Change{Field: "name", Text: name})
 	if err != nil {
 		t.Fatal(err)

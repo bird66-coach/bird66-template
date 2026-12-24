@@ -5,6 +5,7 @@
   import { tabs } from './tabs';
   import Business from './Business.svelte';
   import MarketsAndSafety from './MarketsAndSafety.svelte';
+  import Knowledge from './Knowledge.svelte';
   import Overview from './Overview.svelte';
   import Processors from './Processors.svelte';
   import Revisions from './Revisions.svelte';
@@ -129,6 +130,8 @@
     <Business {draft} {unavailable} {read} {onSignedOut} />
   {:else if tab.id === 'markets-and-safety'}
     <MarketsAndSafety data={safety} load={readSafety} head={read} {onSignedOut} />
+  {:else if tab.id === 'knowledge-base'}
+    <Knowledge {read} {onSignedOut} />
   {:else if tab.id === 'vendors-and-processors'}
     <Processors view={terms} unavailable={termsUnavailable} read={readTerms} moved={read} {onSignedOut} />
   {:else if tab.id === 'revisions'}

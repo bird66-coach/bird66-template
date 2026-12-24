@@ -113,8 +113,9 @@ type Finding struct {
 	Term    string // the list's term as the pack writes it, or the construction's name
 	Passage string // the sentence holding the hit
 	Line    int    // 1-based, in the text that was checked
+	At      int    // where in the passage the hit begins, in bytes
 	Field   string // a copy table's key, a transcript's turn or a business's field; "" for a kind that is one text
-	Label   string // the row of a list the hit is in, by the name its operator knows it by; "" for every other kind
+	Label   string // the operator's own name for what the text belongs to, a document or a row of a list; "" for every other kind
 }
 
 var (
@@ -392,8 +393,6 @@ type span struct {
 	order      int
 }
 
-func (a span) overlaps(b span) bool { return a.start < b.end && b.start < a.end }
-
 // read is the matcher. The text is read as paragraphs, runs of lines between blank lines,
 // so a term a hard wrap has split across two lines is still seen whole; each paragraph is
 // read sentence by sentence, and nothing is matched across a sentence boundary. A text
@@ -420,7 +419,7 @@ func (l *CompiledLexicon) read(r reading, text string) []Finding {
 				offset := p.start + at + locs[h.start][0]
 				out = append(out, Finding{
 					Rule: h.rule, List: h.list, Term: h.term, Passage: s,
-					Line: 1 + strings.Count(text[:offset], "\n"),
+					Line: 1 + strings.Count(text[:offset], "\n"), At: locs[h.start][0],
 				})
 			}
 		}
@@ -518,8 +517,12 @@ func (l *CompiledLexicon) spans(r reading, s string, locs [][]int, toks []string
 	kept := longestFirst(listed)
 
 	var built []span
+	listedAt := covered{}
+	for _, h := range kept {
+		listedAt.add(h)
+	}
 	for _, c := range constructions(r, s, locs, toks) {
-		if !slices.ContainsFunc(kept, c.overlaps) {
+		if !listedAt.meets(c) {
 			built = append(built, c)
 		}
 	}
@@ -543,10 +546,32 @@ func longestFirst(hits []span) []span {
 		return x.order < y.order
 	})
 	var kept []span
+	taken := covered{}
 	for _, h := range sorted {
-		if !slices.ContainsFunc(kept, h.overlaps) {
+		if !taken.meets(h) {
+			taken.add(h)
 			kept = append(kept, h)
 		}
 	}
 	return kept
+}
+
+// covered is the words some spans stand on. A document with no full stops is one sentence
+// and can hold a hundred thousand hits, too many to compare each with every other.
+type covered map[int]bool
+
+func (c covered) add(h span) {
+	for i := h.start; i < h.end; i++ {
+		c[i] = true
+	}
+}
+
+// meets reports whether h stands on a word already covered.
+func (c covered) meets(h span) bool {
+	for i := h.start; i < h.end; i++ {
+		if c[i] {
+			return true
+		}
+	}
+	return false
 }

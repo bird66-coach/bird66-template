@@ -109,8 +109,8 @@ func TestThePublishAnswers(t *testing.T) {
 		body   string
 	}{
 		{nil, 200, `{"commit":"c1","confirmed":true}`},
-		{&app.Refusal{More: 1, Findings: []app.Finding{{Field: "name", Passage: "p", Rule: "CCR-10", Statement: "s"}}}, 422,
-			`{"error":"refused","findings":[{"field":"name","label":"","passage":"p","rule":"CCR-10","statement":"s","withheld":false}],"more":1}`},
+		{&app.Refusal{More: 1, Findings: []app.Finding{{Field: "document", Label: "Course notes", Passage: "p", Rule: "CCR-10", Statement: "s"}}}, 422,
+			`{"error":"refused","findings":[{"field":"document","label":"Course notes","passage":"p","rule":"CCR-10","statement":"s","withheld":false}],"more":1}`},
 		{app.ErrDraftMoved, 409, `{"error":"draft_moved"}`},
 		{app.ErrChecksUnavailable, 503, `{"error":"checks_unavailable"}`},
 		{&app.Blocked{Word: "code_failed", Commit: "https://github.com/o/n/commit/c"}, 409, `{"error":"code_failed","page":"https://github.com/o/n/commit/c"}`},

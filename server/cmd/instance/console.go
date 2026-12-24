@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"mentor.example/server/config"
 	"mentor.example/server/core"
 	"mentor.example/server/identity/operator"
+	"mentor.example/server/infra/extract"
 	"mentor.example/server/infra/mail"
 	"mentor.example/server/storage/console"
 	storeop "mentor.example/server/storage/operator"
@@ -72,7 +74,9 @@ func routes(cfg config.Config, door consoleDoor, store *console.Store, ps *packS
 		log.Info("console not configured")
 		return member
 	}
-	write, inUse := app.NewWriter(store, lexicon, ps.verified, now), partiesInUse(cfg)
+	window, known := cfg.Model.CoachWindow()
+	write, inUse := app.NewWriter(store, lexicon, ps.verified, now,
+		app.DocumentSettings{Extract: extract.Text, Window: window, ModelKnown: known, Random: rand.Reader}), partiesInUse(cfg)
 	mux := http.NewServeMux()
 	transport.Health(mux, ready)
 	consolehttp.Register(mux, consolehttp.Settings{

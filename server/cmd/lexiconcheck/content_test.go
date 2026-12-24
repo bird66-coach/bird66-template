@@ -66,6 +66,11 @@ func TestTheContentRow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	document, err := core.Canonical(core.KindKnowledgeDocument, core.Document{Name: "Course notes", Text: planted()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := core.DocumentID("abcdefghijklmnopqrstuvwxyz")
 	clean := func() map[string]string {
 		return contentOf(t, map[string]string{core.PathBusiness: string(business), core.PathIntendedPurpose: "Teaches the fold."})
 	}
@@ -91,6 +96,9 @@ func TestTheContentRow(t *testing.T) {
 		{name: "a refused sentence", files: func() map[string]string {
 			return contentOf(t, map[string]string{core.PathIntendedPurpose: planted()})
 		}, code: 1, says: "HIT the published snapshot: content: intended_purpose: CCR-12"},
+		{name: "a refused sentence in a document", files: func() map[string]string {
+			return contentOf(t, map[string]string{at.Path(): string(document)})
+		}, code: 1, says: `HIT the published snapshot: content: document "Course notes": CCR-12`},
 		{name: "no manifest", files: func() map[string]string {
 			f := clean()
 			delete(f, "content/"+core.ManifestPath)

@@ -41,6 +41,8 @@ func valueFor(t *testing.T, kind Kind, text string) any {
 		return statementSet("fr")
 	case KindClosures:
 		return []Jurisdiction{Closure("US-TX")}
+	case KindKnowledgeDocument:
+		return Document{Name: "Notes", Text: CleanDocument(text)}
 	}
 	if kind == KindProcessorTerms {
 		// The text stands as a company's name, on one line.

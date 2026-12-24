@@ -6,7 +6,8 @@
   // The refusal block: for each passage the checks refused, the passage as it was written,
   // the rule's identifier, and the rule stated. A passage shaped like a key is not repeated.
   // A passage that stands in another field than the one saved is shown under that field's
-  // label, and one that stands in a row of a list under the row's. opening is a line said before the first.
+  // label, and one in a document with the document's name too. One that stands in a row of a
+  // list is shown under the row's. opening is a line said before the first.
   let {
     findings,
     more,
@@ -21,6 +22,9 @@
     opening?: string;
   } = $props();
 
+  // A document's label is the name its operator gave it, which can read as a country's code.
+  const inDocument = (finding: Finding) => finding.field === 'document';
+
   const t = {
     withheld: copy['console.business.refusal.withheld'],
     more: copy['console.business.refusal.more'],
@@ -34,9 +38,9 @@
   {#each findings as finding}
     <div class="finding">
       {#if finding.field !== field}
-        <p class="field">{labels[finding.field] ?? finding.field}</p>
+        <p class="field">{labels[finding.field] ?? finding.field}{inDocument(finding) ? ': ' + finding.label : ''}</p>
       {/if}
-      {#if finding.label}
+      {#if finding.label && !inDocument(finding)}
         <p class="field">{placed(finding.label)}</p>
       {/if}
       {#if finding.withheld}

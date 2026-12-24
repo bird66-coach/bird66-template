@@ -30,15 +30,28 @@ export type Business = {
   host: string;
 };
 
-// label is the row of a list a passage stands in: its number, its language or its country.
+// Knowledge is the Knowledge base tab's read. Every size is in words, and an estimate.
+export type Knowledge = {
+  revision_id: string;
+  documents: { id: string; name: string; words: number }[];
+  words: number;
+  budget_words: number;
+  over_budget: boolean;
+  model_known: boolean;
+  limits: { file_bytes: number; documents: number };
+};
+
+// label is the row of a list a passage stands in, its number, its language or its country, or
+// the name of a document.
 export type Finding = { field: string; label: string; passage: string; rule: string; statement: string; withheld: boolean };
 
 // What a save comes to when the instance read the value: stored, refused by the checks with
-// what they found, or not of the field's shape, with the reason word.
+// what they found, or not of the field's shape, with the reason word. An upload that is
+// stored says how many pages held no text; one there is no room for, its size and the room.
 export type Saved =
-  | { kind: 'saved' }
+  | { kind: 'saved'; empty_pages?: number }
   | { kind: 'refused'; findings: Finding[]; more: number }
-  | { kind: 'invalid'; field: string; reason: string; row?: number };
+  | { kind: 'invalid'; field: string; reason: string; row?: number; size?: number; room?: number };
 
 export type Service = { name: string; phone: string; text: string; url: string; hours: string; verified_on: string };
 export type ResourceRow = { country: string; language: string; age_bands: string[]; services: Service[] };
@@ -189,8 +202,7 @@ export const markets = () => call<Markets>('GET', '/v1/console/markets');
 
 async function save(path: string, body: unknown): Promise<Saved> {
   try {
-    await call('POST', path, body);
-    return { kind: 'saved' };
+    return { ...(await call<{ empty_pages?: number }>('POST', path, body)), kind: 'saved' };
   } catch (err) {
     if (err instanceof Refused && (err.code === 'refused' || err.code === 'invalid')) {
       return { ...(err.body as object), kind: err.code } as Saved;
@@ -217,6 +229,32 @@ export async function saveImage(parent: string, field: Image, file: File | null)
     }
   }
   return save('/v1/console/business/image', { parent, field, data: btoa(bin) });
+}
+
+export const knowledge = () => call<Knowledge>('GET', '/v1/console/knowledge');
+
+// addDocument uploads a file as a document of the draft, under a name.
+export const addDocument = async (parent: string, name: string, file: File) =>
+  save('/v1/console/knowledge', { parent, name, data: await base64(file) });
+
+export const removeDocument = (parent: string, document: string) =>
+  save('/v1/console/knowledge/remove', { parent, document });
+
+// documentText is where a document's stored text is read.
+export const documentText = (id: string) => '/v1/console/knowledge/' + id + '.txt';
+
+// base64 is a file's bytes. The browser makes it from the file at once: a file here can be
+// ten million bytes.
+function base64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(reader.error);
+    reader.onload = () => {
+      const url = String(reader.result);
+      resolve(file.size > 0 ? url.slice(url.indexOf(',') + 1) : '');
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
 // saveProcessor saves one party's record, or with no record removes it.
