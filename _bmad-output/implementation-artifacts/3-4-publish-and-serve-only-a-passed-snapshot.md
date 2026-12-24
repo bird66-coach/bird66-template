@@ -4,7 +4,7 @@ baseline_commit: ab4502c
 
 # Story 3.4: Publish, and serve only a passed snapshot
 
-Status: in-progress
+Status: review
 
 <!-- Created 25 December 2026 by bmad-create-story, in an unattended session, against ab4502c, which is `main` after Story 3.5's create step (#14). Every cite is against ab4502c unless it names the archive; the archive is read at its own `main`, 0fe4d38.
 
@@ -44,6 +44,9 @@ The owner's standing instructions of 24 December 2026 say that no session waits 
 
 **Delegated ruling 7: whether to split the story.** The sprint file flags it by size. Options: A, one story in one pull request, built in the order of its groups; B, two stories, which needs an epics changeset.
 - **Taken: A.** **Why:** its two halves are useless apart: a publish nothing serves, and a pass rule nothing can meet.
+
+**Delegated ruling 8: an older failed revision whose own checks are later run again and pass** (taken by the develop step). Decision 10 judges a failed revision again only if it is the newest published. But a reason is not stored, so after a restart an older one has to be judged once for the history to say why it failed, and by then its checks may have been run again and passed. Options: A, it passes if it meets every condition of decision 7, and decision 9 says whether it is served: only if nothing newer has passed; B, that look reads the reason and never passes it.
+- **Taken: A.** **Why:** the evidence is as whole as any other revision's, and B would leave members on an older snapshot than one CI approved. It is looked at once after a start, when its reason is read, and not again while the process runs.
 
 ## For the owner's read
 
@@ -368,10 +371,10 @@ Every GitHub test runs against `githubtest`, which keeps blobs, trees, commits, 
 
 ### Preconditions
 
-- [ ] **P1.** Stories 3.1 (its first pull request), 3.2 and 3.3 are on `main`. If one is not, stop: this story is blocked by it. Read what each built against fact 1's list, and write every difference in the Completion Notes before Group A.
-- [ ] **P2.** Whether 3.5 is on `main` (it brings `core/snapshot.go` and `Served`), and whether 3.1's Group S is. Use what is there; build the rest.
-- [ ] **P3.** The numbers on the day: console routes, the seam list, migrations, the isolation gate's functions, required checks. Every "17", "tenth" and "00NN" here is to be read from the tree.
-- [ ] **P4.** Read the GitHub pages under References once more for the shapes `githubtest` answers in. If one has changed, the page wins, and the change is written down.
+- [x] **P1.** Stories 3.1 (its first pull request), 3.2 and 3.3 are on `main`. If one is not, stop: this story is blocked by it. Read what each built against fact 1's list, and write every difference in the Completion Notes before Group A.
+- [x] **P2.** Whether 3.5 is on `main` (it brings `core/snapshot.go` and `Served`), and whether 3.1's Group S is. Use what is there; build the rest.
+- [x] **P3.** The numbers on the day: console routes, the seam list, migrations, the isolation gate's functions, required checks. Every "17", "tenth" and "00NN" here is to be read from the tree.
+- [x] **P4.** Read the GitHub pages under References once more for the shapes `githubtest` answers in. If one has changed, the page wins, and the change is written down.
 
 ### Working rules
 
@@ -385,35 +388,35 @@ Every GitHub test runs against `githubtest`, which keeps blobs, trees, commits, 
 
 ### Group A: `core` and `config` (AC 1, 4, 5)
 
-- [ ] **A1.** `AssembledPromptHash`. **A2.** `VerifySnapshot`; `CheckSnapshot` and its readers unless 3.5 brought them. **A3.** The three variables, the allow-list, the README's table.
+- [x] **A1.** `AssembledPromptHash`. **A2.** `VerifySnapshot`; `CheckSnapshot` and its readers unless 3.5 brought them. **A3.** The three variables, the allow-list, the README's table.
 
 ### Group B: the schema and the store (AC 3, 5, 8)
 
-- [ ] **B1.** The migration, its pin and the chain-shape lists. 3.2's `TestRevisionRowsAreImmutableExceptStatus` moves `draft` to `publishing` with no commit, which is now refused: it sets one, and its name and comment say what is now true. **B2.** The isolation gate and the grants, in three places, with a plant for each new privilege. **B3.** The store's five methods; the move to `passed` and the event in one transaction, the append last.
+- [x] **B1.** The migration, its pin and the chain-shape lists. 3.2's `TestRevisionRowsAreImmutableExceptStatus` moves `draft` to `publishing` with no commit, which is now refused: it sets one, and its name and comment say what is now true. **B2.** The isolation gate and the grants, in three places, with a plant for each new privilege. **B3.** The store's five methods; the move to `passed` and the event in one transaction, the append last.
 
 ### Group C: the client (AC 1, 2, 4)
 
-- [ ] **C1.** `githubtest`. **C2.** The token and the request function. **C3.** The repository's calls. **C4.** The manifest and the conversion. **C5.** `doc.go`.
+- [x] **C1.** `githubtest`. **C2.** The token and the request function. **C3.** The repository's calls. **C4.** The manifest and the conversion. **C5.** `doc.go`.
 
 ### Group D: publishing (AC 2, 3, 7)
 
-- [ ] **D1.** The gate. **D2.** `Publish`. **D3.** The settling of a publish that did not land.
+- [x] **D1.** The gate. **D2.** `Publish`. **D3.** The settling of a publish that did not land.
 
 ### Group E: judging and serving (AC 4, 5, 6)
 
-- [ ] **E1.** `judge`. **E2.** The tag and the event. **E3.** `Served` and what a start serves. **E4.** The re-run and the late pass. **E5.** The loop, its place in the ordered stop, and its log lines.
+- [x] **E1.** `judge`. **E2.** The tag and the event. **E3.** `Served` and what a start serves. **E4.** The re-run and the late pass. **E5.** The loop, its place in the ordered stop, and its log lines.
 
 ### Group F: the console (AC 1, 3, 7, 8)
 
-- [ ] **F1.** The six routes, the seam list, the index's policy. **F2.** `Connect.svelte`. **F3.** `Revisions.svelte` and the export. **F4.** The Overview's row. **F5.** The static build.
+- [x] **F1.** The six routes, the seam list, the index's policy. **F2.** `Connect.svelte`. **F3.** `Revisions.svelte` and the export. **F4.** The Overview's row. **F5.** The static build.
 
 ### Group G: CI, the guide and proofs (AC 4, 7)
 
-- [ ] **G1.** `lexiconcheck`'s content row. **G2.** The guide and its tests. **G3.** The mutation table, each row run and its red written down. **G4.** The browser walk.
+- [x] **G1.** `lexiconcheck`'s content row. **G2.** The guide and its tests. **G3.** The mutation table, each row run and its red written down. **G4.** The browser walk.
 
 ### Group H: the record
 
-- [ ] **H1.** `deferred-work.md`: dw:103 stays open with this story's reading; dw:161 and dw:358 closed; dw:238's remainder closed; dw:396 narrowed to code pushes, which the App does not make. **H2.** 3.1's sources table row, if the file is the record of it. **H3.** The owner-queue file. **H4.** The sprint row, `review`. The develop step does not merge.
+- [x] **H1.** `deferred-work.md`: dw:103 stays open with this story's reading; dw:161 and dw:358 closed; dw:238's remainder closed; dw:396 narrowed to code pushes, which the App does not make. **H2.** 3.1's sources table row, if the file is the record of it. **H3.** The owner-queue file. **H4.** The sprint row, `review`. The develop step does not merge.
 
 ## Guards made to fail on purpose — the mutation table
 
@@ -458,6 +461,10 @@ Each is broken in the code, seen red by the test named, and put back.
 | 35 | the gate reads the overdue commit itself and not its parent | `TestPublishRefuses` |
 | 36 | a revision that passes late is given an event | `TestAReRun` |
 | 37 | the search along the branch goes past the revision's own commit, and the manifest is not compared | `TestAReRun` |
+| 38 | `Publish` does not ask at the start whether this copy holds the lock | `TestACopyWithoutTheLockPublishesNothing` |
+| 39 | it does not ask again before the row moves | the same |
+| 40 | a publish that GitHub refuses leaves the gate open | `TestARefusedPublishClosesTheGate` |
+| 41 | the fault of one revision is shown on another | `TestAnOverlayThePackRefuses` |
 
 ## Dev Notes
 
@@ -504,12 +511,182 @@ Go tests only, beside the code; table-driven where there are more than two cases
 
 ### Agent Model Used
 
+`claude-opus-5-6`, one unattended session, with two read-only agents on the cheaper model for the validation round.
+
 ### Debug Log References
+
+**What the preconditions found** (25 December 2026, `main` at 351af78).
+
+- **P1.** Holds. 3.1's first pull request, 3.2 and 3.3 are on `main`. What each built is what fact 1 lists, with one difference: the instance gave the member transport a literal `ServedTheme` and kept no handle to it. `ServedTheme` is replaced by `app.Served`, which the publisher holds and the stylesheet reads.
+- **P2.** Story 3.5 is not on `main`, so `core/snapshot.go` and `Served` were built here. 3.1's Group S is not there either, so on a real instance every save still answers 503 and there is nothing to publish.
+- **P3.** Before: 17 console routes, 25 patterns on the seam list, migrations to 0005, nine functions in the isolation gate, 14 required checks. After: 23, 31, 0006, ten, and 14.
+- **P4.** GitHub's pages were read again on 25 December 2026. Their shapes are as this file has them.
+
+**The mutation table (task G3).** One script: each row's edit made, the named test run, the files restored byte for byte. All 41 rows are red in the test they name. In the first run 10, 18, 32 and 37 stayed green and 8 did not compile. For 10, 32 and 37 the tests were too weak and were strengthened; 18's edit was mended by the same pass, so the edit now stops the mending too; 8's edit was corrected. Rows 38 to 41 hold what the validation round found; 38 stayed green once, and its test was strengthened. After the validation fixes, rows 11, 13 to 20, 30 to 32 and 35 to 37 were run again, all red; the others' code had not changed. The tree's hash was the same before and after.
+
+**The local checks,** on `main` merged in at c6d264d and the code at 1028d9d.
+
+| Check | Result |
+|---|---|
+| `gofmt -l .`; `go build ./...`; `go vet ./...`; `go vet -tags egressplant ./cmd/instance` | nothing listed; each exit 0 |
+| `go test -race -count=1 ./...` with the database required | three runs, the first two before the one test was mended. First: `TestOneCopyBecomesReadyWhenTheSchemaIsApplied` failed (below). Second: `TestARunningInstanceServesWhatPassed` failed (below). Third, after its mend: 36 packages, all pass |
+| the seam check; the schema gate; the isolation gate; the protocol check; `voice_v1.py` | 19 of 19; 24 tables and 124 columns; grants as expected; agree; exit 0 |
+| `npm run check`; the build copied into the server | no error, no warning; the copy unchanged |
+| the boundary gate and denyscan, on the tree and over the branch's commits | no hit, exit 0 |
+| the scan for the archive's forms, over each commit's files and message | exit 0 naming the plant alone; exit 1 without it |
+| the deploy check, from a clean worktree at 1028d9d, on Postgres 18 | "deploy check passed: migrated, ready, console served, nothing reached outside; planted calls caught: 3 of 3" |
+
+`lexiconcheck` on the tree exits 2, as on `main`, until the owner signs the lists; its content row is held by `TestTheContentRow`. The iOS and Android jobs run only in CI.
+
+- **The first failure is an old one.** The test waits a fixed half second, is noted by Story 3.2 in `deferred-work.md`, and passed six times in six alone.
+- **The second was this story's test, and not the instance.** The test made its pack twice, and the fixture signs the second it is made in. A run that crossed a second restarted on another pack, which this build has not served, so it rightly served nothing without GitHub. The test now keeps one pack: 60 runs of 60 pass under the load where at least 12 of 48 had failed.
+- **The forms scan was done in two folders,** one with the plant and one that never held it, in place of one folder with the plant deleted: a command that removed a folder named by a variable was refused, and was not tried another way.
+
+**The walk (task G4).** Headless Chrome on a local instance's own routes, with `githubtest` for GitHub, a stand-in door and test values.
+
+| Step | What was seen |
+|---|---|
+| No repository named; a repository and no App | the sentence and the variable's name; the question "a person or an organisation" |
+| The form, prepared for an organisation | the organisation's address on github.com, and the manifest with two permissions |
+| The return, signed out and then signed in | the address cleaned to `#revisions`; after sign-in, the key, once, in a field that cannot be typed in |
+| The key | kept over a change of tab; gone after a reload and after sign-out; the browser's storage empty throughout |
+| A wrong state | refused, with what to do |
+| The gate: head with no result, failed code commit, GitHub silent, no draft | each its own sentence beside a disabled button |
+| A publish | `checking`; `overdue` after the hour; then `passed` and `served`, by the tab's own asking |
+| A failed one, one with the same content again, a skipped one | the reason; "run the checks again"; the reason |
+| Details and the export | the hash, commit and checks; the file downloaded |
+| The Overview | "not connected", and later the revision served |
+| The keyboard alone | reaches "publish", and Enter publishes; after the validation fixes the focus goes to the answer, and to "Make the App on GitHub" after the form is prepared |
+| 320, 768 and 1280 pixels wide | no sideways scroll. The key screen was 5 pixels too wide at 320, and was mended |
+
+The browser's console held two 409 lines, both asked for. While the clock was moved on an hour the gate read "GitHub refused the App": the stand-in ages its tokens by its own clock, so this is the walk's doing.
+
+**The validation round.** One, by two read-only agents, over 1536e6a: publishing, judging, the store and the migration; and the client, the connect flow, the routes, the screens and the guide. Three faults were outright wrong: a copy that does not hold the lock could publish (decision 6, step 1); one revision's fault was shown on every passed row not served; and the guide's recovery from a failed content commit, by a pull request of content alone, would have deployed nothing. Smaller ones: the gate stayed open after GitHub refused a publish; the tab could stop asking too soon; no sentence for an App already connected; the focus, and status regions hidden while empty; a stale sentence in "Watch paths". All were mended in 6be6929. **No independent agent re-checked the fixes.** New tests, rows 38 to 41 and a short second walk hold them.
 
 ### Completion Notes List
 
+**What was built.** An operator makes the GitHub App from the console, sees its key once, and publishes the head draft as one commit to `content/`. The instance watches that commit's status, checks the report, the build and every file, tags it, writes `revision_served`, and only then serves it. A restart of the same build serves again without GitHub. A new build waits for a commit that carries the snapshot and passed with it. The Revisions tab holds the connection, the button, the history and the export, and the Overview says where publishing stands.
+
+**Nothing was tried against GitHub itself.** Every call was made to `githubtest`, which answers in the shapes GitHub's pages give. What only GitHub can show is in the owner-queue file: that it takes the form, that two permissions are enough for the tag, what an App's push looks like to the guard, and that a publish deploys nothing.
+
+**Where the code departs from this file, or says more than it.**
+
+- `State` reads the store each time and takes only GitHub's part from memory.
+- Words beyond decisions 6 and 10: `not_read_yet`, `not_ready`, `overlay_refused`, `colours_refused`, `snapshot_damaged`, `stopping`, `not_landed`, `github_connected`, `conversion_refused`, `state_refused`. Reasons beyond decision 7: `status_pending`, `not_read`, `checks_failed`. Each that reaches a screen has its sentence in `copy.json`.
+- Log messages beyond decision 12's six: `revision not served`, `publish failed`, `publish pass failed`, `export cut short`.
+- `Publish` takes no operator argument: the revision's author is the draft's, and no field holds a publisher. The state of the connect flow is only in the address and in memory. Beginning is refused while an App is configured.
+- An export that is cut short ends the connection, so a short file is not kept as a whole one. The access log also calls that `handler panicked`.
+- The default branch is read from the repository's own endpoint, which needs the metadata read GitHub adds by itself.
+- A 401 makes the client forget its token. A 404 from the comparison is confirmed against the repository before a row is put back to `draft`.
+- The publish button is shown disabled beside the gate's sentence (UX-DR15). The tab is one column of rows with details, not a list and a detail, and its three placeholder rows of copy were removed. It asks once more after `checking` ends.
+- The ordered stop has one more step, `publishing_stopped`. `options.looped` is a test's own hook.
+
+**Outside this repository.** One line was added to the spine's `.memlog.md` in the archive, as Story 3.2 did: commit `ee7bf14` on its `main`, not pushed (act 6 of the owner-queue file).
+
 ### File List
+
+**Added (37)**
+
+- `server/app/connect.go`
+- `server/app/history.go`
+- `server/app/judge.go`
+- `server/app/pass.go`
+- `server/app/publish.go`
+- `server/app/publish_test.go`
+- `server/cmd/instance/publish.go`
+- `server/cmd/instance/publish_test.go`
+- `server/cmd/lexiconcheck/content.go`
+- `server/cmd/lexiconcheck/content_test.go`
+- `server/config/github_test.go`
+- `server/core/assembled.go`
+- `server/core/snapshot.go`
+- `server/core/snapshot_test.go`
+- `server/infra/github/app.go`
+- `server/infra/github/client.go`
+- `server/infra/github/github_test.go`
+- `server/infra/github/githubtest/githubtest.go`
+- `server/infra/github/repo.go`
+- `server/storage/console/publish.go`
+- `server/storage/console/publish_test.go`
+- `server/storage/isolationgate/column_test.go`
+- `server/storage/migrate/console_test.go`
+- `server/storage/schema/published_test.go`
+- `server/storage/schema/sql/0006_published_commit.sql`
+- `server/transport/console/publish.go`
+- `server/transport/console/publish_test.go`
+- `server/transport/web/static/assets/app-DKVMrBe2.js`
+- `server/transport/web/static/assets/console-BYNjR8Rw.js`
+- `server/transport/web/static/assets/console-CIf6IXyu.css`
+- `server/transport/web/static/assets/disclose-version-DL_84oEr.js`
+- `server/transport/web/static/assets/embed-tUzco9sW.js`
+- `server/transport/web/static/assets/legacy-Cwl9A2NV.js`
+- `web/console/Connect.svelte`
+- `web/console/Revisions.svelte`
+- `web/console/connection.svelte.ts`
+- `web/console/words.ts`
+
+**Changed (49)**
+
+- `README.md`
+- `_bmad-output/implementation-artifacts/3-1-the-lexicon-and-claims-checks.md`
+- `_bmad-output/implementation-artifacts/3-4-publish-and-serve-only-a-passed-snapshot.md`
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/implementation-artifacts/owner-queue/3-4-publish-and-serve-only-a-passed-snapshot.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/planning-artifacts/architecture/architecture-mentor-scaffold-2026-09-27/ARCHITECTURE-SPINE.md`
+- `docs/decisions/CHANGESET-published-commit-2026-12-25.md`
+- `docs/setup-guide.md`
+- `server/app/served.go`
+- `server/app/write_test.go`
+- `server/cmd/deploysmoke/guide_test.go`
+- `server/cmd/instance/business_test.go`
+- `server/cmd/instance/console.go`
+- `server/cmd/instance/console_test.go`
+- `server/cmd/instance/instance_test.go`
+- `server/cmd/instance/logger.go`
+- `server/cmd/instance/main.go`
+- `server/cmd/instance/stop_test.go`
+- `server/cmd/lexiconcheck/check_test.go`
+- `server/cmd/lexiconcheck/main.go`
+- `server/cmd/seamcheck/layout.go`
+- `server/cmd/seamcheck/seamcheck_test.go`
+- `server/config/config.go`
+- `server/core/manifest.go`
+- `server/infra/github/doc.go`
+- `server/storage/console/console.go`
+- `server/storage/isolationgate/isolationgate.go`
+- `server/storage/isolationgate/read_test.go`
+- `server/storage/isolationgate/revision_test.go`
+- `server/storage/migrate/migrate.go`
+- `server/storage/migrate/migrate_test.go`
+- `server/storage/schema/pins_test.go`
+- `server/storage/schema/revision_test.go`
+- `server/storage/schema/schema_test.go`
+- `server/storage/schema/version_test.go`
+- `server/transport/console/console.go`
+- `server/transport/console/console_test.go`
+- `server/transport/theme.go`
+- `server/transport/theme_test.go`
+- `server/transport/web/static/app/index.html`
+- `server/transport/web/static/console/index.html`
+- `server/transport/web/static/embed/index.html`
+- `web/console/Console.svelte`
+- `web/console/Frame.svelte`
+- `web/console/Overview.svelte`
+- `web/console/api.ts`
+- `web/console/copy.json`
+- `web/console/tabs.ts`
+
+**Removed (6)**
+
+- `server/transport/web/static/assets/app-B3uPmOUI.js`
+- `server/transport/web/static/assets/console-CoFVRSsV.js`
+- `server/transport/web/static/assets/console-DUgQosez.css`
+- `server/transport/web/static/assets/disclose-version-YOOgXBZv.js`
+- `server/transport/web/static/assets/embed-DLukifkQ.js`
+- `server/transport/web/static/assets/legacy-Bbrfjz0z.js`
 
 ### Change Log
 
 - 25 December 2026: created, ready for development. Seven rulings taken under delegation; one changeset, not applied.
+- 25 December 2026: developed; status `review`. The changeset applied (task A0). One ruling taken in development (8). Corrected against the tree, each set out under "Completion Notes": the words, log messages and stop step added to the story's own; `Publish` without an operator argument; the gate's sentence beside a disabled button; the Revisions tab in one column; how a stopped or cut call is told from GitHub's silence. Four rows added to the mutation table (38 to 41) and one validation round, whose fixes no independent agent re-checked.
