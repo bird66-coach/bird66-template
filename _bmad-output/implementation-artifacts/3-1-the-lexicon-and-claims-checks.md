@@ -69,7 +69,7 @@ Rejected: Ruling 1 options B and C; Ruling 3 option B; Ruling 4 options A, B and
 
 ## Rulings taken under delegation — 24 December 2026
 
-The owner's standing instructions of 24 December 2026 to every unattended session say that no session waits on a question: the options are set out with their costs, the recommended one is taken, and it is recorded for the owner to ratify. The four rulings and the endorsement batch of 8 October are the owner's own, and none is retaken here. Four questions were open in this file when the create step shipped. The standing instructions raise the first two against the file as the owner read it, and the day's validation raised the third and the fourth. A fifth was raised at development, the same day. Each is taken below, and each is listed for ratification in this story's owner-queue file, `_bmad-output/implementation-artifacts/owner-queue/3-1-the-lexicon-and-claims-checks.md`.
+The owner's standing instructions of 24 December 2026 to every unattended session say that no session waits on a question: the options are set out with their costs, the recommended one is taken, and it is recorded for the owner to ratify. The four rulings and the endorsement batch of 8 October are the owner's own, and none is retaken here. Four questions were open in this file when the create step shipped. The standing instructions raise the first two against the file as the owner read it, and the day's validation raised the third and the fourth. A fifth was raised at development, the same day. A sixth was raised with the pull request open, on 25 December. Each is taken below, and each is listed for ratification in this story's owner-queue file, `_bmad-output/implementation-artifacts/owner-queue/3-1-the-lexicon-and-claims-checks.md`.
 
 **Delegated ruling 1: how development proceeds while the pack's signature waits.** Ruling 3 has the pack "re-signed by the owner as the development pull request's first commit", and Group A0, as the owner read it, put that signature before every other task. The standing instructions say that signing with the owner's key, the pack's signature included, is never done for him: a session builds everything that does not need the act, uses the test fixtures and test keys the tree already has, and leaves the act waiting. Three facts shape the choice (fact 16):
 - The tree's own pack cannot carry the five edits unsigned. The loader refuses a data file that does not match the hash its manifest gives (`server/adapters/pack/load.go:160-161`), and the pack job holds the tree's pack to its signature.
@@ -121,6 +121,14 @@ The options:
 - **Option C: it is left, and recorded.**
   - **Cost:** a claim passes that decision 4 names as a hit but for one capital letter.
 - **Why A:** it is what the endorsed text says, it refuses more and not less, and it touches nothing else. A comma, a colon or a dash between a negation and a claim ("No, guaranteed results") does not end the guard, as decision 4's rule is written; that is recorded in `deferred-work.md`.
+
+**Delegated ruling 6: a CI job this story does not change fails for a reason outside the repository.** Raised at development, on 25 December 2026, with the pull request open. Robolectric downloads the Android runtime it runs the unit tests on from Maven while the tests run, once, and Maven answered some of those requests with an HTTP error. Ten test classes then fail before a test in them runs. It failed three of the first six runs on this pull request, each time while the other run of the same commit passed, and `main`'s own run after Story 3.5's merge (51590185856). The one re-run without a change that a session may take was spent on the first.
+- **Option A: re-run until it passes.** Past the one re-run allowed, and it leaves the fault for every other story.
+- **Option B: stop, and leave the fix to a story that changes Android.** Every pull request meets the fault meanwhile, and this one would wait for nothing of its own.
+- **Option C (taken): one step in the `android` job fetches that jar before the build,** asks again when it is refused, and checks it against a pinned SHA-512. What the job tests, and what turns it red, do not change. The file is `.github/workflows/ci.yml`, which this story's tasks name for Group S.
+  - *Cost:* the version and the digest stand in the workflow, and move when Robolectric or `targetSdk` does. If they are forgotten, Robolectric downloads for itself as before, and the step fetches a file nobody reads.
+- **Option D: Gradle resolves the runtime as a test dependency.** The better home for the version. Not taken, since it changes the app's build, which this story does not touch.
+- **Why C:** a session is told to read a failed job's log and fix the cause, and this is the smallest change that does.
 
 **What the standing instructions change in this file's own rules.** This file was written, and read by the owner, without them. In a session the autopilot runner starts, the runner's instructions hold wherever this file says otherwise. The places are:
 - **Accounts.** Precondition P3 and the Working rules, as the owner read them, had `gh` signed in as the owner's account and switched to the machine account for a push or a merge. Such a session's `gh` and its pushes already run as the machine account, and it never runs `gh auth switch`, `gh auth login` or `gh auth logout`: that setting is shared with other sessions on the machine. Before a commit, `git config user.name` prints the machine account. Both places are reworded below.
@@ -293,7 +301,7 @@ web/console/*.svelte, tabs.ts, web/{app,embed,console}/main.ts   read their stri
 server/transport/web/source_test.go   + the copy-table source scan (no literal copy outside the tables); the table-shape rule
 server/transport/web/site_test.go     + the built copy holds every table string
 server/transport/web/static/          the rebuilt copy, committed: the three bundles under new names, built on Linux with the pinned Node (task D3)
-.github/workflows/ci.yml       Group S: + the lexicon job; build gate needs it
+.github/workflows/ci.yml       the android job's download (delegated ruling 6); Group S: + the lexicon job; build gate needs it
 ci/required-checks.tsv         Group S: + the lexicon row
 server/cmd/requiredchecks/     Group S: + the pins
 README.md                      Group S: the CI section gains the lexicon check's sentence, the Test block its two lines, and the pack section where a pack_lexicon refusal's detail is found
@@ -679,7 +687,7 @@ Row 1 never touches the repository: the scratch worktree is reset after it. `Tes
 - **Story 11.2.** The setup agent's copy check is a command over a piece of text, a kind and the profile, calling `CheckKind` with `AsScaffold`, and adds a row for any repository file the agent writes. **Story 11.5.** The templates row; the templates' "no guarantee" disclaimers pass the negation guard.
 - **Story 12.1.** Runs `lexiconcheck -transcripts DIR` over each fixture run's transcripts, in `TranscriptTurn`'s shape, as a step of its own fixture job, and adds that clause to the fixture job's required-checks row; adds any speaker its runs need; **12.6** the report's text under the scaffold scope.
 - **Counsel (G-8).** Ruling 2's reading of "every prompt file"; Ruling 3 A's CCR-12 over approval words.
-- **The owner.** The signature of Group S and the push of the archive's commit (the owner-queue file, "Acts waiting"); the five delegated rulings to ratify; and the pack's next re-sign as final, with Ruling 3 A's edits inside it, before any member is served (dw:295).
+- **The owner.** The signature of Group S and the push of the archive's commit (the owner-queue file, "Acts waiting"); the six delegated rulings to ratify; and the pack's next re-sign as final, with Ruling 3 A's edits inside it, before any member is served (dw:295).
 
 ## Dev Agent Record
 
@@ -816,14 +824,17 @@ Nothing is logged in the tree. The sessions kept their outputs under `$SCRATCH`,
 - **A finding has a sixth field, `Field`,** which names a copy table's key or a transcript's turn, and `core` has a second sentinel, `ErrScope`, for a scope, a profile or an option that does not exist. Decision 5 names five fields and no such error; without the first a finding in a table could not say where it is.
 - **`core` imports two standard packages it did not before,** `bytes` and `sort`. Both are on assertion 4's list, which is unchanged.
 
+**The Android job's download (delegated ruling 6).** Checked on the build machine with Robolectric's own download pointed at a dead address and an empty local repository: ten classes failed, the ten that failed in CI. With the jar the step fetches in that repository, and the address still dead: 149 tests, none failed. The step's own text was run from the workflow file; given another file it exits 1 and places nothing. `curl` with the step's flags, against a local server that answered 429, then 403, then 200, came back with the file. No independent agent re-read this change.
+
 **What was refused or could not be done.** Nothing was refused by a permission check. Xcode's install of its components asks for an administrator's password and was not given one.
 
 ### File List
 
-Against `origin/main` at d18be6b. In the archive, and not in this repository: the PRD, by the commit the owner-queue file names.
+Against `origin/main` at ab4502c. In the archive, and not in this repository: the PRD, by the commit the owner-queue file names.
 
 - `.dockerignore` (changed)
 - `.gitattributes` (changed)
+- `.github/workflows/ci.yml` (changed: one step in the `android` job, delegated ruling 6)
 - `_bmad-output/implementation-artifacts/3-1-the-lexicon-and-claims-checks.md` (changed)
 - `_bmad-output/implementation-artifacts/deferred-work.md` (changed)
 - `_bmad-output/implementation-artifacts/owner-queue/3-1-the-lexicon-and-claims-checks.md` (changed)
@@ -889,3 +900,4 @@ Against `origin/main` at d18be6b. In the archive, and not in this repository: th
 - 24 December 2026: the create step shipped by an unattended session on Fable 5.2 (claude-fable-5-2), under the owner's standing instructions of that day. main (6ad9877: Story 2.11 created, PR #7) merged into the branch. The four rulings of 8 October stand untouched. Four rulings taken under delegation: the pack's signature moves from the first commit of one pull request to the first commit of a second, and development ships in the two; the archive's commit carries the machine account's identity; the archived PRD's `updated:` line is left as it is; and a disclaimer on which decision 4's rule and its list of passes disagreed is a hit. Group S added; Groups A0, G and H rewritten; facts 16 to 18 added; the corrections of the day's validation made in place, with their counts in the header; the owner-queue file created. Status stays `ready-for-dev`.
 - 24 December 2026, the develop step, before any code: the file brought up to date against dad89e1, which is `main` after Story 2.11's first pull request merged (pull request 8) under this branch. Three read-only agents checked every cite into a file that merge changed, and every `prd:`, `rulings:`, `report:` and `brief:` cite against the archive. Nothing quoted had changed and nothing in the design had moved; the cites had, as fact 17 foresaw, and one family it had not foreseen. Corrected in place, 23 lines: every `epics:` cite outside the three places kept as put (84, 229 and 234 by 16 lines; 747 and on by 41), every `README.md` cite (two lines higher), `docs/setup-guide.md:57` (now :144), and the six `2-11:` cites (72-76, 136, 261, 263, 399, 619), with the two lists under References. Fact 17 is rewritten to say what has happened where it said what would; "How this file cites" gained the line that says so; and the correction of Ruling 4's `epics:` line names today's line as well. The header's record, the record of the read and "For the owner's read" keep the lines they were written with. Fact 17's look at the archive now reads with `--no-optional-locks`, since the plain command refreshes an index other sessions share. Status `in-progress`.
 - 24 December 2026, the develop step's record, by a third unattended session (Claude Opus 5.6, `claude-opus-5-6`): Groups A0, A, C, D, E, G and H done. The second validation round's findings fixed; delegated ruling 5 added; `TestATextThatIsNotUTF8IsRead` and mutation rows 52 to 58 added; ten rows of the mutation table name the second test their run turned red. `main` merged twice (5235d84, then d18be6b, Story 3.2's create step). Status and the sprint row read `review` under the runner's instructions, for the first pull request; Group S waits for the owner's signature.
+- 25 December 2026, with the pull request open: `main` merged three times more (2988bb8, 72944c2 and ab4502c, the create steps of Stories 3.3, 5.1 and 3.5, documents only). The `android` job's download fixed in `ci.yml`; delegated ruling 6 added.

@@ -278,6 +278,26 @@ jobs:
           # Assert what was actually installed.
           test -d "$ANDROID_HOME/platforms/android-37.0" || {
             echo "platforms;android-37.0 did not install"; "$SDKMANAGER" --list_installed; exit 1; }
+      - name: fetch the Android runtime the unit tests run on
+        # Robolectric looks for this jar in the local Maven repository and otherwise
+        # downloads it itself while the tests run, once and with no second try. Maven
+        # answered some of those requests with an HTTP error on 24 December 2026, and each
+        # time ten test classes went red before a test in them ran. curl waits and asks
+        # again, and the digest is pinned, so another file cannot take its place.
+        #
+        # The version is the one Robolectric (android/gradle/libs.versions.toml) names for
+        # the app's targetSdk. If either moves, this file is no longer the one it looks for
+        # and it downloads its own again: change the version and the digest here with them.
+        run: |
+          set -euo pipefail
+          version=14-robolectric-10818077-i7
+          jar="android-all-instrumented-$version.jar"
+          dir="$HOME/.m2/repository/org/robolectric/android-all-instrumented/$version"
+          mkdir -p "$dir"
+          curl -fsSL --retry 8 --retry-all-errors --connect-timeout 20 -o "$RUNNER_TEMP/$jar" \
+            "https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/$version/$jar"
+          echo "7cdc0b1306e7865f1acd25a363073149654caee5b8e278c5ae37ff4724185724eff39f0b0111800b521e640bb28698d9d2e655134a801569a0f07470e7b5f455  $RUNNER_TEMP/$jar" | shasum -a 512 -c -
+          mv "$RUNNER_TEMP/$jar" "$dir/$jar"
       - name: build and unit test
         # The wrapper, so CI and the dev machine run the same Gradle. Its distribution is
         # pinned by SHA-256 in gradle-wrapper.properties, so a substituted distribution
