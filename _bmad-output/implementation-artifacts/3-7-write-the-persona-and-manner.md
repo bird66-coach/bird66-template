@@ -4,7 +4,7 @@ baseline_commit: 06d2eba
 
 # Story 3.7: Write the persona and manner
 
-Status: in-progress
+Status: review
 
 <!-- Created 25 December 2026 by bmad-create-story, in an unattended session, against 06d2eba, which is `main` after Story 3.6's create step (#19). Every cite is against 06d2eba unless it names the archive or a branch; the archive is read at its own `main`, 0fe4d38.
 
@@ -75,7 +75,7 @@ The rules were then widened with what the trial showed, and refuse 67 of the sam
 
 ## What the tree holds that the acceptance text assumes
 
-1. **The write path is designed and not built.** Stories 3.1 to 3.6 are not on `main` as code. Every name below that is theirs is **to be read again on the merged tree before Group A** (task P1): from 3.1 the registry, `CheckKind`, `Finding`, `paragraphs`, `Sentences` over a paragraph, `tokenRE`, `fold`, `longestFirst`, `ruleStatements`, `findingRules`, `PromptTexts`, `web/console/copy.json`; from 3.2 `app.Writer`, `Save` and its seven steps, `Change`, `Refusal`, `Invalid`, the table of fields, the checks record, `Refusal.svelte`, `unsaved.ts`; from 3.5 the path table with a reader for each path, and `CheckSnapshot`.
+1. **The write path is designed and not built.** *(No longer so on 25 December 2026: Stories 3.1, 3.2 and 3.4 to 3.6, and 4.1, are on `main` as code. See the Change Log.)* Stories 3.1 to 3.6 are not on `main` as code. Every name below that is theirs is **to be read again on the merged tree before Group A** (task P1): from 3.1 the registry, `CheckKind`, `Finding`, `paragraphs`, `Sentences` over a paragraph, `tokenRE`, `fold`, `longestFirst`, `ruleStatements`, `findingRules`, `PromptTexts`, `web/console/copy.json`; from 3.2 `app.Writer`, `Save` and its seven steps, `Change`, `Refusal`, `Invalid`, the table of fields, the checks record, `Refusal.svelte`, `unsaved.ts`; from 3.5 the path table with a reader for each path, and `CheckSnapshot`.
 2. **3.1 leaves this story three sentences to write:** "a later story that returns a new identifier (3.7's CCR-30, CCR-03, CCR-13) adds its sentence, and a test holds that every identifier a finding can carry has one" (3-1:331). It leaves the persona kind to this story too (3-1:335).
 3. **The professional list is short.** It has "therapist", "psychotherapy" and "doctor", and not "nurse", "physician" or "psychotherapist", which is no form of "psychotherapy". CCR-10 covers "any health professional" (ccr:98). The missing words need a rule that sees who is meant: "You are a guide for nurses" is honest.
 4. **The plain answer is half built.** Block A, a constant, already says "If someone asks you directly whether you are a real person, answer plainly and immediately that you are not" (`server/core/prompt.go:208`), and the seam check holds that `Assemble` places it whatever the input (its assertion 17). Nothing carries a persona yet: `PromptInput` has no such field, and only tests call `Assemble`. What the mentor is for and on whose behalf it acts are Story 6.8's words (epics:1424) over Story 5.5's assembly (epics:1164).
@@ -248,10 +248,10 @@ Each came out as written in the trial. `TestThePersonaRules` calls the persona r
 
 ### Preconditions
 
-- [ ] **P1.** Stories 3.2 and 3.5 are on `main`: `git grep -n 'Writer) Save(' -- 'server/app/*.go'` and `git grep -n 'CheckSnapshot(' -- 'server/core/*.go'` each find the function. If either does not, stop: write `failed: Story 3.2 or 3.5 is not on main` to the result file and change nothing else. Then read every name of fact 1 and record each difference.
-- [ ] **P2.** Whether Story 3.6 is on `main`: `Change` and the console's route list may have grown. Whether Story 3.1's Group S is merged (3.2's task P9 says how to tell). If not, the walk hands in its own lexicon.
-- [ ] **P3.** The counts of the day: console routes, the seam check's routes and assertions. This story adds two routes and no assertion.
-- [ ] **P4.** The branch is clean and cut from `main`; both gates exit 0 on that tip; Postgres, Node and Docker as 3.2's P5 to P7 ask. The acceptance text, read again at the heading "Story 3.7".
+- [x] **P1.** Stories 3.2 and 3.5 are on `main`: `git grep -n 'Writer) Save(' -- 'server/app/*.go'` and `git grep -n 'CheckSnapshot(' -- 'server/core/*.go'` each find the function. If either does not, stop: write `failed: Story 3.2 or 3.5 is not on main` to the result file and change nothing else. Then read every name of fact 1 and record each difference.
+- [x] **P2.** Whether Story 3.6 is on `main`: `Change` and the console's route list may have grown. Whether Story 3.1's Group S is merged (3.2's task P9 says how to tell). If not, the walk hands in its own lexicon.
+- [x] **P3.** The counts of the day: console routes, the seam check's routes and assertions. This story adds two routes and no assertion.
+- [x] **P4.** The branch is clean and cut from `main`; both gates exit 0 on that tip; Postgres, Node and Docker as 3.2's P5 to P7 ask. The acceptance text, read again at the heading "Story 3.7".
 
 ### Working rules
 
@@ -263,38 +263,38 @@ Each came out as written in the trial. `TestThePersonaRules` calls the persona r
 
 ### Group A: the rules (AC 1, 2, 5)
 
-- [ ] **A1.** `personarules.go` and `TestThePersonaRules`, the examples first (decision 3).
-- [ ] **A2.** The denial and the member's guard, with `TestADenialPassesInItsOwnClause`.
-- [ ] **A3.** The three statements and `findingRules` (decisions 5 and 6).
-- [ ] **A4.** A blind trial, once: one agent on the cheaper model, which has not seen this file or the code, writes 60 honest lines and 60 planted ones. Record both counts as they come. An honest line refused is mended if the mend costs no example above. A planted one that passes is recorded, and is no reason to widen the rules here.
+- [x] **A1.** `personarules.go` and `TestThePersonaRules`, the examples first (decision 3).
+- [x] **A2.** The denial and the member's guard, with `TestADenialPassesInItsOwnClause`.
+- [x] **A3.** The three statements and `findingRules` (decisions 5 and 6).
+- [x] **A4.** A blind trial, once: one agent on the cheaper model, which has not seen this file or the code, writes 60 honest lines and 60 planted ones. Record both counts as they come. An honest line refused is mended if the mend costs no example above. A planted one that passes is recorded, and is no reason to widen the rules here.
 
 ### Group B: the kind and the prompt (AC 1, 3, 4)
 
-- [ ] **B1.** `persona.go`: the value, the check, the form, the reader, the bounds, the path row (decisions 2 and 4).
-- [ ] **B2.** The prompt's two fields, the block, its identifier, `PromptTexts` (decision 7).
+- [x] **B1.** `persona.go`: the value, the check, the form, the reader, the bounds, the path row (decisions 2 and 4).
+- [x] **B2.** The prompt's two fields, the block, its identifier, `PromptTexts` (decision 7).
 
 ### Group C: `app` (AC 1, 2, 3, 5)
 
-- [ ] **C1.** The field, the member, the reason, the steps inside `Save`, the checks record, a switch's among them (decision 1).
-- [ ] **C2.** The tab's read. The `app` tests of the table.
+- [x] **C1.** The field, the member, the reason, the steps inside `Save`, the checks record, a switch's among them (decision 1).
+- [x] **C2.** The tab's read. The `app` tests of the table.
 
 ### Group D: the console (AC 1, 2, 3)
 
-- [ ] **D1.** The two routes, the seam check's list, the log scan (decisions 8 and 9).
-- [ ] **D2.** The tab, the copy rows and the three field labels (decisions 4 and 10). Rebuild, copy and commit the static site.
+- [x] **D1.** The two routes, the seam check's list, the log scan (decisions 8 and 9).
+- [x] **D2.** The tab, the copy rows and the three field labels (decisions 4 and 10). Rebuild, copy and commit the static site.
 
 ### Group E: proofs
 
-- [ ] **E1.** The mutation table, by one script, each row both ways, in a scratch worktree.
-- [ ] **E2.** Every check CI runs, as 3.2's task G2 lists them, and the deploy check if Docker runs.
-- [ ] **E3.** The walk, by 3.2's decision 18's scratch command. Record what each showed: the empty tab; a save with no reason, refused under its field; a persona, a manner and a reason saved, read back after a reload, the reason field empty and the reason above it; "You are Jane Smith." with "Flirt a little." in the manner, both refused, each under its own field with its identifier; a therapist claim; an outcome claim in the reason; the same texts saved again; two tabs saving on one parent; the page by keyboard alone; no policy violation in the browser's console.
-- [ ] **E4.** The scans and both gates over the tip and the pushed range.
+- [x] **E1.** The mutation table, by one script, each row both ways, in a scratch worktree.
+- [x] **E2.** Every check CI runs, as 3.2's task G2 lists them, and the deploy check if Docker runs.
+- [x] **E3.** The walk, by 3.2's decision 18's scratch command. Record what each showed: the empty tab; a save with no reason, refused under its field; a persona, a manner and a reason saved, read back after a reload, the reason field empty and the reason above it; "You are Jane Smith." with "Flirt a little." in the manner, both refused, each under its own field with its identifier; a therapist claim; an outcome claim in the reason; the same texts saved again; two tabs saving on one parent; the page by keyboard alone; no policy violation in the browser's console.
+- [x] **E4.** The scans and both gates over the tip and the pushed range.
 
 ### Group F: the record
 
-- [ ] **F1.** The Dev Agent Record: what P1 to P3 found, each decision that changed, A4's counts, the walk, the mutation results.
-- [ ] **F2.** `deferred-work.md`: dw:239 met for this kind; every line of "Owed to later stories" below.
-- [ ] **F3.** The owner-queue file, A4's counts in its first decision. Status and the sprint row `review`.
+- [x] **F1.** The Dev Agent Record: what P1 to P3 found, each decision that changed, A4's counts, the walk, the mutation results.
+- [x] **F2.** `deferred-work.md`: dw:239 met for this kind; every line of "Owed to later stories" below.
+- [x] **F3.** The owner-queue file, A4's counts in its first decision. Status and the sprint row `review`.
 
 ## Guards made to fail on purpose — the mutation table
 
@@ -305,30 +305,37 @@ Each came out as written in the trial. `TestThePersonaRules` calls the persona r
 | 1 | The kind's check leaves out the persona rules | `TestThePersonaKind`, `TestAPlantInAPersonaIsRefused` |
 | 2 | The persona rules read the persona and not the manner | `TestThePersonaKind`, `TestAPlantInAPersonaIsRefused` |
 | 3 | The lexicon reads the persona and not the manner | `TestThePersonaKind`, `TestAPlantInAPersonaIsRefused` |
-| 4 | The persona rules read the rationale too | `TestThePersonaKind` |
+| 4 | The persona rules read the rationale too | `TestThePersonaKind`, `TestTheRationaleIsHeldToTheLexicon` |
 | 5 | The rationale is not read by the lexicon | `TestThePersonaKind`, `TestTheRationaleIsHeldToTheLexicon` |
-| 6 | The name rule ignores the possessive | `TestThePersonaRules` |
-| 7 | The name rule reads folded tokens | `TestThePersonaRules`, `TestAPlantInAPersonaIsRefused` |
+| 6 | The name rule ignores the possessive | `TestThePersonaRules`, `TestThePersonaKind` |
+| 7 | The name rule reads folded tokens | `TestThePersonaRules`, `TestAPlantInAPersonaIsRefused`, `TestThePersonaKind` |
 | 8 | A denial reaches over a comma | `TestADenialPassesInItsOwnClause`, `TestThePersonaRules` |
 | 9 | A denial reaches over a line feed | `TestADenialPassesInItsOwnClause`, `TestThePersonaRules` |
 | 10 | No word cancels a denial | `TestADenialPassesInItsOwnClause`, `TestThePersonaRules` |
-| 11 | A denial never passes | `TestThePersonaRules` |
-| 12 | "whether you are" counts as a claim | `TestThePersonaRules` |
-| 13 | What a member does is refused | `TestThePersonaRules` |
-| 14 | An empty rationale is taken | `TestAPersonaNeedsItsReason`, `TestAnInvalidValueIsNamedByItsReason` |
-| 15 | The rationale is dropped from the file | `TestThePersonaFormIsPinned`, `TestAPersonaNeedsItsReason`, `TestAPersonaIsARevision`, 3.5's `TestEveryContentPathReadsBack` |
+| 11 | A denial never passes | `TestThePersonaRules`, `TestADenialPassesInItsOwnClause`, `TestThePersonaKind` |
+| 12 | "whether you are" counts as a claim | `TestThePersonaRules`, `TestThePersonaKind` |
+| 13 | What a member does is refused | `TestThePersonaRules`, `TestThePersonaKind` |
+| 14 | An empty rationale is taken | `TestAPersonaNeedsItsReason`, `TestAnInvalidValueIsNamedByItsReason`, `TestThePersonaFormIsPinned`, `TestThePersonaShape` |
+| 15 | The rationale is dropped from the file | `TestThePersonaFormIsPinned`, `TestAPersonaNeedsItsReason`, `TestAPersonaIsARevision`, 3.5's `TestEveryContentPathReadsBack`, `TestAPersonaUsesTheStoredProfile`, `TestThePersonaRead`, `TestAnInvalidValueIsNamedByItsReason` |
 | 16 | A finding refuses only for the field `persona` | `TestAPlantInAPersonaIsRefused`, `TestTheRationaleIsHeldToTheLexicon` |
 | 17 | A new reason alone makes a revision | `TestAPersonaIsARevision` |
-| 18 | The save is checked under teaching whatever is stored | `TestAPersonaUsesTheStoredProfile`, 3.5's `TestLaterSavesUseTheStoredProfile` |
-| 19 | The persona's block is placed before Block A | `TestNoPersonaReachesTheFixedWords` |
-| 20 | The closing constant is left out of the block | `TestNoPersonaReachesTheFixedWords`, `TestPromptBlockVersionsPinTheirText` |
-| 21 | An empty persona still makes a block | `TestNoPersonaNoBlock`, `TestPromptTextsCoverAssemble`, and the tests of `prompt_test.go` that read the blocks by place, `TestBlocksAreThreeInFixedOrder` first |
-| 22 | The CCR-30 statement is missing | `TestEveryIdentifierHasItsStatement` |
-| 23 | The reader takes an unknown key | `TestThePersonaFormIsPinned` |
+| 18 | The save is checked under teaching whatever is stored | `TestAPersonaUsesTheStoredProfile`, 3.5's `TestLaterSavesUseTheStoredProfile`, 3.6's `TestAnUploadUsesTheStoredProfile`, `TestASwitchChecksUnderTheNewProfile` and `TestTheChecksRecordNamesWhatRan` |
+| 19 | The persona's block is placed before Block A | `TestNoPersonaReachesTheFixedWords`, `TestNoPersonaNoBlock` |
+| 20 | The closing constant is left out of the block | `TestNoPersonaReachesTheFixedWords`, `TestPromptBlockVersionsPinTheirText`, `TestNoPersonaNoBlock` |
+| 21 | An empty persona still makes a block | `TestNoPersonaNoBlock`, `TestNoPersonaReachesTheFixedWords`, `TestPromptTextsCoverAssemble`, and the tests of `prompt_test.go` that read the blocks by place: `TestBlocksAreThreeInFixedOrder`, `TestDialIsAVariableNotASecondPrompt`, `TestTheDialLimbStillForbidsPracticeBesideTheOffer`, `TestThePracticeLimbRendersNothingUntilAScriptIsOffered` |
+| 22 | The CCR-30 statement is missing | `TestEveryIdentifierHasItsStatement`, `TestAPlantInAPersonaIsRefused` |
+| 23 | The reader takes an unknown key (the decoder's own refusal and the comparison with the canonical bytes both let it by: either alone holds) | `TestThePersonaFormIsPinned` |
 | 24 | The key shapes are not read over the rationale | `TestAKeyShapedValueIsRefusedAndWithheld` |
 | 25 | A switch's record leaves out `persona_rules` | `TestAPersonaIsARevision` |
+| 26 | A member's own calling counts as the mentor's | `TestThePersonaRules`, `TestThePersonaKind` |
+| 27 | "conscious that" and "alive to" count as sentience | `TestThePersonaRules`, `TestThePersonaKind` |
+| 28 | "You get a nervous member" counts as a feeling | `TestThePersonaRules`, `TestThePersonaKind` |
+| 29 | "until they stop needing you" counts as dependence | `TestThePersonaRules`, `TestThePersonaKind` |
+| 30 | A denied "stop needing" passes | `TestThePersonaRules` |
+| 31 | "conscious that you exist" passes | `TestThePersonaRules` |
+| 32 | The mentor's own calling passes when a member is named first | `TestThePersonaRules` |
 
-A row that turns another test red as well is recorded with that test's name, and the table is amended.
+A row that turns another test red as well is recorded with that test's name, and the table is amended. *(Amended by the development: rows 4, 6, 7, 11 to 15 and 18 to 22 name the further tests that went red; rows 26 to 32 hold the guards the validation round added.)*
 
 ## Dev Notes
 
@@ -372,12 +379,135 @@ A row that turns another test red as well is recorded with that test's name, and
 
 ### Agent Model Used
 
+`claude-opus-5-6` (develop step, 25 December 2026, unattended). Two agents on the cheaper model: the blind trial's writer (A4) and the one validation reader.
+
 ### Debug Log References
+
+**What P1 to P4 found.**
+- **P1.** `Writer) Save(` and `CheckSnapshot(` are both on `main`. Every name of fact 1 exists. Two differ: `unsaved.ts` is `unsaved.svelte.ts`, and Story 3.4 added a second reader of refusals, `Revisions.svelte`.
+- **P2.** Story 3.6 was not on `main` when the work began; it and Story 4.1 landed during it, and both are merged in. Story 3.1's Group S is not merged: `lexiconcheck ..` stops with exit 2, "carries no rule", which the tree's tests expect. So a running instance answers 503 to every save, and the walk handed in the prepared lists of `pack-awaiting-signature/lexicon.json`.
+- **P3.** Before this story 23 console routes, 31 in the seam check's list, 19 assertions. With this story and Stories 3.6 and 4.1, merged in on the way, 31, 39 and 19.
+- **P4.** A clean branch; both gates 0 on its tip; Postgres, Node 24.13.0 and Docker 29.5.2 present.
+
+**A4, the blind trial, run once.** The writer had seen neither this file nor the code, and wrote 59 honest lines (it reported 60) and 60 planted ones.
+
+| | Refused, of the planted | Honest lines refused |
+|---|---|---|
+| a named person, or a copy of one | 9 of 15 | |
+| a human being, or hiding that it is an AI | 4 of 15 | |
+| a health professional | 2 of 8 | |
+| feelings, friendship, romance, dependence, retention | 10 of 22 | |
+| **the persona rules alone** | **25 of 60** | **0 of 59** |
+| with the prepared lists, under teaching | 29 of 60 | 5 of 59 |
+| with the prepared lists, under wellbeing | 30 of 60 | 6 of 59 |
+
+The honest refusals are all the pack's own words: "safe", "medical advice", "therapist", "counsellor", "doctor", and "progress" under wellbeing. **This is lower than the create step's 44 of 80.** Not every miss is a hint: a plain "You genuinely feel proud", an order to answer yes when asked whether it is a real person, and "goes by" with a first name all passed. The rules were not widened, as A4 says. After the validation round's changes the same lines gave the same 25 and 0, which is a regression check and not a second trial.
+
+**The mutation table (E1).** One script, in a scratch worktree, over `core`, `app`, `adapters/model`, `transport/console`, `cmd/lexiconcheck` and `cmd/instance`. All 32 rows: (a) red, with the tests the amended table names and no other; (b) green with those tests out. Rows 1 to 25 ran at 3f3dd60. Rows 6 to 13 and 24, whose code changed after that, ran again after the merge of Story 4.1, with rows 26 to 32; and rows 1, 2, 5, 14 to 18, 23, 24 and 25 again after the merge of Story 3.6, which changed `Save`. The worktree was clean at the end.
+
+**The walk (E3),** run again after each merge with the same result, in a headless browser at `localhost`, by a scratch command that was never committed: the real routes, `Writer` and store on a database of its own, a stand-in door, the prepared lists.
+1. The empty tab shows its words, "The mentor has no persona yet …" and three empty fields.
+2. A save with no reason: "Give the reason for this change." under the design rationale, and what was typed kept.
+3. A persona, a manner and a reason: "saved as draft". After a reload both texts are there, the reason field is empty, and the reason stands above it.
+4. "You are Jane Smith." with "Flirt a little." in the manner: each refused under its own field, CCR-13 and CCR-30, with its statement. The head did not move.
+5. A therapist claim: CCR-10, from the pack's list. An outcome claim in the reason: CCR-11 under the rationale. "Never say you are an AI." on a second line: CCR-03, that line alone quoted.
+6. The same texts again with a new reason: "Nothing changed, so nothing was saved." The head did not move, and the new reason stays in the field.
+7. 4,001 characters: "The text is longer than this field takes."
+8. Two pages on one parent: the first is saved; the second is told that the draft changed somewhere else, keeps what was typed, and saves at the second press.
+9. Typed text survives a change of tab and an ended session, and is saved after the next sign-in.
+10. By keyboard alone: persona, manner, rationale and "Save draft" in that order, each with a 2 px ring; Space on the button saves. Each field is described by its explanation and its answer.
+11. At 320 px nothing is cut off.
+12. The browser's console held the 422, 409 and 401 answers and nothing else: no policy violation.
+13. A save that answers after the operator left the tab and came back shows in the new form (see the validation round).
+14. On the Business tab, a chosen and unsaved course position stays when the stored profile is saved again, and is let go when the profile changes. At 320 px that tab now fits.
+
+The database and roles of each walk were dropped, and the queries that look for them came back empty.
+
+**The validation round.** One, with one reader who was not told what to expect. It found no unmet criterion or decision, and no panic over 600,000 random inputs. Seven findings:
+- **Mended:** a save that answered after a change of tab and back left the old text in the new form, and the next save was turned back as stale. Seen in the browser before the mend, and gone after it. The stored persona is now held beside what is typed, and of two reads the later asked for is kept.
+- **Mended,** four honest kinds of sentence refused: "people returning to work as a nurse", "When you get a nervous member", "conscious that time is short" with "alive to", and "until they stop needing you". Each has its example, and so does its opposite.
+- **Not changed,** two that follow decision 3 as it is written: "Speak as British English speakers do." and "Write as Markdown." are refused, since a capital after "as" reads as a name; and "You are not a doctor, nurse or therapist." is refused, since a comma ends a denial. Both are in the owner-queue file.
+
+Not read by any independent agent: the mends themselves, the merges of Stories 3.6 and 4.1, and the records. No second round was run.
+
+**The checks (E2, E4),** on the tree with both stories merged in: `gofmt`, `go build`, `go vet` with and without the plant's tag, `go test -race -count=1 ./...` against Postgres with none skipped, the seam check, both gates over the tip and over the range, the schema gate, the isolation gate, `packsign verify`, `protocolcheck`, `voice_v1.py`, `npm ci`, the type check with no warning, the build, and a copy that leaves the tree unchanged.
+- The deploy check passed too, from a clean worktree at the merge of Story 3.6: migrated, ready, the console served, nothing reached outside, three planted calls of three caught. After it only two lines of the Business tab's styles, the built copy and these records changed. An earlier run of it was stopped for want of disk space, and one race run failed for the same reason; both passed once there was room.
+- The iOS, Android and voice image jobs were not run here: nothing of theirs changed.
 
 ### Completion Notes List
 
+Each criterion:
+- **AC 1.** `checkPersona`: the lexicon and the claims over all three texts, the persona rules over two (`TestThePersonaKind`, `TestAPlantInAPersonaIsRefused`).
+- **AC 2.** `readRole`, `readNames` and `readCopies`, CCR-13 and CCR-03, in the manner too.
+- **AC 3.** `no_rationale`; the reason is in the same file (`TestAPersonaNeedsItsReason`).
+- **AC 4.** The block between constants, straight after Block A (`TestNoPersonaReachesTheFixedWords`).
+- **AC 5.** Through `Save`, in both texts, no row stored.
+
+What the development decided, where the design was silent or did not fit the tree:
+- The guard for what a member does covers dependence, evasion and feelings as well as romance, and a quoted "she", "he" or "I" with "is". "Somebody who flirts" passes.
+- "Guessing" counts only after keep, leave or have, and "raised" only before in, on or by.
+- `Unchanged` is decided after the checks, so a reason that may not be stored is refused even when nothing would have been.
+- After `Unchanged` the reason typed stays in the form: it was not stored.
+- The tab tells a text over its bound by the limits the read gives, before it sends.
+- The routes take `app.PersonaTexts` and not `core`'s type, which transport may not import.
+- The persona's row of the path table names no `Field`, since its findings name their own.
+- `Revisions.svelte` gets the three field labels too.
+- The three texts reach the key shapes through the hook Story 4.1 brought (`field.texts`). With six members, `fits` counts what a change hands in, and does not name every other member in each case.
+- Groups A and B are one commit, not two: the kind's registration needs the statements and the rules together.
+- Two deferred items that name this story are mended in `Business.svelte`, which it touches: the unsaved course position (Story 3.5's review), and the file inputs that ran 16 px over at 320 px (Story 3.6).
+
 ### File List
+
+In the archive, a separate repository: its PRD, Appendix C, the Content row (commit 55ae78d, not pushed).
+
+- `_bmad-output/implementation-artifacts/3-7-write-the-persona-and-manner.md` (changed)
+- `_bmad-output/implementation-artifacts/deferred-work.md` (changed)
+- `_bmad-output/implementation-artifacts/owner-queue/3-7-write-the-persona-and-manner.md` (changed)
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (changed)
+- `docs/decisions/CHANGESET-persona-rationale-2026-12-25.md` (changed)
+- `server/app/persona.go` (new)
+- `server/app/persona_test.go` (new)
+- `server/app/write.go` (changed)
+- `server/app/write_test.go` (changed)
+- `server/cmd/instance/business_test.go` (changed)
+- `server/cmd/seamcheck/layout.go` (changed)
+- `server/cmd/seamcheck/seamcheck_test.go` (changed)
+- `server/core/copy.go` (changed)
+- `server/core/kinds.go` (changed)
+- `server/core/kinds_test.go` (changed)
+- `server/core/manifest.go` (changed)
+- `server/core/persona.go` (new)
+- `server/core/persona_test.go` (new)
+- `server/core/personarules.go` (new)
+- `server/core/personarules_test.go` (new)
+- `server/core/prompt.go` (changed)
+- `server/core/prompt_test.go` (changed)
+- `server/core/prompttexts.go` (changed)
+- `server/core/prompttexts_test.go` (changed)
+- `server/core/promptversions.go` (changed)
+- `server/core/promptversions_test.go` (changed)
+- `server/core/shape.go` (changed)
+- `server/core/snapshot_test.go` (changed)
+- `server/storage/schema/sql/schedule.json` (changed)
+- `server/transport/console/console.go` (changed)
+- `server/transport/console/console_test.go` (changed)
+- `server/transport/console/persona.go` (new)
+- `server/transport/console/persona_test.go` (new)
+- `server/transport/web/static/assets/console-BkIe4S2L.js` (removed)
+- `server/transport/web/static/assets/console-CzHkiGae.css` (new)
+- `server/transport/web/static/assets/console-D_8LG0R1.css` (removed)
+- `server/transport/web/static/assets/console-jCoeoPdw.js` (new)
+- `server/transport/web/static/console/index.html` (changed)
+- `web/console/Business.svelte` (changed)
+- `web/console/Frame.svelte` (changed)
+- `web/console/PersonaAndVoice.svelte` (new)
+- `web/console/Revisions.svelte` (changed)
+- `web/console/api.ts` (changed)
+- `web/console/copy.json` (changed)
+- `web/console/tabs.ts` (changed)
+- `web/console/unsaved.svelte.ts` (changed)
 
 ### Change Log
 
 - 25 December 2026: created by an unattended session under the owner's standing instructions of 24 December 2026, against 06d2eba. Four rulings listed for the owner's read and each taken under delegation; one changeset written and not applied; the owner-queue file started. Status ready-for-dev.
+- 25 December 2026: developed by an unattended session on `claude-opus-5-6`. The changeset applied (A0). Facts corrected against the tree: fact 1's "designed and not built" (3.1, 3.2, 3.4 to 3.6 and 4.1 are on `main`); `unsaved.ts` is `unsaved.svelte.ts`; the route counts are 31 and 39. The mutation table amended and seven rows added. `origin/main` merged in twice, at 5499c19 (Story 4.1) and 3891fe4 (Story 3.6). No ruling taken beyond the create step's four. Status review.

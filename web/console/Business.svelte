@@ -443,11 +443,13 @@
 <style>
   .form {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-5);
     max-width: var(--space-reading-max);
   }
   .card {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     justify-items: start;
     gap: var(--space-3);
     padding: var(--space-5);
