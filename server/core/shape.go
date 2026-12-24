@@ -25,17 +25,19 @@ const (
 	FaultImageStoredTooLarge ShapeFault = "image_stored_too_large"
 	FaultNotAProfile         ShapeFault = "not_a_profile"
 	FaultNotAPositionChoice  ShapeFault = "not_a_position_choice"
+	FaultNotAParty           ShapeFault = "not_a_party"
+	FaultNoName              ShapeFault = "no_name"
+	FaultNotAnAnswer         ShapeFault = "not_an_answer"
+	FaultNotADay             ShapeFault = "not_a_day"
 
 	FaultTooManyRows       ShapeFault = "too_many_rows"
 	FaultDuplicateRow      ShapeFault = "duplicate_row"
 	FaultNotACountry       ShapeFault = "not_a_country"
 	FaultNotARegion        ShapeFault = "not_a_region"
 	FaultNotALanguage      ShapeFault = "not_a_language"
-	FaultNoName            ShapeFault = "no_name"
 	FaultNoContact         ShapeFault = "no_contact"
 	FaultNotAPhone         ShapeFault = "not_a_phone"
 	FaultNotAWebAddress    ShapeFault = "not_a_web_address"
-	FaultNotADay           ShapeFault = "not_a_day"
 	FaultStatementsMissing ShapeFault = "statements_missing"
 	FaultNotAWholeNumber   ShapeFault = "not_a_whole_number"
 	FaultOutOfRange        ShapeFault = "out_of_range"
@@ -115,20 +117,31 @@ func HostName(text string) (string, error) {
 		return "", FaultNotAHostName
 	}
 	for _, label := range labels {
-		if label == "" || len(label) > maxLabel || label[0] == '-' || label[len(label)-1] == '-' {
+		if len(label) > maxLabel || !hostLabel(label) {
 			return "", FaultNotAHostName
 		}
-		for i := range len(label) {
-			if c := label[i]; !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-') {
-				return "", FaultNotAHostName
-			}
-		}
 	}
-	if strings.Trim(labels[len(labels)-1], "0123456789") == "" {
+	if allDigits(labels[len(labels)-1]) {
 		return "", FaultNotAHostName
 	}
 	return host, nil
 }
+
+// hostLabel reports whether a label is one or more lower-case letters, digits and inner
+// hyphens.
+func hostLabel(label string) bool {
+	if label == "" || label[0] == '-' || label[len(label)-1] == '-' {
+		return false
+	}
+	for i := range len(label) {
+		if c := label[i]; !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-') {
+			return false
+		}
+	}
+	return true
+}
+
+func allDigits(label string) bool { return strings.Trim(label, "0123456789") == "" }
 
 // asciiLower lower-cases the 26 ASCII letters and nothing else. strings.ToLower would turn
 // some letters outside ASCII into ASCII ones, and a look-alike would then pass a form it

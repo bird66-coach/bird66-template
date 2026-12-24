@@ -87,10 +87,10 @@ func (b *consoleBench) get(path string, into any) {
 }
 
 // rows counts every table a save may write.
-func (b *consoleBench) rows() (n [5]int) {
+func (b *consoleBench) rows() (n [6]int) {
 	b.t.Helper()
 	if err := b.super.QueryRow(`SELECT (SELECT count(*) FROM revision), (SELECT count(*) FROM content_file), (SELECT count(*) FROM configuration_file),
-		(SELECT count(*) FROM overlay_file), (SELECT count(*) FROM event_log)`).Scan(&n[0], &n[1], &n[2], &n[3], &n[4]); err != nil {
+		(SELECT count(*) FROM processor_terms_file), (SELECT count(*) FROM overlay_file), (SELECT count(*) FROM event_log)`).Scan(&n[0], &n[1], &n[2], &n[3], &n[4], &n[5]); err != nil {
 		b.t.Fatal(err)
 	}
 	return n

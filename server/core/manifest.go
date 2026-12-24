@@ -40,11 +40,13 @@ type ContentPath struct {
 }
 
 // The file tables a snapshot is stored in. Every path under configuration/ lives in the
-// second, every path under overlays/ in the third, and no other path in either.
+// second, every path under overlays/ in the third, every path under processor-terms/ in the
+// fourth, and no other path in any of the three.
 const (
-	TableContent       = "content_file"
-	TableConfiguration = "configuration_file"
-	TableOverlay       = "overlay_file"
+	TableContent        = "content_file"
+	TableConfiguration  = "configuration_file"
+	TableOverlay        = "overlay_file"
+	TableProcessorTerms = "processor_terms_file"
 )
 
 // The paths of the files that are text.
@@ -52,6 +54,7 @@ const (
 	PathBusiness        = "branding/business.json"
 	PathProfile         = "configuration/profile.json"
 	PathIntendedPurpose = "intended-purpose.txt"
+	PathProcessorTerms  = "processor-terms/records.json"
 
 	PathLimits  = "configuration/limits.json"
 	PathMarkets = "configuration/markets.json"
@@ -79,6 +82,7 @@ var contentPaths = []ContentPath{
 	{Path: PathClosures, Kind: KindClosures, Table: TableOverlay, Field: FieldClosures, Checks: []string{CheckShape}, Read: readClosures},
 	{Path: PathCrisisResources, Kind: KindCrisisResources, Table: TableOverlay, Field: FieldCrisisResources, Checks: []string{CheckShape}, Read: readResourceFile},
 	{Path: PathCrisisStatements, Kind: KindCrisisStatements, Table: TableOverlay, Field: FieldCrisisStatements, Checks: []string{CheckShape}, Read: readStatementFile},
+	{Path: PathProcessorTerms, Kind: KindProcessorTerms, Table: TableProcessorTerms, Field: FieldProcessorTerms, Checks: []string{CheckShape}, Read: readProcessorTerms},
 }
 
 func imagePath(path, slot, contentType string) ContentPath {

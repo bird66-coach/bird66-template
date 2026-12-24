@@ -19,8 +19,11 @@ var savedAt = time.Date(2026, 12, 25, 1, 2, 3, 456000000, time.UTC)
 
 func file(path, body string) File {
 	table := core.TableContent
-	if strings.HasPrefix(path, "configuration/") {
+	switch {
+	case strings.HasPrefix(path, "configuration/"):
 		table = core.TableConfiguration
+	case strings.HasPrefix(path, "processor-terms/"):
+		table = core.TableProcessorTerms
 	}
 	if strings.HasPrefix(path, "overlays/") {
 		table = core.TableOverlay
@@ -52,7 +55,8 @@ func filesOf(t *testing.T, super *sql.DB, id string) map[string]string {
 	t.Helper()
 	rows, err := super.QueryContext(context.Background(), `SELECT path, body, sha256 FROM content_file WHERE revision_id = $1
 		UNION ALL SELECT path, body, sha256 FROM configuration_file WHERE revision_id = $1
-		UNION ALL SELECT path, body, sha256 FROM overlay_file WHERE revision_id = $1`, id)
+		UNION ALL SELECT path, body, sha256 FROM overlay_file WHERE revision_id = $1
+		UNION ALL SELECT path, body, sha256 FROM processor_terms_file WHERE revision_id = $1`, id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -260,13 +264,15 @@ func TestASecondChildIsRefused(t *testing.T) {
 	}
 }
 
-// TestASnapshotSpansBothTables saves a profile and then a name, and holds that the name's
-// revision still has the profile: nothing else would say that it was dropped.
+// TestASnapshotSpansBothTables saves a profile, a file of processor terms records and then a
+// name, and holds that the name's revision still has the other two: nothing else would say
+// that one was dropped.
 func TestASnapshotSpansBothTables(t *testing.T) {
 	super, store := setup(t)
 	ctx := context.Background()
-	const at = "configuration/profile.json"
+	const at, records = "configuration/profile.json", "processor-terms/records.json"
 	one, two := file(at, "one"), file(at, "two")
+	terms, terms2 := file(records, "some records"), file(records, "other records")
 	name, purpose := file("branding/business.json", "a name"), file("intended-purpose.txt", "a purpose\n")
 
 	parent := ""
@@ -276,17 +282,21 @@ func TestASnapshotSpansBothTables(t *testing.T) {
 		written       []File
 		notCarried    []string
 		configuration int // configuration rows in the whole table after it
+		terms         int // and processor terms rows
 	}{
-		{"a profile", []File{one}, []File{one}, []string{at}, 1},
-		{"a name, the profile carried", []File{name, one}, []File{name}, []string{name.Path}, 2},
-		{"the profile changed", []File{name, two}, []File{two}, []string{at}, 3},
-		{"a statement, both carried", []File{name, two, purpose}, []File{purpose}, []string{purpose.Path}, 4},
+		{"a profile", []File{one}, []File{one}, []string{at}, 1, 0},
+		{"records, the profile carried", []File{one, terms}, []File{terms}, []string{records}, 2, 1},
+		{"a name, both carried", []File{name, one, terms}, []File{name}, []string{name.Path}, 3, 2},
+		{"the profile changed", []File{name, two, terms}, []File{two}, []string{at}, 4, 3},
+		{"the records changed", []File{name, two, terms2}, []File{terms2}, []string{records}, 5, 4},
+		{"a statement, all carried", []File{name, two, purpose, terms2}, []File{purpose}, []string{purpose.Path}, 6, 5},
+		{"the records cleared", []File{name, two, purpose}, nil, []string{records}, 7, 5},
 	} {
 		d := draftOn(t, parent, step.after, step.written, step.notCarried)
 		if err := store.SaveDraft(ctx, d); err != nil {
 			t.Fatalf("%s: %v", step.name, err)
 		}
-		h, err := store.Head(ctx, []string{at})
+		h, err := store.Head(ctx, []string{at, records})
 		if err != nil || h.RevisionID != d.RevisionID {
 			t.Fatalf("%s: the head is %+v, %v", step.name, h, err)
 		}
@@ -299,7 +309,7 @@ func TestASnapshotSpansBothTables(t *testing.T) {
 		for _, f := range h.Files {
 			paths = append(paths, f.Path)
 		}
-		if !slices.Equal(paths, wantPaths) || string(h.Bodies[at]) != want[at] || len(h.Bodies) != 1 {
+		if !slices.Equal(paths, wantPaths) || string(h.Bodies[at]) != want[at] || string(h.Bodies[records]) != want[records] {
 			t.Errorf("%s: the head holds %v and the bodies %q, want %v", step.name, paths, h.Bodies, wantPaths)
 		}
 		if id, err := core.RevisionID(parent, h.Files); err != nil || id != d.RevisionID {
@@ -318,15 +328,18 @@ func TestASnapshotSpansBothTables(t *testing.T) {
 		if n := count(t, super, "configuration_file"); n != step.configuration {
 			t.Errorf("%s: %d configuration rows, want %d: one for each revision", step.name, n, step.configuration)
 		}
+		if n := count(t, super, "processor_terms_file"); n != step.terms {
+			t.Errorf("%s: %d processor terms rows, want %d: one for each revision that holds them", step.name, n, step.terms)
+		}
 		parent = d.RevisionID
 	}
 
 	// A file that names no table is refused, and so is one sent to the wrong table; nothing
 	// is stored.
 	before := count(t, super, "revision")
-	lost, astray := one, name
-	lost.Table, astray.Table = "", core.TableConfiguration
-	for what, f := range map[string]File{"no table": lost, "the wrong table": astray} {
+	lost, astray, crossed := one, name, one
+	lost.Table, astray.Table, crossed.Table = "", core.TableConfiguration, core.TableProcessorTerms
+	for what, f := range map[string]File{"no table": lost, "the wrong table": astray, "another's table": crossed} {
 		if err := store.SaveDraft(ctx, draftOn(t, parent, []File{f}, []File{f}, []string{f.Path})); !errors.Is(err, ErrRevision) {
 			t.Errorf("%s: %v, want ErrRevision", what, err)
 		}

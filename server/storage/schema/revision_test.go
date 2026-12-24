@@ -141,9 +141,12 @@ func TestTheRevisionVocabularyIsHeld(t *testing.T) {
 				return insert(tx, good("third", hashOf("nowhere")))
 			})
 			for _, table := range []string{"content_file", "configuration_file", "processor_terms_file", "overlay_file"} {
-				path := "configuration/a.json"
-				if table == "overlay_file" {
+				path := "configuration/a.json" // which every table's own bound takes but the two below
+				switch table {
+				case "overlay_file":
 					path = "overlays/a.json"
+				case "processor_terms_file":
+					path = "processor-terms/a.json"
 				}
 				refused(t, tx, "a file of no revision in "+table, table+"_revision_id_fkey", func() error {
 					return file(tx, table, hashOf("nowhere"), path, hashOf("x"))
@@ -155,6 +158,23 @@ func TestTheRevisionVocabularyIsHeld(t *testing.T) {
 
 // TestTheConfigurationVocabularyIsHeld tries the two CHECKs of 0006, each by its name.
 func TestTheConfigurationVocabularyIsHeld(t *testing.T) {
+	vocabularyIsHeld(t, "configuration_file", "configuration", []string{
+		"processor-terms/records.json", "configurations/a.json", "a/configuration/b.json", "/configuration/a.json",
+	})
+}
+
+// TestTheProcessorTermsVocabularyIsHeld tries the two CHECKs of 0008, each by its name.
+func TestTheProcessorTermsVocabularyIsHeld(t *testing.T) {
+	vocabularyIsHeld(t, "processor_terms_file", "processor-terms", []string{
+		"configuration/profile.json", "processor/a.json", "processor-term/a.json", "processor-terms-2/a.json",
+		"a/processor-terms/b.json", "/processor-terms/a.json",
+	})
+}
+
+// vocabularyIsHeld tries a file table's two CHECKs: a path outside its first segment, the
+// strays among them, or of no path's form, and a hash that is none.
+func vocabularyIsHeld(t *testing.T, table, first string, strays []string) {
+	t.Helper()
 	db := dbtest.Open(t)
 	ctx := context.Background()
 	if _, err := Apply(ctx, db); err != nil {
@@ -166,7 +186,7 @@ func TestTheConfigurationVocabularyIsHeld(t *testing.T) {
 		t.Fatal(err)
 	}
 	insert := func(path, sum string) error {
-		_, err := db.ExecContext(ctx, `INSERT INTO configuration_file (revision_id, path, body, sha256) VALUES ($1, $2, 'x', $3)`, id, path, sum)
+		_, err := db.ExecContext(ctx, `INSERT INTO `+table+` (revision_id, path, body, sha256) VALUES ($1, $2, 'x', $3)`, id, path, sum)
 		return err
 	}
 	refused := func(what, constraint string, err error) {
@@ -176,25 +196,25 @@ func TestTheConfigurationVocabularyIsHeld(t *testing.T) {
 			t.Errorf("%s: %v, want a refusal by %s", what, err, constraint)
 		}
 	}
-	const under = "configuration/"
-	for _, path := range []string{
-		"", "branding/business.json", "profile.json", "configurations/a.json", "a/configuration/b.json", "/configuration/a.json",
-		"configuration", under, under + "/a", under + "a/", under + "A.json", under + "a b", under + "..", under + "../a", under + "./a",
-		under + "a\n", under + "é", under + strings.Repeat("a", 187),
-	} {
-		refused("the path "+path, "configuration_file_path_bound", insert(path, hashOf("x")))
+	under := first + "/"
+	for _, path := range append([]string{
+		"", "branding/business.json", "profile.json",
+		first, under, under + "/a", under + "a/", under + "A.json", under + "a b", under + "..", under + "../a", under + "./a",
+		under + "a\n", under + "é", under + strings.Repeat("a", 201-len(under)),
+	}, strays...) {
+		refused("the path "+path, table+"_path_bound", insert(path, hashOf("x")))
 	}
 	for name, sum := range map[string]string{"no hash": "none", "upper case": strings.ToUpper(hashOf("x")), "a short one": hashOf("x")[:63]} {
-		refused(name, "configuration_file_sha256_bound", insert(under+"a.json", sum))
+		refused(name, table+"_sha256_bound", insert(under+"a.json", sum))
 	}
-	for _, path := range []string{under + "profile.json", under + "a_b/..c", under + strings.Repeat("a", 186)} {
+	for _, path := range []string{under + "profile.json", under + "a_b/..c", under + strings.Repeat("a", 200-len(under))} {
 		if err := insert(path, hashOf("x")); err != nil {
 			t.Errorf("the path %q was refused: %v", path, err)
 		}
 	}
 }
 
-// TestTheOverlayVocabularyIsHeld tries the two CHECKs of 0008, each by its name.
+// TestTheOverlayVocabularyIsHeld tries the two CHECKs of 0009, each by its name.
 func TestTheOverlayVocabularyIsHeld(t *testing.T) {
 	db := dbtest.Open(t)
 	ctx := context.Background()

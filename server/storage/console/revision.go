@@ -32,8 +32,9 @@ type Head struct {
 }
 
 // A snapshot stands in three tables: the content files in content_file, the configuration
-// files in configuration_file, the overlay files in overlay_file. Every read and every save
-// here covers all three, or a file would leave the snapshot with nothing to say so.
+// files in configuration_file, the overlay files in overlay_file, the processor terms records
+// in processor_terms_file. Every read and every save here covers all four, or a file would
+// leave the snapshot with nothing to say so.
 
 // Head returns the head, with every file's path and hash, and the bodies of the named paths
 // it holds. A revision's rows never change once written, so the reads agree.
@@ -55,6 +56,8 @@ func (s *Store) Head(ctx context.Context, bodies []string) (Head, error) {
 			SELECT path, sha256, CASE WHEN path = ANY($2) THEN body END FROM configuration_file WHERE revision_id = $1
 			UNION ALL
 			SELECT path, sha256, CASE WHEN path = ANY($2) THEN body END FROM overlay_file WHERE revision_id = $1
+			UNION ALL
+			SELECT path, sha256, CASE WHEN path = ANY($2) THEN body END FROM processor_terms_file WHERE revision_id = $1
 		 ) f ORDER BY path COLLATE "C"`,
 		h.RevisionID, made(bodies))
 	if err != nil {
@@ -89,15 +92,18 @@ func twice(path string) error {
 
 // Files returns every file of a revision, by path: its whole snapshot, bodies and all. A
 // revision that is not there has none. A path met in two tables is an error, as it is in
-// Head: the database keeps every other path out of configuration_file (0006) and overlay_file
-// (0008) and nothing out of content_file, so this is where a stray would show.
+// Head: the database keeps every other path out of configuration_file (0006),
+// processor_terms_file (0008) and overlay_file (0009) and nothing out of content_file, so
+// this is where a stray would show.
 func (s *Store) Files(ctx context.Context, revisionID string) (map[string][]byte, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT path, body FROM content_file WHERE revision_id = $1
 		 UNION ALL
 		 SELECT path, body FROM configuration_file WHERE revision_id = $1
 		 UNION ALL
-		 SELECT path, body FROM overlay_file WHERE revision_id = $1`, revisionID)
+		 SELECT path, body FROM overlay_file WHERE revision_id = $1
+		 UNION ALL
+		 SELECT path, body FROM processor_terms_file WHERE revision_id = $1`, revisionID)
 	if err != nil {
 		return nil, revisionErr(err)
 	}
@@ -139,7 +145,7 @@ func (s *Store) HeadFile(ctx context.Context, paths []string) (string, []byte, e
 }
 
 // File is one file a save writes, and the file table it goes to: core.TableContent,
-// core.TableConfiguration or core.TableOverlay.
+// core.TableConfiguration, core.TableOverlay or core.TableProcessorTerms.
 type File struct {
 	core.SnapshotFile
 	Table string
@@ -196,6 +202,10 @@ func (s *Store) SaveDraft(ctx context.Context, d Draft) error {
 			_, err = tx.ExecContext(ctx,
 				`INSERT INTO overlay_file (revision_id, path, body, sha256) VALUES ($1, $2, $3, $4)`,
 				d.RevisionID, f.Path, f.Body, f.SHA256)
+		case core.TableProcessorTerms:
+			_, err = tx.ExecContext(ctx,
+				`INSERT INTO processor_terms_file (revision_id, path, body, sha256) VALUES ($1, $2, $3, $4)`,
+				d.RevisionID, f.Path, f.Body, f.SHA256)
 		default:
 			return fmt.Errorf("%w: a file with no table", ErrRevision)
 		}
@@ -219,6 +229,12 @@ func (s *Store) SaveDraft(ctx context.Context, d Draft) error {
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO overlay_file (revision_id, path, body, sha256)
 			 SELECT $1, path, body, sha256 FROM overlay_file WHERE revision_id = $2 AND path <> ALL($3)`,
+			d.RevisionID, d.ParentID, made(d.NotCarried)); err != nil {
+			return revisionErr(err)
+		}
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO processor_terms_file (revision_id, path, body, sha256)
+			 SELECT $1, path, body, sha256 FROM processor_terms_file WHERE revision_id = $2 AND path <> ALL($3)`,
 			d.RevisionID, d.ParentID, made(d.NotCarried)); err != nil {
 			return revisionErr(err)
 		}

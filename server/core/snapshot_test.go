@@ -124,12 +124,10 @@ func TestEveryContentPathReadsBack(t *testing.T) {
 		if (p.Field == "") != (p.Kind == KindBusiness) {
 			t.Errorf("%s names the field %q: every file names one but the business file, whose findings name their own", p.Path, p.Field)
 		}
-		table := TableContent
-		switch {
-		case strings.HasPrefix(p.Path, "configuration/"):
-			table = TableConfiguration
-		case strings.HasPrefix(p.Path, "overlays/"):
-			table = TableOverlay
+		first, _, _ := strings.Cut(p.Path, "/")
+		table, ok := map[string]string{"configuration": TableConfiguration, "overlays": TableOverlay, "processor-terms": TableProcessorTerms}[first]
+		if !ok {
+			table = TableContent
 		}
 		if p.Table != table {
 			t.Errorf("%s lives in %s, want %s: the first segment and the table go together", p.Path, p.Table, table)
@@ -193,13 +191,14 @@ func TestCheckSnapshotReadsEveryFile(t *testing.T) {
 		path, body string
 		want       error
 	}{
-		"a path no kind owns":                 {"courses/one.json", "{}\n", ErrUnknownPath},
-		"a stored manifest":                   {ManifestPath, "{}\n", ErrUnknownPath},
-		"a business file that does not parse": {PathBusiness, "{", ErrKindValue},
-		"a business file with more after it":  {PathBusiness, "{}}{\"tagline\":\"" + lesson + "\"}", ErrKindValue},
-		"a profile file that does not read":   {PathProfile, "{}\n", ErrKindValue},
-		"an image that is none":               {"branding/logo.png", "no picture", ErrKindValue},
-		"an image at the other format's path": {"branding/logo.jpg", string(pngOf(t, 2, 2)), ErrSnapshotFile},
+		"a path no kind owns":                  {"courses/one.json", "{}\n", ErrUnknownPath},
+		"a stored manifest":                    {ManifestPath, "{}\n", ErrUnknownPath},
+		"a business file that does not parse":  {PathBusiness, "{", ErrKindValue},
+		"a business file with more after it":   {PathBusiness, "{}}{\"tagline\":\"" + lesson + "\"}", ErrKindValue},
+		"a profile file that does not read":    {PathProfile, "{}\n", ErrKindValue},
+		"an image that is none":                {"branding/logo.png", "no picture", ErrKindValue},
+		"an image at the other format's path":  {"branding/logo.jpg", string(pngOf(t, 2, 2)), ErrSnapshotFile},
+		"a file of records that does not read": {PathProcessorTerms, "{\n  \"records\": []\n}\n", ErrKindValue},
 	} {
 		with := map[string][]byte{PathIntendedPurpose: []byte("A place to practise.\n"), c.path: []byte(c.body)}
 		if found, ran, err := CheckSnapshot(l, ProfileTeaching, with); !errors.Is(err, c.want) || found != nil || ran != nil {

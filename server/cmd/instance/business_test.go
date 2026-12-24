@@ -26,6 +26,11 @@ import (
 type plantedWriter struct{}
 
 func (plantedWriter) Save(_ context.Context, _ app.Author, _ string, c app.Change) (app.Saved, error) {
+	if p := c.Processor; p != nil && p.Record != nil {
+		return app.Saved{}, &app.Refusal{Findings: []app.Finding{
+			{Field: "name", Passage: p.Record.Name + " " + p.Record.TermsVersion + " " + p.Host, Rule: "CCR-10", Statement: "The rule, stated."},
+		}}
+	}
 	return app.Saved{}, &app.Refusal{More: 1, Findings: []app.Finding{
 		{Field: c.Field, Passage: planted["words"], Rule: "CCR-10", Statement: "The rule, stated."},
 		{Field: c.Field, Passage: c.Text, Rule: "CCR-11", Statement: "The rule, stated."},
@@ -63,6 +68,19 @@ func TestLogScanPath7ARefusedDraft(t *testing.T) {
 	if found := leaked(out.String()); len(found) > 0 {
 		t.Errorf("path 7: a refused draft wrote %q:\n%s", found, out.String())
 	}
+
+	// A refused record: its name, its host and its terms version stay out too.
+	w = consolePost(mux, "/v1/console/processors", `{"parent":"","field":"processor_terms","value":{"role":"mail_relay","vendor":"","host":"`+planted["host"]+
+		`","record":{"name":"`+planted["name"]+`","terms_version":"`+planted["terms_version"]+`","training":"","human_access":"","dpa":"","retention":""}}}`)
+	if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), planted["name"]+" "+planted["terms_version"]+" "+planted["host"]) {
+		t.Fatalf("path 7 control: the answer does not quote the record: %d %s", w.Code, w.Body.String())
+	}
+	if !strings.Contains(out.String(), `msg="draft refused" field=processor_terms findings=1`) {
+		t.Fatalf("path 7 control: the refused record's line is missing:\n%s", out.String())
+	}
+	if found := leaked(out.String()); len(found) > 0 {
+		t.Errorf("path 7: a refused record wrote %q:\n%s", found, out.String())
+	}
 }
 
 // draftDoor is plantedDoor with a session whose operator is of the shape the schema holds.
@@ -94,7 +112,8 @@ func TestADraftSaveLeavesTheServedStylesheet(t *testing.T) {
 	}
 	quiet := newLogger(io.Discard, slog.LevelError)
 	held := lexicon
-	cfg := config.Config{Console: config.ConsoleConfig{Origin: consoleOrigin, Host: consoleHost}}
+	cfg := config.Config{Console: config.ConsoleConfig{Origin: consoleOrigin, Host: consoleHost,
+		Mail: config.MailConfig{Host: "smtp.mail.example"}}}
 	store, ps, checks := console.New(pools.DB(roles.Console)), loadPack(goodPack(t), quiet), func() *core.CompiledLexicon { return held }
 	pub := newPublishing(context.Background(), always, cfg, "", store, ps, checks, noIdentity, time.Now, quiet)
 	h := routes(cfg, draftDoor{}, store, ps, checks, pub, false, func() error { return nil }, time.Now, quiet)
@@ -140,6 +159,25 @@ func TestADraftSaveLeavesTheServedStylesheet(t *testing.T) {
 	if got, chosen := pub.publisher.Served.Profile(); chosen || got != (core.ProfileSetting{}) {
 		t.Errorf("a drafted profile is served as %+v, chosen %v", got, chosen)
 	}
+
+	// A record complete in the draft is read as that, for the relay the configuration names,
+	// and the relay is not served until the record is.
+	w = consolePost(h, "/v1/console/processors", `{"parent":"`+saved.RevisionID+`","field":"processor_terms","value":{"role":"mail_relay","vendor":"",`+
+		`"host":"mail.example","record":{"name":"Example Mail","terms_version":"v1","training":"off","human_access":"none","dpa":"2026-01-01","retention":""}}}`)
+	if err := json.Unmarshal(w.Body.Bytes(), &saved); err != nil || w.Code != http.StatusOK {
+		t.Fatalf("the record's save answered %d %s", w.Code, w.Body.String())
+	}
+	relay := func(served, label string) {
+		t.Helper()
+		if got := read(consoleHost, "/v1/console/processors"); !strings.Contains(got, `"host":"smtp.mail.example","in_use":true,"record":{"name":"Example Mail"`) ||
+			!strings.Contains(got, `"record_host":"mail.example","draft":{"may_serve":true,"missing":[]},"served":`+served+`,"label":"`+label+`"`) {
+			t.Errorf("the read of the relay is %s; want served %s and %s", got, served, label)
+		}
+	}
+	relay(`{"may_serve":false,"missing":["record"]}`, "may_not_serve")
+	pub.publisher.Served.Set(app.Snapshot{ProcessorTerms: []core.ProcessorTerms{{Party: core.Party{Role: core.RoleMailRelay, Host: "mail.example"},
+		Name: "Example Mail", TermsVersion: "v1", Training: "off", HumanAccess: "none", DPA: "2026-01-01"}}})
+	relay(`{"may_serve":true,"missing":[]}`, "may_serve")
 
 	// The lexicon's function is asked at every save.
 	held = nil

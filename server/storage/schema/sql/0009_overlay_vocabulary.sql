@@ -1,4 +1,4 @@
--- 0008: an overlay file's row is held as the application writes it (Story 3.8; AD-13,
+-- 0009: an overlay file's row is held as the application writes it (Story 3.8; AD-13,
 -- AD-14). 0005 gave overlay_file its foreign key and the triggers that refuse a change, and
 -- left its vocabulary to the first writer.
 --

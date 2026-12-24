@@ -37,6 +37,10 @@ var planted = map[string]string{
 	"previous":   "LOGSCAN-PREVIOUS-0001-xxxxxxxxxxxxxxxxxx",
 	"cookie":     "LOGSCAN-COOKIE-0001",
 	"credential": "LOGSCAN-CREDENTIAL-0001",
+	// Three texts of a processor terms record.
+	"name":          "LOGSCAN-NAME-0001",
+	"host":          "logscan-host-0001.example",
+	"terms_version": "LOGSCAN-TERMS-VERSION-0001",
 }
 
 func leaked(out string) []string {

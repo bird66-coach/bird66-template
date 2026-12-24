@@ -423,7 +423,7 @@ func TestTheDefaultsAreInForce(t *testing.T) {
 	for field, text := range map[string]string{
 		"break_prompt_minutes": "60", "spend_ceiling_usd": "50", "no_decision_turn": "off", "no_dormant_capability": "off", "approval_words": "refused",
 	} {
-		if got, err := b.try(Change{Field: field, Text: text}); err != nil || got != (Saved{Unchanged: true}) || b.rows() != [5]int{} {
+		if got, err := b.try(Change{Field: field, Text: text}); err != nil || got != (Saved{Unchanged: true}) || b.rows() != [6]int{} {
 			t.Errorf("%s set to its default: %+v, %v, rows %v", field, got, err, b.rows())
 		}
 	}

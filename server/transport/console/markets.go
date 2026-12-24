@@ -29,7 +29,7 @@ type marketsBody struct {
 	BreakPrompt  numberBody `json:"break_prompt_minutes"`
 	SpendCeiling numberBody `json:"spend_ceiling_usd"`
 
-	Options       []optionBody  `json:"options"`
+	Options       []settingBody `json:"options"`
 	ApprovalWords []string      `json:"approval_list"`
 	Floor         []floorBody   `json:"floor"`
 	Refused       []refusedBody `json:"refused"`
@@ -67,7 +67,7 @@ type numberBody struct {
 	Default int `json:"default"`
 }
 
-type optionBody struct {
+type settingBody struct {
 	ID      string   `json:"id"`
 	Field   string   `json:"field"`
 	Value   string   `json:"value"`
@@ -121,8 +121,8 @@ func (g *group) markets(w http.ResponseWriter, r *http.Request) {
 		PackStatements: each(s.PackStatements, same),
 		Closures:       each(s.Closures, closed), PackClosures: each(s.PackClosures, closed),
 		BreakPrompt: numberBody(s.BreakPrompt), SpendCeiling: numberBody(s.SpendCeiling),
-		Options: each(s.Options, func(o app.Option) optionBody {
-			b := optionBody(o)
+		Options: each(s.Options, func(o app.Option) settingBody {
+			b := settingBody(o)
 			b.Words = each(o.Words, same)
 			return b
 		}),

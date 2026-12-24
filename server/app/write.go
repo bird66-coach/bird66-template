@@ -33,15 +33,17 @@ var (
 type Author struct{ Kind, ID string }
 
 // Change is one field and its new value. A field takes one of the members: a text field
-// Text, "colours" Colours, an image slot Image, and each list of the Markets and safety tab
-// its own. An empty value clears the field, but for a limit and an option, which are set to
-// another value and never cleared. For every member but Text "empty" is a made, empty map or
-// slice: nil is a member not handed in.
+// Text, "colours" Colours, an image slot Image, "processor_terms" Processor, and each list of
+// the Markets and safety tab its own. An empty value clears the field, but for a limit and an
+// option, which are set to another value and never cleared. For every member but Text and
+// Processor "empty" is a made, empty map or slice: nil is a member not handed in. The
+// processor terms are many records, and a change is of one.
 type Change struct {
 	Field      string
 	Text       string
 	Colours    map[string]string
 	Image      []byte
+	Processor  *ProcessorChange
 	Markets    []string
 	Resources  []ResourceRow
 	Statements []StatementSet
@@ -88,23 +90,26 @@ type Invalid struct {
 
 func (i *Invalid) Error() string { return "app: invalid value: " + i.Reason }
 
-// The three reason words that are not a core.ShapeFault.
+// The reason words that are not a core.ShapeFault.
 const (
 	reasonUnknownField     = "unknown_field"
 	reasonWrongValue       = "wrong_value"
 	reasonNotInThisProfile = "not_in_this_profile"
+	reasonDayInFuture      = "day_in_future"
+	reasonTooManyRecords   = "too_many_records"
 )
 
 // maxFindings is how many findings a refusal carries.
 const maxFindings = 12
 
-// values is what a change is laid over: the head's texts and its profile, and the image a
-// save hands in. setting is the zero value while no profile is chosen.
+// values is what a change is laid over: the head's texts, its profile and its processor
+// terms records, and the image a save hands in. setting is the zero value while no profile is chosen.
 type values struct {
 	business core.Business
 	purpose  string
 	setting  core.ProfileSetting
 	image    core.BrandImage
+	records  []core.ProcessorTerms
 
 	markets    core.Markets
 	limits     core.Limits
@@ -129,6 +134,7 @@ const (
 	takesText member = iota
 	takesColours
 	takesImage
+	takesProcessor
 	takesMarkets
 	takesResources
 	takesStatements
@@ -151,13 +157,16 @@ type field struct {
 	checks []string
 
 	// shape holds the value to its field's shape and returns how it is laid over the head's.
+	// A fault is a core.ShapeFault of the field, or an *Invalid that names a part of it.
 	shape func(c Change, d desk) (func(v *values), error)
+	// texts are the parts the key shapes read. Nil is the one text the change holds.
+	texts func(c Change) []part
 	// value is the kind's value once laid, or nil when nothing is left to store.
 	value func(v values) any
 
-	// bar is the reason the head's own values refuse the field whatever it is given, or
-	// empty. Nil is a field no head bars.
-	bar func(v values) string
+	// bar is the reason the head's own values refuse the change, or empty. Nil is a field no
+	// head bars.
+	bar func(v values, c Change) string
 	// rechecks reports whether the value, once laid, narrows what every check lets through:
 	// the save then checks the whole draft again, and is refused for any passage in it. Nil is
 	// a field that decides nothing of the kind.
@@ -166,17 +175,15 @@ type field struct {
 	// nothing. Nil is a field with no default, whose file says it.
 	force func(v values) any
 
-	// texts are a list's texts, for the key shapes, each with its row's label. Nil is a field
-	// whose one text is the change's.
-	texts func(c Change) []labelled
 	// overlay is the changed list alone, as the pack is asked about it. Nil is no overlay.
 	overlay func(v values) core.Overlays
 	// option marks an option: a save of it appends the option_change event.
 	option bool
 }
 
-// labelled is one text of a list and its row's label.
-type labelled struct{ label, text string }
+// part is one text of a change, and what a finding in it carries: the field or the part of
+// one it stands in, and in a list its row's label.
+type part struct{ field, label, text string }
 
 var textChecks = []string{core.CheckShape, core.CheckKeyShapes, core.CheckLexicon}
 
@@ -255,11 +262,22 @@ var ownFields = []field{
 			position, err := core.ChoosePosition(c.Text)
 			return func(v *values) { v.setting.CoursePosition = position }, err
 		},
-		bar: func(v values) string {
+		bar: func(v values, _ Change) string {
 			if v.setting.Profile != core.ProfileWellbeing {
 				return reasonNotInThisProfile
 			}
 			return ""
+		},
+	},
+	{
+		name: core.FieldProcessorTerms, kind: core.KindProcessorTerms, takes: takesProcessor,
+		checks: []string{core.CheckShape, core.CheckKeyShapes},
+		shape:  processorShape, texts: processorTexts, bar: tooManyRecords,
+		value: func(v values) any {
+			if len(v.records) == 0 {
+				return nil
+			}
+			return v.records
 		},
 	},
 }
@@ -297,14 +315,22 @@ func imageField(slot string) field {
 // is a text, so it fits a field that takes one, and any other member handed in does not.
 func (f field) fits(c Change) bool {
 	for m, given := range map[member]bool{
-		takesText: c.Text != "", takesColours: c.Colours != nil, takesImage: c.Image != nil, takesMarkets: c.Markets != nil,
-		takesResources: c.Resources != nil, takesStatements: c.Statements != nil, takesClosures: c.Closures != nil,
+		takesText: c.Text != "", takesColours: c.Colours != nil, takesImage: c.Image != nil, takesProcessor: c.Processor != nil,
+		takesMarkets: c.Markets != nil, takesResources: c.Resources != nil, takesStatements: c.Statements != nil, takesClosures: c.Closures != nil,
 	} {
 		if given != (m == f.takes) && !(m == takesText && f.takes == takesText) {
 			return false
 		}
 	}
 	return true
+}
+
+// read is the texts of a change that the key shapes read.
+func (f field) read(c Change) []part {
+	if f.texts != nil {
+		return f.texts(c)
+	}
+	return []part{{field: f.name, text: c.Text}}
 }
 
 // paths is every path the field's value may be stored at, all in one file table: one path,
@@ -324,14 +350,15 @@ func (f field) paths() (paths []string, table string) {
 // image decodes nothing. The kind's check, the lexicon or the contrast, never runs over a
 // value that is no longer there, and the pack is asked nothing of a list with no row, and the
 // record says so (decision 7). The coverage rule does run: a list taken out can uncover a
-// market.
-func (f field) ran(checked bool) []string {
-	if checked {
-		return f.checks
-	}
+// market. A record or a list removed holds no text, so the key shapes do not run whatever
+// else is stored.
+func (f field) ran(change Change, checked bool) []string {
 	var out []string
 	for _, c := range f.checks {
 		switch {
+		case c == core.CheckKeyShapes && len(f.read(change)) == 0:
+		case checked:
+			out = append(out, c)
 		case c == core.CheckLexicon || c == core.CheckContrast || c == core.CheckCompose:
 		case c == core.CheckShape && f.takes == takesImage:
 		default:
@@ -384,13 +411,9 @@ func (w *Writer) Save(ctx context.Context, author Author, parent string, change 
 	}
 
 	if slices.Contains(f.checks, core.CheckKeyShapes) {
-		texts := []labelled{{text: change.Text}}
-		if f.texts != nil {
-			texts = f.texts(change)
-		}
 		var found []Finding
-		for _, t := range texts {
-			found = append(found, keyShapes(f.name, t)...)
+		for _, p := range f.read(change) {
+			found = append(found, keyShapes(p)...)
 		}
 		if len(found) > 0 {
 			return Saved{}, refusal(found)
@@ -406,7 +429,7 @@ func (w *Writer) Save(ctx context.Context, author Author, parent string, change 
 	}
 
 	if f.bar != nil {
-		if reason := f.bar(held); reason != "" {
+		if reason := f.bar(held, change); reason != "" {
 			return Saved{}, &Invalid{Field: f.name, Reason: reason}
 		}
 	}
@@ -418,7 +441,7 @@ func (w *Writer) Save(ctx context.Context, author Author, parent string, change 
 	}
 	under := held.checkedUnder()
 	value := f.value(held)
-	ran := core.Passed(f.kind, f.ran(value != nil)...)
+	ran := core.Passed(f.kind, f.ran(change, value != nil)...)
 	if value != nil {
 		var opts []core.CheckOption
 		if held.options.PermitsApprovalWords() {
@@ -527,6 +550,8 @@ func changeKind(table string) string {
 		return "configuration"
 	case core.TableOverlay:
 		return "overlay"
+	case core.TableProcessorTerms:
+		return "processor_terms"
 	}
 	return "content"
 }
@@ -547,8 +572,9 @@ func (f field) file(value any) (console.File, error) {
 	return console.File{SnapshotFile: core.SnapshotFile{Path: path, SHA256: core.HashOf(body)}, Table: table, Body: body}, nil
 }
 
-// head reads the newest revision, the text values it holds and its profile. A profile file
-// that is there and does not read is a failure: to go on would be to guess what to check.
+// head reads the newest revision, the text values it holds, its profile and its processor
+// terms records. A profile file that is there and does not read is a failure: to go on would
+// be to guess what to check. So is a file of records: to go on would be to drop them.
 func (w *Writer) head(ctx context.Context) (console.Head, values, error) {
 	var texts []string
 	for _, p := range core.ContentPaths() {
@@ -580,6 +606,9 @@ func (w *Writer) head(ctx context.Context) (console.Head, values, error) {
 		return console.Head{}, values{}, failed("stored options file")
 	}
 	v.lists(head.Bodies)
+	if v.records, err = core.SnapshotProcessorTerms(head.Bodies); err != nil {
+		return console.Head{}, values{}, failed("stored processor terms file")
+	}
 	return head, v, nil
 }
 
@@ -612,11 +641,11 @@ func finding(c core.Finding) Finding {
 
 // keyShapes is a finding for each key rule the text matches. It names the rule and withholds
 // the passage, so the answer does not carry the key again.
-func keyShapes(name string, t labelled) []Finding {
+func keyShapes(p part) []Finding {
 	statement, _ := core.RuleStatement(core.RuleKeyShape)
 	var out []Finding
-	for _, rule := range core.KeyShapes(t.text) {
-		out = append(out, Finding{Field: name, Label: t.label, Rule: rule, Statement: statement, Withheld: true})
+	for _, rule := range core.KeyShapes(p.text) {
+		out = append(out, Finding{Field: p.field, Label: p.label, Rule: rule, Statement: statement, Withheld: true})
 	}
 	return out
 }

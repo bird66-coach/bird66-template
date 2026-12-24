@@ -100,11 +100,11 @@ func newBench(t *testing.T) *bench {
 }
 
 // rows counts the rows: the revisions, the files of each file table, and the events.
-func (b *bench) rows() (n [5]int) {
+func (b *bench) rows() (n [6]int) {
 	b.t.Helper()
 	if err := b.super.QueryRowContext(context.Background(),
 		`SELECT (SELECT count(*) FROM revision), (SELECT count(*) FROM content_file), (SELECT count(*) FROM configuration_file),
-			(SELECT count(*) FROM overlay_file), (SELECT count(*) FROM event_log)`).Scan(&n[0], &n[1], &n[2], &n[3], &n[4]); err != nil {
+			(SELECT count(*) FROM processor_terms_file), (SELECT count(*) FROM overlay_file), (SELECT count(*) FROM event_log)`).Scan(&n[0], &n[1], &n[2], &n[3], &n[4], &n[5]); err != nil {
 		b.t.Fatal(err)
 	}
 	return n
@@ -159,7 +159,8 @@ func (b *bench) paths() []string {
 	b.t.Helper()
 	rows, err := b.super.QueryContext(context.Background(),
 		`SELECT path FROM content_file WHERE revision_id = $1 UNION ALL SELECT path FROM configuration_file WHERE revision_id = $1
-			UNION ALL SELECT path FROM overlay_file WHERE revision_id = $1`, b.read().RevisionID)
+			UNION ALL SELECT path FROM overlay_file WHERE revision_id = $1
+			UNION ALL SELECT path FROM processor_terms_file WHERE revision_id = $1`, b.read().RevisionID)
 	if err != nil {
 		b.t.Fatal(err)
 	}
@@ -255,12 +256,13 @@ func TestSaveWithoutALexiconStoresNothing(t *testing.T) {
 		{Field: "name", Text: "Example Studio"},
 		{Field: "no_such_field"},
 		{Field: "logo", Image: encoded(t, "png")},
+		recordOf("mail_relay", "", "mail.example", ProcessorRecord{Name: "Oakfield Mail"}),
 	} {
 		if _, err := b.try(c); !errors.Is(err, ErrChecksUnavailable) {
 			t.Errorf("%s: %v, want ErrChecksUnavailable", c.Field, err)
 		}
 	}
-	if n := b.rows(); n != [5]int{} {
+	if n := b.rows(); n != [6]int{} {
 		t.Errorf("the rows are %v, want none", n)
 	}
 }
@@ -281,6 +283,16 @@ func TestAKeyShapedValueIsRefusedAndWithheld(t *testing.T) {
 		if !reflect.DeepEqual(r.Findings, want) {
 			t.Errorf("%s: %+v, want %+v", c.field, r.Findings, want)
 		}
+	}
+
+	// A record's two texts are read each under its own name, and neither is repeated.
+	both := refused[*Refusal](b, "a record", recordOf("mail_relay", "", "mail.example", ProcessorRecord{Name: "Oakfield " + awsKey, TermsVersion: "of " + modal}))
+	want := []Finding{
+		{Field: "name", Rule: "aws-access-key-id", Statement: statement, Withheld: true},
+		{Field: "terms_version", Rule: "modal-token", Statement: statement, Withheld: true},
+	}
+	if !reflect.DeepEqual(both.Findings, want) {
+		t.Errorf("a record: %+v, want %+v", both.Findings, want)
 	}
 }
 

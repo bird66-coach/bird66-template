@@ -14,6 +14,10 @@ var (
 
 	// ErrServedProfile is returned for a profile file that does not read as a whole setting.
 	ErrServedProfile = errors.New("app: the profile is not one an instance can run under")
+
+	// ErrServedProcessorTerms is returned for a file of processor terms records that does not
+	// read.
+	ErrServedProcessorTerms = errors.New("app: the processor terms records are not a whole list")
 )
 
 // Snapshot is what the instance serves its members: one published revision whose commit
@@ -30,6 +34,10 @@ type Snapshot struct {
 	Markets     core.Markets
 	Limits      core.Limits // the defaults where the snapshot holds none, so there is always a ceiling
 	Options     core.Options
+
+	// ProcessorTerms is the snapshot's processor terms records, none while it holds no file
+	// of them.
+	ProcessorTerms []core.ProcessorTerms
 }
 
 // Served holds the served snapshot in memory. The zero value serves none: the member
@@ -60,6 +68,14 @@ func (s *Served) Stylesheet() string {
 func (s *Served) Profile() (core.ProfileSetting, bool) {
 	snap, _ := s.Current()
 	return snap.Profile, snap.HasProfile
+}
+
+// MayServe says whether a party may serve members, and when it may not, what is missing. It
+// is read from the served snapshot's records and never from a draft's: with nothing served,
+// or no records in what is, the answer is no.
+func (s *Served) MayServe(p core.Party) (bool, []core.TermsItem) {
+	snap, _ := s.Current()
+	return core.MayServeMembers(p, snap.ProcessorTerms)
 }
 
 // Set replaces what is served, whole.
@@ -99,8 +115,10 @@ func overlayWord(err error) string {
 }
 
 // servable makes what is served from a verified snapshot, or says in one word why it may
-// not be. The colours and the profile are read again here, whatever passed when the
-// snapshot was published: the release serving it may not be the one that checked it.
+// not be. The colours, the profile and the processor terms records are read again here,
+// whatever passed when the snapshot was published: the release serving it may not be the one
+// that checked it. An incomplete record is no reason to refuse a snapshot: MayServe answers
+// for each party.
 func servable(s core.Snapshot, promptHash string, pack core.Pack, with compose) (Snapshot, string, error) {
 	composed, err := with(pack, s.Bodies)
 	if err != nil {
@@ -126,9 +144,14 @@ func servable(s core.Snapshot, promptHash string, pack core.Pack, with compose) 
 	if err != nil || (chosen && !setting.Valid()) {
 		return Snapshot{}, wordProfileRefused, ErrServedProfile
 	}
+	records, err := core.SnapshotProcessorTerms(s.Bodies)
+	if err != nil {
+		return Snapshot{}, wordTermsRefused, ErrServedProcessorTerms
+	}
 	return Snapshot{
 		RevisionID: s.RevisionID, ContentHash: s.ContentHash, PromptHash: promptHash,
 		Stylesheet: css, Profile: setting, HasProfile: chosen, Pack: composed,
 		Markets: markets, Limits: limits, Options: options,
+		ProcessorTerms: records,
 	}, "", nil
 }

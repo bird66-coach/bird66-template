@@ -41,6 +41,7 @@ const (
 	wordMarketUncovered  = "market_uncovered"
 	wordColoursRefused   = "colours_refused"
 	wordProfileRefused   = "profile_refused"
+	wordTermsRefused     = "processor_terms_refused"
 	wordSnapshotDamaged  = "snapshot_damaged"
 	wordNotLanded        = "not_landed"
 	wordStopping         = "stopping"

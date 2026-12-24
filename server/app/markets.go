@@ -70,10 +70,6 @@ type ClosureRow struct {
 	Code string `json:"code"`
 }
 
-// latestZone is how far ahead of UTC the earliest time zone is: a day that has begun
-// anywhere is not in the future.
-const latestZone = 14 * time.Hour
-
 // maxDigits is the longest whole number that is read as one.
 const maxDigits = 9
 
@@ -106,11 +102,11 @@ var safetyFields = []field{
 		},
 		value:   func(v values) any { return unlessEmpty(v.resources) },
 		overlay: func(v values) core.Overlays { return core.Overlays{Resources: v.resources} },
-		texts: func(c Change) (out []labelled) {
+		texts: func(c Change) (out []part) {
 			for i, row := range c.Resources {
 				for _, s := range row.Services {
 					for _, text := range []string{s.Name, s.Phone, s.Text, s.URL, s.Hours} {
-						out = append(out, labelled{strconv.Itoa(i + 1), text})
+						out = append(out, part{core.FieldCrisisResources, strconv.Itoa(i + 1), text})
 					}
 				}
 			}
@@ -126,9 +122,9 @@ var safetyFields = []field{
 		},
 		value:   func(v values) any { return unlessEmpty(v.statements) },
 		overlay: func(v values) core.Overlays { return core.Overlays{Statements: v.statements} },
-		texts: func(c Change) (out []labelled) {
+		texts: func(c Change) (out []part) {
 			for _, s := range statementsOf(c.Statements) {
-				out = append(out, labelled{s.Locale, s.Text})
+				out = append(out, part{core.FieldCrisisStatements, s.Locale, s.Text})
 			}
 			return out
 		},
@@ -206,7 +202,7 @@ func wholeNumber(text string) (int, error) {
 // and an address's scheme and host lower-cased, as a domain's are. A day that is none, or that
 // has begun nowhere yet, is the zero time, which the form refuses in its own row.
 func entriesOf(rows []ResourceRow, now time.Time) []core.CrisisEntry {
-	latest := now.UTC().Add(latestZone)
+	latest := now.UTC().Add(earliestZone)
 	out := make([]core.CrisisEntry, 0, len(rows))
 	for _, row := range rows {
 		e := core.CrisisEntry{Country: row.Country, Language: row.Language, AgeBands: slices.Sorted(slices.Values(row.AgeBands))}
@@ -274,6 +270,10 @@ func (v *values) lists(files map[string][]byte) {
 
 // invalid is a fault of form as this package answers it, or nil for an error that is none.
 func invalid(field string, err error) *Invalid {
+	var named *Invalid
+	if errors.As(err, &named) {
+		return named
+	}
 	var fault core.ShapeFault
 	if !errors.As(err, &fault) {
 		return nil
