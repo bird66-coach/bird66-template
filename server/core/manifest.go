@@ -40,10 +40,11 @@ type ContentPath struct {
 }
 
 // The file tables a snapshot is stored in. Every path under configuration/ lives in the
-// second and no other does.
+// second, every path under processor-terms/ in the third, and no other does.
 const (
-	TableContent       = "content_file"
-	TableConfiguration = "configuration_file"
+	TableContent        = "content_file"
+	TableConfiguration  = "configuration_file"
+	TableProcessorTerms = "processor_terms_file"
 )
 
 // The paths of the files that are text.
@@ -52,6 +53,7 @@ const (
 	PathProfile         = "configuration/profile.json"
 	PathIntendedPurpose = "intended-purpose.txt"
 	PathPersona         = "persona/persona.json"
+	PathProcessorTerms  = "processor-terms/records.json"
 )
 
 // contentPaths is every path, in byte order. A story that brings a kind adds its path, with
@@ -66,6 +68,7 @@ var contentPaths = []ContentPath{
 	{Path: PathProfile, Kind: KindProfile, Table: TableConfiguration, Field: FieldProfile, Checks: []string{CheckShape}, Read: readProfile},
 	{Path: PathIntendedPurpose, Kind: KindIntendedPurpose, Table: TableContent, Field: FieldPurpose, Checks: []string{CheckLexicon}, Read: readPurpose},
 	{Path: PathPersona, Kind: KindPersona, Table: TableContent, Checks: []string{CheckLexicon, CheckPersonaRules}, Read: readPersona},
+	{Path: PathProcessorTerms, Kind: KindProcessorTerms, Table: TableProcessorTerms, Field: FieldProcessorTerms, Checks: []string{CheckShape}, Read: readProcessorTerms},
 }
 
 func imagePath(path, slot, contentType string) ContentPath {

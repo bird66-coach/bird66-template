@@ -1,11 +1,12 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { business, Refused, signOut, type Business as Draft } from './api';
+  import { business, processors, Refused, signOut, type Business as Draft, type Processors as Terms } from './api';
   import { forget } from './connection.svelte';
   import { tabs } from './tabs';
   import Business from './Business.svelte';
   import Overview from './Overview.svelte';
   import PersonaAndVoice from './PersonaAndVoice.svelte';
+  import Processors from './Processors.svelte';
   import Revisions from './Revisions.svelte';
   import copy from './copy.json';
 
@@ -46,19 +47,36 @@
   let draft = $state<Draft | null>(null);
   let unavailable = $state(false);
 
-  // read reads the head again and reports whether it did.
-  async function read(): Promise<boolean> {
+  // The parties and their records, as the Vendors and processors tab last read them. They are
+  // held here as the draft is, so that a save which answers after the tab was left and opened
+  // again is seen in the new one.
+  let terms = $state<Terms | null>(null);
+  let termsUnavailable = $state(false);
+
+  // reading runs one read of the head and reports whether it answered.
+  async function reading(get: () => Promise<void>): Promise<boolean> {
     try {
-      draft = await business();
-      unavailable = false;
+      await get();
       return true;
     } catch (err) {
       if (err instanceof Refused && err.code === 'signed_out') {
         onSignedOut();
       }
-      unavailable = true;
       return false;
     }
+  }
+
+  // read reads the head again and reports whether it did.
+  async function read(): Promise<boolean> {
+    const done = await reading(async () => void (draft = await business()));
+    unavailable = !done;
+    return done;
+  }
+
+  async function readTerms(): Promise<boolean> {
+    const done = await reading(async () => void (terms = await processors()));
+    termsUnavailable = !done;
+    return done;
   }
 
   onMount(() => void read());
@@ -106,6 +124,8 @@
     <Business {draft} {unavailable} {read} {onSignedOut} />
   {:else if tab.id === 'persona-and-voice'}
     <PersonaAndVoice {read} {onSignedOut} />
+  {:else if tab.id === 'vendors-and-processors'}
+    <Processors view={terms} unavailable={termsUnavailable} read={readTerms} moved={read} {onSignedOut} />
   {:else if tab.id === 'revisions'}
     <Revisions {onSignedOut} />
   {:else}

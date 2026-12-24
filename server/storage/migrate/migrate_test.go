@@ -796,6 +796,8 @@ func (f fixture) wantPrivileges(t *testing.T) []string {
 		console+" table content_file INSERT",
 		console+" table configuration_file SELECT",
 		console+" table configuration_file INSERT",
+		console+" table processor_terms_file SELECT",
+		console+" table processor_terms_file INSERT",
 		identity+" routine append_consent_record EXECUTE",
 		identity+" table operator_user SELECT",
 		identity+" table operator_user INSERT",
