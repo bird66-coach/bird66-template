@@ -45,6 +45,7 @@
 # ================
 # - Stories come from _bmad-output/planning-artifacts/epics.md (12 epics, 99 stories).
 # - Epic order: 1 → 2 → 3 → 4 → 5 → 6, then 7 and 8, then 9 and 10, then 11 (after 10), then 12.
+#   That is the order the epics are finished in; a story may start earlier once every story it builds on is done (CHANGESET-build-order-2026-12-24).
 # - Gates from implementation-readiness-report-2026-09-27.md are noted beside their stories.
 # - Size-flagged stories (2.6, 3.4, 3.8, 4.5, 5.6, 9.6, 12.1) may be split at create-story time.
 

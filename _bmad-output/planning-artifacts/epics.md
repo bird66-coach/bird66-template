@@ -405,7 +405,7 @@ Every change produces a per-CCR report ("N of M checks passed") from the operato
 **FRs covered:** FR-86, FR-88, FR-89, FR-90
 **Also:** UX: none.
 
-**Order:** 1 → 2 → 3 → 4 → 5 → 6, then 7 and 8 in either order, then 9 and 10 (both need 4 to 6). 11 comes after 10, because its walk drives commands Epics 3, 5, 6 and 10 build. 12 is last and waits on the owner.
+**Order:** 1 → 2 → 3 → 4 → 5 → 6, then 7 and 8 in either order, then 9 and 10 (both need 4 to 6). 11 comes after 10, because its walk drives commands Epics 3, 5, 6 and 10 build. 12 is last and waits on the owner. That is the order in which the epics are finished. A story may be developed before an earlier epic is finished, and beside other stories of its own epic, once every story it builds on is done (owner, 24 December 2026; CHANGESET-build-order-2026-12-24).
 
 **Milestone two, named and not planned here (owner, 24 December 2026):** the licence token and the seat report; pack updates by pull request; the supplier's creator accounts; and the any-stack endpoint runner with the free crisis-and-handoff test. FR-6 holds until then: no licence token, seat report or conformance upload exists.
 
