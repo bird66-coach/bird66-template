@@ -1,0 +1,33 @@
+# Owner queue: Story 4.1
+
+Everything Story 4.1 leaves for the owner, in one place. Started by the create step on 25 December 2026. A later step adds to it and marks what is done, with the date.
+
+"The story" below is `_bmad-output/implementation-artifacts/4-1-record-the-terms-of-every-vendor-and-processor.md`. This file names no other business and not the owner.
+
+## Decisions to ratify
+
+Four, each taken under the standing instructions of 24 December 2026. Each is in the story's section "Rulings taken under delegation", and set out with every option's cost in "For the owner's read". Read the first two first.
+
+1. **A record is tied to the host name it was made for** (delegated ruling 2). If you point the instance at another mail relay, voice host or model address, the old record no longer counts. Sign-in by email, or sessions, stop until you publish a record for the new one. The alternative is that a new company receives your members' data under the old company's record.
+2. **There is no "I run this myself" answer** (delegated ruling 3). For a mail relay or an identity provider you run, you record the company whose machines it runs on. An operator who runs an identity provider on a machine of their own, with no company behind it, cannot use it for members. If you want that to be possible, option B is the way.
+3. **Every party must answer the training question, and three kinds may answer "does not apply"** (delegated ruling 1): a mail relay, a host platform and an identity provider. They receive an address, a code or an identifier, and none of a member's words.
+4. **The word lists do not read a record** (delegated ruling 4). They refused three of five made-up company names in a trial, such as "Certified Mail Company", and the front door must be able to name the company you use.
+
+Four things to know:
+
+- **A record counts once it is published,** not when it is saved.
+- **Nothing reads a vendor's terms for you.** The console asks for the answers and checks that all are there. It cannot tell whether they are true.
+- **The company that hosts your instance and its database has no record here.** Your ruling D-14 names four channels and it is not one of them, though it holds everything your members say. Whether the front door should name it is a question for you and counsel.
+- **Three figures are the story's own:** 40 records, 80 characters for a name, 120 for a terms version.
+
+## Changesets to ratify
+
+None.
+
+## Acts waiting
+
+None from the create step.
+
+## Tests waiting
+
+1. **Your own mail relay's record on a deployed instance.** It needs this story built and deployed, and the signed pack of Story 3.1's Group S: until then every save answers that the checks are unavailable. In the console's Vendors and processors tab, find your relay under "In use on this instance". Fill in its record from the relay's own terms and save. You should see nothing left under "Missing", and a line saying that it takes effect when the draft is published and passes. If a question cannot be answered from the relay's terms, note which one: that is the most useful thing you can report about this story.

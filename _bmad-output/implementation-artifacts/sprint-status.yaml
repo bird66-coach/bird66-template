@@ -1,5 +1,5 @@
 # generated: 2026-09-27T20:20+1000
-# last_updated: 2026-12-25T02:45+1100
+# last_updated: 2026-12-25T03:06+1100
 # project: mentor-scaffold
 # project_key: NOKEY
 # tracking_system: file-system
@@ -50,7 +50,7 @@
 # - Size-flagged stories (2.6, 3.4, 3.8, 4.5, 5.6, 9.6, 12.1) may be split at create-story time.
 
 generated: 2026-09-27T20:20+1000
-last_updated: 2026-12-25T02:45+1100
+last_updated: 2026-12-25T03:06+1100
 project: mentor-scaffold
 project_key: NOKEY
 tracking_system: file-system
@@ -99,9 +99,9 @@ development_status:
   epic-3-retrospective: optional
 
   # Epic 4: Members sign in and pass the front door
-  epic-4: backlog
-  4-1-record-the-terms-of-every-vendor-and-processor: backlog
-  4-2-members-sign-in-with-an-emailed-code: backlog
+  epic-4: in-progress
+  4-1-record-the-terms-of-every-vendor-and-processor: ready-for-dev  # created 25 Dec 2026 by an unattended session under the owner's standing instructions of 24 Dec 2026, against 2044350; four rulings taken under delegation, two to be read first (a record is tied to the party's host name, so moving to another relay stops sign-in by email until a new record is published; a relay or provider the operator runs is recorded under the company that hosts it); no changeset; development starts once Stories 3.2 and 3.5 are on main; what waits for the owner is in owner-queue/4-1-record-the-terms-of-every-vendor-and-processor.md
+  4-2-members-sign-in-with-an-emailed-code: ready-for-dev  # created 25 Dec 2026 by an unattended session under the owner's standing instructions of 24 Dec 2026, against 9e47392; four rulings taken under delegation, two to be read first (one address gets a set share of codes, which a stranger can use up, and the screen does not say so; a member stays signed in for thirty days); one changeset, to the spine's AD-9, written and not applied; development starts once Story 4.1 is on main, and no running instance opens sign-in before Story 3.4; what waits for the owner is in owner-queue/4-2-members-sign-in-with-an-emailed-code.md
   4-3-members-register-and-use-a-passkey: backlog
   4-4-host-platforms-and-federation-use-the-instances-identity-provider: backlog
   4-5-the-front-door-disclosure-terms-adults-only-suitability: backlog
