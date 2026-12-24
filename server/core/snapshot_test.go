@@ -124,9 +124,15 @@ func TestEveryContentPathReadsBack(t *testing.T) {
 		if (p.Field == "") != (p.Kind == KindBusiness) {
 			t.Errorf("%s names the field %q: every file names one but the business file, whose findings name their own", p.Path, p.Field)
 		}
-		configuration := strings.HasPrefix(p.Path, "configuration/")
-		if configuration != (p.Table == TableConfiguration) || !configuration && p.Table != TableContent {
-			t.Errorf("%s lives in %s: configuration/ and configuration_file go together", p.Path, p.Table)
+		table := TableContent
+		switch {
+		case strings.HasPrefix(p.Path, "configuration/"):
+			table = TableConfiguration
+		case strings.HasPrefix(p.Path, "overlays/"):
+			table = TableOverlay
+		}
+		if p.Table != table {
+			t.Errorf("%s lives in %s, want %s: the first segment and the table go together", p.Path, p.Table, table)
 		}
 		value := valueFor(t, p.Kind, "Ben & Co <b>write</b> here")
 		if p.Type == "image/jpeg" {

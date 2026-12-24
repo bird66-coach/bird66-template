@@ -4,7 +4,7 @@ baseline_commit: 72dc4b1
 
 # Story 3.8: Markets, operator options and the floor shown as fixed
 
-Status: ready-for-dev
+Status: in-progress
 
 <!-- Created 25 December 2026 by bmad-create-story, in an unattended session, against 72dc4b1, which is `main` after Story 5.2's create step (#21). Every cite is against 72dc4b1 unless it names the archive or a branch; the archive is read at its own `main`, 0fe4d38.
 

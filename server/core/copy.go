@@ -114,6 +114,7 @@ type Finding struct {
 	Passage string // the sentence holding the hit
 	Line    int    // 1-based, in the text that was checked
 	Field   string // a copy table's key, a transcript's turn or a business's field; "" for a kind that is one text
+	Label   string // the row of a list the hit is in, by the name its operator knows it by; "" for every other kind
 }
 
 var (
@@ -135,6 +136,11 @@ const (
 	ruleApproval     = "CCR-12"
 	ruleFixedText    = "CCR-18"
 	ruleCondition    = "CCR-24"
+
+	ruleCrisisResource = "CCR-19"
+	ruleNoService      = "CCR-20"
+	ruleClosure        = "CCR-27"
+	ruleBreakPrompt    = "CCR-31"
 
 	ruleTextContrast    = "WCAG 2.2 SC 1.4.3"
 	ruleNonTextContrast = "WCAG 2.2 SC 1.4.11"

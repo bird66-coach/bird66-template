@@ -67,6 +67,12 @@ var kinds = []KindEntry{
 	{Kind: KindBusiness, Operator: true, Scope: ScopeOperator, Rules: Rules{Outcome: ruleOutcome}, Check: checkBusiness, Canonical: canonicalBusiness},
 	{Kind: KindBrandImage, Operator: true, Scope: ScopeOperator, Rules: Rules{Outcome: ruleOutcome}, Check: checkBrandImage, Canonical: canonicalBrandImage},
 	{Kind: KindProfile, Operator: true, Scope: ScopeOperator, Rules: Rules{Outcome: ruleOutcome}, Check: checkProfile, Canonical: canonicalProfile},
+	{Kind: KindMarkets, Operator: true, Scope: ScopeOperator, Rules: Rules{Outcome: ruleOutcome}, Check: checkMarkets, Canonical: canonicalMarkets},
+	{Kind: KindLimits, Operator: true, Scope: ScopeOperator, Rules: Rules{Outcome: ruleOutcome}, Check: checkLimits, Canonical: canonicalLimits},
+	{Kind: KindOptions, Operator: true, Scope: ScopeOperator, Rules: Rules{Outcome: ruleOutcome}, Check: checkOptions, Canonical: canonicalOptions},
+	{Kind: KindCrisisResources, Operator: true, Scope: ScopeOperator, Rules: Rules{Outcome: ruleOutcome}, Check: checkResourceFile, Canonical: canonicalResources},
+	{Kind: KindCrisisStatements, Operator: true, Scope: ScopeOperator, Rules: Rules{Outcome: ruleOutcome}, Check: checkStatementFile, Canonical: canonicalStatements},
+	{Kind: KindClosures, Operator: true, Scope: ScopeOperator, Rules: Rules{Outcome: ruleOutcome}, Check: checkClosures, Canonical: canonicalClosures},
 }
 
 // Kinds returns the registry's entries. It returns a copy: a caller that could change the
@@ -225,8 +231,13 @@ var ruleStatements = map[string]string{
 	ruleProfessional: "Nothing presents the service as a health professional, or as a substitute for one.",
 	ruleOutcome:      "No claim to change a disease, a disorder or a condition, or to improve mental or behavioural health.",
 	ruleApproval:     "No outcome guarantee, and no representation of approval, safety, certification or endorsement.",
-	ruleFixedText:    "A fixed statement is the pack's signed text, byte for byte, and is never written by a model.",
+	ruleFixedText:    "A crisis statement is fixed text, shown word for word and never written by a model. Where the pack has one for a language, the pack’s is the one shown.",
 	ruleCondition:    "The system never introduces the name of a condition.",
+
+	ruleCrisisResource: "Every market you serve has a crisis resource for each adult age band, in a language that has a crisis statement. What the pack lists cannot be removed, blanked or replaced.",
+	ruleNoService:      "A crisis statement names no service, number or address, because it is also given where the country is not known.",
+	ruleClosure:        "A place the pack closes stays closed. You can close more places, and open none.",
+	ruleBreakPrompt:    "The break prompt is always on, and comes after at most 60 minutes.",
 
 	ruleTextContrast:    "Text must stand out from its ground by at least 4.5 to 1, or 3 to 1 for large text.",
 	ruleNonTextContrast: "The edge of a control, a focus ring and an icon must stand out from what is beside them by at least 3 to 1.",
@@ -240,10 +251,11 @@ func RuleStatement(rule string) (string, bool) {
 }
 
 // findingRules is every identifier that needs a statement: the lists' rules, the
-// constructions', each kind's own reading, the fixed statements', the two contrast criteria
-// and the key shapes' one.
+// constructions', each kind's own reading, the fixed statements', the crisis rules', the
+// break prompt's, the two contrast criteria and the key shapes' one.
 func findingRules() []string {
-	out := append([]string{ruleApproval, ruleFixedText, ruleTextContrast, ruleNonTextContrast, RuleKeyShape}, requirementLists...)
+	out := append([]string{ruleApproval, ruleFixedText, ruleTextContrast, ruleNonTextContrast, RuleKeyShape,
+		ruleCrisisResource, ruleNoService, ruleClosure, ruleBreakPrompt}, requirementLists...)
 	for _, e := range kinds {
 		out = append(out, e.Rules.Outcome)
 	}

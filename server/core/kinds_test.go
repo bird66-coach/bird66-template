@@ -27,9 +27,31 @@ func valueFor(t *testing.T, kind Kind, text string) any {
 	case KindProfile:
 		// Closed words and no text: the same setting whatever text is asked for.
 		return ProfileSetting{Profile: ProfileWellbeing, CoursePosition: PositionHidden}
+	// The six kinds of the Markets and safety tab. The lists do not read them, so each is one
+	// value whatever text is asked for: unread below holds them.
+	case KindMarkets:
+		return Markets{"AU", "US"}
+	case KindLimits:
+		return Limits{BreakPromptMinutes: 30, SpendCeilingUSD: 75}
+	case KindOptions:
+		return Options{NoDecisionTurn: OptionOn, NoDormantCapability: OptionOff, ApprovalWords: WordsRefused}
+	case KindCrisisResources:
+		return []CrisisEntry{exampleEntry("AU", "en", packAgeBands...)}
+	case KindCrisisStatements:
+		return statementSet("fr")
+	case KindClosures:
+		return []Jurisdiction{Closure("US-TX")}
 	}
 	t.Fatalf("the kind %q is registered and this test has no value for it: add one", kind)
 	return nil
+}
+
+// unread is the kinds the lists do not read, by name: an image, closed words, numbers,
+// places, and the operator's crisis additions, which are held to their form and to the
+// crisis rules. A kind added later is read until it is named here.
+var unread = map[Kind]bool{
+	KindBrandImage: true, KindProfile: true, KindMarkets: true, KindLimits: true, KindOptions: true,
+	KindCrisisResources: true, KindCrisisStatements: true, KindClosures: true,
 }
 
 func checkKind(t *testing.T, l *CompiledLexicon, kind Kind, profile Profile, value any, opts ...CheckOption) []Finding {
@@ -50,7 +72,7 @@ func TestTheRuleFollowsTheKind(t *testing.T) {
 		t.Fatalf("the registry holds %d kinds, want at least seven", len(Kinds()))
 	}
 	for _, e := range Kinds() {
-		if e.Kind == KindBrandImage || e.Kind == KindProfile {
+		if unread[e.Kind] {
 			// No text to read: its check finds nothing, whatever it is handed.
 			if got := checkKind(t, l, e.Kind, ProfileWellbeing, valueFor(t, e.Kind, "")); len(got) != 0 {
 				t.Errorf("%s: %v, want no finding", e.Kind, rulesOf(got))
@@ -211,8 +233,8 @@ func TestEveryKindHasOneCheckAndOneSerialisation(t *testing.T) {
 			}
 			continue
 		}
-		// The profile's form holds two closed words, so it is left out where a sentence is wanted.
-		if e.Kind != KindProfile && !bytes.Contains(first, []byte("Ben & Co <b>write</b> here")) {
+		// A kind the lists do not read has no place for a sentence, so it is left out here.
+		if !unread[e.Kind] && !bytes.Contains(first, []byte("Ben & Co <b>write</b> here")) {
 			t.Errorf("%s: the canonical form escaped HTML:\n%s", e.Kind, first)
 		}
 		if !bytes.HasSuffix(first, []byte("\n")) || bytes.HasSuffix(first, []byte("\n\n")) {
@@ -263,7 +285,7 @@ func TestEveryKindHasOneCheckAndOneSerialisation(t *testing.T) {
 // TestEveryIdentifierHasItsStatement holds that a refusal can always state its rule.
 func TestEveryIdentifierHasItsStatement(t *testing.T) {
 	rules := findingRules()
-	for _, want := range []string{"CCR-09", "CCR-10", "CCR-11", "CCR-12", "CCR-18", "CCR-24", "WCAG 2.2 SC 1.4.3", "WCAG 2.2 SC 1.4.11", "key_shape"} {
+	for _, want := range []string{"CCR-09", "CCR-10", "CCR-11", "CCR-12", "CCR-18", "CCR-19", "CCR-20", "CCR-24", "CCR-27", "CCR-31", "WCAG 2.2 SC 1.4.3", "WCAG 2.2 SC 1.4.11", "key_shape"} {
 		found := false
 		for _, r := range rules {
 			found = found || r == want

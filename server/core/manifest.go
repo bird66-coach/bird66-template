@@ -40,10 +40,11 @@ type ContentPath struct {
 }
 
 // The file tables a snapshot is stored in. Every path under configuration/ lives in the
-// second and no other does.
+// second, every path under overlays/ in the third, and no other path in either.
 const (
 	TableContent       = "content_file"
 	TableConfiguration = "configuration_file"
+	TableOverlay       = "overlay_file"
 )
 
 // The paths of the files that are text.
@@ -51,6 +52,14 @@ const (
 	PathBusiness        = "branding/business.json"
 	PathProfile         = "configuration/profile.json"
 	PathIntendedPurpose = "intended-purpose.txt"
+
+	PathLimits  = "configuration/limits.json"
+	PathMarkets = "configuration/markets.json"
+	PathOptions = "configuration/options.json"
+
+	PathClosures         = "overlays/jurisdictions.json"
+	PathCrisisResources  = "overlays/resources.json"
+	PathCrisisStatements = "overlays/statements.json"
 )
 
 // contentPaths is every path, in byte order. A story that brings a kind adds its path, with
@@ -62,8 +71,14 @@ var contentPaths = []ContentPath{
 	{Path: PathBusiness, Kind: KindBusiness, Table: TableContent, Checks: []string{CheckLexicon, CheckContrast}, Read: readBusiness},
 	imagePath("branding/logo.jpg", SlotLogo, "image/jpeg"),
 	imagePath("branding/logo.png", SlotLogo, "image/png"),
+	{Path: PathLimits, Kind: KindLimits, Table: TableConfiguration, Field: FieldBreakPrompt, Checks: []string{CheckShape}, Read: readLimits},
+	{Path: PathMarkets, Kind: KindMarkets, Table: TableConfiguration, Field: FieldMarkets, Checks: []string{CheckShape}, Read: readMarkets},
+	{Path: PathOptions, Kind: KindOptions, Table: TableConfiguration, Field: FieldApprovalWords, Checks: []string{CheckShape}, Read: readOptions},
 	{Path: PathProfile, Kind: KindProfile, Table: TableConfiguration, Field: FieldProfile, Checks: []string{CheckShape}, Read: readProfile},
 	{Path: PathIntendedPurpose, Kind: KindIntendedPurpose, Table: TableContent, Field: FieldPurpose, Checks: []string{CheckLexicon}, Read: readPurpose},
+	{Path: PathClosures, Kind: KindClosures, Table: TableOverlay, Field: FieldClosures, Checks: []string{CheckShape}, Read: readClosures},
+	{Path: PathCrisisResources, Kind: KindCrisisResources, Table: TableOverlay, Field: FieldCrisisResources, Checks: []string{CheckShape}, Read: readResourceFile},
+	{Path: PathCrisisStatements, Kind: KindCrisisStatements, Table: TableOverlay, Field: FieldCrisisStatements, Checks: []string{CheckShape}, Read: readStatementFile},
 }
 
 func imagePath(path, slot, contentType string) ContentPath {
@@ -163,6 +178,8 @@ const (
 	CheckKeyShapes = "key_shapes"
 	CheckLexicon   = "lexicon"
 	CheckContrast  = "contrast"
+	CheckCompose   = "compose"
+	CheckCoverage  = "coverage"
 )
 
 const checksVersion = 1
