@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"image"
 	"slices"
@@ -208,4 +209,14 @@ func ChecksRecord(profile Profile, packVersion, packHash, field string, ran []Ch
 		ChecksVersion: checksVersion, Profile: profile, PackVersion: packVersion, PackHash: packHash,
 		Field: field, Results: append(make([]CheckRun, 0, len(ran)), ran...),
 	})
+}
+
+// ReadChecks returns the checks a stored record holds, and none for a record that cannot
+// be read: it is shown, and nothing turns on it.
+func ReadChecks(record []byte) []CheckRun {
+	var r checksRecord
+	if json.Unmarshal(record, &r) != nil {
+		return nil
+	}
+	return r.Results
 }

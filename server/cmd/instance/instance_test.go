@@ -366,7 +366,7 @@ func TestTheStopOrder(t *testing.T) {
 
 	first.mu.Lock()
 	defer first.mu.Unlock()
-	want := []string{"not_ready", "maintenance_stopped", "served", "closed"}
+	want := []string{"not_ready", "maintenance_stopped", "publishing_stopped", "served", "closed"}
 	if len(first.steps) != len(want) {
 		t.Fatalf("steps = %q, want %q", first.steps, want)
 	}

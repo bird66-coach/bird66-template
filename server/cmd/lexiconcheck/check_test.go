@@ -67,7 +67,6 @@ func runOver(c check) (code int, out, errOut string) {
 // The lines every run prints for the sources that do not exist yet.
 var wantNotRead = []string{
 	"fixture transcripts: not read until Story 12.1",
-	"the published snapshot: not read until Story 3.4",
 	"the shells' copy: not read until Epic 10",
 	"store listing text: not read until Story 10.7",
 	"document templates: not read until Story 11.5",
@@ -122,7 +121,7 @@ func TestTheTreeIsCleanUnderThePreparedLists(t *testing.T) {
 		`(?m)^self-test: the planted claim was refused under each kind read$`,
 		`(?m)^the coach prompt: [1-9][0-9]* texts$`,
 		`(?m)^the web copy tables and titles: [1-9][0-9]* strings$`,
-		`(?m)^lexiconcheck: no listed term and no claim in 2 sources; 6 sources are not read yet$`,
+		`(?m)^lexiconcheck: no listed term and no claim in 2 sources; 5 sources are not read yet$`,
 	} {
 		if !regexp.MustCompile(form).MatchString(out) {
 			t.Errorf("the run printed no line of the form %s\n%s", form, out)
@@ -241,6 +240,10 @@ func (neverHits) CheckKind(core.Kind, core.Profile, any, ...core.CheckOption) ([
 	return nil, nil
 }
 
+func (neverHits) CheckSnapshot(core.Profile, map[string][]byte) ([]core.Finding, error) {
+	return nil, nil
+}
+
 // TestTheSelfTestFiresFirst gives the run a lexicon that cannot hit. A check that cannot
 // refuse its own plant would call every tree clean, so the run stops before it reads one.
 func TestTheSelfTestFiresFirst(t *testing.T) {
@@ -273,13 +276,13 @@ func (l labelled) CheckKind(kind core.Kind, profile core.Profile, value any, opt
 	return []core.Finding{{Rule: "CCR-24", Term: "x", Field: core.FieldDocument, Label: "Course notes", Passage: "A passage."}}, nil
 }
 
-// TestAFindingsLabelIsPrinted holds that a hit names the document it is in. No source this
-// command reads holds a document yet: the published snapshot will (Story 3.4).
+// TestAFindingsLabelIsPrinted holds that a hit names the document it is in, whichever source
+// it came from. TestTheContentRow holds it for a published document under the real check.
 func TestAFindingsLabelIsPrinted(t *testing.T) {
 	code, out, errOut := runOver(check{
 		root:    writeTree(t, cleanTree()),
 		loader:  testPack(t),
-		compile: func([]core.LexiconList) (lexicon, error) { return labelled{testLexicon(t)}, nil },
+		compile: func([]core.LexiconList) (lexicon, error) { return labelled{compiled{testLexicon(t)}}, nil },
 		prompts: cleanPrompts,
 	})
 	if want := `HIT the coach prompt: text 1: document "Course notes": CCR-24 "x" in: A passage.`; code != 1 || !hasLine(out, want) {

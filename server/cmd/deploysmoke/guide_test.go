@@ -699,3 +699,64 @@ func TestTheGuideWalksTheOperatorsOwnCopy(t *testing.T) {
 		}
 	}
 }
+
+// The section in which the operator connects GitHub (Story 3.4, decision 13), and the row
+// that says who may pass the ruleset.
+const (
+	connectHeading = "## Connect GitHub"
+	bypassRow      = "| Bypass list | empty until you connect GitHub; then the App you made, and nothing else |"
+)
+
+// connectProblems holds the section's table to the GitHub variables config reads, each one
+// there, none other, and none with a database credential or left to a template; and the
+// ruleset's bypass row to what the section tells the operator to do.
+func connectProblems(guide string, n config.VariableNames) []string {
+	table, err := readVariableTable(guide, connectHeading)
+	if err != nil {
+		return []string{"table: " + err.Error()}
+	}
+	var problems []string
+	for _, k := range n.Instance {
+		if _, ok := table[k]; strings.HasPrefix(k, "INSTANCE_GITHUB_") && !ok {
+			problems = append(problems, "missing: the section does not give "+k)
+		}
+	}
+	for k, v := range table {
+		if !strings.HasPrefix(k, "INSTANCE_GITHUB_") || !slices.Contains(n.Instance, k) {
+			problems = append(problems, "unknown: the section gives "+k)
+		}
+		if credentialed(v, nil) || leftToATemplate(v) != "" {
+			problems = append(problems, "value: "+k+" is "+v)
+		}
+	}
+	if strings.Count(guide, "\n"+bypassRow+"\n") != 1 {
+		problems = append(problems, "bypass: the ruleset's table does not hold the row "+bypassRow)
+	}
+	return problems
+}
+
+func TestTheGuideConnectsGitHub(t *testing.T) {
+	guide, names := readFile(t, guidePath), config.Variables()
+	for _, p := range connectProblems(guide, names) {
+		t.Errorf("docs/setup-guide.md: %s", p)
+	}
+	const row = "| `INSTANCE_GITHUB_APP_ID` | yours: the App ID | Which App. |\n"
+	clean := bypassRow + "\n\n" + connectHeading + "\n\n| Variable | Value | What it is |\n| --- | --- | --- |\n" +
+		"| `INSTANCE_GITHUB_REPOSITORY` | yours: `<owner>/<name>` | Where to. |\n" + row +
+		"| `INSTANCE_GITHUB_APP_PRIVATE_KEY` | yours: the key | What proves it. |\n"
+	clean = "# Setup guide\n\n" + clean
+	if problems := connectProblems(clean, names); len(problems) != 0 {
+		t.Fatalf("the clean text the plants start from has problems: %q", problems)
+	}
+	for _, c := range []struct{ name, old, new, kind string }{
+		{"a variable left out", row, "", "missing"},
+		{"a variable config does not read", "INSTANCE_GITHUB_APP_ID", "INSTANCE_GITHUB_CLIENT_ID", "unknown"},
+		{"a value left to a template", "yours: the App ID", "prompted", "value"},
+		{"an empty bypass list", bypassRow, "| Bypass list | empty |", "bypass"},
+	} {
+		problems := connectProblems(strings.Replace(clean, c.old, c.new, 1), names)
+		if !slices.ContainsFunc(problems, func(p string) bool { return strings.HasPrefix(p, c.kind+":") }) {
+			t.Errorf("%s: the problems are %q, want one of kind %s", c.name, problems, c.kind)
+		}
+	}
+}

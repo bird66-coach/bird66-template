@@ -428,3 +428,46 @@ func TestAStoredDocumentThatDoesNotReadIsAStoreFailure(t *testing.T) {
 		}
 	}
 }
+
+// TestADocumentIsPublished holds that a published revision carries its documents: the branch
+// holds each one's stored bytes at its path, a removed one leaves the branch, and lists that
+// refuse one since it was saved refuse the publish and name it.
+func TestADocumentIsPublished(t *testing.T) {
+	x := newPress(t)
+	x.save(Change{Field: "name", Text: "Example Studio"})
+	first := x.save(uploading("Morning pages", "Write three pages.\n")).RevisionID
+	held, err := x.store.Snapshot(context.Background(), first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, commit := x.land("Example Studio Two")
+	files := x.hub.Files(commit)
+	stored := 0
+	for path, body := range held.Bodies {
+		if _, ok := core.DocumentAt(path); !ok {
+			continue
+		}
+		stored++
+		if files["content/"+path] != string(body) || len(body) == 0 {
+			t.Errorf("%s is published as %q, want %q", path, files["content/"+path], body)
+		}
+		x.save(remove(x.knowledge().Documents[0].ID))
+	}
+	if stored != 1 {
+		t.Fatalf("%d documents stored, want 1", stored)
+	}
+	_, commit = x.land("Example Studio Three")
+	for path := range x.hub.Files(commit) {
+		if strings.HasPrefix(path, "content/knowledge/") {
+			t.Errorf("%s is still on the branch after its document was removed", path)
+		}
+	}
+
+	draft := x.save(uploading("Evening pages", "Write three pages at the studio.")).RevisionID
+	x.lexicon = lists(t, "at the studio")
+	_, err = x.p.Publish(context.Background(), draft)
+	var refusal *Refusal
+	if !errors.As(err, &refusal) || len(refusal.Findings) != 1 || refusal.Findings[0].Field != core.FieldDocument || refusal.Findings[0].Label != "Evening pages" {
+		t.Errorf("a document the lists now refuse: %v, %+v", err, refusal)
+	}
+}

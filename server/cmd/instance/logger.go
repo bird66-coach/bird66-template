@@ -30,6 +30,11 @@ var allowedKeys = map[string]bool{
 	// A refused draft's field, one of the write path's own names, and how many findings.
 	"field":    true,
 	"findings": true,
+	// A published revision's identifier and commit, both in the operator's own repository,
+	// and the fixed name of a call to GitHub.
+	"revision": true,
+	"commit":   true,
+	"call":     true,
 }
 
 // fixedMessages are the messages the logger writes. Any other message is replaced with
@@ -64,6 +69,16 @@ var fixedMessages = map[string]bool{
 	"operator sign-in refused":         true,
 	"draft refused":                    true,
 	"draft not saved":                  true,
+	"revision published":               true,
+	"revision passed":                  true,
+	"revision failed":                  true,
+	"revision served":                  true,
+	"revision not served":              true,
+	"publish refused":                  true,
+	"publish failed":                   true,
+	"publish pass failed":              true,
+	"github call failed":               true,
+	"export cut short":                 true,
 }
 
 // newLogger is the standard library's text handler to w, keeping only the allowed keys and

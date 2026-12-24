@@ -127,6 +127,7 @@ func serverWith(t *testing.T) (*http.ServeMux, *fakeDoor, *fakeWriter) {
 	mux := http.NewServeMux()
 	Register(mux, Settings{
 		Host: host, Origin: origin, Door: d, Site: site, Write: f,
+		Publish: &fakePublisher{reached: f.reached, written: "{}"}, Connect: &fakeConnector{reached: f.reached},
 		Log:      slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Overview: func(context.Context) Overview { *f.reached++; return Overview{} },
 	})
@@ -151,7 +152,7 @@ func request(pattern string) *http.Request {
 	var body io.Reader
 	if method == http.MethodPost {
 		// Every POST's handler can parse it: each reads its own members.
-		body = strings.NewReader(`{"code":"123456","parent":"","field":"name","value":"x","data":""}`)
+		body = strings.NewReader(`{"code":"123456","parent":"","field":"name","value":"x","data":"","revision_id":"r1","organisation":false,"state":"s"}`)
 	}
 	r := httptest.NewRequest(method, "https://"+host+p, body)
 	if method == http.MethodPost {
@@ -364,6 +365,9 @@ func TestEveryConsoleResponseCarriesItsHeaders(t *testing.T) {
 				r.AddCookie(&http.Cookie{Name: SessionCookie, Value: live})
 				w := serve(mux, r)
 				for k, v := range want {
+					if k == "Content-Security-Policy" && route.Pattern == IndexPath {
+						continue // TestTheIndexAloneMayPostToGitHub
+					}
 					if got := w.Header().Get(k); got != v {
 						t.Errorf("%s = %q, want %q", k, got, v)
 					}
@@ -405,8 +409,8 @@ func unguarded(src string) []string {
 }
 
 func TestEveryRouteIsGuarded(t *testing.T) {
-	if len(Routes) != 21 {
-		t.Fatalf("%d routes, want twenty-one", len(Routes))
+	if len(Routes) != 27 {
+		t.Fatalf("%d routes, want twenty-seven", len(Routes))
 	}
 	// Every registration in the source passes through guard; a plant without it is found.
 	if got := unguarded("\tmux.Handle(StatePath, http.HandlerFunc(g.state))\n\tmux.HandleFunc(\"GET /x\", g.state)\n"); len(got) != 2 {
