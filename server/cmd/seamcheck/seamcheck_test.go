@@ -538,7 +538,7 @@ import (
 
 type Model interface {
 	Stream(ctx context.Context, req core.ModelRequest, emit func(core.ModelChunk) error) (core.ModelResponse, error)
-	Capabilities() core.ModelCapabilities
+	Capabilities(model string) core.ModelCapabilities
 }
 
 type Voice interface {
@@ -682,7 +682,7 @@ func TestPortSignaturesUseOnlyCoreTypes(t *testing.T) {
 	expect(t, "an array and a map of permitted types", checkPortSignatures, nameCoreTypes, withFiles(clean, map[string]string{
 		"ports/ports.go": strings.Replace(scratchPorts, "Load() (core.Pack, error)", "Load() (core.Pack, error)\n\tDigest() ([32]byte, map[string]*core.Pack)", 1)}), 0)
 	expect(t, "any in a signature", checkPortSignatures, nameCoreTypes, withFiles(clean, map[string]string{
-		"ports/ports.go": strings.Replace(scratchPorts, "\tCapabilities() core.ModelCapabilities\n", "\tCapabilities() core.ModelCapabilities\n\tRaw(v any)\n", 1)}), 1)
+		"ports/ports.go": strings.Replace(scratchPorts, "\tCapabilities(model string) core.ModelCapabilities\n", "\tCapabilities(model string) core.ModelCapabilities\n\tRaw(v any)\n", 1)}), 1)
 	expect(t, "a vendor type", checkPortSignatures, nameCoreTypes, withFiles(clean, map[string]string{
 		"ports/ports.go": strings.Replace(scratchPorts, "Load() (core.Pack, error)", "Load() (core.Missing, error)", 1)}), 1)
 	expect(t, "another import", checkPortSignatures, nameCoreTypes, withFiles(clean, map[string]string{

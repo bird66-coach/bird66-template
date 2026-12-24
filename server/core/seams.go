@@ -32,8 +32,6 @@ type ModelResponse struct {
 	Stop       ModelStop // how the reply ended; empty beside an error
 	CostMicros int64     // what the call cost, in millionths of a US dollar
 	Usage      ModelUsage
-
-	Truncated bool // goes when the adapter answers Stop
 }
 
 // ModelStop is how a reply ended.

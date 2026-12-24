@@ -23,10 +23,9 @@ type built struct {
 func wire(cfg config.Config) (built, error) {
 	var b built
 	m, err := model.New(model.Config{
-		Vendor:       cfg.Model.Vendor,
-		Endpoint:     cfg.Model.BaseURL(),
-		APIKey:       cfg.Model.APIKey,
-		DefaultModel: cfg.Model.CoachModel,
+		Vendor:   cfg.Model.Vendor,
+		Endpoint: cfg.Model.BaseURL(),
+		APIKey:   cfg.Model.APIKey,
 	})
 	if err != nil {
 		return built{}, err

@@ -4,9 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/anthropics/anthropic-sdk-go"
 	"github.com/anthropics/anthropic-sdk-go/option"
@@ -20,6 +23,32 @@ import (
 // member turn. A server that will not be able to answer should not accept a session and
 // discover that halfway through one.
 var ErrNoCredential = errors.New("model: vendor credential is required")
+
+// The ways a reply that had begun is none.
+var (
+	// ErrModelMoved is a vendor that answered with another model than the one asked for.
+	// The response names it. Nothing it said is handed on.
+	ErrModelMoved = errors.New("model: another model answered than the one that was asked for")
+
+	// ErrCutOff is a reply that closed before the vendor said it had ended.
+	ErrCutOff = errors.New("model: the reply was cut off")
+
+	// ErrNoText is a reply that ended with no text and was no refusal: the bound or the
+	// context was spent before the model said anything, or it said nothing. Returned as
+	// silence, it would leave a member waiting on a call that had failed.
+	ErrNoText = errors.New("model: the reply ended with no text")
+
+	// ErrReply is a reply that does not read as one, or that ended for a reason no request
+	// of this package's can bring about.
+	ErrReply = errors.New("model: the reply could not be read")
+)
+
+// maxRetries is how often the SDK tries again before a reply has begun. It is set in words
+// so that a new version of the SDK does not move it.
+const maxRetries = 2
+
+// headerLimit is the longest wait for a reply to begin, for one try.
+const headerLimit = 60 * time.Second
 
 // newAnthropicClient builds the live client.
 //
@@ -57,6 +86,7 @@ func newAnthropicClient(cfg Config, hc *http.Client) (clientFunc, error) {
 		option.WithoutEnvironmentDefaults(),
 		option.WithHTTPClient(hc),
 		option.WithAPIKey(cfg.APIKey),
+		option.WithMaxRetries(maxRetries),
 	}
 	if endpoint := strings.TrimSpace(cfg.Endpoint); endpoint != "" {
 		// Empty means the vendor default. A configured endpoint is how the conformance
@@ -65,79 +95,150 @@ func newAnthropicClient(cfg Config, hc *http.Client) (clientFunc, error) {
 	}
 	client := anthropic.NewClient(options...)
 
-	return func(ctx context.Context, req core.ModelRequest) (core.ModelResponse, error) {
-		effort, err := effortFor(req.Effort)
-		if err != nil {
-			return core.ModelResponse{}, err
-		}
-		params := anthropic.MessageNewParams{
-			Model:     anthropic.Model(req.Model),
-			MaxTokens: int64(req.MaxTokens),
-			Messages:  messagesFor(req.Conversation),
-			Thinking:  thinkingFor(req.Thinking),
-		}
-		if effort != "" {
-			params.OutputConfig = anthropic.OutputConfigParam{Effort: effort}
-		}
-		if blocks := systemFor(req.System); len(blocks) > 0 {
-			params.System = blocks
-		}
-
+	return func(ctx context.Context, row core.ModelRow, req core.ModelRequest, emit func(core.ModelChunk) error) (core.ModelResponse, error) {
 		// The context is the member's request context. When they hang up this returns
 		// rather than holding a call open on their behalf: nothing is left listening.
-		message, err := client.Messages.New(ctx, params)
-		if err != nil {
-			return core.ModelResponse{}, describe(err)
-		}
+		stream := client.Messages.NewStreaming(ctx, paramsFor(req))
+		defer stream.Close()
 
-		// A safety classifier on the vendor's side may decline the request. That arrives
-		// as a 200 with a refusal stop reason, so the reply must be read only after the
-		// stop reason has been looked at. Nothing spoken is the honest outcome: it is a
-		// hold, and it is not an error to log as a failure.
-		if message.StopReason == anthropic.StopReasonRefusal {
-			// A refusal is still a billed call, so its usage travels with it. Dropping it
-			// here would make the cost of refusals invisible, which is the one class of
-			// turn where nobody would think to look.
-			return core.ModelResponse{
-				Model: string(message.Model),
-				Usage: core.ModelUsage{
-					Cached:     int(message.Usage.CacheReadInputTokens),
-					Uncached:   int(message.Usage.InputTokens),
-					CacheWrite: int(message.Usage.CacheCreationInputTokens),
-					Output:     int(message.Usage.OutputTokens),
-				},
-			}, nil
-		}
-
-		var text strings.Builder
-		for _, block := range message.Content {
-			if variant, ok := block.AsAny().(anthropic.TextBlock); ok {
-				text.WriteString(variant.Text)
+		r := reply{asked: row, emit: emit}
+		for !r.ended && stream.Next() {
+			if err := r.take(stream.Current()); err != nil {
+				return r.soFar(), err
 			}
 		}
-
-		// The budget ran out before the model said anything — thinking spent it, or the
-		// ceiling was set too low. Returning empty text here would travel down the
-		// session path as a hold: no audio, no reply, no error, and a member who
-		// waited and heard nothing. It is a fault and it is reported as one; the caller
-		// retries on the error path, not on the silence path.
-		if message.StopReason == anthropic.StopReasonMaxTokens && strings.TrimSpace(text.String()) == "" {
-			return core.ModelResponse{}, fmt.Errorf("model: the reply hit max_tokens with nothing spoken "+
-				"(model %s, output tokens %d)", message.Model, message.Usage.OutputTokens)
+		if !r.ended {
+			// The SDK gives no error for a stream that closes early, so that it has not
+			// ended is the only sign of it. The context is asked first: a call that was
+			// given up is not a reply that was cut off.
+			err := stream.Err()
+			switch gone := ctx.Err(); {
+			case gone != nil:
+				err = describe(gone)
+			case err == nil, errors.Is(err, io.ErrUnexpectedEOF):
+				err = ErrCutOff
+			default:
+				err = describe(err)
+			}
+			return r.soFar(), err
 		}
-
-		return core.ModelResponse{
-			Text:      strings.TrimSpace(text.String()),
-			Model:     string(message.Model),
-			Truncated: message.StopReason == anthropic.StopReasonMaxTokens,
-			Usage: core.ModelUsage{
-				Cached:     int(message.Usage.CacheReadInputTokens),
-				Uncached:   int(message.Usage.InputTokens),
-				CacheWrite: int(message.Usage.CacheCreationInputTokens),
-				Output:     int(message.Usage.OutputTokens),
-			},
-		}, nil
+		return r.whole()
 	}, nil
+}
+
+// reply is one reply as it is read.
+type reply struct {
+	asked core.ModelRow
+	emit  func(core.ModelChunk) error
+
+	message anthropic.Message // the vendor's totals: the model, the usage, how it ended
+	began   bool              // the first event has come
+	ended   bool              // the vendor's last event has come
+	text    strings.Builder   // what was handed on
+	held    string            // space that is handed on only if more text follows it
+}
+
+// take reads one event. The first must name the model that was asked for, and until it has,
+// nothing is handed on.
+func (r *reply) take(event anthropic.MessageStreamEventUnion) error {
+	first := event.Type == "message_start"
+	if first == r.began {
+		return ErrReply // text before the first event, or a second first one
+	}
+	r.began = true
+	if err := r.message.Accumulate(event); err != nil {
+		return ErrReply // the SDK's own words can quote the event
+	}
+	switch event.Type {
+	case "message_start":
+		if string(r.message.Model) != r.asked.Model {
+			return ErrModelMoved
+		}
+	case "content_block_start":
+		if event.ContentBlock.Type == "text" {
+			return r.say(event.ContentBlock.Text)
+		}
+	case "content_block_delta":
+		if event.Delta.Type == "text_delta" {
+			return r.say(event.Delta.Text)
+		}
+	case "message_stop":
+		r.ended = true
+	}
+	return nil
+}
+
+// say hands a piece of text on. Space at the head of the reply is dropped, and space at its
+// end is held until there is text after it, so that the pieces joined are the reply trimmed.
+func (r *reply) say(piece string) error {
+	piece = r.held + piece
+	if r.text.Len() == 0 {
+		piece = strings.TrimLeftFunc(piece, unicode.IsSpace)
+	}
+	said := strings.TrimRightFunc(piece, unicode.IsSpace)
+	r.held = piece[len(said):]
+	if said == "" {
+		return nil
+	}
+	r.text.WriteString(said)
+	return r.emit(core.ModelChunk{Text: said})
+}
+
+// soFar is what is known of a reply that failed: who answered, and what it cost until then.
+func (r *reply) soFar() core.ModelResponse {
+	if !r.began {
+		return core.ModelResponse{}
+	}
+	used := core.ModelUsage{
+		Cached:     int(r.message.Usage.CacheReadInputTokens),
+		Uncached:   int(r.message.Usage.InputTokens),
+		CacheWrite: int(r.message.Usage.CacheCreationInputTokens),
+		Output:     int(r.message.Usage.OutputTokens),
+	}
+	return core.ModelResponse{Model: string(r.message.Model), Usage: used, CostMicros: r.asked.Cost(used)}
+}
+
+// whole is a reply the vendor has ended, by the reason it gave.
+func (r *reply) whole() (core.ModelResponse, error) {
+	out := r.soFar()
+	stops := map[anthropic.StopReason]core.ModelStop{
+		anthropic.StopReasonEndTurn:                    core.StopEnd,
+		anthropic.StopReasonMaxTokens:                  core.StopLength,
+		anthropic.StopReasonModelContextWindowExceeded: core.StopContext,
+	}
+	if r.message.StopReason == anthropic.StopReasonRefusal {
+		// A safety classifier on the vendor's side declined, before any text or in the middle
+		// of it. That is a hold and not a failure, and nothing of it is to be used. It is
+		// still a billed call, so its usage and its cost travel with it.
+		out.Stop = core.StopRefused
+		return out, nil
+	}
+	stop, ok := stops[r.message.StopReason]
+	switch {
+	case !ok:
+		return out, ErrReply
+	case r.text.Len() == 0:
+		return out, ErrNoText
+	}
+	out.Text, out.Stop = r.text.String(), stop
+	return out, nil
+}
+
+// paramsFor renders a request that has passed prepare in the vendor's words.
+func paramsFor(req core.ModelRequest) anthropic.MessageNewParams {
+	params := anthropic.MessageNewParams{
+		Model:     anthropic.Model(req.Model),
+		MaxTokens: int64(req.MaxTokens),
+		Messages:  messagesFor(req.Conversation),
+		Thinking:  thinkingFor(req.Thinking),
+		System:    systemFor(req.System),
+	}
+	if req.Effort != "" {
+		// core's three efforts are the vendor's own words for them, and prepare lets no
+		// other through.
+		params.OutputConfig = anthropic.OutputConfigParam{Effort: anthropic.OutputConfigEffort(req.Effort)}
+	}
+	return params
 }
 
 // thinkingFor renders the caller's reasoning mode in the vendor's words.
@@ -159,26 +260,6 @@ func thinkingFor(mode core.Thinking) anthropic.ThinkingConfigParamUnion {
 	return anthropic.ThinkingConfigParamUnion{}
 }
 
-// ErrUnknownEffort is returned when a request carries an effort that is none of core's
-// three.
-var ErrUnknownEffort = errors.New("model: unknown effort")
-
-// effortFor renders the caller's effort in the vendor's words. Empty sends nothing; a
-// value that is none of core's three is refused rather than passed through.
-func effortFor(effort core.Effort) (anthropic.OutputConfigEffort, error) {
-	switch effort {
-	case "":
-		return "", nil
-	case core.EffortLow:
-		return anthropic.OutputConfigEffortLow, nil
-	case core.EffortMedium:
-		return anthropic.OutputConfigEffortMedium, nil
-	case core.EffortHigh:
-		return anthropic.OutputConfigEffortHigh, nil
-	}
-	return "", fmt.Errorf("%w: %q", ErrUnknownEffort, effort)
-}
-
 // systemFor renders the assembled blocks, carrying each one's caching breakpoint.
 //
 // The order is the caller's and is preserved exactly, because the order matters and there
@@ -186,21 +267,8 @@ func effortFor(effort core.Effort) (anthropic.OutputConfigEffort, error) {
 // block's content; measuring whether the cache fires is only possible because these
 // markers are here.
 func systemFor(blocks []core.Block) []anthropic.TextBlockParam {
-	if len(blocks) == 0 {
-		return nil
-	}
-	out := make([]anthropic.TextBlockParam, 0, len(blocks))
+	var out []anthropic.TextBlockParam
 	for _, b := range blocks {
-		// AN EMPTY BLOCK IS DROPPED, and it must be.
-		//
-		// The vendor rejects an empty text block with a 400, and a caching breakpoint on
-		// one is doubly meaningless. This is reachable on the ordinary path, not at an
-		// edge: a block may render nothing for most members on most turns. Dropping it
-		// here does not disturb the ordering: the blocks keep their identity and order in
-		// core.Prompt, and the wire carries the text that exists, in the same order.
-		if strings.TrimSpace(b.Text) == "" {
-			continue
-		}
 		block := anthropic.TextBlockParam{Text: b.Text}
 		if b.Cache {
 			block.CacheControl = anthropic.NewCacheControlEphemeralParam()
@@ -214,15 +282,9 @@ func systemFor(blocks []core.Block) []anthropic.TextBlockParam {
 //
 // Roles are labelled because the conversation is a conversation: a model that cannot tell
 // its own previous words from the member's will attribute one to the other.
-//
-// A conversation must open with the member. The vendor rejects a leading assistant turn,
-// and the product has nothing to say before someone has spoken.
 func messagesFor(conversation []core.Exchange) []anthropic.MessageParam {
 	out := make([]anthropic.MessageParam, 0, len(conversation))
 	for _, e := range conversation {
-		if strings.TrimSpace(e.Text) == "" {
-			continue
-		}
 		if e.Member {
 			out = append(out, anthropic.NewUserMessage(anthropic.NewTextBlock(e.Text)))
 			continue
@@ -232,43 +294,88 @@ func messagesFor(conversation []core.Exchange) []anthropic.MessageParam {
 	return out
 }
 
-// describe turns a vendor error into one this system can act on.
+// describe turns a failed call into an error this system can act on.
 //
 // "The model did not answer" is the same sentence for a bad credential, a rate limit, an
 // overloaded vendor and a network partition, and those want different responses from
-// whoever reads the log. The SDK returns one error type for every non-2xx, so the status
-// is the thing worth naming.
+// whoever reads the log. The vendor's error is named by its type, since one that comes in
+// the middle of a stream has the status of the stream, 200; and by its status when it gives
+// no type that is known.
 //
 // The vendor's message may quote the request it rejected, and the request carries a
-// member's words. Only the status and the request identifier are named here; the
-// vendor's body is deliberately not included.
+// member's words; the SDK's own error prints that message, and the address. So nothing of
+// either is repeated: a vendor's error is its name, its status and the request's identifier,
+// which finds it in the vendor's console; a context's is wrapped; and any other gives its Go
+// type alone.
 func describe(err error) error {
-	var apiErr *anthropic.Error
-	if !errors.As(err, &apiErr) {
-		return fmt.Errorf("model: vendor call: %w", err)
+	for _, gone := range []error{context.Canceled, context.DeadlineExceeded} {
+		if errors.Is(err, gone) {
+			return fmt.Errorf("model: vendor call: %w", gone)
+		}
 	}
-
-	switch apiErr.StatusCode {
-	case 401, 403:
-		return fmt.Errorf("model: vendor rejected the credential (%d, request %s)",
-			apiErr.StatusCode, apiErr.RequestID)
-	case 429:
-		return fmt.Errorf("model: vendor rate limit (%d, request %s)",
-			apiErr.StatusCode, apiErr.RequestID)
-	case 529:
-		return fmt.Errorf("model: vendor overloaded (%d, request %s)",
-			apiErr.StatusCode, apiErr.RequestID)
-	default:
-		return fmt.Errorf("model: vendor call failed (%d, request %s)",
-			apiErr.StatusCode, apiErr.RequestID)
+	var vendor *anthropic.Error
+	if errors.As(err, &vendor) {
+		return fmt.Errorf("model: %s (%d, request %s)", failure(vendor), vendor.StatusCode, requestID(vendor.RequestID))
 	}
+	var sent *url.Error
+	if errors.As(err, &sent) {
+		err = sent.Err
+	}
+	return fmt.Errorf("model: vendor call failed (%T)", err)
 }
 
-// newTransport is the default transport with the proxy variables ignored, and the SDK's
-// own ten-minute bound on waiting for a response's header.
+func failure(err *anthropic.Error) string {
+	const (
+		credential = "vendor rejected the credential"
+		rateLimit  = "vendor rate limit"
+		overloaded = "vendor overloaded"
+		notFound   = "vendor has no such model"
+		refused    = "vendor refused the request"
+	)
+	switch err.Type() {
+	case anthropic.ErrorTypeAuthenticationError, anthropic.ErrorTypePermissionError:
+		return credential
+	case anthropic.ErrorTypeRateLimitError:
+		return rateLimit
+	case anthropic.ErrorTypeOverloadedError:
+		return overloaded
+	case anthropic.ErrorTypeNotFoundError:
+		return notFound
+	case anthropic.ErrorTypeInvalidRequestError:
+		return refused
+	}
+	switch err.StatusCode {
+	case http.StatusUnauthorized, http.StatusForbidden:
+		return credential
+	case http.StatusTooManyRequests:
+		return rateLimit
+	case 529:
+		return overloaded
+	case http.StatusNotFound:
+		return notFound
+	case http.StatusBadRequest, http.StatusRequestEntityTooLarge:
+		return refused
+	}
+	return "vendor call failed"
+}
+
+// requestID is the identifier the vendor gave a call, if it has the shape of one: it comes
+// in a header, and a header can hold anything.
+func requestID(id string) string {
+	other := func(r rune) bool {
+		return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '_' || r == '-')
+	}
+	if id == "" || len(id) > 64 || strings.ContainsFunc(id, other) {
+		return "unknown"
+	}
+	return id
+}
+
+// newTransport is the default transport with the proxy variables ignored, and a bound on
+// waiting for a response's header.
 func newTransport() *http.Transport {
 	t := http.DefaultTransport.(*http.Transport).Clone()
 	t.Proxy = nil
-	t.ResponseHeaderTimeout = 10 * time.Minute
+	t.ResponseHeaderTimeout = headerLimit
 	return t
 }

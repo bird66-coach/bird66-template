@@ -85,6 +85,8 @@ jobs:
       - run: go build ./...
       # go vet is a check of its own, not an advisory step.
       - run: go vet ./...
+      # The live test is run by hand, with the owner's key. Vetting it is what keeps it compiling.
+      - run: go vet -tags live ./adapters/model
 
   test:
     name: go test -race
