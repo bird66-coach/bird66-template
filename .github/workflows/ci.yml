@@ -9,16 +9,23 @@
 # The build gate job alone posts the `conformance` commit status, and only for a commit
 # pushed to the default branch, which is the commit the instance serves and the deploy
 # target deploys. The status is `success` only when every job named in
-# ci/required-checks.tsv ran and passed; a job missing from the run, skipped, cancelled or
-# failed turns it to `failure` (AD-21). A pull request's verdict is its `build gate` check,
-# which branch protection requires, and a pull request posts no status.
+# ci/required-checks.tsv ran and passed, the push was one the content-only guard lets
+# through, and the commit's report is on the conformance-reports branch; a job missing from
+# the run, skipped, cancelled or failed turns it to `failure` (AD-21). The status's
+# description ends in the build identity: the SHA-256 that names every tracked file outside
+# content/ (AD-13). A pull request's verdict is its `build gate` check, which branch
+# protection requires, and a pull request posts no status and commits no report.
+#
+# A push by a bot, which is what the instance's own GitHub App is, may change nothing
+# outside content/. The build gate's first step after its checkout holds every bot's push
+# to that, before anything from the pushed tree runs beside the job's write token.
 #
 # It needs none of the owner's secrets (FR-90), and today reads no secret and no variable
 # at all: the status is posted with the run's own token. A fork runs it as it stands. No
 # `secrets.` expression, `pull_request_target` or `workflow_run` trigger belongs here.
 #
 # Nothing in this file may be made advisory: no `continue-on-error`, no step-level `if:`
-# beyond the three the shape test names, and no test skipped and reported as passing.
+# beyond the four the shape test names, and no test skipped and reported as passing.
 # INSTANCE_REQUIRE_DB=1 turns a database test that cannot reach its database into a
 # failure rather than a skip. Every job has a `timeout-minutes`, so a hung build reports
 # failure instead of holding a runner for GitHub's six-hour default.
@@ -518,10 +525,12 @@ jobs:
       - run: go run ./cmd/deploysmoke run ..
 
   # The verdict, and the one place the conformance status is posted. It runs whatever the
-  # other jobs did, reads ci/required-checks.tsv and the run's results, and fails unless
-  # every listed job ran and passed. On a push to the default branch it then posts that
-  # verdict as the `conformance` status; a cancelled run posts nothing, and a commit with
-  # no status is not passed (AD-13). The check is named per event, so a pull request's
+  # other jobs did. It first holds a bot's push to content/; a push it refuses fails the job
+  # there, and nothing from the pushed tree runs in it. It then computes the build identity,
+  # reads ci/required-checks.tsv and the run's results, and fails unless every listed job ran
+  # and passed. On a push to the default branch it commits the commit's report to the
+  # conformance-reports branch and posts the verdict as the `conformance` status; a cancelled
+  # run does neither, and a commit with no status is not passed (AD-13). The check is named per event, so a pull request's
   # head carries one `build gate` check, the one branch protection requires.
   build-gate:
     name: ${{ github.event_name == 'pull_request' && 'build gate' || 'build gate (push)' }}
@@ -530,14 +539,90 @@ jobs:
     if: always()
     needs: [format, vet, test, seams, denyscan, ios, android, boundary, schema, isolation, pack, web, deploy]
     permissions:
-      contents: read
+      contents: write
       statuses: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The token this job holds can write statuses; the checkout the verdict step
-          # builds and runs must not keep it.
+          # The token this job holds can write statuses and the repository's contents, any
+          # branch no ruleset protects included; the checkout the verdict step builds and
+          # runs must not keep it. The whole history is what the guard reads a push from.
+          fetch-depth: 0
           persist-credentials: false
+      # A bot's push may change nothing outside content/ (AD-13). A bot is an actor whose
+      # login ends [bot] or a sender GitHub marks as one: either is enough, and a commit's
+      # author and committer are never read. Both ends of the push and every commit between
+      # them must agree outside content/, and what git cannot compare is refused. It holds
+      # paths, not kinds of file. Every value from the event arrives through env, never
+      # inside the script. When this step fails, the setup and verdict steps are skipped and
+      # the status says why.
+      - name: a bot's push touches nothing outside content/
+        id: guard
+        working-directory: .
+        env:
+          EVENT: ${{ github.event_name }}
+          ACTOR: ${{ github.actor }}
+          SENDER_TYPE: ${{ github.event.sender.type }}
+          DELETED: ${{ github.event.deleted }}
+          CREATED: ${{ github.event.created }}
+          FORCED: ${{ github.event.forced }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" != push ]; then
+            echo "not a push: nothing to hold"
+            exit 0
+          fi
+          bot=no
+          case "$ACTOR" in *'[bot]') bot=yes ;; esac
+          if [ "$SENDER_TYPE" = Bot ]; then bot=yes; fi
+          echo "pushed by $ACTOR (sender type: ${SENDER_TYPE:-none given})"
+          if [ "$bot" = no ]; then
+            echo "not a bot's push: nothing to hold"
+            exit 0
+          fi
+          if [ "$DELETED" = true ]; then
+            echo "a bot deleted a branch: no commit to read"
+            exit 0
+          fi
+          refuse() {
+            echo "REFUSED: $1"
+            exit 1
+          }
+          if [ "$FORCED" = true ]; then refuse "a bot forced the branch"; fi
+          git cat-file -e "$AFTER^{commit}" 2>/dev/null || refuse "the pushed commit is not in the checkout"
+          if [ "$CREATED" = true ]; then
+            base="$(git merge-base "$AFTER" "origin/$DEFAULT_BRANCH" 2>/dev/null)" || refuse "the new branch shares no history with the default branch"
+          else
+            git cat-file -e "$BEFORE^{commit}" 2>/dev/null || refuse "the commit the branch held before the push is not in the checkout"
+            git merge-base --is-ancestor "$BEFORE" "$AFTER" || refuse "the push does not build on what the branch held"
+            base="$BEFORE"
+          fi
+          # 0: the two trees agree outside content/. 1: they differ there. Anything else is refused.
+          # A .gitmodules can tell git to pass over a submodule's change; this does not.
+          outside() {
+            local rc=0
+            git diff --quiet --ignore-submodules=none "$1" "$2" -- ':(top)' ':(top,exclude)content/' || rc=$?
+            case "$rc" in
+              0) return 1 ;;
+              1) return 0 ;;
+              *) refuse "git could not compare $1 with $2" ;;
+            esac
+          }
+          if outside "$base" "$AFTER"; then
+            git diff --name-status --no-renames --ignore-submodules=none "$base" "$AFTER" -- ':(top)' ':(top,exclude)content/' | head -n 20 || true
+            refuse "the push changes a file outside content/"
+          fi
+          commits="$(git rev-list "$base..$AFTER")" || refuse "git could not list the push's commits"
+          count=0
+          for c in $commits; do
+            parent="$(git rev-parse --verify --quiet "$c^1")" || refuse "commit $c has no parent"
+            if outside "$parent" "$c"; then refuse "commit $c changes a file outside content/"; fi
+            count=$((count + 1))
+          done
+          echo "held to content/: $count commits, nothing outside it"
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: server/go.mod
@@ -547,19 +632,95 @@ jobs:
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
         run: |
+          # On a line of its own, so that the script's failure fails the step.
+          identity="$(../ci/build-identity.sh git)"
+          echo "build identity: $identity"
           go build -o "$RUNNER_TEMP/requiredchecks" ./cmd/requiredchecks
-          "$RUNNER_TEMP/requiredchecks" -output "$GITHUB_OUTPUT" ../ci/required-checks.tsv
+          "$RUNNER_TEMP/requiredchecks" -commit "$GITHUB_SHA" -build-identity "$identity" -report "$RUNNER_TEMP/report.json" -output "$GITHUB_OUTPUT" ../ci/required-checks.tsv
+      # The commit's report goes to <commit>/report.json on the conformance-reports branch,
+      # which holds reports and nothing else (AD-13, AD-21). A push made with the run's own
+      # token starts no workflow run, and the branch holds no workflow file, so no trigger
+      # has to leave it out. It is written for a failed verdict too. It runs under the post
+      # step's own condition and before it, so a `success` status always has its report.
+      - name: commit the report to the conformance-reports branch
+        id: report
+        if: ${{ !cancelled() && github.event_name == 'push' && !github.event.deleted && github.event.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          report="$RUNNER_TEMP/report.json"
+          if [ ! -s "$report" ]; then
+            echo "no report was written: nothing to commit"
+            exit 1
+          fi
+          branch=refs/heads/conformance-reports
+          remote="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          # The token goes to git as a header in the environment, never on a command line.
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0=http.extraheader
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+          export GIT_AUTHOR_NAME='github-actions[bot]' GIT_AUTHOR_EMAIL='41898282+github-actions[bot]@users.noreply.github.com'
+          export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
+          work="$RUNNER_TEMP/conformance-reports"
+          rm -rf "$work"
+          git init --quiet "$work"
+          cd "$work"
+          blob="$(git hash-object -w "$report")"
+          for attempt in 1 2 3; do
+            parent=""
+            seen=0
+            git ls-remote --exit-code "$remote" "$branch" >/dev/null || seen=$?
+            case "$seen" in
+              0)
+                if ! git fetch --quiet --depth 1 "$remote" "$branch"; then
+                  echo "the branch could not be fetched (attempt $attempt of 3)"
+                  sleep $((attempt * 10))
+                  continue
+                fi
+                parent="$(git rev-parse FETCH_HEAD)"
+                git read-tree "$parent"
+                ;;
+              2) git read-tree --empty ;;
+              *)
+                echo "the remote did not answer (attempt $attempt of 3)"
+                sleep $((attempt * 10))
+                continue
+                ;;
+            esac
+            git update-index --add --cacheinfo "100644,$blob,$GITHUB_SHA/report.json"
+            tree="$(git write-tree)"
+            if [ -n "$parent" ] && [ "$tree" = "$(git rev-parse "$parent^{tree}")" ]; then
+              echo "the report for $GITHUB_SHA is already on the branch"
+              exit 0
+            fi
+            if [ -n "$parent" ]; then
+              commit="$(git commit-tree "$tree" -p "$parent" -m "report for $GITHUB_SHA")"
+            else
+              commit="$(git commit-tree "$tree" -m "report for $GITHUB_SHA")"
+            fi
+            if git push --quiet "$remote" "$commit:$branch"; then
+              echo "committed the report for $GITHUB_SHA"
+              exit 0
+            fi
+            echo "the push was refused (attempt $attempt of 3)"
+            sleep $((attempt * 10))
+          done
+          exit 1
       # The branch is read from the event itself: a branch-deletion run's sha and refs
       # revert to the default branch's, and its event still names the deleted branch.
-      # STATE is success only when the verdict step itself succeeded and said so; the
-      # state is never decided a second time here.
+      # STATE is success only when the guard let the push through, the verdict step itself
+      # succeeded and said so, and the report is on its branch. The verdict on the checks is
+      # never decided a second time here; the other two are facts that step cannot know.
+      # DESCRIPTION names the first of them that failed, or is the verdict's own.
       - name: post the conformance status for the default branch's commit
         if: ${{ !cancelled() && github.event_name == 'push' && !github.event.deleted && github.event.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
         working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}
-          STATE: "${{ steps.verdict.outcome == 'success' && steps.verdict.outputs.state == 'success' && 'success' || 'failure' }}"
-          DESCRIPTION: "${{ steps.verdict.outputs.description || 'no verdict; see the required-checks step' }}"
+          STATE: "${{ steps.guard.outcome == 'success' && steps.verdict.outcome == 'success' && steps.verdict.outputs.state == 'success' && steps.report.outcome == 'success' && 'success' || 'failure' }}"
+          DESCRIPTION: "${{ steps.guard.outcome != 'success' && 'the content-only guard refused this push or did not run; see the build gate, first the guard step' || !steps.verdict.outputs.description && 'no verdict; see the required-checks step' || steps.report.outcome != 'success' && 'the report was not committed to conformance-reports; see the report step' || steps.verdict.outputs.description }}"
         run: |
           set -euo pipefail
           # Three attempts, so a transient API failure does not leave a passed commit with

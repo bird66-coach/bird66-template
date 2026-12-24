@@ -3,10 +3,12 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 )
 
@@ -70,19 +72,57 @@ type result struct {
 	stdout, stderr string
 	output         string // the -output file's contents; "" when it was never written
 	outputWritten  bool
+	report         string // the -report file's contents; "" when it was never written
+	reportWritten  bool
 }
 
-// verdict runs the command over file with needs as NEEDS_JSON and an -output file.
+// The commit and the build identity every fixture is run with.
+var (
+	fixtureCommit   = strings.Repeat("0123456789", 4)
+	fixtureIdentity = strings.Repeat("0123456789abcdef", 4)
+	buildEnding     = "; build " + fixtureIdentity
+)
+
+// verdict runs the command over file with needs as NEEDS_JSON, the three required flags
+// and an -output file.
 func verdict(t *testing.T, file, needs string) result {
 	t.Helper()
-	out := filepath.Join(t.TempDir(), "github-output")
+	return verdictWith(t, []string{"-commit", fixtureCommit, "-build-identity", fixtureIdentity, "-report", ""}, needs, file)
+}
+
+// verdictWith runs the command with the flags given and an -output file. A -report given
+// as "" is replaced with a path in a fresh directory.
+func verdictWith(t *testing.T, flags []string, needs string, files ...string) result {
+	t.Helper()
+	dir := t.TempDir()
+	out, rep := filepath.Join(dir, "github-output"), filepath.Join(dir, "report.json")
+	args := append([]string{"-output", out}, flags...)
+	for i, a := range args {
+		if a == "-report" && i+1 < len(args) && args[i+1] == "" {
+			args[i+1] = rep
+		}
+	}
 	var stdout, stderr bytes.Buffer
-	code := run([]string{"-output", out, file}, needs, &stdout, &stderr)
+	code := run(append(args, files...), needs, &stdout, &stderr)
 	r := result{code: code, stdout: stdout.String(), stderr: stderr.String()}
 	if b, err := os.ReadFile(out); err == nil {
 		r.output, r.outputWritten = string(b), true
 	}
+	if b, err := os.ReadFile(rep); err == nil {
+		r.report, r.reportWritten = string(b), true
+	}
 	return r
+}
+
+// wroteNothing fails when an input error left an output or a report behind.
+func wroteNothing(t *testing.T, r result) {
+	t.Helper()
+	if r.outputWritten {
+		t.Errorf("an input error wrote the output file:\n%s", r.output)
+	}
+	if r.reportWritten {
+		t.Errorf("an input error wrote the report:\n%s", r.report)
+	}
 }
 
 func wantCode(t *testing.T, r result, code int) {
@@ -129,7 +169,7 @@ func TestEveryListedJobPassing(t *testing.T) {
 	}
 	wantLine(t, r.stdout, "13 of 13 required checks passed")
 	wantLine(t, r.output, "state=success")
-	wantLine(t, r.output, "description=13 of 13 required checks passed")
+	wantLine(t, r.output, "description=13 of 13 required checks passed"+buildEnding)
 }
 
 func TestAMissingJobFails(t *testing.T) {
@@ -139,7 +179,7 @@ func TestAMissingJobFails(t *testing.T) {
 	wantCode(t, r, 1)
 	wantLine(t, r.stdout, "MISSING denyscan")
 	wantLine(t, r.output, "state=failure")
-	wantLine(t, r.output, "description=12 of 13 required checks passed; missing: denyscan")
+	wantLine(t, r.output, "description=12 of 13 required checks passed; missing: denyscan"+buildEnding)
 }
 
 func TestASkippedJobFails(t *testing.T) {
@@ -193,7 +233,9 @@ func TestAnUnlistedJobFails(t *testing.T) {
 	}
 	wantLine(t, r.output, "state=failure")
 	// Every row passed, so the count alone would read 13 of 13: the reason must be there too.
-	wantLine(t, r.output, "description=13 of 13 required checks passed; not in the required-checks file: another, extra")
+	// The summary, 80 characters, is cut to the 68 the build identity leaves it.
+	wantLine(t, r.stdout, "13 of 13 required checks passed; not in the required-checks file: another, extra")
+	wantLine(t, r.output, "description=13 of 13 required checks passed; not in the required-checks file: a…"+buildEnding)
 }
 
 // malformedFiles are the loader's refusals: each file, and the message that names it.
@@ -219,9 +261,7 @@ func TestTheLoaderRefusesEveryMalformedFile(t *testing.T) {
 			r := verdict(t, path, needsJSON(t, allPassing()))
 			wantCode(t, r, 2)
 			wantContains(t, r.stderr, path+c.want)
-			if r.outputWritten {
-				t.Errorf("an input error wrote the output file:\n%s", r.output)
-			}
+			wroteNothing(t, r)
 		})
 	}
 }
@@ -244,25 +284,187 @@ func TestBadNeedsJSONIsRefused(t *testing.T) {
 			r := verdict(t, thirteenRows(t), needs)
 			wantCode(t, r, 2)
 			wantContains(t, r.stderr, "NEEDS_JSON")
-			if r.outputWritten {
-				t.Errorf("an input error wrote the output file:\n%s", r.output)
-			}
+			wroteNothing(t, r)
 		})
 	}
 }
 
 func TestBadArgumentsAreRefused(t *testing.T) {
-	for name, args := range map[string][]string{
-		"no file":      {},
-		"two files":    {"a.tsv", "b.tsv"},
-		"unknown flag": {"-nope", "a.tsv"},
+	good := []string{"-commit", fixtureCommit, "-build-identity", fixtureIdentity, "-report", ""}
+	for name, c := range map[string]struct {
+		flags, files []string
+	}{
+		"no file":      {good, nil},
+		"two files":    {good, []string{"a.tsv", "b.tsv"}},
+		"unknown flag": {append([]string{"-nope"}, good...), []string{"a.tsv"}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			var stdout, stderr bytes.Buffer
-			if code := run(args, needsJSON(t, allPassing()), &stdout, &stderr); code != 2 {
-				t.Errorf("exit %d, want 2\n%s", code, stderr.String())
+			r := verdictWith(t, append([]string(nil), c.flags...), needsJSON(t, allPassing()), c.files...)
+			wantCode(t, r, 2)
+			wroteNothing(t, r)
+		})
+	}
+}
+
+// TestTheFlagsComeTogether: the commit, the identity and the report are required, each in
+// its own form, and a missing or malformed one is a usage error with nothing written.
+func TestTheFlagsComeTogether(t *testing.T) {
+	good := map[string]string{"-commit": fixtureCommit, "-build-identity": fixtureIdentity, "-report": ""}
+	with := func(name, value string, drop bool) []string {
+		var out []string
+		for _, f := range []string{"-commit", "-build-identity", "-report"} {
+			switch {
+			case f != name:
+				out = append(out, f, good[f])
+			case !drop:
+				out = append(out, f+"="+value)
+			}
+		}
+		return out
+	}
+	needs, file := needsJSON(t, allPassing()), thirteenRows(t)
+	for _, c := range []struct {
+		name  string
+		flags []string
+		want  string
+	}{
+		{"no commit", with("-commit", "", true), "-commit must be 40"},
+		{"an empty commit", with("-commit", "", false), "-commit must be 40"},
+		{"a short commit", with("-commit", fixtureCommit[:39], false), "-commit must be 40"},
+		{"a long commit", with("-commit", fixtureCommit+"0", false), "-commit must be 40"},
+		{"a commit in capitals", with("-commit", strings.Repeat("ABCDEF0123", 4), false), "-commit must be 40"},
+		{"a commit with a line break", with("-commit", fixtureCommit+"\n", false), "-commit must be 40"},
+		{"no identity", with("-build-identity", "", true), "-build-identity must be 64"},
+		{"an empty identity", with("-build-identity", "", false), "-build-identity must be 64"},
+		{"a short identity", with("-build-identity", fixtureIdentity[:63], false), "-build-identity must be 64"},
+		{"an identity in capitals", with("-build-identity", strings.ToUpper(fixtureIdentity), false), "-build-identity must be 64"},
+		{"no report", with("-report", "", true), "-report must name a file"},
+		{"an empty report", with("-report", "", false), "-report must name a file"},
+		{"none of the three", nil, "-commit must be 40"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r := verdictWith(t, c.flags, needs, file)
+			wantCode(t, r, 2)
+			wantContains(t, r.stderr, c.want)
+			wantContains(t, r.stderr, "usage: requiredchecks -commit")
+			wroteNothing(t, r)
+			if r.stdout != "" {
+				t.Errorf("a usage error printed a verdict:\n%s", r.stdout)
 			}
 		})
+	}
+	// Control: the three in their forms are taken.
+	wantCode(t, verdictWith(t, with("", "", false), needs, file), 0)
+}
+
+// everyKind is one verdict of each kind of failure, and one that passes.
+func everyKind(t *testing.T) map[string]result {
+	t.Helper()
+	out := map[string]result{"passing": verdict(t, thirteenRows(t), needsJSON(t, allPassing()))}
+	for _, word := range []string{"skipped", "cancelled", "failure", "neutral"} {
+		one, all := allPassing(), allPassing()
+		one["seams"] = word
+		for j := range all {
+			all[j] = word
+		}
+		out["one "+word] = verdict(t, thirteenRows(t), needsJSON(t, one))
+		out["all "+word] = verdict(t, thirteenRows(t), needsJSON(t, all))
+	}
+	missing := allPassing()
+	delete(missing, "ios")
+	out["one missing"] = verdict(t, thirteenRows(t), needsJSON(t, missing))
+	missing["extra"] = "success"
+	out["one missing, one unlisted"] = verdict(t, thirteenRows(t), needsJSON(t, missing))
+	return out
+}
+
+func TestTheDescriptionCarriesTheBuildIdentity(t *testing.T) {
+	all := everyKind(t)
+	for name, r := range longCases(t) {
+		all[name] = r
+	}
+	for name, r := range all {
+		d := description(t, r)
+		summary, whole := strings.CutSuffix(d, buildEnding)
+		if !whole {
+			t.Errorf("%s: the description does not end in the whole build identity: %q", name, d)
+		}
+		if summary == "" {
+			t.Errorf("%s: the description says nothing before the build identity: %q", name, d)
+		}
+		t.Logf("%s: %d characters, %d before the identity", name, utf8.RuneCountInString(d), utf8.RuneCountInString(summary))
+	}
+}
+
+func TestTheReportIsTheVerdict(t *testing.T) {
+	results := allPassing()
+	results["vet"], results["test"], results["seams"], results["denyscan"] = "failure", "skipped", "cancelled", "neutral"
+	delete(results, "ios")
+	results["zeta"], results["extra"] = "success", "failure"
+	r := verdict(t, thirteenRows(t), needsJSON(t, results))
+	wantCode(t, r, 1)
+	want := `{
+  "schema": 1,
+  "commit": "` + fixtureCommit + `",
+  "build_identity": "` + fixtureIdentity + `",
+  "state": "failure",
+  "checks": [
+`
+	given := map[string]string{"vet": "failure", "test": "skipped", "seams": "cancelled", "denyscan": "neutral", "ios": "missing"}
+	for i, j := range theThirteen {
+		word, comma := "success", ","
+		if g, ok := given[j]; ok {
+			word = g
+		}
+		if i == len(theThirteen)-1 {
+			comma = ""
+		}
+		want += "    {\n      \"job\": \"" + j + "\",\n      \"result\": \"" + word + "\"\n    }" + comma + "\n"
+	}
+	want += `  ],
+  "unlisted": [
+    "extra",
+    "zeta"
+  ]
+}
+`
+	if r.report != want {
+		t.Errorf("the report is\n%s\nwant\n%s", r.report, want)
+	}
+
+	// A pass: the state agrees with the output's, and no list is null.
+	r = verdict(t, thirteenRows(t), needsJSON(t, allPassing()))
+	wantCode(t, r, 0)
+	wantLine(t, r.output, "state=success")
+	wantLine(t, r.report, `  "state": "success",`)
+	wantLine(t, r.report, `  "unlisted": []`)
+	if n := strings.Count(r.report, `"result": "success"`); n != len(theThirteen) {
+		t.Errorf("the report holds %d passing checks, want %d:\n%s", n, len(theThirteen), r.report)
+	}
+
+	// A second run writes the same bytes, a second or more later: no date is in them.
+	time.Sleep(1100 * time.Millisecond)
+	if again := verdict(t, thirteenRows(t), needsJSON(t, allPassing())); again.report != r.report {
+		t.Errorf("a second run wrote other bytes:\n%s\nthe first wrote\n%s", again.report, r.report)
+	}
+
+	// Nothing is written on exit 2, for a file or a needs value that cannot be trusted.
+	for name, bad := range map[string]result{
+		"a bad checks file": verdict(t, checksFile(t, "format\tgofmt"), needsJSON(t, allPassing())),
+		"a bad NEEDS_JSON":  verdict(t, thirteenRows(t), "null"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			wantCode(t, bad, 2)
+			wroteNothing(t, bad)
+		})
+	}
+
+	// An output file that cannot be written is exit 2, and takes the report back.
+	rep := filepath.Join(t.TempDir(), "report.json")
+	var stdout, stderr bytes.Buffer
+	code := run([]string{"-commit", fixtureCommit, "-build-identity", fixtureIdentity, "-report", rep, "-output", t.TempDir(), thirteenRows(t)}, needsJSON(t, allPassing()), &stdout, &stderr)
+	if _, err := os.Stat(rep); code != 2 || !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("an output file that cannot be written: exit %d, the report's stat %v; want 2 and no report", code, err)
 	}
 }
 
@@ -297,12 +499,16 @@ func TestTheDescriptionFits(t *testing.T) {
 			if n := utf8.RuneCountInString(d); n > 140 {
 				t.Errorf("the description is %d runes; a status takes at most 140: %q", n, d)
 			}
+			summary := strings.TrimSuffix(d, buildEnding)
+			if n := utf8.RuneCountInString(summary); n > 68 {
+				t.Errorf("the summary is %d runes; the build identity leaves it 68: %q", n, summary)
+			}
 			if strings.ContainsAny(d, "\n\r") {
 				t.Errorf("the description carries a line break, which would break the output file: %q", d)
 			}
 			cut := name == "fifty missing rows" || name == "multi-byte unlisted"
-			if cut && !strings.HasSuffix(d, "…") {
-				t.Errorf("a cut description does not end in an ellipsis: %q", d)
+			if cut && (utf8.RuneCountInString(d) != 140 || !strings.HasSuffix(summary, "…")) {
+				t.Errorf("a cut summary does not end in an ellipsis at the 68th character: %q", d)
 			}
 		})
 	}
@@ -312,16 +518,9 @@ func TestTheDescriptionFits(t *testing.T) {
 // output the command can write (spine:278; FR-89).
 func TestTheCopyClaimsNothing(t *testing.T) {
 	var outs []result
-	outs = append(outs, verdict(t, thirteenRows(t), needsJSON(t, allPassing())))
-	for _, result := range []string{"skipped", "cancelled", "failure", "neutral"} {
-		results := allPassing()
-		results["seams"] = result
-		outs = append(outs, verdict(t, thirteenRows(t), needsJSON(t, results)))
+	for _, r := range everyKind(t) {
+		outs = append(outs, r)
 	}
-	missing := allPassing()
-	delete(missing, "ios")
-	missing["extra"] = "success"
-	outs = append(outs, verdict(t, thirteenRows(t), needsJSON(t, missing)))
 	for _, c := range malformedFiles() {
 		outs = append(outs, verdict(t, checksFile(t, c.body), needsJSON(t, allPassing())))
 	}
@@ -331,8 +530,20 @@ func TestTheCopyClaimsNothing(t *testing.T) {
 	for _, r := range longCases(t) {
 		outs = append(outs, r)
 	}
+	outs = append(outs, verdictWith(t, nil, needsJSON(t, allPassing()), thirteenRows(t)))
+	// The workflow's own sentences, which the status carries when the verdict does not.
+	sentences := fixedSentences(t)
+	for _, s := range sentences {
+		if n := utf8.RuneCountInString(s); n > 140 {
+			t.Errorf("the workflow's sentence is %d runes; a status takes at most 140: %q", n, s)
+		}
+		outs = append(outs, result{output: s})
+	}
+	if len(sentences) != 3 {
+		t.Errorf("the workflow's DESCRIPTION holds %d fixed sentences, want 3: %q", len(sentences), sentences)
+	}
 	for _, r := range outs {
-		text := strings.ToLower(r.stdout + r.stderr + r.output)
+		text := strings.ToLower(r.stdout + r.stderr + r.output + r.report)
 		for _, word := range []string{"compliant", "safe", "certified", "%"} {
 			if strings.Contains(text, word) {
 				t.Errorf("the output says %q:\n%s", word, text)
