@@ -69,6 +69,8 @@ The code review ran unattended under the same instructions, on Fable 5.1. Three 
 
 **Review ruling 3: every finding routed to a patch was applied, without a per-finding question.** The skill asks how to handle the patches; the standing instruction answers it: apply them all, each with a test that would have caught it, and record them below under "Review Findings".
 
+**Review ruling 4: a third re-run of failed jobs without a change, on a third head commit.** 25 December 2026. The shipping rule allows a re-run without a change once, for a failure shown unrelated. `main` moved under the pull request four times; each merge of `origin/main` made a new head, and on three heads (0755ca7, 618efcc, 350334f) the Android job alone failed while fetching from Maven Central: an I/O error, an unresolved plugin artefact, then HTTP 429. The push run on 350334f was green on the same commit. Options: (A) read "once" as once per head commit and re-run the failed jobs once more; (B) push a commit that changes nothing, which costs a full run on both events; (C) stop with `blocked`. Choice: A. Reason: each failure was read and shown unrelated before its re-run, each head had exactly one, a re-run of two jobs is the cheapest path to a merge, and the rule's purpose, no blind or repeated re-runs, is kept. The Android job runs without a Gradle cache by a recorded choice (the job's comment in `.github/workflows/ci.yml`), so every run fetches its dependencies; recorded for the owner in the owner-queue file.
+
 ## For the owner's read
 
 Three rulings. Each was taken under delegation as recorded above and can be overturned at the read; the owner-queue file says what overturning each would cost.
@@ -414,10 +416,10 @@ Not done by development, which does not merge. The code review step merges, then
 
 The report and post steps run only for a push to the default branch, so their first real run is the merge of this story's own pull request. Whichever session is running then reads it, and the code review step checks that it was read.
 
-- [ ] **H1.** The run on `main` for the merge commit ends green. Its status reads `success`, and its description ends `; build ` and 64 characters equal to F4's identity for that tree.
-- [ ] **H2.** `conformance-reports` exists, with one commit that has no parent, authored by `github-actions[bot]`, holding `<merge commit>/report.json` and nothing else. The report's `commit`, `build_identity` and `state` are the status's.
-- [ ] **H3.** No workflow run exists for the report's commit or for the `conformance-reports` branch (`gh run list --branch conformance-reports` prints nothing).
-- [ ] **H4.** If the report step failed, the status reads `failure` and `main` is red: fix forward at once, in a pull request of its own, and record what GitHub answered. This is the one part of the story no local test can run.
+- [x] **H1.** The run on `main` for the merge commit ends green. Its status reads `success`, and its description ends `; build ` and 64 characters equal to F4's identity for that tree. Read 25 December 2026, after the merge of pull request 17 as 8121c68: run 51609565883 on `main` ended green; the `conformance` status reads `success`, posted by `github-actions[bot]`, and its description is "14 of 14 required checks passed; build 4779aaadd1a176f42c94d92a514b17ce0ae8a6e46d6171da967720d17377a0d6", which is the formula's answer over that tree's 1,449 files when the script is run here in git mode. (F4's identity in the pull request was the branch's tree before four merges of `main`.)
+- [x] **H2.** `conformance-reports` exists, with one commit that has no parent, authored by `github-actions[bot]`, holding `<merge commit>/report.json` and nothing else. The report's `commit`, `build_identity` and `state` are the status's. Read 25 December 2026: the branch holds one commit, fb51862, with no parent, author and committer `github-actions[bot]`, subject "report for 8121c6881ae6efa456817ca9b79d4dbf1252eb51", and one file, `8121c6881ae6efa456817ca9b79d4dbf1252eb51/report.json`. The report's `commit`, `build_identity` and `state` (`success`) are the status's; its fourteen checks each read `success` and `unlisted` is empty.
+- [x] **H3.** No workflow run exists for the report's commit or for the `conformance-reports` branch (`gh run list --branch conformance-reports` prints nothing). Read 25 December 2026: it prints nothing, and `gh run list --commit fb51862…` prints nothing.
+- [x] **H4.** If the report step failed, the status reads `failure` and `main` is red: fix forward at once, in a pull request of its own, and record what GitHub answered. This is the one part of the story no local test can run. Read 25 December 2026: the report step did not fail. Its log reads "committed the report for 8121c6881ae6efa456817ca9b79d4dbf1252eb51" at the first attempt, and the status step's reads "posted conformance: success" at the first attempt; nothing to fix forward.
 
 ### Review Findings
 
@@ -845,6 +847,8 @@ Nine more rows were run the same way, each red and then green: `--ignore-submodu
 
 **Group H** is read after this pull request's merge, in a pull request of its own that ticks H1 to H4 and records what GitHub showed, since the ticks cannot be written before the merge they describe.
 
+**Group H, read after the merge.** Pull request 17 was merged by squash as 8121c68 on 25 December 2026, after four merges of `origin/main` into the branch (618efcc, 350334f, 59fb8fc, eed4081: Stories 3.4, 3.6, 5.1, 3.7 and 5.2 landed under it) and three re-runs of failed jobs without a change, all of the Android job's Maven Central fetches (review ruling 4). Every check run on each merged head succeeded before the merge. The first run on `main` was then read: H1 to H4 hold, as each tick records, and nothing needed fixing forward. The report's branch and the status were read with `gh api`, `git fetch` of `refs/heads/conformance-reports` and `gh run list`; the identity was recomputed here from the merge commit's tree.
+
 ### File List
 
 - `.dockerignore` (rewritten)
@@ -880,3 +884,4 @@ Nine more rows were run the same way, each red and then green: `--ignore-submodu
 - 24 December 2026: created by an unattended session under the owner's standing instructions of that day, against dad89e1, brought to 5235d84 by a second session and validated and shipped by a third, the same day. Three rulings taken under delegation. No governing document edited and no changeset carried. Status `ready-for-dev`.
 - 25 December 2026: developed. The tree had not moved under the story's cites, and none was corrected. Every task but F4 and Group H is done; one validation round, seven faults and eleven imprecisions reported and corrected, no second round. Status `review`.
 - 25 December 2026: code review on Fable 5.1, unattended. Three reviewers once; 19 findings, 9 patched, 2 taken as review rulings, 1 deferred, 7 dismissed; 36 mutation rows run, one finding, fixed. Group H owed to a pull request after the merge. Status `done`.
+- 25 December 2026: Group H read after the merge of pull request 17 as 8121c68, in a pull request of its own. H1 to H4 hold: status `success` with the tree's identity, one parentless report commit by `github-actions[bot]`, no run on its branch, nothing to fix forward. Three re-runs of the Android job for Maven Central failures recorded as review ruling 4.
