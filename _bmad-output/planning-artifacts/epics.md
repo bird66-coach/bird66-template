@@ -97,7 +97,7 @@ Applied by CHANGESET-private-template-2026-12-24. The owner took each one at a t
 - FR-33: No build, deploy, session or setting depends on insurance. CCR-61 is reported as attested or open.
 
 **§4.7 The floor and operator options (CAP-7)**
-- FR-34: Operator options: persona and manner, crisis statement audio, "no decision-extracting turn", and the four strict options under neutral names. Three are fixed on this milestone. Every change is a revision and updates the privacy notice where it touches data.
+- FR-34: Operator options: persona and manner, crisis statement audio, "no decision-extracting turn", the four strict options under neutral names, and the approval words in the operator's own copy (refused by default). Three of the strict options are fixed on this milestone. Every change is a revision and updates the privacy notice where it touches data.
 - FR-35: No console setting, setup-agent action or environment variable can switch off a floor item. A table-driven test plants each switch-off, at minimum disclosure, a blanked crisis entry, the age gate, the jurisdiction gate, terms and attestation, the break prompt, an extra schema field and a third-party tag.
 
 **§4.8 Knowledge base (CAP-8)**
@@ -924,7 +924,7 @@ So that I configure what is mine to decide, and no setting can switch off the fl
 **Then** the served markets are stored as configuration (Appendix C), and each other change is stored as an overlay and passed through the `core` compose function, which refuses deleting or blanking a pack crisis entry, altering a pack statement's text, or removing or weakening a pack do-not-enter (FR-22, FR-53; AD-14)
 **And** an operator statement for an uncovered market passes the crisis locale checks available at this point, and is marked as needing the operator-statement key before it can be served (Epic 6)
 **And** the break-prompt length can be set shorter than sixty minutes and never longer, and the prompt cannot be switched off (FR-29; D-12)
-**And** the options are shown with their defaults: "no decision-extracting turn" (off), "strict: no dormant capability" (off), and "strict: no emotion inference", "strict: immediate waveform deletion" and "strict: no voiceprints" shown as fixed on in this milestone (FR-34; D-5)
+**And** the options are shown with their defaults: "no decision-extracting turn" (off), "approval words in my own copy" (refused; Story 3.1 Ruling 4 D), "strict: no dormant capability" (off), and "strict: no emotion inference", "strict: immediate waveform deletion" and "strict: no voiceprints" shown as fixed on in this milestone (FR-34; D-5)
 **And** every option change is a revision, writes an `option_change` event, and, where it touches data handling, updates the privacy notice's generated section in the same revision (FR-34)
 **And** floor items appear as fixed text with their reason, never as controls (UX-DR16)
 **And** the instance spend ceiling is set here and shown on the Overview (NFR-6; AD-27)

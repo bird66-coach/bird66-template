@@ -8,3 +8,6 @@ server/adapters/pack/pack/** -text
 # a line ending in either.
 server/transport/web/static/** -text
 web/public/licences/** -text
+
+# The lexicon lists as ruled wait here for the owner's signature, in the signer's exact bytes.
+pack-awaiting-signature/** -text
