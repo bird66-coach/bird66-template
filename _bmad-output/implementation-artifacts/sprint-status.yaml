@@ -1,5 +1,5 @@
 # generated: 2026-09-27T20:20+1000
-# last_updated: 2026-12-25T00:53+1100
+# last_updated: 2026-12-25T01:23+1100
 # project: mentor-scaffold
 # project_key: NOKEY
 # tracking_system: file-system
@@ -50,7 +50,7 @@
 # - Size-flagged stories (2.6, 3.4, 3.8, 4.5, 5.6, 9.6, 12.1) may be split at create-story time.
 
 generated: 2026-09-27T20:20+1000
-last_updated: 2026-12-25T00:53+1100
+last_updated: 2026-12-25T01:23+1100
 project: mentor-scaffold
 project_key: NOKEY
 tracking_system: file-system
@@ -94,7 +94,7 @@ development_status:
   3-4-publish-and-serve-only-a-passed-snapshot: ready-for-dev  # created 25 Dec 2026 by an unattended session under the owner's standing instructions of 24 Dec 2026, against ab4502c; not split, though size-flagged; seven rulings taken under delegation, two to be read first (what a restarted or newly deployed instance serves; a status by any workflow of the repository counts); one changeset, to the spine's AD-10 and AD-13, not applied; development starts once Stories 3.1 (its first pull request), 3.2 and 3.3 are on main; what waits for the owner is in owner-queue/3-4-publish-and-serve-only-a-passed-snapshot.md
   3-5-choose-the-profile: ready-for-dev  # created 24 Dec 2026 by an unattended session under the owner's standing instructions of that day, against d18be6b; four rulings taken under delegation, one to be read first (until a profile is chosen, drafts are checked under the teaching profile and no member can sign up); no changeset; development starts once Story 3.2 is on main; what waits for the owner is in owner-queue/3-5-choose-the-profile.md
   3-6-upload-the-knowledge-base: ready-for-dev  # created 25 Dec 2026 by an unattended session under the owner's standing instructions of 24 Dec 2026, against 499a995; two rulings taken under delegation, one to be read first (the knowledge base may fill half the model's window, which is also a ceiling on running cost); one changeset, to the spine, written and not applied; development starts once Stories 3.2 and 3.5 are on main; what waits for the owner is in owner-queue/3-6-upload-the-knowledge-base.md
-  3-7-write-the-persona-and-manner: backlog
+  3-7-write-the-persona-and-manner: ready-for-dev  # created 25 Dec 2026 by an unattended session under the owner's standing instructions of 24 Dec 2026, against 06d2eba; four rulings taken under delegation, two to be read first (the persona check is fixed word rules, which refused 44 of 80 planted lines in a blind trial; the mentor has no name of its own); one changeset, to Appendix C and the schedule file, written and not applied; development starts once Stories 3.2 and 3.5 are on main; what waits for the owner is in owner-queue/3-7-write-the-persona-and-manner.md
   3-8-markets-operator-options-and-the-floor-shown-as-fixed: backlog
   epic-3-retrospective: optional
 
