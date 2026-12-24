@@ -2,8 +2,8 @@ import copy from './copy.json';
 
 // The console's ten tabs (EXPERIENCE.md §5.1). Each row's words are rows of copy.json: the
 // tab's name, what the empty tab will hold, and the labels of its two cards. The Overview
-// holds its own detail, so it has no such sentence, and the Business tab is a form of its
-// own, so it has neither. The words are draft chrome copy the operator may edit.
+// holds its own detail, so it has no such sentence, and the Business and Knowledge base tabs
+// are pages of their own, so they have neither. The words are draft chrome copy the operator may edit.
 export type Tab = { id: string; name: string; holds: string; listLabel: string; detailLabel: string };
 
 export const tabs: Tab[] = [
@@ -24,9 +24,9 @@ export const tabs: Tab[] = [
   {
     id: 'knowledge-base',
     name: copy['console.tabs.knowledge-base.name'],
-    holds: copy['console.tabs.knowledge-base.holds'],
-    listLabel: copy['console.tabs.knowledge-base.list_label'],
-    detailLabel: copy['console.tabs.knowledge-base.detail_label'],
+    holds: '',
+    listLabel: '',
+    detailLabel: '',
   },
   {
     id: 'courses',

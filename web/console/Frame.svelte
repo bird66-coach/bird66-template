@@ -3,6 +3,7 @@
   import { business, Refused, signOut, type Business as Draft } from './api';
   import { tabs } from './tabs';
   import Business from './Business.svelte';
+  import Knowledge from './Knowledge.svelte';
   import Overview from './Overview.svelte';
   import copy from './copy.json';
 
@@ -100,6 +101,8 @@
     <Overview onSignedOut={onSignedOut} />
   {:else if tab.id === 'business'}
     <Business {draft} {unavailable} {read} {onSignedOut} />
+  {:else if tab.id === 'knowledge-base'}
+    <Knowledge {read} {onSignedOut} />
   {:else}
     <div class="list-detail">
       <section class="list card" aria-label={tab.listLabel}>

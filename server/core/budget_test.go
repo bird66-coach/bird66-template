@@ -13,11 +13,11 @@ func TestTheBudget(t *testing.T) {
 			t.Fatalf("%d tokens are at most %d bytes, which are %d; one more is %d", tokens, most, Tokens(most), Tokens(most+1))
 		}
 	}
-	// The ruling's figures: half of a window of a million, 277,000 words, 1.25 million bytes.
+	// The ruling's figures: half of a window of a million, 277 thousand words, 1.25 million bytes.
 	if b := Budget(1_000_000); b != 500_000 || Words(b) != 277_500 || TokenBytes(b) != 1_250_000 {
 		t.Errorf("a window of a million has a budget of %d tokens, %d words, %d bytes", b, Words(b), TokenBytes(b))
 	}
 	if b := Budget(200_000); b != 100_000 {
-		t.Errorf("a window of 200,000 has a budget of %d", b)
+		t.Errorf("the smallest window has a budget of %d", b)
 	}
 }

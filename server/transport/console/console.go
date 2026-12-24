@@ -26,29 +26,35 @@ import (
 
 // The console's routes.
 const (
-	IndexPath               = "GET /{$}"
-	AssetsPath              = "GET /assets/{file}"
-	LicencesPath            = "GET /licences/{file}"
-	StatePath               = "GET /v1/console/state"
-	CodePath                = "POST /v1/console/enrolment/code"
-	VerifyPath              = "POST /v1/console/enrolment/verify"
-	PasskeyBeginPath        = "POST /v1/console/passkey/begin"
-	PasskeyFinishPath       = "POST /v1/console/passkey/finish"
-	SignInBeginPath         = "POST /v1/console/sign-in/begin"
-	SignInFinishPath        = "POST /v1/console/sign-in/finish"
-	SignOutPath             = "POST /v1/console/sign-out"
-	OverviewPath            = "GET /v1/console/overview"
-	BusinessPath            = "GET /v1/console/business"
-	BusinessSavePath        = "POST /v1/console/business"
-	ImageSavePath           = "POST /v1/console/business/image"
-	ImagePath               = "GET /v1/console/business/image/{file}"
-	DraftThemePath          = "GET /v1/console/theme.css"
-	SessionCookie           = "__Host-console-session"
-	EnrolCookie             = "__Host-console-enrol"
-	maxBody           int64 = 64 << 10
+	IndexPath                = "GET /{$}"
+	AssetsPath               = "GET /assets/{file}"
+	LicencesPath             = "GET /licences/{file}"
+	StatePath                = "GET /v1/console/state"
+	CodePath                 = "POST /v1/console/enrolment/code"
+	VerifyPath               = "POST /v1/console/enrolment/verify"
+	PasskeyBeginPath         = "POST /v1/console/passkey/begin"
+	PasskeyFinishPath        = "POST /v1/console/passkey/finish"
+	SignInBeginPath          = "POST /v1/console/sign-in/begin"
+	SignInFinishPath         = "POST /v1/console/sign-in/finish"
+	SignOutPath              = "POST /v1/console/sign-out"
+	OverviewPath             = "GET /v1/console/overview"
+	BusinessPath             = "GET /v1/console/business"
+	BusinessSavePath         = "POST /v1/console/business"
+	ImageSavePath            = "POST /v1/console/business/image"
+	ImagePath                = "GET /v1/console/business/image/{file}"
+	DraftThemePath           = "GET /v1/console/theme.css"
+	KnowledgePath            = "GET /v1/console/knowledge"
+	DocumentAddPath          = "POST /v1/console/knowledge"
+	DocumentRemovePath       = "POST /v1/console/knowledge/remove"
+	DocumentTextPath         = "GET /v1/console/knowledge/{file}"
+	SessionCookie            = "__Host-console-session"
+	EnrolCookie              = "__Host-console-enrol"
+	maxBody            int64 = 64 << 10
 	// maxImageBody is the image route's: the larger slot's limit in base64, and room for
 	// the rest of the body.
 	maxImageBody int64 = 1441792
+	// maxDocumentBody is the upload route's: a file of 10 MiB in base64, and room for the rest.
+	maxDocumentBody int64 = 14680064
 )
 
 // Audience is who a route serves.
@@ -72,6 +78,8 @@ var Routes = []struct {
 	{SignOutPath, Operator}, {OverviewPath, Operator},
 	{BusinessPath, Operator}, {BusinessSavePath, Operator}, {ImageSavePath, Operator},
 	{ImagePath, Operator}, {DraftThemePath, Operator},
+	{KnowledgePath, Operator}, {DocumentAddPath, Operator}, {DocumentRemovePath, Operator},
+	{DocumentTextPath, Operator},
 }
 
 // Overview is what the console's Overview shows.
@@ -125,13 +133,15 @@ type door interface {
 	SignOut(id string)
 }
 
-// writePath is the checked write path and what the Business tab reads of it, as app's
-// Writer provides them.
+// writePath is the checked write path and what the Business and Knowledge base tabs read of
+// it, as app's Writer provides them.
 type writePath interface {
 	Save(ctx context.Context, author app.Author, parent string, change app.Change) (app.Saved, error)
 	Business(ctx context.Context) (app.Business, error)
 	Image(ctx context.Context, slot string) (contentType string, body []byte, err error)
 	DraftStylesheet(ctx context.Context) (string, error)
+	Knowledge(ctx context.Context) (app.Knowledge, error)
+	DocumentText(ctx context.Context, id string) (text string, found bool, err error)
 }
 
 type group struct{ Settings }
@@ -159,6 +169,10 @@ func Register(mux *http.ServeMux, s Settings) {
 	mux.Handle(ImageSavePath, g.guard(Operator, http.HandlerFunc(g.saveImage)))
 	mux.Handle(ImagePath, g.guard(Operator, http.HandlerFunc(g.image)))
 	mux.Handle(DraftThemePath, g.guard(Operator, http.HandlerFunc(g.draftTheme)))
+	mux.Handle(KnowledgePath, g.guard(Operator, http.HandlerFunc(g.knowledge)))
+	mux.Handle(DocumentAddPath, g.guard(Operator, http.HandlerFunc(g.addDocument)))
+	mux.Handle(DocumentRemovePath, g.guard(Operator, http.HandlerFunc(g.removeDocument)))
+	mux.Handle(DocumentTextPath, g.guard(Operator, http.HandlerFunc(g.documentText)))
 }
 
 // policy is every console response's content policy: nothing but the console's own
@@ -185,8 +199,11 @@ func operatorOf(ctx context.Context) string {
 
 // bodyLimit is how much of a request's body a route reads.
 func bodyLimit(pattern string) int64 {
-	if pattern == ImageSavePath {
+	switch pattern {
+	case ImageSavePath:
 		return maxImageBody
+	case DocumentAddPath:
+		return maxDocumentBody
 	}
 	return maxBody
 }
@@ -605,23 +622,33 @@ func (g *group) saveImage(w http.ResponseWriter, r *http.Request) {
 		Field  string          `json:"field"`
 		Data   json.RawMessage `json:"data"`
 	}
-	var data string
-	if !decode(r, &body) || !startsWith(body.Data, '"') || json.Unmarshal(body.Data, &data) != nil {
+	if !decode(r, &body) {
 		refuse(w, http.StatusBadRequest, "bad_request")
 		return
 	}
-	upload, err := base64.StdEncoding.DecodeString(data)
-	if err != nil {
+	upload, ok := fromBase64(body.Data)
+	if !ok {
 		refuse(w, http.StatusBadRequest, "bad_request")
 		return
 	}
 	g.save(w, r, body.Parent, app.Change{Field: body.Field, Image: upload})
 }
 
+// fromBase64 is the bytes a JSON string carries, and whether raw is such a string.
+func fromBase64(raw json.RawMessage) ([]byte, bool) {
+	var data string
+	if !startsWith(raw, '"') || json.Unmarshal(raw, &data) != nil {
+		return nil, false
+	}
+	b, err := base64.StdEncoding.DecodeString(data)
+	return b, err == nil
+}
+
 func startsWith(raw json.RawMessage, c byte) bool { return len(raw) > 0 && raw[0] == c }
 
 type findingBody struct {
 	Field     string `json:"field"`
+	Label     string `json:"label"`
 	Passage   string `json:"passage"`
 	Rule      string `json:"rule"`
 	Statement string `json:"statement"`
@@ -629,14 +656,18 @@ type findingBody struct {
 }
 
 // save hands the change to the write path as the signed-in operator and answers for it. The
-// log gets the field and the count of a refusal, and never a passage or a value.
+// log gets the field and the count of a refusal, and never a passage, a label or a value.
 func (g *group) save(w http.ResponseWriter, r *http.Request, parent string, change app.Change) {
 	saved, err := g.Write.Save(r.Context(), app.Author{Kind: "operator", ID: operatorOf(r.Context())}, parent, change)
 	var refusal *app.Refusal
 	var invalid *app.Invalid
 	switch {
 	case err == nil:
-		reply(w, map[string]any{"revision_id": saved.RevisionID, "unchanged": saved.Unchanged})
+		body := map[string]any{"revision_id": saved.RevisionID, "unchanged": saved.Unchanged}
+		if change.Document != nil {
+			body["empty_pages"] = saved.EmptyPages
+		}
+		reply(w, body)
 	case errors.As(err, &refusal):
 		findings := make([]findingBody, 0, len(refusal.Findings))
 		for _, f := range refusal.Findings {
@@ -646,11 +677,17 @@ func (g *group) save(w http.ResponseWriter, r *http.Request, parent string, chan
 		g.Log.Info("draft refused", "field", change.Field, "findings", len(refusal.Findings)+refusal.More)
 		replyStatus(w, http.StatusUnprocessableEntity, map[string]any{"error": "refused", "findings": findings, "more": refusal.More})
 	case errors.As(err, &invalid):
-		replyStatus(w, http.StatusUnprocessableEntity, map[string]string{"error": "invalid", "field": invalid.Field, "reason": invalid.Reason})
+		body := map[string]any{"error": "invalid", "field": invalid.Field, "reason": invalid.Reason}
+		if invalid.Reason == "over_budget" {
+			body["size"], body["room"] = invalid.Size, invalid.Room
+		}
+		replyStatus(w, http.StatusUnprocessableEntity, body)
 	case errors.Is(err, app.ErrDraftMoved):
 		refuse(w, http.StatusConflict, "draft_moved")
 	case errors.Is(err, app.ErrChecksUnavailable):
 		refuse(w, http.StatusServiceUnavailable, "checks_unavailable")
+	case errors.Is(err, app.ErrBusy):
+		refuse(w, http.StatusServiceUnavailable, "busy")
 	default:
 		g.Log.Error("draft not saved", "error", err)
 		refuse(w, http.StatusServiceUnavailable, "store_unavailable")
@@ -682,4 +719,93 @@ func (g *group) draftTheme(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/css; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	_, _ = io.WriteString(w, css)
+}
+
+// knowledgeBody is the Knowledge base tab's read. The sizes are in words.
+type knowledgeBody struct {
+	RevisionID  string         `json:"revision_id"`
+	Documents   []documentBody `json:"documents"`
+	Words       int            `json:"words"`
+	BudgetWords int            `json:"budget_words"`
+	OverBudget  bool           `json:"over_budget"`
+	ModelKnown  bool           `json:"model_known"`
+	Limits      struct {
+		FileBytes int `json:"file_bytes"`
+		Documents int `json:"documents"`
+	} `json:"limits"`
+}
+
+type documentBody struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Words int    `json:"words"`
+}
+
+func (g *group) knowledge(w http.ResponseWriter, r *http.Request) {
+	k, err := g.Write.Knowledge(r.Context())
+	if err != nil {
+		refuse(w, http.StatusServiceUnavailable, "store_unavailable")
+		return
+	}
+	body := knowledgeBody{
+		RevisionID: k.RevisionID, Documents: make([]documentBody, 0, len(k.Documents)),
+		Words: k.Words, BudgetWords: k.BudgetWords, OverBudget: k.OverBudget, ModelKnown: k.ModelKnown,
+	}
+	for _, d := range k.Documents {
+		body.Documents = append(body.Documents, documentBody(d))
+	}
+	body.Limits.FileBytes, body.Limits.Documents = k.FileBytes, k.MaxDocuments
+	reply(w, body)
+}
+
+// addDocument saves an uploaded file as a document of the knowledge base.
+func (g *group) addDocument(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Parent string          `json:"parent"`
+		Name   string          `json:"name"`
+		Data   json.RawMessage `json:"data"`
+	}
+	if !decode(r, &body) {
+		refuse(w, http.StatusBadRequest, "bad_request")
+		return
+	}
+	file, ok := fromBase64(body.Data)
+	if !ok {
+		refuse(w, http.StatusBadRequest, "bad_request")
+		return
+	}
+	g.save(w, r, body.Parent, app.Change{Field: "document_add", Document: &app.Document{Name: body.Name, Data: file}})
+}
+
+func (g *group) removeDocument(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Parent   string `json:"parent"`
+		Document string `json:"document"`
+	}
+	if !decode(r, &body) {
+		refuse(w, http.StatusBadRequest, "bad_request")
+		return
+	}
+	g.save(w, r, body.Parent, app.Change{Field: "document_remove", Text: body.Document})
+}
+
+// documentText is what was kept of one document, as plain text: the file itself is gone.
+func (g *group) documentText(w http.ResponseWriter, r *http.Request) {
+	id, isText := strings.CutSuffix(r.PathValue("file"), ".txt")
+	if !isText {
+		refuse(w, http.StatusNotFound, "not_found")
+		return
+	}
+	text, found, err := g.Write.DocumentText(r.Context(), id)
+	if err != nil {
+		refuse(w, http.StatusServiceUnavailable, "store_unavailable")
+		return
+	}
+	if !found {
+		refuse(w, http.StatusNotFound, "not_found")
+		return
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = io.WriteString(w, text)
 }

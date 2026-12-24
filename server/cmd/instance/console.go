@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"mentor.example/server/config"
 	"mentor.example/server/core"
 	"mentor.example/server/identity/operator"
+	"mentor.example/server/infra/extract"
 	"mentor.example/server/infra/mail"
 	"mentor.example/server/storage/console"
 	storeop "mentor.example/server/storage/operator"
@@ -73,12 +75,14 @@ func routes(cfg config.Config, door consoleDoor, store *console.Store, served *a
 		log.Info("console not configured")
 		return member
 	}
+	window, known := cfg.Model.CoachWindow()
 	mux := http.NewServeMux()
 	transport.Health(mux, ready)
 	consolehttp.Register(mux, consolehttp.Settings{
 		Host: cfg.Console.Host, Origin: cfg.Console.Origin, Door: door, Log: log,
 		Overview: overviewOf(ps, voiceConfigured),
-		Write:    app.NewWriter(store, lexicon, ps.identity, now),
+		Write: app.NewWriter(store, lexicon, ps.identity, now,
+			app.DocumentSettings{Extract: extract.Text, Window: window, ModelKnown: known, Random: rand.Reader}),
 	})
 	log.Info("console mounted")
 	return split(cfg.Console.Host, cfg.Console.Origin, mux, member)

@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"context"
+	cryptorand "crypto/rand"
 	"database/sql"
 	"errors"
 	"image"
@@ -19,6 +20,7 @@ import (
 	"time"
 
 	"mentor.example/server/core"
+	"mentor.example/server/infra/extract"
 	"mentor.example/server/storage/console"
 	"mentor.example/server/storage/dbtest"
 	"mentor.example/server/storage/migrate"
@@ -93,7 +95,8 @@ func newBench(t *testing.T) *bench {
 	b.Writer = NewWriter(console.New(pools.DB(roles.Console)),
 		func() *core.CompiledLexicon { return b.lexicon },
 		func() (string, string) { return packVersion, packHash },
-		func() time.Time { return savedAt })
+		func() time.Time { return savedAt },
+		DocumentSettings{Extract: extract.Text, Window: 1_000_000, ModelKnown: true, Random: cryptorand.Reader})
 	return b
 }
 
