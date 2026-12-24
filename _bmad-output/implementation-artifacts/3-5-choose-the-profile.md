@@ -4,7 +4,7 @@ baseline_commit: d18be6b
 
 # Story 3.5: Choose the profile
 
-Status: ready-for-dev
+Status: in-progress
 
 <!-- Created 24 December 2026 by bmad-create-story, in an unattended session, against d18be6b, which is `main` after Story 3.2's create step (#11). Every cite is against d18be6b unless it names the archive or a branch; the archive is read at its own `main`, 0fe4d38.
 

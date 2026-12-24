@@ -93,6 +93,13 @@ func ParseBusiness(body []byte) (Business, error) {
 	return b, nil
 }
 
+func readBusiness(_ ContentPath, body []byte) (any, error) { return ParseBusiness(body) }
+
+// FieldPurpose is the intended-purpose statement's one field.
+const FieldPurpose = "intended_purpose"
+
+func readPurpose(_ ContentPath, body []byte) (any, error) { return PurposeText(string(body)), nil }
+
 // PurposeText is the intended-purpose statement as it is stored, without the newline its
 // file ends in: trailing whitespace is no part of it, so a statement of nothing else is no
 // statement.

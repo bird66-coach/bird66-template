@@ -339,7 +339,7 @@ func (w *Writer) Save(ctx context.Context, author Author, parent string, change 
 		return Saved{}, failed("manifest")
 	}
 	version, hash := w.pack()
-	if draft.Checks, err = core.ChecksRecord(profile, version, hash, f.name, f.kind, f.ran(value != nil)...); err != nil {
+	if draft.Checks, err = core.ChecksRecord(profile, version, hash, f.name, core.Passed(f.kind, f.ran(value != nil)...)); err != nil {
 		return Saved{}, failed("checks record")
 	}
 	draft.Author = author.Kind + ":" + author.ID

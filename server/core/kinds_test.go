@@ -24,6 +24,9 @@ func valueFor(t *testing.T, kind Kind, text string) any {
 	case KindBrandImage:
 		// An image holds no text: the same picture whatever text is asked for.
 		return BrandImage{Slot: SlotLogo, Bytes: pngOf(t, 2, 2)}
+	case KindProfile:
+		// Closed words and no text: the same setting whatever text is asked for.
+		return ProfileSetting{Profile: ProfileWellbeing, CoursePosition: PositionHidden}
 	}
 	t.Fatalf("the kind %q is registered and this test has no value for it: add one", kind)
 	return nil
@@ -43,11 +46,11 @@ func checkKind(t *testing.T, l *CompiledLexicon, kind Kind, profile Profile, val
 // rule there and the outcome list's everywhere else.
 func TestTheRuleFollowsTheKind(t *testing.T) {
 	l := compile(t, testLists())
-	if len(Kinds()) < 6 {
-		t.Fatalf("the registry holds %d kinds, want at least six", len(Kinds()))
+	if len(Kinds()) < 7 {
+		t.Fatalf("the registry holds %d kinds, want at least seven", len(Kinds()))
 	}
 	for _, e := range Kinds() {
-		if e.Kind == KindBrandImage {
+		if e.Kind == KindBrandImage || e.Kind == KindProfile {
 			// No text to read: its check finds nothing, whatever it is handed.
 			if got := checkKind(t, l, e.Kind, ProfileWellbeing, valueFor(t, e.Kind, "")); len(got) != 0 {
 				t.Errorf("%s: %v, want no finding", e.Kind, rulesOf(got))
@@ -208,7 +211,8 @@ func TestEveryKindHasOneCheckAndOneSerialisation(t *testing.T) {
 			}
 			continue
 		}
-		if !bytes.Contains(first, []byte("Ben & Co <b>write</b> here")) {
+		// The profile's form holds two closed words, so it is left out where a sentence is wanted.
+		if e.Kind != KindProfile && !bytes.Contains(first, []byte("Ben & Co <b>write</b> here")) {
 			t.Errorf("%s: the canonical form escaped HTML:\n%s", e.Kind, first)
 		}
 		if !bytes.HasSuffix(first, []byte("\n")) || bytes.HasSuffix(first, []byte("\n\n")) {
