@@ -239,7 +239,7 @@ The README's "Configuration" gives the rotation's order: the instance first, the
 
 ## What the supplier receives
 
-The supplier receives nothing from Railway about you, your project or your deploys. This is Railway's documented behaviour as read on 24 December 2026, and not something the supplier arranges: your project is built in your own Railway account from your own repository, and no page of Railway's documentation gives the owner of a repository, or of the repository yours was generated from, any report of deploys that other accounts make. Railway shows totals to the author of a published template (templates/metrics). Your project is not made from a template, so it is in no such total. The supplier is no member of your Railway project and has no access to your repository unless you give it.
+The supplier receives nothing from Railway about you, your project or your deploys. This is Railway's documented behaviour as read on 24 December 2026, and not something the supplier arranges: your project is built in your own Railway account from your own repository, and no page of Railway's documentation gives the owner of a repository, or of the repository yours was generated from, any report of deploys that other accounts make. The supplier is no member of your Railway project and has no access to your repository unless you give it.
 
 The instance itself sends the supplier nothing: no licence token, no seat report and no conformance upload exists, and CI's deploy check runs the instance on a network with no route out and fails on any name it looks up.
 

@@ -13,7 +13,7 @@ The planning documents in this tree are the architecture spine, the epics and th
 
 ## Deploy
 
-An operator the supplier has accepted generates their own private repository from this template, a copy that starts with one commit and none of the supplier's history, and deploys it into their own Railway project by following `docs/setup-guide.md`. The guide walks it in order: generating the repository; creating Postgres 18, the one-shot migrator and the instance from it, the last two built from the `Dockerfile` at the root, with every service setting and variable; Wait for CI; and the protection of the default branch. It also says what the supplier receives from Railway about an operator, which is nothing, and that no change in the template reaches your copy or your project without your own action. The same image runs with plain Docker and Postgres; CI's deploy check does that on every push.
+An operator the supplier has accepted generates their own private repository from this template, a copy that starts with one commit and none of the supplier's history, and deploys it into their own Railway project by following `docs/setup-guide.md`. The guide walks it in order: generating the repository; creating Postgres 18, the one-shot migrator and the instance from it, the last two built from the `Dockerfile` at the root, with every service setting and variable; Wait for CI; and the protection of the default branch. It also says what the supplier receives from Railway about an operator, which is nothing, and that no change in the template reaches that copy or that project without the operator's own action. The same image runs with plain Docker and Postgres; CI's deploy check does that on every push.
 
 ## Web
 
