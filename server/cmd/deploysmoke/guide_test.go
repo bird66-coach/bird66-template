@@ -56,12 +56,20 @@ func credentialed(value string, allowed []string) bool {
 // and outside a reference's braces, which is not Railway's form.
 var templateFunction = regexp.MustCompile(`(?i)secret\(|\$\{\{\s*[A-Za-z_][A-Za-z0-9_]*\s*\(`)
 
+// placeholderWrap is what an editor may put round a placeholder word and nothing else:
+// spaces of either kind, emphasis, backticks, brackets, quotes and a sentence's punctuation.
+// It is trimmed from both ends before the word is compared, so *prompted*, (prompted) and
+// "prompted." are the bare word too. A value with other words in it, "yours: prompted" or
+// "prompted at deploy", is not: rule 5 reads the whole value, and such a value is left
+// (Story 2.11's record).
+const placeholderWrap = " \t\u00a0*_~\"'`()[]{}<>.,:;!?"
+
 // leftToATemplate says why a value is one only a template would fill, or returns "". No
 // Railway template exists (Story 2.11): nothing prompts an operator for a value, and
 // Railway documents its template functions for a template's variables only, so either
 // would reach the service as the text the guide shows.
 func leftToATemplate(value string) string {
-	if strings.EqualFold(strings.TrimSpace(value), "prompted") {
+	if strings.EqualFold(strings.Trim(value, placeholderWrap), "prompted") {
 		return "is `prompted`, and no template prompts for it"
 	}
 	if templateFunction.MatchString(value) {
@@ -70,40 +78,63 @@ func leftToATemplate(value string) string {
 	return ""
 }
 
-// variableTable reads the first table after heading whose first column is a variable: a
+var (
+	// variableRow is a variable row as the guide writes one: outer pipes with single spaces
+	// inside them, the name in backticks, then exactly two more cells, and no pipe inside a
+	// cell. A pipe in a cell, escaped or not, moved the column boundary and was read silently
+	// into the value until the code review of Story 2.11; now the row does not read.
+	variableRow = regexp.MustCompile("^\\| `([A-Z][A-Z0-9_]*)` \\| ([^|]+) \\| ([^|]+) \\|$")
+	// looseRow is any line that opens like a variable row, however it is spaced: with or
+	// without an outer pipe, indented or not, and a first cell that holds a backticked name,
+	// or an upper-case name of three characters or more with or without backticks and with
+	// anything round it, then a pipe. One that variableRow does not read stops the test,
+	// since a row the parser skipped or misread would be a variable no rule saw. A prose
+	// line that opens with a backticked name and no pipe after it is not a row, and nor is
+	// a settings row whose first cell is a plain word ("Start command").
+	looseRow = regexp.MustCompile("^\\s*\\|?\\s*(?:[*_]*`[^`]*`[*_]*\\s*|[^|]*\\b[A-Z][A-Z0-9_]{2,}\\b[^|]*)\\|")
+)
+
+// readVariableTable reads the first table after heading whose first column is a variable: a
 // name in backticks. It returns each variable's value, the second column with its
-// backticks removed. A row whose first cell is in backticks but which does not read as a
-// three-column variable row stops the test: a row the parser skipped would be a variable
-// no rule saw.
-func variableTable(t *testing.T, guide, heading string) map[string]string {
-	t.Helper()
+// backticks removed, or an error where the parser cannot be trusted: no such section, no
+// table in it, a variable given twice, or a row that opens like a variable row and does
+// not read as one. The section ends at the next heading of any level.
+func readVariableTable(guide, heading string) (map[string]string, error) {
 	guide = "\n" + strings.ReplaceAll(guide, "\r\n", "\n")
 	i := strings.Index(guide, "\n"+heading+"\n")
 	if i < 0 {
-		t.Fatalf("the guide has no %q section", heading)
+		return nil, fmt.Errorf("the guide has no %q section", heading)
 	}
 	section := guide[i+len(heading)+2:]
 	if j := strings.Index(section, "\n#"); j >= 0 {
 		section = section[:j]
 	}
-	row := regexp.MustCompile("^\\| `([A-Z][A-Z0-9_]*)` \\| (.+?) \\| [^|]+ \\|$")
-	loose := regexp.MustCompile("^\\| `[^`]*` \\|")
 	out := map[string]string{}
 	for _, line := range strings.Split(section, "\n") {
-		m := row.FindStringSubmatch(line)
+		m := variableRow.FindStringSubmatch(line)
 		if m == nil {
-			if loose.MatchString(line) {
-				t.Fatalf("%s holds a row the parser cannot read as a variable row: %q", heading, line)
+			if looseRow.MatchString(line) {
+				return nil, fmt.Errorf("%s holds a row the parser cannot read as a variable row: %q", heading, line)
 			}
 			continue
 		}
 		if _, dup := out[m[1]]; dup {
-			t.Fatalf("%s gives %s twice", heading, m[1])
+			return nil, fmt.Errorf("%s gives %s twice", heading, m[1])
 		}
 		out[m[1]] = strings.Trim(strings.TrimSpace(m[2]), "`")
 	}
 	if len(out) == 0 {
-		t.Fatalf("the guide's %q section holds no variable table", heading)
+		return nil, fmt.Errorf("the guide's %q section holds no variable table", heading)
+	}
+	return out, nil
+}
+
+// variableTable is readVariableTable with its error stopping the test.
+func variableTable(t *testing.T, guide, heading string) map[string]string {
+	t.Helper()
+	out, err := readVariableTable(guide, heading)
+	if err != nil {
+		t.Fatal(err)
 	}
 	return out
 }
@@ -255,6 +286,13 @@ func TestTheGuideMatchesConfig(t *testing.T) {
 		{"a Postgres reference on the migrator's secret", nil, func(m map[string]string) { m["INSTANCE_SECRET"] = "${{Postgres.RAILWAY_PRIVATE_DOMAIN}}" }, "rule 4"},
 		{"an instance value left as prompted", func(m map[string]string) { m["INSTANCE_MAIL_HOST"] = "prompted" }, nil, "rule 5"},
 		{"an instance value left as Prompted, with a space", func(m map[string]string) { m["INSTANCE_VENDOR_API_KEY"] = " Prompted" }, nil, "rule 5"},
+		{"an instance value left as prompted, in emphasis", func(m map[string]string) { m["INSTANCE_MAIL_HOST"] = "*prompted*" }, nil, "rule 5"},
+		{"an instance value left as Prompted, in bold", func(m map[string]string) { m["INSTANCE_MAIL_HOST"] = "**Prompted**" }, nil, "rule 5"},
+		{"an instance value left as prompted, in brackets", func(m map[string]string) { m["INSTANCE_MAIL_HOST"] = "(prompted)" }, nil, "rule 5"},
+		{"an instance value left as prompted, with a full stop", func(m map[string]string) { m["INSTANCE_MAIL_HOST"] = "prompted." }, nil, "rule 5"},
+		{"an instance value left as prompted, in quotes", func(m map[string]string) { m["INSTANCE_MAIL_HOST"] = "\"prompted\"" }, nil, "rule 5"},
+		{"an instance value left as prompted, in underscores", func(m map[string]string) { m["INSTANCE_MAIL_HOST"] = "_prompted_" }, nil, "rule 5"},
+		{"an instance value left as prompted, with a no-break space", func(m map[string]string) { m["INSTANCE_MAIL_HOST"] = "prompted\u00a0" }, nil, "rule 5"},
 		{"the migrator's secret as the template function", nil, func(m map[string]string) { m["INSTANCE_SECRET"] = "${{secret(64, \"abcdef0123456789\")}}" }, "rule 5"},
 		{"the migrator's secret as the template function, spaced", nil, func(m map[string]string) { m["INSTANCE_SECRET"] = "${{ Secret (32) }}" }, "rule 5"},
 		{"the migrator's secret as the function with no braces", nil, func(m map[string]string) { m["INSTANCE_SECRET"] = "secret(32)" }, "rule 5"},
@@ -282,6 +320,77 @@ func TestTheGuideMatchesConfig(t *testing.T) {
 	}
 }
 
+// TestTheVariableTableParserRefusesWhatItCannotRead: a row the parser cannot read as a
+// variable row stops the test instead of being skipped or misread, however it is spaced,
+// and a cell holds no pipe (the code review of Story 2.11).
+func TestTheVariableTableParserRefusesWhatItCannotRead(t *testing.T) {
+	good := "| `DATABASE_URL` | `${{Postgres.DATABASE_URL}}?sslmode=require` | The superuser's URL. |"
+	table := func(rows ...string) string {
+		return strings.Join([]string{
+			"# Setup guide",
+			"",
+			"### The migrator",
+			"",
+			"| Setting | Value |",
+			"| --- | --- |",
+			"| Name | `migrate`: the instance refers to it by this name |",
+			"| Start command | `/migrate` |",
+			"| Public networking | none |",
+			"",
+			"| Variable | Value | What it is |",
+			"| --- | --- | --- |",
+			strings.Join(rows, "\n"),
+			"",
+			"`INSTANCE_MAIL_PORT` and `INSTANCE_MAIL_TLS` are not set: they keep their defaults.",
+			"",
+			"### The instance",
+			"",
+			"| Variable | Value | What it is |",
+			"| --- | --- | --- |",
+			"| `PORT` | `8080` | The port. |",
+			"",
+		}, "\n")
+	}
+	// The clean text reads: one variable, its value with the backticks removed; the settings
+	// rows above the table and the prose line that opens with a backticked name are no rows.
+	if got, err := readVariableTable(table(good), migratorHeading); err != nil || len(got) != 1 || got["DATABASE_URL"] != "${{Postgres.DATABASE_URL}}?sslmode=require" {
+		t.Fatalf("the clean table read as %v, %v", got, err)
+	}
+	if got, err := readVariableTable(table(good), instanceHeading); err != nil || len(got) != 1 || got["PORT"] != "8080" {
+		t.Fatalf("the instance's table read as %v, %v", got, err)
+	}
+	for _, c := range []struct{ name, row, want string }{
+		{"a row with tight pipes", "|`INSTANCE_SECRET`|${{Postgres.PGPASSWORD}}|x|", "cannot read"},
+		{"an indented row", " | `INSTANCE_SECRET` | ${{Postgres.PGPASSWORD}} | x |", "cannot read"},
+		{"a row with no outer pipes", "`INSTANCE_SECRET` | ${{Postgres.PGPASSWORD}} | x", "cannot read"},
+		{"a row with its name in bold", "| **`INSTANCE_SECRET`** | ${{Postgres.PGPASSWORD}} | x |", "cannot read"},
+		{"a row with its name in bold and no backticks", "| **INSTANCE_SECRET** | ${{Postgres.PGPASSWORD}} | x |", "cannot read"},
+		{"a row with its name in no backticks", "| INSTANCE_SECRET | ${{Postgres.PGPASSWORD}} | x |", "cannot read"},
+		{"a row with more than the name in its first cell", "| `INSTANCE_SECRET` (optional) | ${{Postgres.PGPASSWORD}} | x |", "cannot read"},
+		{"a row of four cells", "| `INSTANCE_SECRET` | prompted | yes | x |", "cannot read"},
+		{"a row of two cells", "| `INSTANCE_SECRET` | prompted |", "cannot read"},
+		{"a pipe with spaces in the value", "| `INSTANCE_SECRET` | 8080 | 9090 | the ports |", "cannot read"},
+		{"an escaped pipe in the value", "| `INSTANCE_SECRET` | 8080 \\| 9090 | the ports |", "cannot read"},
+		{"a name in lower case", "| `instance_secret` | prompted | x |", "cannot read"},
+		{"a variable given twice", good + "\n" + good, "twice"},
+	} {
+		got, err := readVariableTable(table(good, c.row), migratorHeading)
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: read as %v with error %v, want an error saying %q", c.name, got, err, c.want)
+		}
+	}
+	for _, c := range []struct{ name, guide, want string }{
+		{"a missing section", strings.Replace(table(good), "### The migrator", "### The migration service", 1), "has no"},
+		{"a sub-heading before the table", strings.Replace(table(good), "### The migrator\n", "### The migrator\n\n#### Note\n", 1), "holds no variable table"},
+		{"a section with no table", strings.Replace(table(good), good+"\n", "", 1), "holds no variable table"},
+	} {
+		got, err := readVariableTable(c.guide, migratorHeading)
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: read as %v with error %v, want an error saying %q", c.name, got, err, c.want)
+		}
+	}
+}
+
 // The operator's walk (Story 2.11, decision 6; AC 3 and AC 4).
 
 // walkHeadings are the guide's sections that walk an operator from the template to a
@@ -296,18 +405,30 @@ var walkHeadings = []string{
 }
 
 // supplierSentence is what the guide says the supplier receives from Railway (AC 4), word
-// for word.
-const supplierSentence = "The supplier receives nothing from Railway about you, your project or your deploys."
+// for word, and supplierHeading is the section it sits in.
+const (
+	supplierSentence = "The supplier receives nothing from Railway about you, your project or your deploys."
+	supplierHeading  = "## What the supplier receives"
+)
 
 // refusedPhrases are what the guide no longer describes: eject, a marketplace and a
-// template's author. Two are Story 2.11's decision 6 widened. The first needs "eject" to
-// open the line or to follow anything but an ASCII letter, so "rejected" is not refused, and
-// Markdown's underscore emphasis, which a word boundary reads as part of the word, does
-// not hide it. In the third the apostrophe may be the typeset one.
+// template's author (AC 4). Two are Story 2.11's decision 6 widened. The first needs "eject"
+// to open a line or to follow anything but an ASCII letter, so "rejected" is not refused,
+// and Markdown's underscore emphasis, which a word boundary reads as part of the word, does
+// not hide it. The third takes the plural and the possessive with any apostrophe, and
+// between the words any spaces, no-break spaces or hyphens, or one line break with spaces
+// round it: not a blank line, and not a list marker at the next line's start, so a heading
+// or a paragraph that ends in "template" is not joined to the one after it; and the word
+// ends at "author" or "authors", so "authority" and "authored" are not it. The fourth is
+// the same phrase turned round, "the author of a published template", with up to three
+// words between; "the author of the template repository's README" is refused with it, and
+// is reworded. Left, and not chased: a word broken by a zero-width or soft-hyphen
+// character or by emphasis inside it (**e**ject), which nobody writes by accident.
 var refusedPhrases = []*regexp.Regexp{
 	regexp.MustCompile(`(?:^|[^A-Za-z])(?i:eject)`),
 	regexp.MustCompile(`(?i)marketplace`),
-	regexp.MustCompile(`(?i)template(['’]s)?[ -]author`),
+	regexp.MustCompile(`(?i)templates?(?:['’‘]s?)?(?:[ \t\x{00A0}-]+|[ \t\x{00A0}-]*\n[ \t]*)authors?\b`),
+	regexp.MustCompile(`(?i)\bauthors?\s+of\s+(?:\w+\s+){0,3}templates?\b`),
 }
 
 // walkProblems holds the guide to the operator's walk: the five headings, each once and in
@@ -336,18 +457,30 @@ func walkProblems(guide string) []string {
 			last, lastHeading = at[0], h
 		}
 	}
-	if !strings.Contains(guide, supplierSentence) {
-		problems = append(problems, fmt.Sprintf("sentence missing: the guide does not say %q", supplierSentence))
+	// AC 4's sentence, word for word, in its own section: from the supplier heading to the
+	// next "## " line. Where that heading is not on exactly one line, which is reported
+	// above, the whole guide is read.
+	section := guide
+	if text := "\n" + guide; strings.Count(text, "\n"+supplierHeading+"\n") == 1 {
+		section = text[strings.Index(text, "\n"+supplierHeading+"\n")+len(supplierHeading)+2:]
+		if end := strings.Index(section, "\n## "); end >= 0 {
+			section = section[:end]
+		}
 	}
-	for i, l := range lines {
-		for k, r := range refusedPhrases {
-			if m := r.FindString(l); m != "" {
-				// The first pattern may take the character before the word with it.
-				if k == 0 {
-					m = m[len(m)-len("eject"):]
-				}
-				problems = append(problems, fmt.Sprintf("refused phrase: line %d holds %q", i+1, m))
+	if !strings.Contains(section, supplierSentence) {
+		problems = append(problems, fmt.Sprintf("sentence missing: the guide does not say %q under %q", supplierSentence, supplierHeading))
+	}
+	// The refused phrases are read over the whole guide, so one broken over a line break is
+	// read too; a problem names the line the phrase starts on.
+	for k, r := range refusedPhrases {
+		for _, loc := range r.FindAllStringIndex(guide, -1) {
+			m := guide[loc[0]:loc[1]]
+			// The first pattern may take the character before the word with it.
+			if k == 0 {
+				m = m[len(m)-len("eject"):]
 			}
+			line := 1 + strings.Count(guide[:loc[1]-len(m)], "\n")
+			problems = append(problems, fmt.Sprintf("refused phrase: line %d holds %q", line, m))
 		}
 	}
 	return problems
@@ -360,7 +493,7 @@ func TestTheGuideWalksTheOperatorsOwnCopy(t *testing.T) {
 
 	// The plants start from a fixed clean text, asserted clean, not from the guide, so a
 	// fault in the guide cannot leak into every plant. It holds what a careless pattern
-	// would refuse: the word "rejected", and a template's author named another way.
+	// would refuse: the word "rejected", and "template" and "authors" in one sentence apart.
 	clean := strings.Join([]string{
 		"# Setup guide",
 		"",
@@ -382,7 +515,7 @@ func TestTheGuideWalksTheOperatorsOwnCopy(t *testing.T) {
 		"",
 		"## What the supplier receives",
 		"",
-		supplierSentence + " The author of a published template is shown totals, and no template is published.",
+		supplierSentence + " No template is published, and the guide's authors read Railway's pages.",
 		"",
 		"## Updates",
 		"",
@@ -440,6 +573,31 @@ func TestTheGuideWalksTheOperatorsOwnCopy(t *testing.T) {
 		{"the template's author", add("## What Railway tells the template's author"), "refused phrase"},
 		{"the template’s author, with a typeset apostrophe", add("Railway shows the template’s author a total."), "refused phrase"},
 		{"the template-author share", add("The template-author share is the supplier's only income."), "refused phrase"},
+		{"templates' authors", add("Railway pays templates' authors a share."), "refused phrase"},
+		{"the template's author, with two spaces", add("Railway shows the template's  author a total."), "refused phrase"},
+		{"the template author, with a no-break space", add("Railway shows the template\u00a0author a total."), "refused phrase"},
+		{"the template's author, broken over a line", add("Railway shows the template's\nauthor a total."), "refused phrase"},
+		{"the template‘s author, with a left quotation mark", add("Railway shows the template\u2018s author a total."), "refused phrase"},
+		{"the author of a published template", add("Railway shows totals to the author of a published template."), "refused phrase"},
+		{"the authors of the template", add("The authors of the template are shown totals."), "refused phrase"},
+		{"the sentence under another heading", func(g string) string {
+			return add(supplierSentence)(replace(supplierSentence+" ", "")(g))
+		}, "sentence missing"},
+	}
+	// Honest text the widened patterns must not refuse: "author" and "template" in one
+	// sentence apart, "template" ending a heading or a paragraph with "author" opening the
+	// next, a list item after "template", and words that only open with "author".
+	for _, honest := range []string{
+		"The author of this guide read Railway's pages.",
+		"A template of the form Railway uses.",
+		"Authors of the Railway documentation name the screens.",
+		"## The template\n\nAuthors of the pages were read.",
+		"Generated from the template\n- authorship of the one commit is GitHub's",
+		"The template authority is GitHub; the template authored the commit.",
+	} {
+		if problems := walkProblems(add(honest)(clean)); len(problems) != 0 {
+			t.Errorf("the honest text %q was refused: %q", honest, problems)
+		}
 	}
 	// The five are written out here, not taken from walkHeadings: a line dropped from that
 	// list would drop its own plant with it.

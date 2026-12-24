@@ -15,15 +15,20 @@ import (
 // or tracking parameter on a link to Railway (Story 2.11, decision 6; Story 2.10,
 // decision 10). The template repository is private and no Railway template is published
 // (FR-5), so a button or a template's address in the README or the setup guide would send
-// an operator to a page that deploys nothing for them.
+// an operator to a page that deploys nothing for them. A query string on a link to Railway
+// is refused because a referral code or a tracking parameter in it would credit the
+// supplier with, or report to it, an operator's arrival at Railway, when the supplier is to
+// receive nothing from Railway about an operator (FR-5): the guide says so, and no link may
+// contradict it.
 
 const readmePath = "../../../README.md"
 
 // railwayLink is any http or https link whose host is, or opens with, railway.com or
-// railway.app or a subdomain of either, in any case and with or without a userinfo part.
-// It stops at whitespace and at the characters Markdown puts after a link. railwayLinks
-// drops the ones whose host goes on as another site's name.
-var railwayLink = regexp.MustCompile(`(?i)https?://(?:[^\s/@)\]>"'` + "`" + `]+@)?(?:[A-Za-z0-9-]+\.)*railway\.(?:com|app)\b[^\s)\]>"'` + "`" + `]*`)
+// railway.app or a subdomain of either, in any case and with or without a userinfo part,
+// an empty one (https://@railway.com) included. It stops at whitespace and at the
+// characters Markdown puts after a link. railwayLinks drops the ones whose host goes on as
+// another site's name.
+var railwayLink = regexp.MustCompile(`(?i)https?://(?:[^\s/@)\]>"'` + "`" + `]*@)?(?:[A-Za-z0-9-]+\.)*railway\.(?:com|app)\b[^\s)\]>"'` + "`" + `]*`)
 
 // railwayAddress is railway.com or railway.app, or a subdomain of either, wherever it is
 // written: linked or in prose, with or without a scheme or a port, in any case. The host
@@ -381,7 +386,10 @@ func TestTheRailwayLinksCarryNoQuery(t *testing.T) {
 		t.Fatalf("a link to another site with a query string was read as %d Railway links and %v", n, problems)
 	}
 
-	// A link with a referral code or any other query string is refused as before.
+	// A link with a referral code or any other query string is refused as before. The ninth
+	// has an empty userinfo part, which the link pattern admits; the last two have a "?"
+	// inside the fragment, which Go's parser does not call a query and which only the
+	// reading's own clause refuses, since a page's script can still read it.
 	for _, planted := range []string{
 		"[Deploy](https://railway.com/deploy/abc?referralCode=x)",
 		"[Deploy](HTTPS://RAILWAY.COM/deploy/abc?referralCode=x)",
@@ -391,6 +399,9 @@ func TestTheRailwayLinksCarryNoQuery(t *testing.T) {
 		"[Railway](https://railway.com:443/?referralCode=abc)",
 		"[Railway](https://railway.com\u00ad/?referralCode=abc)",
 		"[Railway](https://railway.com\u200b/?referralCode=abc)",
+		"[Railway](https://@railway.com/?referralCode=abc)",
+		"[Railway](https://railway.com/#?referralCode=abc)",
+		"[Railway](https://railway.com/#x?y)",
 	} {
 		if _, queried, _ := railwayLinks(planted); len(queried) != 1 {
 			t.Fatalf("the control was not refused: %q", planted)
