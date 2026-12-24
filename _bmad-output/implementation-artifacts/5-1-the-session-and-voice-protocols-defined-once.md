@@ -4,7 +4,7 @@ baseline_commit: 5235d84
 
 # Story 5.1: The session and voice protocols, defined once
 
-Status: in-progress
+Status: review
 
 <!-- Created 24 December 2026 by bmad-create-story against 5235d84, which was `main` that day. Every cite below is against 5235d84 unless it names the archive or a URL. The first story of Epic 5. It starts before Epics 3 and 4 finish, as CHANGESET-build-order-2026-12-24 allows: it builds on nothing unbuilt.
 
@@ -210,7 +210,7 @@ Nothing else changes: no route, no port, no adapter behaviour, no schema of the 
 
 7. **What may change within a major.** These rules go in each schema's top `description`, so they reach every generated file:
    - Within a major, a schema may gain an optional field, a new message or a new enum value, and nothing else.
-   - A receiver ignores a field it does not know. A client also ignores a message type it does not know, and treats an unknown `reason` as `session_ended` and an unknown `code` as `internal_error`. The instance and the voice service answer an unknown type with `message_invalid`.
+   - A receiver ignores a field it does not know. A client also ignores a message type it does not know, and treats an unknown `reason` as `session_ended` and an unknown `code` as `internal_error`. The instance answers a client, and the voice service answers the instance, with `message_invalid` for an unknown type. The instance has no error to send on the voice socket: there it ignores an unknown type (corrected at development).
    - Anything else is a new major, in a new file.
    - `additionalProperties: false` says what a sender may send. It does not tell a receiver to refuse.
    - Until the first shell ships (Story 10.7) no client is out of the operator's reach, so a story of Epic 5, 6 or 9 may still change major 1 in place, in one commit with its sources. Nothing enforces the freeze after that (Owed to 10.7).
@@ -243,8 +243,8 @@ In `server/cmd/protocolcheck`, unless said.
 
 ### Preconditions
 
-- [ ] **P1.** `origin/main` holds this file. `git config user.name` prints the machine account. The seam check prints "all 19 seam assertions pass".
-- [ ] **P2.** Re-read facts 7 and 8 against the tree: Story 3.1 may have merged. If its Group S has, the counts start at fourteen.
+- [x] **P1.** `origin/main` holds this file. `git config user.name` prints the machine account. The seam check prints "all 19 seam assertions pass".
+- [x] **P2.** Re-read facts 7 and 8 against the tree: Story 3.1 may have merged. If its Group S has, the counts start at fourteen.
 
 ### Working rules
 
@@ -255,31 +255,31 @@ In `server/cmd/protocolcheck`, unless said.
 
 ### Group A — the schemas and the command (AC 1, 2, 3)
 
-- [ ] **A1.** `protocol/session.v1.json` and `protocol/voice.v1.json`, as decision 2's tables and decision 7's rules. Each is `$defs` for the messages, a `$defs` list per direction (`from_client`, `from_instance`; `from_instance`, `from_voice_service`), each a `oneOf` of `$ref`s, and a top `oneOf` of the two.
-- [ ] **A2.** `schema.go`: the strict reader and every refusal of decision 3, with `TestTheSubsetIsStrict`, `TestTheSessionMessages`, `TestTheAudioFormats` and `TestTheVoiceSchemaCarriesNoIdentifier`.
-- [ ] **A3.** `.gitattributes`: `protocol/** -text` and `server/transport/protocol/schemas/** -text`, with a comment that says why.
+- [x] **A1.** `protocol/session.v1.json` and `protocol/voice.v1.json`, as decision 2's tables and decision 7's rules. Each is `$defs` for the messages, a `$defs` list per direction (`from_client`, `from_instance`; `from_instance`, `from_voice_service`), each a `oneOf` of `$ref`s, and a top `oneOf` of the two.
+- [x] **A2.** `schema.go`: the strict reader and every refusal of decision 3, with `TestTheSubsetIsStrict`, `TestTheSessionMessages`, `TestTheAudioFormats` and `TestTheVoiceSchemaCarriesNoIdentifier`.
+- [x] **A3.** `.gitattributes`: `protocol/** -text` and `server/transport/protocol/schemas/** -text`, with a comment that says why.
 
 ### Group B — the sources and the copy (AC 4, 5)
 
-- [ ] **B1.** The three emitters and `TestTheEmitters`. Output order is the schema file's order, so read `$defs` and `properties` in order: a Go map loses it.
-- [ ] **B2.** `main.go` and `selftest.go`: `-write`, the check, the self-test, the exit codes.
-- [ ] **B3.** `ci/copy-protocol.sh`, executable, and `server/transport/protocol/embed.go`.
-- [ ] **B4.** Run `-write` and the copy. Commit the four sources and the copy.
-- [ ] **B5.** `web/tsconfig.json` gains `protocol`. `npm ci`, `npm run check`, `npm run build` and `ci/copy-web.sh` leave `server/transport/web/static/` unchanged, since nothing imports the new file. If it changes, find out why before going on.
-- [ ] **B6.** `TestTheTreeAgrees`, `TestTheGoTypesMatch`, `TestAudioRoundTrips`, `TestADriftIsNamed`, `TestASilentSelfTestFails`.
-- [ ] **B7.** Load `tts/voice_v1.py` with Python 3.12 or later: `python3 -I tts/voice_v1.py`, exit 0.
+- [x] **B1.** The three emitters and `TestTheEmitters`. Output order is the schema file's order, so read `$defs` and `properties` in order: a Go map loses it.
+- [x] **B2.** `main.go` and `selftest.go`: `-write`, the check, the self-test, the exit codes.
+- [x] **B3.** `ci/copy-protocol.sh`, executable, and `server/transport/protocol/embed.go`.
+- [x] **B4.** Run `-write` and the copy. Commit the four sources and the copy.
+- [x] **B5.** `web/tsconfig.json` gains `protocol`. `npm ci`, `npm run check`, `npm run build` and `ci/copy-web.sh` leave `server/transport/web/static/` unchanged, since nothing imports the new file. If it changes, find out why before going on.
+- [x] **B6.** `TestTheTreeAgrees`, `TestTheGoTypesMatch`, `TestAudioRoundTrips`, `TestADriftIsNamed`, `TestASilentSelfTestFails`.
+- [x] **B7.** Load `tts/voice_v1.py` with Python 3.12 or later: `python3 -I tts/voice_v1.py`, exit 0.
 
 ### Group C — CI and the words (AC 6)
 
-- [ ] **C1.** In one commit: the `protocol` job, its `needs:` entry, its row, and every place of fact 8.
-- [ ] **C2.** `.dockerignore`: `server/protocolcheck`, in the list's order.
-- [ ] **C3.** `README.md`: two lines in the Test block (build, run); a line in the CI list; a short section, "The protocol", with the two commands to run after a schema changes: `protocolcheck -write ..` from `server/`, then `ci/copy-protocol.sh` from the root.
+- [x] **C1.** In one commit: the `protocol` job, its `needs:` entry, its row, and every place of fact 8.
+- [x] **C2.** `.dockerignore`: `server/protocolcheck`, in the list's order.
+- [x] **C3.** `README.md`: two lines in the Test block (build, run); a line in the CI list; a short section, "The protocol", with the two commands to run after a schema changes: `protocolcheck -write ..` from `server/`, then `ci/copy-protocol.sh` from the root.
 
 ### Group D — proofs and the record
 
-- [ ] **D1.** The mutation table, by one script, with `git status` clean at its end.
-- [ ] **D2.** `deferred-work.md`: close dw:124 (its last part was the protocol's copy); move dw:42 to Stories 10.2 and 10.5 with fact 9's list; add the Owed items below that are not already there.
-- [ ] **D3.** The Dev Agent Record, the owner-queue file, status and sprint row `review`.
+- [x] **D1.** The mutation table, by one script, with `git status` clean at its end.
+- [x] **D2.** `deferred-work.md`: close dw:124 (its last part was the protocol's copy); move dw:42 to Stories 10.2 and 10.5 with fact 9's list; add the Owed items below that are not already there.
+- [x] **D3.** The Dev Agent Record, the owner-queue file, status and sprint row `review`.
 
 ## Guards made to fail on purpose — the mutation table
 
@@ -305,7 +305,7 @@ In `server/cmd/protocolcheck`, unless said.
 | 16 | the `protocol` job's run line replaced with an echo | `TestEveryJobRunsItsCheck` | its assertion |
 | 17 | the `protocol` row removed from `ci/required-checks.tsv` | `TestTheRealFileLoads` | its assertion |
 
-These rows were corrected after the validation round and have been reasoned, not run: the code does not exist yet. A row that does not behave as written is corrected in the record, with what it showed.
+These rows were corrected after the validation round and were reasoned, not run, when the story was written. Development ran them all: the results are in the Dev Agent Record. A row that does not behave as written is corrected in the record, with what it showed.
 
 ## Dev Notes
 
@@ -352,12 +352,67 @@ These rows were corrected after the validation round and have been reasoned, not
 
 ### Agent Model Used
 
+Opus 5.6 (`claude-opus-5-6`), 24 December 2026, an unattended session.
+
 ### Debug Log References
+
+**The mutation table,** run by one script over a scratch copy of the tree at the commit that ends the code, each file restored byte for byte. "Red" is the expected exit code with the expected text; "green" is exit 0 with the named verdict or assertion neutered.
+
+| Rows | (a) | (b) |
+|---|---|---|
+| 1, 2, 3, 5 | the check, exit 1, naming the file | green |
+| 4 | the check, exit 1, naming both session sources and the copy | green |
+| 6 to 12 | the named test red, naming the case | green |
+| 13 | `TestTheGoTypesMatch` red, and `TestTheEmitters` red | green, each with its own assertion neutered |
+| 14 | the check, exit 2, naming "an added field in session.v1.json" | green |
+| 15, 16, 17 | the named test red | green |
+| 18, added: the comparison no longer sees an extra file | `TestADriftIsNamed` red, that case | green |
+| 19, added: two types under one name let through | `TestTheSubsetIsStrict` red, that case | green |
+| 20, added: the self-test reads only the first source of each schema | `TestTheSelfTestReadsEverySource` red, naming the other two sources | green |
+
+Rows 11 and 12 each turn more than one case red (two and three), so their (b) neuters all of them. Row 20's first neutering did not switch its assertion off, by a slip in the script; corrected, it went green.
 
 ### Completion Notes List
 
+**Built.** The two schemas (11 and 8 messages); `protocolcheck`, which reads, writes and checks; the four generated sources; the copy, its script and its embed; the `protocol` job, its row and its pins, so the required checks are fourteen; the README's words. Nothing imports the generated types or the copy yet (decision 1).
+
+**The story against the tree, before the work.** Between 5235d84 and the branch's base only planning files changed, so every fact stood. Story 3.1 had not merged, so the counts started at thirteen.
+
+**Decisions taken at development,** each open to being overturned:
+1. **An unknown type on the voice socket.** Decision 7 had the instance answer it with `message_invalid`, and decision 2 gives the instance no `error` there. Options: add an `error` from the instance; or have it ignore the message, as a client does. Taken: ignore. A new voice message then does not break an older instance, and no message is added that nothing would read.
+2. **Groups A and B are one commit.** The command does not build without its emitters.
+3. **Two refusals beyond decision 3's list:** a key written twice in one object, which `encoding/json` lets the last one win; and two types the sources would write under one name, which Python would let pass in silence. A name part after an underscore must open with a letter, for the same reason.
+4. **In Go, each direction's messages are a comment,** since Go has no union to carry the direction's description.
+
+**Verified.**
+- `go test -race ./...` with a database of its own and `INSTANCE_REQUIRE_DB=1`: passes. It ran before the validation round's corrections. After them, the packages they touch ran again: `protocolcheck`, `requiredchecks`, `transport` and `adapters/voice`.
+- gofmt, vet, the seam check (all 19), the schema gate, the isolation gate, denyscan and the boundary gate over the tree and over the range; actionlint 1.7.12 on the workflow.
+- `npm ci`, `npm run check`, `npm run build` and the web copy: `static/` unchanged. A type error planted in `session_v1.ts` turned `npm run check` red, so the new directory is read.
+- `python3 -I tts/voice_v1.py`: exit 0, on Python 3.14.
+- A general JSON Schema validator (Python's `jsonschema`, in a scratch environment, not in the tree) accepts both schemas as draft 2020-12, nine good messages, and refuses seven bad ones.
+
+**Validation.** One round, one read-only agent on the cheaper model, about 150 items: 2 outright wrong, 1 correction not yet recorded (decision 1 above), 2 inputs that passed with a wrong source, 2 gaps in the tests.
+- Fixed: the rule that major 1 may still change was in neither description; the Go sources left out the directions' descriptions; names that become one; nine refusals with no planted case; no test that the self-test reads every source.
+- Left, in `deferred-work.md`: an absurd sample rate overflows.
+- **No independent agent has re-read the fixes.** The tests and the whole mutation table ran again over them.
+
+**Not verified.** The generated Python on 3.11 or 3.12 before CI, which runs 3.12. No message has crossed a socket: that is Stories 5.2 and 5.8. No simulator or browser run: the story has no screen and touches neither app.
+
 ### File List
+
+New:
+- `protocol/session.v1.json`, `protocol/voice.v1.json`
+- `ci/copy-protocol.sh`
+- `server/cmd/protocolcheck/`: `main.go`, `schema.go`, `selftest.go`, `emit_go.go`, `emit_ts.go`, `emit_py.go`, `schema_test.go`, `emit_test.go`, `sources_test.go`
+- `server/transport/protocol/embed.go`, `server/transport/protocol/schemas/session.v1.json`, `server/transport/protocol/schemas/voice.v1.json`
+- `server/transport/sessionv1/frames.go`, `server/adapters/voice/voicev1/frames.go`, `web/protocol/session_v1.ts`, `tts/voice_v1.py` (generated)
+
+Changed:
+- `.github/workflows/ci.yml`, `ci/required-checks.tsv`, `server/cmd/requiredchecks/workflow_test.go`, `server/cmd/requiredchecks/requiredchecks_test.go`
+- `.gitattributes`, `.dockerignore`, `web/tsconfig.json`, `README.md`
+- this file, `sprint-status.yaml`, `deferred-work.md`, `owner-queue/5-1-the-session-and-voice-protocols-defined-once.md`
 
 ### Change Log
 
 - 24 December 2026: created on Opus 5.6 (claude-opus-5-6) against 5235d84 by an unattended session under the owner's standing instructions of that day; two rulings taken under delegation; status `ready-for-dev`.
+- 24 December 2026: developed on Opus 5.6; status `review`. Two corrections to the text above: decision 7's sentence on an unknown message type, and the note under the mutation table, which now points to its results.

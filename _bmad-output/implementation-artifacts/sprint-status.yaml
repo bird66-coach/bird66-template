@@ -1,5 +1,5 @@
 # generated: 2026-09-27T20:20+1000
-# last_updated: 2026-12-24T23:24+1100
+# last_updated: 2026-12-24T23:59+1100
 # project: mentor-scaffold
 # project_key: NOKEY
 # tracking_system: file-system
@@ -50,7 +50,7 @@
 # - Size-flagged stories (2.6, 3.4, 3.8, 4.5, 5.6, 9.6, 12.1) may be split at create-story time.
 
 generated: 2026-09-27T20:20+1000
-last_updated: 2026-12-24T23:24+1100
+last_updated: 2026-12-24T23:59+1100
 project: mentor-scaffold
 project_key: NOKEY
 tracking_system: file-system
@@ -112,7 +112,7 @@ development_status:
 
   # Epic 5: A member talks with the mentor
   epic-5: in-progress
-  5-1-the-session-and-voice-protocols-defined-once: in-progress  # created 24 Dec 2026 on Opus 5.6 against 5235d84 by an unattended session; two rulings taken under delegation (audio as base64 in the JSON message; the shells' stale comments pass to 10.2 and 10.5); what waits for the owner is in owner-queue/5-1-the-session-and-voice-protocols-defined-once.md
+  5-1-the-session-and-voice-protocols-defined-once: review  # created 24 Dec 2026 on Opus 5.6 against 5235d84 by an unattended session; two rulings taken under delegation (audio as base64 in the JSON message; the shells' stale comments pass to 10.2 and 10.5); what waits for the owner is in owner-queue/5-1-the-session-and-voice-protocols-defined-once.md; developed 24 Dec 2026 on Opus 5.6, every task done, in an open pull request
   5-2-the-session-socket-and-the-session-lifecycle: backlog
   5-3-the-anthropic-model-adapter: backlog
   5-4-the-openai-model-adapter-and-choosing-a-model: backlog
