@@ -514,9 +514,9 @@ Not put to the owner again.
 
 ### Group D: `app` (AC 1, 3, 6, 7)
 
-- [ ] **D1.** `doc.go`; `write.go`: `Writer`, `Save` with decision 1's seven steps in that order, the shapes of decision 3, the table of fields.
-- [ ] **D2.** `business.go`: the read, one image's bytes with its type, the draft's stylesheet; `served.go`, `ServedTheme`.
-- [ ] **D3.** The `app` tests of the table. They may import `storage/dbtest`, none may skip in CI, and every save in them carries an author of the CHECK's shape.
+- [x] **D1.** `doc.go`; `write.go`: `Writer`, `Save` with decision 1's seven steps in that order, the shapes of decision 3, the table of fields.
+- [x] **D2.** `business.go`: the read, one image's bytes with its type, the draft's stylesheet; `served.go`, `ServedTheme`.
+- [x] **D3.** The `app` tests of the table. They may import `storage/dbtest`, none may skip in CI, and every save in them carries an author of the CHECK's shape.
 
 ### Group E: the routes and the wiring (AC 1, 2, 5, 6)
 
