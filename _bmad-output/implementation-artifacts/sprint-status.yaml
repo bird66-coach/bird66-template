@@ -1,5 +1,5 @@
 # generated: 2026-09-27T20:20+1000
-# last_updated: 2026-12-25T04:45+1100
+# last_updated: 2026-12-25T05:10+1100
 # project: mentor-scaffold
 # project_key: NOKEY
 # tracking_system: file-system
@@ -50,7 +50,7 @@
 # - Size-flagged stories (2.6, 3.4, 3.8, 4.5, 5.6, 9.6, 12.1) may be split at create-story time.
 
 generated: 2026-09-27T20:20+1000
-last_updated: 2026-12-25T04:45+1100
+last_updated: 2026-12-25T05:10+1100
 project: mentor-scaffold
 project_key: NOKEY
 tracking_system: file-system
@@ -105,7 +105,7 @@ development_status:
   4-3-members-register-and-use-a-passkey: ready-for-dev  # created 25 Dec 2026 by an unattended session under the owner's standing instructions of 24 Dec 2026, against 0614afb; four rulings taken under delegation, one to be read first (a member can add a passkey and cannot remove one, and no planned story brings the removal); no changeset; development starts once Story 4.2 is on main; what waits for the owner is in owner-queue/4-3-members-register-and-use-a-passkey.md
   4-4-host-platforms-and-federation-use-the-instances-identity-provider: ready-for-dev  # created 25 Dec 2026 by an unattended session under the owner's standing instructions of 24 Dec 2026, against 1c9638b; five rulings taken under delegation, two to be read first (a platform that sends no PKCE is refused, and whether Circle or Thinkific sends it is not known; five pieces of work on the console's own door are left out and have no story); one changeset, to the spine's AD-4, Appendix C and the schedule file, written and not applied; development starts once Stories 3.4 and 4.3 are on main; what waits for the owner is in owner-queue/4-4-host-platforms-and-federation-use-the-instances-identity-provider.md
   4-5-the-front-door-disclosure-terms-adults-only-suitability: ready-for-dev  # created 25 Dec 2026 by an unattended session under the owner's standing instructions of 24 Dec 2026, against 5056d8a; not split, though size-flagged; seven rulings taken under delegation, two to be read first (while a deleted member's consent is kept, the order of the logs links them to their events for whoever has the whole database; the suitability statement cannot name a health condition); one changeset, to the spine's AD-10 and the UX and design contracts, written and not applied; development starts once Stories 3.8 and 4.4 are on main; what waits for the owner is in owner-queue/4-5-the-front-door-disclosure-terms-adults-only-suitability.md
-  4-6-the-age-gate-and-the-age-band: backlog
+  4-6-the-age-gate-and-the-age-band: ready-for-dev  # created 25 Dec 2026 by an unattended session under the owner's standing instructions of 24 Dec 2026, against 9e7b1f3; four rulings taken under delegation, one to be read first (a refused sign-up is shut for good and its account is kept until it is deleted, an adult's typing slip included); no changeset; development starts once Stories 4.4 and 4.5 are on main; what waits for the owner is in owner-queue/4-6-the-age-gate-and-the-age-band.md
   4-7-the-jurisdiction-gate: backlog
   4-8-who-sees-your-words-special-category-consent-and-a-complete-front-door: backlog
   epic-4-retrospective: optional
