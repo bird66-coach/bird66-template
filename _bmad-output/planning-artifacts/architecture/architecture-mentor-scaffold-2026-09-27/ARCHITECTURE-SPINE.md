@@ -357,7 +357,7 @@ flowchart LR
 | --- | --- | --- |
 | Local development | Developer machine | Go and Postgres locally; voice service on CPU or Apple silicon; the `dev` build tag enables dev-only hooks and never reaches a release. |
 | CI | Operator's GitHub Actions | Ephemeral instance, Postgres container, CPU voice container, synthetic fixtures and test members only, operator's own keys (AD-21). |
-| Operator production | Operator's Railway (Go with its volume, the one-shot migrator, Postgres) and Modal (voice) | One region nearest the members; the button deploys Go, the migrator and Postgres; the setup agent deploys the voice service to Modal, sets its routing region, records Modal as a named processor, and sets the Railway watch paths, wait-for-CI and backup period. |
+| Operator production | Operator's Railway (Go with its volume, the one-shot migrator, Postgres) and Modal (voice) | One region nearest the members; the operator, following the setup guide, deploys Go, the migrator and Postgres from their own repository; the setup agent deploys the voice service to Modal, sets its routing region, records Modal as a named processor, and sets the Railway watch paths, wait-for-CI and backup period. |
 
 ```text
 server/                  # Go module (renamed per FR-4)
@@ -383,7 +383,7 @@ AGENTS.md                # setup agent entry point
 | PRD area | Lives in | Governed by |
 | --- | --- | --- |
 | §4.1 Clean tree (FR-1 to FR-4) | whole tree; boundary gate | AD-8, AD-21, AD-22 |
-| §4.2 Deploy (FR-5 to FR-8) | Railway template, `voice/` Modal app, `cmd/instance` | AD-4, AD-7, AD-15, AD-20, AD-24 |
+| §4.2 Deploy (FR-5 to FR-8) | the setup guide's Railway deploy, `voice/` Modal app, `cmd/instance` | AD-4, AD-7, AD-15, AD-20, AD-24 |
 | §4.3 Adapter seams (FR-9 to FR-13) | `ports`, `adapters/*`, seam check | AD-2, AD-16, AD-18 |
 | §4.4 Recognition (FR-14 to FR-17) | `voice/`, `adapters/voice` | AD-4, AD-7, AD-22, AD-25 |
 | §4.5 Session and floor (FR-18 to FR-30) | `core`, `app` session, `transport` | AD-1, AD-5, AD-6, AD-12, AD-14, AD-25 |
@@ -408,7 +408,7 @@ AGENTS.md                # setup agent entry point
 - **CPU voice in CI:** the conformance story times the stock voice on a GitHub runner; if too slow, the provenance check synthesises one short fixed utterance.
 - **Modal WebSocket duration:** the voice story proves a socket held beyond the longest session.
 - **Region names to ISO codes:** DB-IP gives subdivision names; `infra/geo` maps them, tested against the register's subdivisions.
-- **Retrieval, connectors, a speech-vendor listen implementation, the in-page model; starter platform, update PRs, licence tokens, control plane; Vercel and Cloudflare buttons:** out of milestone; none may call the supplier (AD-4) or depend on Railway in `server/` (NFR-4).
+- **Retrieval, connectors, a speech-vendor listen implementation, the in-page model; starter platform, update PRs, licence tokens, the seat report, control plane, the any-stack conformance runner; a deploy button on any host:** out of milestone; none may call the supplier (AD-4) or depend on Railway in `server/` (NFR-4). The licence token, the seat report, update PRs, the control plane and the runner are milestone two (owner, 24 December 2026).
 - **Go module path, bundle identifiers, setup skill location:** each chosen by its one story.
 - **Telemetry beyond logs:** none persisted; NFR-6 uses in-process counters and links to the operator's vendor dashboards.
 
