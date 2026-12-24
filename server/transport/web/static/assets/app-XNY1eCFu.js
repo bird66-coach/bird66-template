@@ -1,1 +1,0 @@
-import{c as e,d as t,u as n}from"./disclose-version-CylM1fI8.js";import"./legacy-L-9zLNye.js";var r=t(`<div class="ground-dark"></div>`);function i(e){var t=r();n(e,t)}var a=document.getElementById(`root`);if(!a)throw Error(`the page has no root element`);e(i,{target:a});

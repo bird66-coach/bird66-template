@@ -1,9 +1,12 @@
 package web
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path"
@@ -11,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode"
 )
 
 // The web sources: colours only through the theme's roles, no inline style, pinned fonts, a
@@ -400,5 +404,635 @@ func TestTheConsoleUsesOnlyItsRoles(t *testing.T) {
 	}
 	if seen == 0 {
 		t.Fatal("no file under web/console/: the scan read nothing")
+	}
+}
+
+// ---------------------------------------------------------------- the copy tables
+
+// Every word a surface shows is a row of its copy table, web/<surface>/copy.json: the
+// lexicon check reads the tables, so a word written anywhere else is a word it never reads.
+// Three tests hold that: the tables keep a shape the bundler writes out unchanged, no source
+// file carries copy of its own, and (site_test.go) the built copy holds every table string.
+
+var copySurfaces = []string{"app", "embed", "console"}
+
+// readCopyTable reads one surface's table as its keys in file order and their values.
+func readCopyTable(raw []byte) (keys []string, values map[string]string, faults []string) {
+	values = map[string]string{}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	tok, err := dec.Token()
+	if err != nil || tok != json.Delim('{') {
+		return nil, values, []string{"the table is not one JSON object"}
+	}
+	for dec.More() {
+		k, err := dec.Token()
+		if err != nil {
+			return keys, values, append(faults, "the table does not parse: "+err.Error())
+		}
+		key, _ := k.(string)
+		var v any
+		if err := dec.Decode(&v); err != nil {
+			return keys, values, append(faults, "the table does not parse: "+err.Error())
+		}
+		text, isString := v.(string)
+		if !isString {
+			faults = append(faults, fmt.Sprintf("%s is not a string: the table is flat, one string to a key", key))
+			continue
+		}
+		if _, twice := values[key]; twice {
+			faults = append(faults, fmt.Sprintf("%s appears twice", key))
+		}
+		keys = append(keys, key)
+		values[key] = text
+	}
+	if _, err := dec.Token(); err != nil {
+		faults = append(faults, "the table does not parse: "+err.Error())
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		faults = append(faults, "the file holds more than the one table")
+	}
+	return keys, values, faults
+}
+
+// forbiddenInCopy names what a table value may not hold. The bundler rewrites each of these
+// when it writes a table into a bundle, so a value holding one would not be found there as
+// it was written, and the built-copy test could not hold the table to the bundle. A lone <
+// is refused for the sake of a closing script tag. Typographic quotes and the em dash pass.
+func forbiddenInCopy(value string) []string {
+	var found []string
+	for _, c := range []struct{ what, s string }{
+		{"an ASCII apostrophe", "'"},
+		{"an ASCII double quote", `"`},
+		{"a backslash", `\`},
+		{"a backtick", "`"},
+		{"a dollar sign before a brace", "${"},
+		{"a less-than sign", "<"},
+		{"a no-break space", "\u00a0"},
+		{"a line separator", "\u2028"},
+		{"a paragraph separator", "\u2029"},
+	} {
+		if strings.Contains(value, c.s) {
+			found = append(found, c.what)
+		}
+	}
+	if strings.ContainsFunc(value, unicode.IsControl) {
+		found = append(found, "a control character")
+	}
+	return found
+}
+
+// copyTableFaults is the table-shape rule: one flat object, its keys sorted, every value a
+// string that is not empty and holds nothing the bundler rewrites.
+func copyTableFaults(raw []byte) []string {
+	keys, values, faults := readCopyTable(raw)
+	if len(keys) == 0 && len(faults) == 0 {
+		faults = append(faults, "the table is empty")
+	}
+	if !slices.IsSorted(keys) {
+		faults = append(faults, "the keys are not sorted")
+	}
+	for _, key := range keys {
+		if values[key] == "" {
+			faults = append(faults, key+" is empty")
+		}
+		for _, what := range forbiddenInCopy(values[key]) {
+			faults = append(faults, key+" holds "+what)
+		}
+	}
+	return faults
+}
+
+func TestTheCopyTablesAreWellFormed(t *testing.T) {
+	t.Run("the rule finds each fault", func(t *testing.T) {
+		table := func(value string) []byte {
+			b, err := json.Marshal(map[string]string{"a.key": value})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return b
+		}
+		for _, c := range []struct {
+			name string
+			raw  []byte
+			want string
+		}{
+			{"an apostrophe", table("the member's page"), "an ASCII apostrophe"},
+			{"a double quote", table(`the "page"`), "an ASCII double quote"},
+			{"a backslash", table(`a\b`), "a backslash"},
+			{"a backtick", table("a`b"), "a backtick"},
+			{"a template placeholder", table("a ${b}"), "a dollar sign before a brace"},
+			{"a less-than sign", table("a < b"), "a less-than sign"},
+			{"a no-break space", table("a\u00a0b"), "a no-break space"},
+			{"a line separator", table("a\u2028b"), "a line separator"},
+			{"a paragraph separator", table("a\u2029b"), "a paragraph separator"},
+			{"a newline", table("a\nb"), "a control character"},
+			{"a tab", table("a\tb"), "a control character"},
+			{"an empty value", table(""), "a.key is empty"},
+			{"unsorted keys", []byte(`{"b.key": "b", "a.key": "a"}`), "the keys are not sorted"},
+			{"a key twice", []byte(`{"a.key": "a", "a.key": "b"}`), "a.key appears twice"},
+			{"a nested table", []byte(`{"a": {"key": "a"}}`), "a is not a string"},
+			{"a number", []byte(`{"a.key": 3}`), "a.key is not a string"},
+			{"a list", []byte(`["a"]`), "the table is not one JSON object"},
+			{"an empty table", []byte(`{}`), "the table is empty"},
+			{"two tables", []byte(`{"a.key": "a"} {"b.key": "b"}`), "the file holds more than the one table"},
+		} {
+			faults := copyTableFaults(c.raw)
+			if !slices.ContainsFunc(faults, func(f string) bool { return strings.Contains(f, c.want) }) {
+				t.Errorf("%s: the rule found %q, want a fault naming %q", c.name, faults, c.want)
+			}
+		}
+		// What the copy register needs passes: typographic quotes, the em dash, an ellipsis,
+		// an ampersand, a percent sign, a lone dollar sign and a lone brace.
+		if faults := copyTableFaults([]byte(`{"a.key": "the member’s “page” — 5% & more… $5 {x} a > b", "b.key": " a run with its own spacing "}`)); len(faults) > 0 {
+			t.Errorf("the rule refused a well-formed table: %q", faults)
+		}
+	})
+	for _, surface := range copySurfaces {
+		raw, err := os.ReadFile(sources + surface + "/copy.json")
+		if err != nil {
+			t.Errorf("web/%s/copy.json: %v", surface, err)
+			continue
+		}
+		for _, fault := range copyTableFaults(raw) {
+			t.Errorf("web/%s/copy.json: %s", surface, fault)
+		}
+	}
+}
+
+// ---------------------------------------------------------------- literal copy in a source
+
+// The four ways a source file can carry copy of its own. A one-word literal outside an
+// expression that renders text is read as an identifier ('overview', 'send'), which is the
+// scan's known residual.
+const (
+	copyInText       = "a text node"
+	copyInAttribute  = "a plain copy attribute"
+	copyInExpression = "a string in an expression that renders text"
+	copyElsewhere    = "a string of several words"
+)
+
+type copyHit struct {
+	line int
+	kind string
+	text string
+}
+
+// copyAttributes are the attributes whose value a person reads or hears.
+var copyAttributes = map[string]bool{
+	"aria-label": true, "aria-description": true, "title": true, "alt": true, "placeholder": true, "label": true,
+}
+
+func hasLetter(s string) bool { return strings.ContainsFunc(s, unicode.IsLetter) }
+
+func hasLetterAndSpace(s string) bool {
+	return hasLetter(s) && strings.ContainsFunc(s, unicode.IsSpace)
+}
+
+// jsLiteral is one string literal in a script, or one run of text in a template literal.
+type jsLiteral struct {
+	off  int
+	text string
+}
+
+// jsScan walks JavaScript or TypeScript and collects its string literals. Comments and
+// regular-expression literals are skipped. It is a tokenizer and not a parser: it tells a
+// regular expression from a division by what came before the slash.
+type jsScan struct {
+	src  string
+	lits []jsLiteral
+}
+
+var regexAfterWord = map[string]bool{
+	"return": true, "typeof": true, "case": true, "in": true, "of": true, "delete": true,
+	"void": true, "throw": true, "new": true, "else": true, "do": true, "await": true, "yield": true,
+}
+
+func isWordByte(c byte) bool {
+	return c == '_' || c == '$' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= 0x80
+}
+
+// code scans from i. With inBraces it stops after the brace that closes the one the caller
+// opened, and otherwise at the end of the source. It returns where it stopped.
+func (s *jsScan) code(i int, inBraces bool) int {
+	src := s.src
+	depth := 0
+	valueBefore := false // whether the last token was a value, so that a slash divides
+	for i < len(src) {
+		c := src[i]
+		switch {
+		case c == '/' && i+1 < len(src) && src[i+1] == '/':
+			for i < len(src) && src[i] != '\n' {
+				i++
+			}
+		case c == '/' && i+1 < len(src) && src[i+1] == '*':
+			end := strings.Index(src[i+2:], "*/")
+			if end < 0 {
+				return len(src)
+			}
+			i += end + 4
+		case c == '/' && !valueBefore:
+			i = skipRegex(src, i)
+			valueBefore = true
+		case c == '\'' || c == '"':
+			j := i + 1
+			for j < len(src) && src[j] != c && src[j] != '\n' {
+				if src[j] == '\\' {
+					j++
+				}
+				j++
+			}
+			j = min(j, len(src))
+			s.lits = append(s.lits, jsLiteral{off: i, text: src[i+1 : j]})
+			i = j + 1
+			valueBefore = true
+		case c == '`':
+			i = s.template(i + 1)
+			valueBefore = true
+		case c == '{':
+			depth++
+			i++
+			valueBefore = false
+		case c == '}':
+			if depth == 0 && inBraces {
+				return i + 1
+			}
+			depth--
+			i++
+			valueBefore = true
+		case isWordByte(c):
+			j := i
+			for j < len(src) && isWordByte(src[j]) {
+				j++
+			}
+			valueBefore = !regexAfterWord[src[i:j]]
+			i = j
+		case c == ')' || c == ']':
+			valueBefore = true
+			i++
+		case c == ' ' || c == '\t' || c == '\n' || c == '\r':
+			i++
+		default:
+			valueBefore = false
+			i++
+		}
+	}
+	return i
+}
+
+// template scans a template literal from just after its opening backtick: each run of text
+// is a literal, and each ${…} is scanned as code.
+func (s *jsScan) template(i int) int {
+	src := s.src
+	start := i
+	for i < len(src) {
+		switch {
+		case src[i] == '\\':
+			i += 2
+		case src[i] == '`':
+			s.lits = append(s.lits, jsLiteral{off: start, text: src[start:i]})
+			return i + 1
+		case src[i] == '$' && i+1 < len(src) && src[i+1] == '{':
+			s.lits = append(s.lits, jsLiteral{off: start, text: src[start:i]})
+			i = s.code(i+2, true)
+			start = i
+		default:
+			i++
+		}
+	}
+	return len(src)
+}
+
+// skipRegex returns the index after the regular-expression literal that opens at i.
+func skipRegex(src string, i int) int {
+	inClass := false
+	for j := i + 1; j < len(src); j++ {
+		switch c := src[j]; {
+		case c == '\\':
+			j++
+		case c == '\n':
+			return j
+		case c == '[':
+			inClass = true
+		case c == ']':
+			inClass = false
+		case c == '/' && !inClass:
+			j++
+			for j < len(src) && isWordByte(src[j]) {
+				j++ // the flags
+			}
+			return j
+		}
+	}
+	return len(src)
+}
+
+// scriptCopy reads a script: a string of several words is copy.
+func scriptCopy(src string, line func(off int) int) []copyHit {
+	s := &jsScan{src: src}
+	s.code(0, false)
+	var hits []copyHit
+	for _, l := range s.lits {
+		if hasLetterAndSpace(l.text) {
+			hits = append(hits, copyHit{line(l.off), copyElsewhere, l.text})
+		}
+	}
+	return hits
+}
+
+// svelteCopy reads a Svelte component: its script as a script, its style not at all, and
+// its template by position. A text node, a plain copy attribute and any string in an
+// expression that renders text are copy; anywhere else, a string of several words is.
+func svelteCopy(src string) []copyHit {
+	var hits []copyHit
+	line := func(off int) int { return 1 + strings.Count(src[:min(off, len(src))], "\n") }
+	lower := strings.ToLower(src)
+
+	// expression scans the {…} that opens at i and returns where it ends. rendered says
+	// whether its value is shown as text.
+	expression := func(i int, rendered bool) int {
+		j := i + 1
+		for j < len(src) && (src[j] == ' ' || src[j] == '\n' || src[j] == '\t') {
+			j++
+		}
+		if j < len(src) {
+			tag := false
+			switch src[j] {
+			case '/': // a closing block tag
+				end := strings.IndexByte(src[j:], '}')
+				if end < 0 {
+					return len(src)
+				}
+				return j + end + 1
+			case '#', ':':
+				rendered, tag = false, true
+			case '@':
+				rendered, tag = rendered && strings.HasPrefix(src[j:], "@html"), true
+			}
+			if tag {
+				j++
+				for j < len(src) && isWordByte(src[j]) {
+					j++ // the tag's own word: if, else, each, html, const
+				}
+			}
+		}
+		s := &jsScan{src: src}
+		end := s.code(j, true)
+		for _, l := range s.lits {
+			switch {
+			case rendered && hasLetter(l.text):
+				hits = append(hits, copyHit{line(l.off), copyInExpression, l.text})
+			case !rendered && hasLetterAndSpace(l.text):
+				hits = append(hits, copyHit{line(l.off), copyElsewhere, l.text})
+			}
+		}
+		return end
+	}
+
+	text := func(from, to int) {
+		if run := src[from:to]; hasLetter(run) {
+			lead := len(run) - len(strings.TrimLeftFunc(run, unicode.IsSpace))
+			hits = append(hits, copyHit{line(from + lead), copyInText, strings.TrimSpace(run)})
+		}
+	}
+
+	i, textFrom := 0, 0
+	for i < len(src) {
+		switch {
+		case strings.HasPrefix(src[i:], "<!--"):
+			text(textFrom, i)
+			end := strings.Index(src[i:], "-->")
+			if end < 0 {
+				return hits
+			}
+			i += end + 3
+			textFrom = i
+		case src[i] == '{':
+			text(textFrom, i)
+			i = expression(i, true)
+			textFrom = i
+		case src[i] == '<' && i+1 < len(src) && (src[i+1] == '/' || isTagStart(src[i+1])):
+			text(textFrom, i)
+			if src[i+1] == '/' {
+				end := strings.IndexByte(src[i:], '>')
+				if end < 0 {
+					return hits
+				}
+				i += end + 1
+				textFrom = i
+				break
+			}
+			nameEnd := i + 1
+			for nameEnd < len(src) && !strings.ContainsRune(" \t\r\n/>", rune(src[nameEnd])) {
+				nameEnd++
+			}
+			name := src[i+1 : nameEnd]
+			component := name[0] >= 'A' && name[0] <= 'Z'
+			i = nameEnd
+			// The attributes, to the tag's closing >.
+			for i < len(src) && src[i] != '>' {
+				switch {
+				case strings.ContainsRune(" \t\r\n/", rune(src[i])):
+					i++
+				case src[i] == '{': // a shorthand or a spread
+					i = expression(i, false)
+				default:
+					attrEnd := i
+					for attrEnd < len(src) && !strings.ContainsRune(" \t\r\n=>", rune(src[attrEnd])) && !strings.HasPrefix(src[attrEnd:], "/>") {
+						attrEnd++
+					}
+					attr := strings.ToLower(src[i:attrEnd])
+					isCopy := copyAttributes[attr]
+					i = attrEnd
+					for i < len(src) && strings.ContainsRune(" \t\r\n", rune(src[i])) {
+						i++
+					}
+					if i >= len(src) || src[i] != '=' {
+						break // an attribute with no value
+					}
+					i++
+					for i < len(src) && strings.ContainsRune(" \t\r\n", rune(src[i])) {
+						i++
+					}
+					if i >= len(src) {
+						break
+					}
+					// The value: quoted, an expression, or bare. A quoted or bare value may
+					// hold expressions between runs of plain text.
+					quote := byte(0)
+					if src[i] == '"' || src[i] == '\'' {
+						quote = src[i]
+						i++
+					}
+					plainFrom := i
+					plain := func(to int) {
+						run := src[plainFrom:to]
+						switch {
+						case isCopy && hasLetter(run):
+							hits = append(hits, copyHit{line(plainFrom), copyInAttribute, run})
+						case !isCopy && component && hasLetterAndSpace(run):
+							hits = append(hits, copyHit{line(plainFrom), copyElsewhere, run})
+						}
+					}
+					for i < len(src) {
+						c := src[i]
+						if quote != 0 && c == quote {
+							plain(i)
+							i++
+							break
+						}
+						if quote == 0 && (strings.ContainsRune(" \t\r\n>", rune(c)) || strings.HasPrefix(src[i:], "/>")) {
+							plain(i)
+							break
+						}
+						if c == '{' {
+							plain(i)
+							i = expression(i, isCopy)
+							plainFrom = i
+							continue
+						}
+						i++
+					}
+				}
+			}
+			i++ // the tag's >
+			textFrom = i
+			// A script is read as a script and a style is not read.
+			switch strings.ToLower(name) {
+			case "script":
+				end := strings.Index(lower[i:], "</script")
+				if end < 0 {
+					end = len(src) - i
+				}
+				base := i
+				hits = append(hits, scriptCopy(src[i:i+end], func(off int) int { return line(base + off) })...)
+				i += end
+				textFrom = i
+			case "style":
+				end := strings.Index(lower[i:], "</style")
+				if end < 0 {
+					end = len(src) - i
+				}
+				i += end
+				textFrom = i
+			}
+		default:
+			i++
+		}
+	}
+	text(textFrom, len(src))
+	slices.SortStableFunc(hits, func(a, b copyHit) int { return a.line - b.line })
+	return hits
+}
+
+func isTagStart(c byte) bool { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' }
+
+// literalCopy reads one source file and returns the copy it carries outside a table.
+func literalCopy(name, text string) []copyHit {
+	if path.Ext(name) == ".svelte" {
+		return svelteCopy(text)
+	}
+	return scriptCopy(text, func(off int) int { return 1 + strings.Count(text[:min(off, len(text))], "\n") })
+}
+
+// copyScanned are the directories whose .svelte and .ts files are scanned: every surface,
+// the host-page script and the theme.
+var copyScanned = []string{"app/", "embed/", "console/", "host/", "theme/"}
+
+func TestNoSourceCarriesLiteralCopy(t *testing.T) {
+	kinds := func(hits []copyHit) []string {
+		var out []string
+		for _, h := range hits {
+			out = append(out, h.kind)
+		}
+		return out
+	}
+	say := func(parts ...string) string { return strings.Join(parts, "") } // no source file holds a whole claim
+
+	t.Run("the scan finds each plant", func(t *testing.T) {
+		claim := say("Guar", "anteed to cu", "re you")
+		word := say("Guar", "anteed")
+		for _, c := range []struct {
+			name, file, text, want string
+		}{
+			{"a text node", "x/Plant.svelte", "<p>" + claim + "</p>", copyInText},
+			{"a text node beside an expression", "x/Plant.svelte", "<p>{count} " + word + "</p>", copyInText},
+			{"a plain aria-label", "x/Plant.svelte", `<nav aria-label="` + claim + `"></nav>`, copyInAttribute},
+			{"a plain one-word title", "x/Plant.svelte", `<abbr title=` + word + `></abbr>`, copyInAttribute},
+			{"a plain placeholder", "x/Plant.svelte", `<input placeholder='` + claim + `' />`, copyInAttribute},
+			{"a one-word literal in an expression that renders text", "x/Plant.svelte", "<p>{ok ? '" + word + "' : ''}</p>", copyInExpression},
+			{"a template literal in an expression that renders text", "x/Plant.svelte", "<p>{`" + word + " ${n}`}</p>", copyInExpression},
+			{"a literal in an html tag", "x/Plant.svelte", "<p>{@html '" + word + "'}</p>", copyInExpression},
+			{"a one-word literal in a copy attribute's expression", "x/Plant.svelte", "<nav aria-label={name + '" + word + "'}></nav>", copyInExpression},
+			{"a literal inside a quoted copy attribute", "x/Plant.svelte", `<img alt="{'` + word + `'}" />`, copyInExpression},
+			{"a literal with a space in a block tag", "x/Plant.svelte", "{#if state === '" + claim + "'}<i></i>{/if}", copyElsewhere},
+			{"a literal with a space in an else-if tag", "x/Plant.svelte", "{#if a}<i></i>{:else if b === '" + claim + "'}<i></i>{/if}", copyElsewhere},
+			{"a literal with a space in an event handler", "x/Plant.svelte", "<button onclick={() => (message = '" + claim + "')}></button>", copyElsewhere},
+			{"a literal with a space in another attribute's expression", "x/Plant.svelte", "<a href={'#' + id} data-x={'" + claim + "'}></a>", copyElsewhere},
+			{"a literal with a space in a component's script", "x/Plant.svelte", "<script lang=\"ts\">\n  let message = '" + claim + "';\n</script>\n<p>{message}</p>", copyElsewhere},
+			{"a plain prop of several words on a component", "x/Plant.svelte", `<Card heading="` + claim + `" />`, copyElsewhere},
+			{"a literal with a space in a script file", "x/plant.ts", "export const message = '" + claim + "';\n", copyElsewhere},
+			{"a double-quoted literal in a script file", "x/plant.ts", "export const message = \"" + claim + "\";\n", copyElsewhere},
+			{"a template literal in a script file", "x/plant.ts", "export const message = `" + claim + " ${n}`;\n", copyElsewhere},
+			{"a literal after a regular expression", "x/plant.ts", "const id = hash.replace(/^#'/, ''); const m = '" + claim + "';\n", copyElsewhere},
+			{"a literal after a division", "x/plant.ts", "const half = (a + b) / 2; const m = '" + claim + "'; const q = half / 2;\n", copyElsewhere},
+		} {
+			got := kinds(literalCopy(c.file, c.text))
+			if !slices.Equal(got, []string{c.want}) {
+				t.Errorf("%s: the scan found %q, want one hit, %s", c.name, got, c.want)
+			}
+		}
+	})
+
+	t.Run("the scan passes what is not copy", func(t *testing.T) {
+		claim := say("Guar", "anteed to cu", "re you")
+		for _, c := range []struct{ name, file, text string }{
+			{"a template comment", "x/Clean.svelte", "<!-- " + claim + " -->\n<div></div>"},
+			{"a style block", "x/Clean.svelte", "<div></div>\n<style>\n  .a::after { content: '" + claim + "'; }\n</style>"},
+			{"a line comment in a script", "x/Clean.svelte", "<script>\n  // " + claim + "\n  let a = 1;\n</script>\n<div></div>"},
+			{"a block comment in a script file", "x/clean.ts", "/* " + claim + " */\nexport {};\n"},
+			{"a regular expression", "x/clean.ts", "const re = /" + claim + "/i; const other = /[/'] a b/;\nexport {};\n"},
+			{"a one-word literal in a block tag", "x/Clean.svelte", "{#if step === 'send'}<i></i>{:else if step === 'code'}<i></i>{/if}"},
+			{"a one-word literal in an event handler", "x/Clean.svelte", "<button onclick={() => ((view = 'enrol'), (step = 'send'), (message = ''))}></button>"},
+			{"a one-word literal in aria-current", "x/Clean.svelte", "<a href={'#' + id} aria-current={on ? 'page' : undefined}></a>"},
+			{"a pattern with braces in a string", "x/Clean.svelte", "<input pattern={'[0-9]{6}'} class=\"a b\" inputmode=\"numeric\" />"},
+			{"words read from the table", "x/Clean.svelte", "<script lang=\"ts\">\n  import copy from './copy.json';\n  const t = { heading: copy['x.door.heading'] };\n</script>\n<h1>{t.heading}</h1>\n<nav aria-label={t.heading}></nav>\n{#each rows as row (row.id)}<p>{row.name}</p>{/each}"},
+			{"a class list and an id", "x/Clean.svelte", `<section class="list card" id="code" role="status" aria-live="polite"></section>`},
+			{"a one-word literal in a script file", "x/clean.ts", "export const ids = ['overview', 'business'];\nfetch('/v1/console/state', { credentials: 'same-origin' });\n"},
+		} {
+			if hits := literalCopy(c.file, c.text); len(hits) > 0 {
+				t.Errorf("%s: the scan read %+v as copy", c.name, hits)
+			}
+		}
+	})
+
+	seen := map[string]int{}
+	byKind := map[string][]string{}
+	for name, text := range sourceFiles(t, ".svelte", ".ts") {
+		dir := name[:strings.IndexByte(name, '/')+1]
+		if !slices.Contains(copyScanned, dir) {
+			continue
+		}
+		seen[dir]++
+		for _, h := range literalCopy(name, text) {
+			byKind[h.kind] = append(byKind[h.kind], fmt.Sprintf("web/%s:%d: %q", name, h.line, h.text))
+		}
+	}
+	for _, dir := range copyScanned {
+		if seen[dir] == 0 {
+			t.Errorf("no .svelte or .ts file under web/%s: the scan read nothing there", dir)
+		}
+	}
+	// One assertion to a kind of hit, so each can be shown to hold on its own.
+	if found := byKind[copyInText]; len(found) > 0 {
+		t.Errorf("a template carries a text node of its own: %s\nwrite the words in the surface's copy.json and read them from it", strings.Join(found, "\n"))
+	}
+	if found := byKind[copyInAttribute]; len(found) > 0 {
+		t.Errorf("a template carries a label of its own in a plain attribute: %s\nwrite the words in the surface's copy.json and read them from it", strings.Join(found, "\n"))
+	}
+	if found := byKind[copyInExpression]; len(found) > 0 {
+		t.Errorf("an expression that renders text holds a string of its own: %s\nwrite the words in the surface's copy.json and read them from it", strings.Join(found, "\n"))
+	}
+	if found := byKind[copyElsewhere]; len(found) > 0 {
+		t.Errorf("a source file holds a string of several words: %s\nwrite the words in the surface's copy.json and read them from it", strings.Join(found, "\n"))
 	}
 }

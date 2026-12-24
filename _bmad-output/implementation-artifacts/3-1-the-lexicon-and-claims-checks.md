@@ -447,7 +447,7 @@ Not put to the owner again.
 - [x] **P1.** The owner has ruled on rulings 1 to 4 and endorsed or amended decisions 3 and 4, and this file's status reads `ready-for-dev`.
 - [x] **P2.** `origin/main` holds this story's create step (pull request 4). The seam check prints "all 19 seam assertions pass". The boundary gate prints 0 unallowed hits and 0 pattern hits.
 - [x] **P3.** `git config --get scaffold.archive` prints the archive's path. `git config user.name` prints the machine account, and in a session the runner starts `gh api user --jq .login` names the same account: such a session's `gh` and its pushes run as it, and it never runs `gh auth switch`, `gh auth login` or `gh auth logout` ("What the standing instructions change in this file's own rules").
-- [ ] **P4.** `web/` builds locally (`npm ci`, `npm run check`, `npm run build`) on the machine's own Node, which may be another 24 inside `package.json`'s range than the pinned one (fact 18), since Group D rebuilds the static copy. The copy that is committed is D3's, built in a Linux container on the pinned Node.
+- [x] **P4.** `web/` builds locally (`npm ci`, `npm run check`, `npm run build`) on the machine's own Node, which may be another 24 inside `package.json`'s range than the pinned one (fact 18), since Group D rebuilds the static copy. The copy that is committed is D3's, built in a Linux container on the pinned Node.
 - [x] **P5.** `packsign verify -pack pack` (the compiled keys; `-key-hex` is optional) passes on the tree's pack, which the first pull request leaves byte for byte as it is.
 - [x] **P6.** Story 2.11's development may have merged since this file was last checked. The cites fact 17 names are found again by their quoted text before they are relied on.
 
@@ -492,10 +492,10 @@ Not put to the owner again.
 
 ### Group D — the web copy tables (decision 7)
 
-- [ ] **D1.** The three `copy.json` files in the shape rule's form; the console's components and the three `main.ts` read from the table; `tabs.ts` becomes the table's rows; the three plain `aria-label`s and the three literals in expressions that render text move in as whole labels, and the Overview's runs of words each as its own key (decision 7). The nine one-word state literals of fact 6 stay.
-- [ ] **D2.** `TestTheCopyTablesAreWellFormed`, `TestNoSourceCarriesLiteralCopy` and `TestTheBuiltCopyIsTheTable`, each fired on its plants.
-- [ ] **D3.** `npm run check`, `npm run build`, `ci/copy-web.sh`; the committed static copy changes (the three bundles' names with it, since each `main.ts` now imports its table; `TestTheSiteHoldsTheThreeEntries` allows the pattern) and, once D4 has committed it, the same container build copied in again leaves `git status --porcelain --untracked-files=all --ignored` over it empty, which is the `web` job's own test (`.github/workflows/ci.yml:490-491`); the site tests pass. The copy that is committed comes from a build made in a Linux container on the pinned Node (`web/.node-version`), which is what the `web` job compares it with (fact 18).
-- [ ] **D4.** Commit: "Story 3.1 group D: every built web string is in its surface's copy table".
+- [x] **D1.** The three `copy.json` files in the shape rule's form; the console's components and the three `main.ts` read from the table; `tabs.ts` becomes the table's rows; the three plain `aria-label`s and the three literals in expressions that render text move in as whole labels, and the Overview's runs of words each as its own key (decision 7). The nine one-word state literals of fact 6 stay.
+- [x] **D2.** `TestTheCopyTablesAreWellFormed`, `TestNoSourceCarriesLiteralCopy` and `TestTheBuiltCopyIsTheTable`, each fired on its plants.
+- [x] **D3.** `npm run check`, `npm run build`, `ci/copy-web.sh`; the committed static copy changes (the three bundles' names with it, since each `main.ts` now imports its table; `TestTheSiteHoldsTheThreeEntries` allows the pattern) and, once D4 has committed it, the same container build copied in again leaves `git status --porcelain --untracked-files=all --ignored` over it empty, which is the `web` job's own test (`.github/workflows/ci.yml:490-491`); the site tests pass. The copy that is committed comes from a build made in a Linux container on the pinned Node (`web/.node-version`), which is what the `web` job compares it with (fact 18).
+- [x] **D4.** Commit: "Story 3.1 group D: every built web string is in its surface's copy table".
 
 ### Group E — the command (decision 9)
 
