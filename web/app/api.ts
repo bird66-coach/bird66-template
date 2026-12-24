@@ -1,0 +1,34 @@
+// The app's calls to its own origin. Every path is relative: the app loads nothing from
+// another origin. The sign-in lives in a cookie that no script reads, so nothing here holds
+// a token.
+
+export type State = { signed_in: boolean; open: boolean };
+
+// Refused is an answer that is not a yes, with the instance's word for it. unavailable
+// stands for an instance that did not answer, or not in its own words.
+export class Refused extends Error {
+  constructor(readonly code: string) {
+    super(code);
+  }
+}
+
+async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+  const init: RequestInit = { method, credentials: 'same-origin' };
+  if (method === 'POST') {
+    init.headers = { 'Content-Type': 'application/json' };
+    init.body = JSON.stringify(body ?? {});
+  }
+  const res = await fetch(path, init).catch(() => {
+    throw new Refused('unavailable');
+  });
+  const json = (await res.json().catch(() => ({}))) as { error?: string };
+  if (!res.ok) {
+    throw new Refused(json.error ?? 'unavailable');
+  }
+  return json as T;
+}
+
+export const fetchState = () => call<State>('GET', '/v1/member/state');
+export const askCode = (email: string) => call<unknown>('POST', '/v1/sign-in/code', { email });
+export const verifyCode = (code: string) => call<unknown>('POST', '/v1/sign-in/verify', { code });
+export const signOut = () => call<unknown>('POST', '/v1/sign-out');
