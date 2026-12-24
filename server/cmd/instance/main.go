@@ -235,7 +235,7 @@ func run(ctx context.Context, cfg config.Config, log *slog.Logger, ln net.Listen
 	loop, stopLoop := context.WithCancel(ctx)
 	defer stopLoop()
 
-	pub := newPublishing(loop, cfg, opts.gitHub, store, ps, ps.lexicon, identity, time.Now, log)
+	pub := newPublishing(loop, ready, cfg, opts.gitHub, store, ps, ps.lexicon, identity, time.Now, log)
 	root := routes(cfg, door, store, ps, ps.lexicon, pub, built.voice != nil, ready, time.Now, log)
 	hooks := plants()
 	srv := newServer(hooks.Request(root), log)

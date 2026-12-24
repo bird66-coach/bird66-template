@@ -95,7 +95,7 @@ func TestADraftSaveLeavesTheServedStylesheet(t *testing.T) {
 	held := lexicon
 	cfg := config.Config{Console: config.ConsoleConfig{Origin: consoleOrigin, Host: consoleHost}}
 	store, ps, checks := console.New(pools.DB(roles.Console)), loadPack(goodPack(t), quiet), func() *core.CompiledLexicon { return held }
-	h := routes(cfg, draftDoor{}, store, ps, checks, newPublishing(context.Background(), cfg, "", store, ps, checks, noIdentity, time.Now, quiet),
+	h := routes(cfg, draftDoor{}, store, ps, checks, newPublishing(context.Background(), always, cfg, "", store, ps, checks, noIdentity, time.Now, quiet),
 		false, func() error { return nil }, time.Now, quiet)
 	read := func(host, path string) string {
 		t.Helper()

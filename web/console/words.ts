@@ -19,6 +19,7 @@ const words: Record<string, string> = {
   colours_refused: copy['console.publish.word.colours_refused'],
   snapshot_damaged: copy['console.publish.word.snapshot_damaged'],
   not_landed: copy['console.publish.word.not_landed'],
+  not_ready: copy['console.publish.word.not_ready'],
   stopping: copy['console.publish.word.stopping'],
   draft_moved: copy['console.publish.word.draft_moved'],
   checks_unavailable: copy['console.publish.word.checks_unavailable'],

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { beginApp, finishApp, Refused } from './api';
   import { connection } from './connection.svelte';
   import copy from './copy.json';
@@ -34,6 +34,7 @@
   };
   const words: Record<string, string> = {
     github_no_repository: t.noRepository,
+    github_connected: copy['console.connect.status.github_connected'],
     state_refused: copy['console.connect.status.state_refused'],
     conversion_refused: copy['console.connect.status.conversion_refused'],
     github_unreachable: copy['console.connect.status.github_unreachable'],
@@ -44,6 +45,7 @@
   let busy = $state(false);
   let copied = $state('');
   let field = $state<HTMLTextAreaElement>();
+  let make = $state<HTMLButtonElement>();
 
   const codeOf = (err: unknown) => (err instanceof Refused ? err.code : '');
 
@@ -53,6 +55,9 @@
     connection.problem = '';
     try {
       form = await beginApp(organisation);
+      // The button that was pressed is gone: the next step's takes the focus.
+      await tick();
+      make?.focus();
     } catch (err) {
       if (codeOf(err) === 'signed_out') {
         onSignedOut();
@@ -127,10 +132,10 @@
     <p>{t.explain}</p>
     <p>{t.repository}<span class="value">{repository}</span></p>
     {#if form}
-      <p role="status">{t.ready}</p>
+      <p id="app-ready">{t.ready}</p>
       <form method="post" action={form.address}>
         <input type="hidden" name="manifest" value={form.manifest} />
-        <button class="primary" type="submit">{t.make}</button>
+        <button class="primary" type="submit" bind:this={make} aria-describedby="app-ready">{t.make}</button>
       </form>
     {:else}
       <form onsubmit={begin}>
@@ -167,9 +172,6 @@
   p {
     margin: 0;
     overflow-wrap: anywhere;
-  }
-  p:empty {
-    display: none;
   }
   h2,
   legend,

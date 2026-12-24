@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { exportPath, publish, Refused, revisions, standing, type Finding, type Revision, type Standing } from './api';
   import Connect from './Connect.svelte';
   import Refusal from './Refusal.svelte';
@@ -63,8 +63,13 @@
   let busy = $state(false);
   type Answer = { message: string; page?: string } | { findings: Finding[]; more: number };
   let answer = $state<Answer | null>(null);
+  let said = $state<HTMLElement>();
 
+  // The tab asks again while a revision is being checked, and once more after: the row is
+  // settled a moment before the gate is read again, and that answer may fall between.
+  let settling = $state(false);
   const checking = $derived(now?.checking != null);
+  const asking = $derived(checking || settling);
 
   // load reads both answers. Of two that overlap, the one asked for last is shown.
   let asked = 0;
@@ -77,6 +82,7 @@
           // The publish this answer was about is settled, and its row says how.
           answer = null;
         }
+        settling = checking && !state.checking;
         now = state;
         history = list;
         unavailable = false;
@@ -95,7 +101,7 @@
   onMount(() => void load());
 
   $effect(() => {
-    if (!checking) {
+    if (!asking) {
       return;
     }
     const timer = setInterval(() => {
@@ -136,6 +142,9 @@
     }
     await load();
     answer = given;
+    // The button may be off now, and would drop the focus: the answer takes it.
+    await tick();
+    said?.focus();
   }
 
   const when = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -192,7 +201,7 @@
         aria-describedby="gate"
         onclick={send}>{t.publish}</button
       >
-      <div class="answer" aria-live="polite">
+      <div class="answer" aria-live="polite" tabindex="-1" bind:this={said}>
         {#if answer && 'message' in answer}
           <p>
             {answer.message}
@@ -298,9 +307,6 @@
   h2,
   p {
     margin: 0;
-  }
-  p:empty {
-    display: none;
   }
   h2,
   dt {

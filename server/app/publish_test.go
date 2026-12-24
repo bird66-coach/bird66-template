@@ -34,6 +34,7 @@ type press struct {
 	now    time.Time
 	log    bytes.Buffer
 	stop   context.CancelFunc
+	ready  error // why this copy may not write
 }
 
 func newPress(t *testing.T) *press {
@@ -54,7 +55,7 @@ func (x *press) start(build string) {
 	x.stop, x.served = stop, &Served{}
 	x.p = NewPublisher(life, PublisherSettings{
 		GitHub:     github.New(github.Settings{Base: x.hub.URL, Repository: githubtest.Repository, AppID: githubtest.AppID, Key: x.hub.Key, Now: clock}),
-		Repository: githubtest.Repository, Store: x.store, Build: build, Served: x.served, Now: clock,
+		Repository: githubtest.Repository, Store: x.store, Build: build, Served: x.served, Now: clock, Ready: func() error { return x.ready },
 		Lexicon: func() *core.CompiledLexicon { return x.lexicon },
 		Pack:    func() core.Pack { return core.Pack{Version: packVersion, Hash: packHash} },
 		Log:     slog.New(slog.NewTextHandler(&x.log, nil)),
@@ -887,9 +888,67 @@ func TestAReRun(t *testing.T) {
 	})
 }
 
+// TestACopyWithoutTheLockPublishesNothing: a copy that does not hold the lock, or loses it
+// while GitHub is asked, moves neither the row nor the branch.
+func TestACopyWithoutTheLockPublishesNothing(t *testing.T) {
+	another := errors.New("the lock is another's")
+	for name, lose := range map[string]func(x *press){
+		"before it is asked": func(x *press) { x.ready = another },
+		"while GitHub is asked": func(x *press) {
+			x.hub.On("create commit", func(w http.ResponseWriter, next func(http.ResponseWriter)) {
+				x.ready = another
+				next(w)
+			})
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			x := newPress(t)
+			id := x.save(Change{Field: "name", Text: "Example Studio"}).RevisionID
+			head, calls := x.hub.Head(), len(x.hub.Calls(""))
+			lose(x)
+			_, err := x.p.Publish(context.Background(), id)
+			var blocked *Blocked
+			if !errors.As(err, &blocked) || blocked.Word != wordNotReady || !blocked.Unavailable() {
+				t.Errorf("Publish = %v, want %s", err, wordNotReady)
+			}
+			x.at(id, "draft")
+			if x.hub.Head() != head {
+				t.Error("the branch moved")
+			}
+			if n := len(x.hub.Calls("")) - calls; name == "before it is asked" && n != 0 {
+				t.Errorf("GitHub was called %d times by a copy that may not publish", n)
+			}
+		})
+	}
+}
+
+// TestARefusedPublishClosesTheGate: what a publish was told by GitHub is what the tab says
+// from then on, and not only after the next look.
+func TestARefusedPublishClosesTheGate(t *testing.T) {
+	x := newPress(t)
+	id := x.save(Change{Field: "name", Text: "Example Studio"}).RevisionID
+	x.pass()
+	if g := x.state().Gate; g != "" {
+		t.Fatalf("the gate is %s before", g)
+	}
+	x.hub.Silence(true)
+	if _, err := x.p.Publish(context.Background(), id); err == nil {
+		t.Fatal("published to a silent GitHub")
+	}
+	if g := x.state().Gate; g != wordUnreachable {
+		t.Errorf("the gate is %q, want %s", g, wordUnreachable)
+	}
+	x.hub.Silence(false)
+	x.pass()
+	if g := x.state().Gate; g != "" {
+		t.Errorf("the gate is %s after GitHub answered", g)
+	}
+}
+
 func TestAnOverlayThePackRefuses(t *testing.T) {
 	x := newPress(t)
 	refuse := func(core.Pack, core.Overlays) (core.Pack, error) { return core.Pack{}, core.ErrOverlayWeakens }
+	older, _ := x.land("Example Workshop")
 	id, _ := x.land("Example Studio")
 	draft := x.save(Change{Field: "name", Text: "Example Room"}).RevisionID
 
@@ -915,6 +974,9 @@ func TestAnOverlayThePackRefuses(t *testing.T) {
 		}
 		if st := x.state(); st.Unserved != wordOverlayRefused || st.Served != "" || x.shown(id).Reason != wordOverlayRefused {
 			t.Errorf("the state is %+v", st)
+		}
+		if r := x.shown(older); r.Reason != "" {
+			t.Errorf("an older revision is given the newest's fault: %s", r.Reason)
 		}
 	}
 	x.at(id, "passed")

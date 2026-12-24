@@ -42,6 +42,7 @@ const (
 	wordSnapshotDamaged  = "snapshot_damaged"
 	wordNotLanded        = "not_landed"
 	wordStopping         = "stopping"
+	wordNotReady         = "not_ready"
 )
 
 const (
@@ -68,7 +69,9 @@ func (b *Blocked) Error() string { return "app: refused: " + b.Word }
 
 // Unavailable reports whether the same may be asked again later and be done, with nothing
 // changed by the one who asks.
-func (b *Blocked) Unavailable() bool { return b.Word == wordUnreachable || b.Word == wordStopping }
+func (b *Blocked) Unavailable() bool {
+	return slices.Contains([]string{wordUnreachable, wordNotReady, wordStopping}, b.Word)
+}
 
 // revisions is what the publisher needs of the console role's store.
 type revisions interface {
@@ -88,8 +91,11 @@ type PublisherSettings struct {
 	Pack       func() core.Pack
 	Build      string // the running binary's identity, or a word that is none
 	Served     *Served
-	Now        func() time.Time
-	Log        *slog.Logger
+	// Ready says why this copy may not write, or nil: it holds the lifetime lock and runs on
+	// its own schema. A copy that waits for the lock may be answering a browser.
+	Ready func() error
+	Now   func() time.Time
+	Log   *slog.Logger
 }
 
 // Publisher publishes revisions, judges the commits they were published as, and decides
@@ -108,13 +114,16 @@ type Publisher struct {
 	reasons  map[string]verdict   // by revision, as last judged
 	since    map[string]time.Time // when each publishing revision was first waited for
 	judged   map[string]time.Time // when each failed revision was last judged
-	fault    string               // why the newest passed revision is not served
+	fault    fault                // why the newest passed revision is not served
 	checking bool
 	failure  string // the last failure logged, so that one cause is one line
 }
 
 // look is GitHub's part of the gate: the word, empty when open, and the commit it is about.
 type look struct{ word, commit string }
+
+// fault is a passed revision that this build may not serve, and the word of why.
+type fault struct{ revision, word string }
 
 // NewPublisher returns a publisher. It asks nobody anything until Pass is called. A publish
 // in hand ends when life does.
@@ -197,6 +206,14 @@ func (p *Publisher) word(err error) string {
 		return wordUnreachable
 	}
 	return wordRefused
+}
+
+// closes is word, and closes the gate with it until GitHub is looked at again, so that the
+// console says at once what a refused publish was told.
+func (p *Publisher) closes(err error) string {
+	word := p.word(err)
+	p.locked(func() { p.look = look{word: word} })
+	return word
 }
 
 func (p *Publisher) newFailure(text string) bool {
@@ -322,6 +339,9 @@ func (p *Publisher) publish(ctx context.Context, revision string) (Published, er
 	if p.life.Err() != nil {
 		return none, &Blocked{Word: wordStopping}
 	}
+	if p.Ready() != nil {
+		return none, &Blocked{Word: wordNotReady}
+	}
 	// From here the browser may go away: the work ends in its own time, or at the stop.
 	ctx, cancel := context.WithTimeout(p.life, publishTime)
 	defer cancel()
@@ -330,7 +350,7 @@ func (p *Publisher) publish(ctx context.Context, revision string) (Published, er
 		if p.life.Err() != nil {
 			return none, &Blocked{Word: wordStopping}
 		}
-		return none, &Blocked{Word: p.word(err)}
+		return none, &Blocked{Word: p.closes(err)}
 	}
 
 	// The gate, read now and not from memory.
@@ -378,6 +398,12 @@ func (p *Publisher) publish(ctx context.Context, revision string) (Published, er
 		}
 	}
 
+	// The lock may have been lost while GitHub was asked. A copy without it writes nothing: the
+	// one that has it would take this row for a publish that did not land.
+	if p.Ready() != nil {
+		return none, &Blocked{Word: wordNotReady}
+	}
+
 	// The row first, and then the branch: a stop between the two leaves a row whose commit is
 	// not on the branch, which Pass sees and undoes. The other order could leave a commit on
 	// the operator's branch that no row names.
@@ -396,7 +422,7 @@ func (p *Publisher) publish(ctx context.Context, revision string) (Published, er
 		case err != nil:
 			word := wordBranchMoved
 			if !errors.Is(err, github.ErrMoved) {
-				word = p.word(err)
+				word = p.closes(err)
 			}
 			if err := p.store.Move(ctx, row.RevisionID, console.StatusPublishing, console.StatusDraft, ""); err != nil {
 				return store(err)

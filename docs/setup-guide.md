@@ -220,7 +220,7 @@ No job in CI reads your repository's rulesets or your Railway services' settings
 
 ## Watch paths
 
-The instance is built knowing which code it is. Its build identity is a SHA-256 over every tracked file outside `content/`, and CI ends the description of the `conformance` status with the same value, on the commit each push leaves at the tip of your default branch. `content/` is the directory for what your instance will publish. It is outside the identity, so a commit that changes nothing else needs no new build. Nothing publishes to it yet. Set this now all the same, so that it is in place when something does.
+The instance is built knowing which code it is. Its build identity is a SHA-256 over every tracked file outside `content/`, and CI ends the description of the `conformance` status with the same value, on the commit each push leaves at the tip of your default branch. `content/` is the directory for what your instance will publish. It is outside the identity, so a commit that changes nothing else needs no new build. The console publishes to it once you have connected GitHub, below. Set this now, so that it is in place by then.
 
 Railway's page says: "Watch paths are gitignore-style patterns that can be used to trigger a new deployment based on what file paths have changed" (builds/build-configuration). In each of `migrate` and `instance`, open the service's settings, find the watch paths, and give these three patterns, one per line:
 
@@ -296,7 +296,7 @@ If you lose the key before it is in the variable, open the App's settings on Git
 
 **When a revision fails.** It is never served, and the tab gives the reason. Correct the content, which saves a new draft, and publish that. If the failure was the runner's and not the content's, run the failed checks again on GitHub: the instance looks again by itself.
 
-**When a code change is blocked by failed content.** If a content commit failed and you then merge a code change on top of it, the code change carries the same content and fails too. The console then says that the newest code commit failed. Bring `content/` back to the last revision that passed, in the same or in another pull request, and merge that:
+**When a code change is blocked by failed content.** If a content commit failed and you then merge a code change on top of it, the code change carries the same content and fails too. The console then says that the newest code commit failed. Bring `content/` back to the last revision that passed, in a pull request that also changes a file outside `content/`, and merge that. One line of a file of your own is enough, and it is needed: a commit that changes only `content/` deploys nothing ("Watch paths"), so the code that failed the first time would stay undeployed.
 
 ```
 git fetch --tags

@@ -99,8 +99,8 @@ func (p *Publisher) view(r console.Row) Revision {
 	}
 	var v verdict
 	var known bool
-	var fault string
-	p.locked(func() { v, known = p.reasons[r.RevisionID]; fault = p.fault })
+	var refused fault
+	p.locked(func() { v, known = p.reasons[r.RevisionID]; refused = p.fault })
 	switch r.Status {
 	case console.StatusPublishing:
 		out.Label, out.Overdue = labelChecking, p.overdue(r.RevisionID)
@@ -109,11 +109,13 @@ func (p *Publisher) view(r console.Row) Revision {
 			out.Label = labelSkipped
 		}
 	case console.StatusPassed:
-		if out.Served || !known && fault == "" {
+		switch {
+		case out.Served:
 			return out
-		}
-		if fault != "" {
-			v = verdict{reason: fault}
+		case refused.revision == r.RevisionID:
+			v = verdict{reason: refused.word}
+		case !known:
+			return out
 		}
 	default:
 		return out

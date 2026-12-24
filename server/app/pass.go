@@ -70,8 +70,7 @@ func (p *Publisher) askGitHub(ctx context.Context, rows []console.Row) {
 // nothing of GitHub.
 func (p *Publisher) failedCall(ctx context.Context, err error) {
 	if ctx.Err() == nil {
-		word := p.word(err)
-		p.locked(func() { p.look = look{word: word} })
+		p.closes(err)
 	}
 }
 
@@ -118,7 +117,7 @@ func (p *Publisher) unreached(ctx context.Context, head github.Head, rows []cons
 
 	// The newest that passed, when this build has not served it.
 	if rows, ok := p.standing(ctx); ok {
-		if r, ok := newestPassed(rows); ok && !p.serving(r.RevisionID) && !p.faulty() {
+		if r, ok := newestPassed(rows); ok && !p.serving(r.RevisionID) && !p.faulty(r.RevisionID) {
 			p.settle(ctx, head, r)
 		}
 	}
@@ -136,10 +135,11 @@ func (p *Publisher) stepFailed(ctx context.Context, err error) {
 	}
 }
 
-func (p *Publisher) faulty() bool {
+// faulty reports whether a revision is the one this build may not serve.
+func (p *Publisher) faulty(id string) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.fault != ""
+	return p.fault.revision == id
 }
 
 func (p *Publisher) serving(id string) bool {
@@ -165,7 +165,7 @@ func (p *Publisher) promptHash(contentHash string) (string, error) {
 // GitHub is down serves what was served.
 func (p *Publisher) serveKnown(ctx context.Context, rows []console.Row) {
 	r, ok := newestPassed(rows)
-	if !ok || p.serving(r.RevisionID) || p.faulty() {
+	if !ok || p.serving(r.RevisionID) || p.faulty(r.RevisionID) {
 		return
 	}
 	hash, err := p.promptHash(r.ContentHash)
@@ -199,14 +199,14 @@ func (p *Publisher) serveKnown(ctx context.Context, rows []console.Row) {
 
 func (p *Publisher) serve(next Snapshot, commit string) {
 	p.Served.Set(next)
-	p.locked(func() { p.fault = "" })
+	p.locked(func() { p.fault = fault{} })
 	p.Log.Info("revision served", "revision", next.RevisionID, "commit", commit)
 }
 
 // unservable is a passed revision that this build may not serve. It is not tried again
 // until another passes: nothing it is made of can change while the process runs.
 func (p *Publisher) unservable(r console.Row, word string) {
-	p.locked(func() { p.fault = word })
+	p.locked(func() { p.fault = fault{r.RevisionID, word} })
 	p.Log.Error("revision not served", "revision", r.RevisionID, "reason", word)
 }
 

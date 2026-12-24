@@ -21,7 +21,7 @@ type publishing struct {
 // newPublishing builds the publisher and the connector. There is a GitHub client only when
 // an App is configured: an instance without one has nothing to call with. api is the
 // address the tests give in GitHub's place. A publish in hand ends when life does.
-func newPublishing(life context.Context, cfg config.Config, api string, store *console.Store, ps *packState,
+func newPublishing(life context.Context, ready func() error, cfg config.Config, api string, store *console.Store, ps *packState,
 	lexicon func() *core.CompiledLexicon, identity string, now func() time.Time, log *slog.Logger) publishing {
 	if api == "" {
 		api = "https://" + config.GitHubAPIHost
@@ -33,7 +33,7 @@ func newPublishing(life context.Context, cfg config.Config, api string, store *c
 	return publishing{
 		publisher: app.NewPublisher(life, app.PublisherSettings{
 			GitHub: client, Repository: cfg.GitHub.Repository, Store: store, Lexicon: lexicon,
-			Pack: func() core.Pack { return ps.pack }, Build: identity, Served: &app.Served{}, Now: now, Log: log,
+			Pack: func() core.Pack { return ps.pack }, Build: identity, Served: &app.Served{}, Ready: ready, Now: now, Log: log,
 		}),
 		connector: app.NewConnector(app.ConnectorSettings{
 			API: api, Repository: cfg.GitHub.Repository, Connected: cfg.GitHub.Enabled(),

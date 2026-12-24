@@ -27,6 +27,9 @@ import (
 
 func noState(context.Context) (app.PublishState, error) { return app.PublishState{}, app.ErrStore }
 
+// always is a copy that holds the lock.
+func always() error { return nil }
+
 var instanceBuild = strings.Repeat("1b", 32)
 
 // connected is the configuration of an instance with an App, read by config.Load itself
@@ -106,7 +109,7 @@ func land(t *testing.T, super *sql.DB, base, prefix string, s secret.Secrets, hu
 	p := app.NewPublisher(context.Background(), app.PublisherSettings{
 		GitHub:     github.New(github.Settings{Base: hub.URL, Repository: githubtest.Repository, AppID: githubtest.AppID, Key: hub.Key, Now: time.Now}),
 		Repository: githubtest.Repository, Store: console.New(pools.DB(roles.Console)), Lexicon: testLexicon(t),
-		Pack: func() core.Pack { return ps.pack }, Build: instanceBuild, Served: &app.Served{}, Now: time.Now, Log: slog.New(slog.DiscardHandler),
+		Pack: func() core.Pack { return ps.pack }, Build: instanceBuild, Served: &app.Served{}, Ready: always, Now: time.Now, Log: slog.New(slog.DiscardHandler),
 	})
 	got, err := p.Publish(context.Background(), id)
 	if err != nil {
@@ -167,7 +170,7 @@ func TestAnUnconnectedInstanceCallsNobody(t *testing.T) {
 	quiet := newLogger(io.Discard, slog.LevelError)
 	// The repository may be named before there is an App.
 	cfg := config.Config{GitHub: config.GitHubConfig{Repository: githubtest.Repository}}
-	pub := newPublishing(context.Background(), cfg, hub.URL, console.New(pools.DB(roles.Console)), loadPack(goodPack(t), quiet), testLexicon(t), instanceBuild, time.Now, quiet)
+	pub := newPublishing(context.Background(), always, cfg, hub.URL, console.New(pools.DB(roles.Console)), loadPack(goodPack(t), quiet), testLexicon(t), instanceBuild, time.Now, quiet)
 	for range 5 {
 		pub.publisher.Pass(context.Background())
 	}
@@ -252,7 +255,7 @@ func TestTheLoopIsWaitedFor(t *testing.T) {
 	defer pools.Close()
 	life, stop := context.WithCancel(context.Background())
 	defer stop()
-	pub := newPublishing(life, connected(t, base, s, hub), hub.URL, console.New(pools.DB(roles.Console)), loadPack(goodPack(t), log), testLexicon(t), instanceBuild, time.Now, log)
+	pub := newPublishing(life, always, connected(t, base, s, hub), hub.URL, console.New(pools.DB(roles.Console)), loadPack(goodPack(t), log), testLexicon(t), instanceBuild, time.Now, log)
 
 	// A publish is in hand when the stop comes: it ends, and what it left is put right.
 	hub.On("move branch", func(http.ResponseWriter, func(http.ResponseWriter)) {
@@ -311,7 +314,7 @@ func TestLogScanPath7GitHub(t *testing.T) {
 	store := console.New(pools.DB(roles.Console))
 	mount := func(cfg config.Config) http.Handler {
 		return routes(cfg, draftDoor{}, store, ps, testLexicon(t),
-			newPublishing(context.Background(), cfg, hub.URL, store, ps, testLexicon(t), instanceBuild, time.Now, log), false, func() error { return nil }, time.Now, log)
+			newPublishing(context.Background(), always, cfg, hub.URL, store, ps, testLexicon(t), instanceBuild, time.Now, log), false, func() error { return nil }, time.Now, log)
 	}
 	on, off := mount(cfg), mount(unconnected)
 	begin := consolePost(off, "/v1/console/github/begin", `{}`)

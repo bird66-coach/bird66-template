@@ -1,0 +1,1 @@
+import{g as e,m as t,v as n}from"./disclose-version-DL_84oEr.js";import"./legacy-Cwl9A2NV.js";var r=n(`<div class="ground-dark"></div>`);function i(t){var n=r();e(t,n)}var a={"app.no_root":`the page has no root element`},o=document.getElementById(`root`);if(!o)throw Error(a[`app.no_root`]);t(i,{target:o});
