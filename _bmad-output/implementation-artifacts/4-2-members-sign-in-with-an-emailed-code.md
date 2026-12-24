@@ -4,7 +4,7 @@ baseline_commit: 9e47392
 
 # Story 4.2: Members sign in with an emailed code
 
-Status: ready-for-dev
+Status: in-progress
 
 <!-- Created 25 December 2026 by bmad-create-story, in an unattended session, against 9e47392, which is `main` after Story 4.1's create step (#25). Every cite is against 9e47392 unless it names the archive, which is read at its own `main`, 855e1b3.
 

@@ -8,8 +8,8 @@ import (
 )
 
 func TestExpectedIsTheHighestEmbeddedName(t *testing.T) {
-	if got := Expected(); got != "0008_processor_terms_vocabulary.sql" {
-		t.Fatalf("Expected() = %q, want 0008_processor_terms_vocabulary.sql", got)
+	if got := Expected(); got != "0009_member_sign_in.sql" {
+		t.Fatalf("Expected() = %q, want 0009_member_sign_in.sql", got)
 	}
 	names := chainNames(t)
 	if got, want := Expected(), names[len(names)-1]; got != want {
