@@ -68,7 +68,7 @@ The script, in full:
 ```python
 """Render voice/voices/stock.wav from Chatterbox Turbo's built-in voice.
 
-Run from voice/ inside its venv, with HF_HUB_OFFLINE=1:
+Run from the service's directory (tts/ then, voice/ now) inside its venv, with HF_HUB_OFFLINE=1:
     HF_HUB_OFFLINE=1 python render_stock.py voices/stock.wav
 """
 import io
@@ -89,7 +89,7 @@ model = ChatterboxTurboTTS.from_pretrained(device="mps")
 torch.manual_seed(0)
 waveform = model.generate(TEXT)  # no audio_prompt_path: the built-in voice (conds.pt)
 
-# The same encoding as server.py's to_wav: 16-bit PCM, mono, at the model's rate.
+# The same encoding as the service's (now speak.py's say): 16-bit PCM, mono, at the model's rate.
 audio = waveform.detach().to("cpu").numpy()
 if audio.ndim > 1:
     audio = audio[0]

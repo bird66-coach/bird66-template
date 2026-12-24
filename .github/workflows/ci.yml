@@ -530,7 +530,7 @@ jobs:
   # service, asks for four texts, and reads the mark on every piece that comes back and, as a
   # control, low on one made without it. Afterwards it searches every file the container
   # changed, /tmp, /dev/shm and the log for the words and the samples of that session. It
-  # then plants three things for the same search to find, and exits 2 if one is missed. It
+  # then plants five things for the same search to find, and exits 2 if one is missed. It
   # prints how long the voice takes on this runner. About 3.6 GB of weights are fetched on
   # every run, and no cache is used.
   voice:

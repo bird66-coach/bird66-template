@@ -74,12 +74,13 @@ class Weights(unittest.TestCase):
                 code, said = self.fetch()
                 self.assertEqual(code, 1)
                 self.assertIn(want, said)
-                self.assertFalse((self.to / "voice/model.bin").exists())
+                self.assertEqual(list(self.to.rglob("model.bin*")), [], "a refused file, or a part of one, was kept")
         with self.subTest("a file that is not there"):
             self.there.unlink()
             code, said = self.fetch()
             self.assertEqual(code, 1)
             self.assertIn("try 3 of 3", said)
+            self.assertEqual(list(self.to.rglob("model.bin*")), [])
         with self.subTest("a build that is none"):
             self.assertEqual(self.fetch("tpu", self.to)[0], 1)
 
@@ -106,13 +107,21 @@ class Weights(unittest.TestCase):
         with self.assertRaises(fetch_weights.Refused):
             fetch_weights.present(self.to, "cpu")
 
-        for weights, want in ((str(self.dir / "none"), "is not a directory"), (str(self.to), "is missing"), ("", "is not set")):
-            r = subprocess.run(
-                [sys.executable, str(VOICE / "server.py")],
-                env={**os.environ, "VOICE_WEIGHTS": weights}, capture_output=True, text=True, timeout=60,
-            )
-            self.assertEqual(r.returncode, 1)
-            self.assertIn(want, r.stderr)
+        for env, want in (
+            ({"VOICE_WEIGHTS": str(self.dir / "none")}, "is not a directory"),
+            ({"VOICE_WEIGHTS": str(self.to)}, "is missing"),
+            ({"VOICE_WEIGHTS": ""}, "is not set"),
+            ({"VOICE_WEIGHTS": str(self.to), "VOICE_PORT": "0"}, "is not a port"),
+            ({"VOICE_WEIGHTS": str(self.to), "VOICE_PORT": "65536"}, "is not a port"),
+            ({"VOICE_WEIGHTS": str(self.to), "VOICE_DEVICE": "tpu"}, "is not one of"),
+        ):
+            with self.subTest(**env):
+                r = subprocess.run(
+                    [sys.executable, str(VOICE / "server.py")],
+                    env={**os.environ, **env}, capture_output=True, text=True, timeout=60,
+                )
+                self.assertEqual(r.returncode, 1)
+                self.assertIn(want, r.stderr)
 
 
 class Manifest(unittest.TestCase):

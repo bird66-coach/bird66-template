@@ -73,6 +73,7 @@ class Listener:
         self._silence = 0  # frames of silence in a row, inside a turn
         self._spoken = False  # the audio held has speech in it
         self._cut = 0  # frames up to the end of the last pause: where a long turn is cut
+        self._cut_spoken = False  # the audio up to _cut has speech in it
         self._words = ""  # the words of the open turn already read
 
     def hear(self, samples: np.ndarray) -> list[str]:
@@ -99,7 +100,9 @@ class Listener:
         else:
             self._silence += 1
             if self._silence >= PAUSE_FRAMES:
-                self._cut = len(self._frames)
+                # Where a long turn may be cut, and whether the audio before it has speech: what
+                # follows the pause says nothing about what came before it.
+                self._cut, self._cut_spoken = len(self._frames), self._spoken
         if self._silence == PAUSE_FRAMES and self._ears.finished(self._last(TURN_CONTEXT)):
             return self._end()
         if self._silence >= END_FRAMES:
@@ -128,21 +131,22 @@ class Listener:
                 break
         return np.concatenate(frames[::-1])[-samples:]
 
-    def _read(self, frames: int) -> None:
+    def _read(self, frames: int, spoken: bool) -> None:
         """Reads the first `frames` of the audio held into words, and drops them. Audio with no
-        speech in it is dropped unread: the recogniser invents words for silence."""
+        speech in it (`spoken`) is dropped unread: the recogniser invents words for silence."""
         audio = [self._frames.popleft() for _ in range(frames)]
         self._held -= frames * FRAME
-        self._cut = 0
-        if self._spoken:
+        self._cut, self._cut_spoken = 0, False
+        if spoken:
             words = " ".join(self._ears.recognise(np.concatenate(audio)).replace(UNKNOWN, " ").split())
             self._words = f"{self._words} {words}".strip()
 
     def _read_a_piece(self) -> list[str]:
         """A long turn: reads up to its last pause or, with none, all that is held."""
         cut = self._cut or len(self._frames)
+        spoken = self._cut_spoken if self._cut else self._spoken
         self._tail = [*self._tail, *itertools.islice(self._frames, cut)][-TURN_CONTEXT // FRAME :]
-        self._read(cut)
+        self._read(cut, spoken)
         # What is left after a pause that has ended is speech. After any other cut nothing is
         # left, and the turn has speech in it again when the detector next hears some.
         self._spoken = bool(self._frames)
@@ -151,7 +155,7 @@ class Listener:
         return self._send()
 
     def _end(self) -> list[str]:
-        self._read(len(self._frames))
+        self._read(len(self._frames), self._spoken)
         self._open, self._silence, self._spoken = False, 0, False
         self._tail = []
         return self._send()
@@ -216,6 +220,7 @@ def load(weights: pathlib.Path, device: str) -> Ears:
         providers=providers,
     )
     took(recogniser.asr._encoder, "the recogniser")
+    took(recogniser.asr._decoder_joint, "the recogniser's decoder")
 
     options = onnxruntime.SessionOptions()
     options.inter_op_num_threads = 1

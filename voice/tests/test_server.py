@@ -95,7 +95,12 @@ class Server(unittest.IsolatedAsyncioTestCase):
             server.Service(standins.Ears, fail),
         ):
             with self.assertRaisesRegex(RuntimeError, "no weights"):
-                await server.run(it, "127.0.0.1", 0)
+                async with asyncio.timeout(10):  # a service that serves on is a failure, not a wait
+                    await server.run(it, "127.0.0.1", 0)
+            # Nothing of the service is left waiting: a task destroyed while pending is reported
+            # at the loop's close, after every test.
+            left = [t.get_coro().__qualname__ for t in asyncio.all_tasks() if t is not asyncio.current_task()]
+            self.assertEqual(left, [])
 
     async def test_a_connection_that_ends_leaves_no_audio(self):
         """However it ends, in the middle of a turn, its audio is gone with it and does not wait
@@ -214,6 +219,38 @@ class Server(unittest.IsolatedAsyncioTestCase):
                     await c.send(**chunk(""))
                     await c.send(**request(text="a" * voice_v1.SPEECH_REQUEST_TEXT_MAX_LENGTH), colour="blue")
                     self.assertEqual((await c.next())["type"], "speech_chunk")
+
+    async def test_a_connection_that_never_says_hello_is_let_go(self):
+        with mock.patch.object(server, "HELLO_SECONDS", 0.3):
+            async with running(service()) as address, client(address, hello=False) as c:
+                self.assertEqual(await c.next(), {"type": "error", "code": "message_invalid"})
+                with self.assertRaises(ConnectionClosed):
+                    await c.next()
+
+    async def test_a_chunk_is_dropped_once_heard(self):
+        """While the connection stays open: once a chunk has been heard, and a turn's words
+        sent, nothing holds them but what the Listener still needs of them."""
+        held = []
+
+        def samples_of(message, real=server.samples_of):
+            samples = real(message)
+            held.append(weakref.ref(samples))
+            return samples
+
+        self.addCleanup(gc.enable)
+        gc.collect()
+        gc.disable()
+        with mock.patch.object(server, "samples_of", samples_of):
+            async with running(service()) as address, client(address) as c:
+                await c.hear(speech(10))
+                await c.hear(silence(10))
+                self.assertEqual((await c.next())["type"], "transcript")
+                self.assertEqual(len(held), 2, "control: both chunks were seen")
+                for _ in range(100):
+                    if not any(h() is not None for h in held):
+                        break
+                    await asyncio.sleep(0.02)
+                self.assertEqual([h() for h in held if h() is not None], [], "a chunk is held after its turn was sent")
 
     async def test_anything_before_ready_is_refused(self):
         may_load = threading.Event()

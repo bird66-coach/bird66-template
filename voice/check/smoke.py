@@ -3,7 +3,8 @@ container for anything it kept (FR-8, FR-11, FR-15, FR-17; CCR-05; AD-7, AD-22, 
 
     python3 -I voice/check/smoke.py IMAGE [docker run arguments ...]
 
-It needs Python and Docker, and nothing else. It exits 0 when all is well; 1 with a finding;
+IMAGE is the processor build (`docker build --target cpu`): its packages are held to
+requirements-cpu.txt. It needs Python and Docker, and nothing else. It exits 0 when all is well; 1 with a finding;
 and 2 when it could not run, or when something it planted was not found, which means that its
 own reading is broken. Anything after IMAGE goes to every `docker run`, so a changed file can
 be mounted over the image's own to see the check fail.
@@ -21,7 +22,7 @@ import time
 
 VOICE = pathlib.Path(__file__).resolve().parent.parent
 
-TESTS_AT_LEAST = 32  # the unit tests there are; raise it with them
+TESTS_AT_LEAST = 34  # the unit tests there are; raise it with them
 # The recogniser's package at 0.10.2, the last release that carries no speaker model: how many
 # source files it has, and the SHA-256 of their sorted paths, one to a line. No name is written
 # here, since the dependency scan reads this file too.
@@ -125,7 +126,7 @@ class Container:
         try:
             docker(
                 "run", "-d", "--name", self.name, "--network", self.name, "--network-alias", "voice",
-                "-e", "VOICE_HOST=0.0.0.0", *self.extra, self.image,
+                *self.extra, self.image,
             )  # fmt: skip
         except CannotRun:
             self.__exit__()
@@ -258,10 +259,14 @@ json.dump(out, sys.stdout)
 # Writes the plants as the service's own user, and a line to the descriptor the service kept.
 PLANT = """
 import base64, json, os, sys
+import numpy as np
 asked = json.load(sys.stdin)
 for path, body in asked["files"].items():
     with open(path, "wb") as f:
         f.write(base64.b64decode(body))
+for path, body in asked["floats"].items():  # as listen.py makes them, not as the check does
+    with open(path, "wb") as f:
+        f.write((np.frombuffer(base64.b64decode(body), "<i2").astype(np.float32) / 32768.0).tobytes())
 for fd in os.listdir("/proc/1/fd"):
     if os.readlink("/proc/1/fd/" + fd).startswith("pipe:"):
         with open("/proc/1/fd/" + fd, "w") as f:
@@ -388,14 +393,19 @@ def hold(it: Container) -> None:
 
 
 def plants(it: Container, reading: Reading, found: dict) -> None:
+    """One plant for each form the search knows: words, and the samples as 16-bit PCM, as the
+    32-bit floats listen.py holds, and as the base64 of the message. The floats are made in the
+    container by listen.py's own arithmetic, not by the check's, so that a check whose float
+    form drifts from the service's is shown up here."""
     text = found["spoke"][-1]["text"]
     audio = found["spoke"][-1]["audio"]
     where = {
         "/home/service/planted-words": base64.b64encode(text.encode()).decode(),
         "/dev/shm/planted-samples": audio,
+        "/home/service/planted-base64": base64.b64encode(found["sent"].encode()).decode(),
     }
     user = docker("inspect", "-f", "{{.Config.User}}", it.name).stdout.decode().strip()
-    it.run(PLANT, {"files": where, "line": "a planted line"}, user)
+    it.run(PLANT, {"files": where, "floats": {"/dev/shm/planted-floats": found["sent"]}, "line": "a planted line"}, user)
     time.sleep(1)  # the log is written by Docker, not by the container
     got = reading.findings()
     for want in (
@@ -403,11 +413,15 @@ def plants(it: Container, reading: Reading, found: dict) -> None:
         "/home/service/planted-words holds words",
         "/dev/shm/planted-samples changed after ready",
         "/dev/shm/planted-samples holds samples",
+        "/dev/shm/planted-floats changed after ready",
+        "/dev/shm/planted-floats holds samples",
+        "/home/service/planted-base64 changed after ready",
+        "/home/service/planted-base64 holds samples",
         "the log goes on after the ready line",
     ):
         if not any(line.startswith(want) for line in got):
             raise CannotRun(f"a plant was not found: no line says {want!r} in {got}")
-    say("the planted words, samples and log line were each found by the same reading")
+    say("the planted words, samples in each of their three forms, and log line were each found by the same reading")
 
 
 def control(image: str, extra: list[str]) -> None:

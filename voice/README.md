@@ -12,7 +12,7 @@ It turns a member's speech into text and the mentor's text into speech, on the o
 - **It writes nothing.** From the moment it prints `voice: ready`, its standard output and error point at the null device. If an error ends it, it writes one word, the kind of error; if the system kills it, nothing. So a session that failed shows in the instance's log and not here. A member's audio is dropped once it has been read, all of it by the end of the turn, and the end-of-turn answer is kept nowhere.
 - **It does not filter.** The instance's output filter runs before text arrives here.
 - **It clones no other voice yet.** A `hello` with a `reference_sample` is refused.
-- **It guards no door of its own** beyond refusing browsers, which send an `Origin`. It listens on loopback unless told otherwise. On a GPU host, the host's own token stands in front of it.
+- **It guards no door of its own** beyond refusing browsers, which send an `Origin`, and letting go a connection that says no `hello` within ten seconds. It listens on loopback unless told otherwise. On a GPU host, the host's own token stands in front of it.
 
 ## Running it on a Mac
 
@@ -43,8 +43,8 @@ The unit tests use stand-in models and need no weights:
 | --- | --- | --- |
 | `VOICE_WEIGHTS` | none, required; `/weights` in the image | the directory `fetch_weights.py` filled |
 | `VOICE_DEVICE` | `cpu`; `cuda` in the GPU image | `cpu`, `cuda` or `mps`. With `mps` only the voice runs on the Mac's GPU |
-| `VOICE_HOST` | `127.0.0.1` | the address to listen on |
-| `VOICE_PORT` | `8081` | the port |
+| `VOICE_HOST` | `127.0.0.1`; every address in the image | the address to listen on. A container's loopback is reachable by nothing, so the image listens on all of the container's |
+| `VOICE_PORT` | `8081` | the port, 1 to 65535 |
 
 ## The image
 
@@ -55,7 +55,7 @@ docker build --target cpu -t voice:cpu voice
 python3 -I voice/check/smoke.py voice:cpu
 ```
 
-`smoke.py` is what CI runs. It runs the unit tests in the image, compares the installed packages with the lock, holds one session on a network with no route out, and then searches the container and its log for anything the session left. It plants three things for the same search to find, so a search that sees nothing fails. It prints how long the voice took. Arguments after the image's name go to `docker run`, so `-v "$PWD/voice/speak.py:/app/speak.py:ro"` checks a changed file without a build.
+`smoke.py` is what CI runs. It runs the unit tests in the image, compares the installed packages with the lock, holds one session on a network with no route out, and then searches the container and its log for anything the session left. It plants five things for the same search to find (a sentence, the samples as PCM, as floats and as base64, and a log line), so a search that sees nothing fails. It prints how long the voice took. Arguments after the image's name go to `docker run`, so `-v "$PWD/voice/speak.py:/app/speak.py:ro"` checks a changed file without a build.
 
 `--target gpu` builds the image an operator's GPU runs, with full-precision models. `--target gpu-libs` is that image without its weights; its last step fails unless the recogniser's CUDA runtime loads on the libraries torch brings. That needs no GPU. **Nothing here has run on a GPU yet:** Story 5.7 does that first.
 

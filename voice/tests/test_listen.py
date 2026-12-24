@@ -82,6 +82,15 @@ class Listen(unittest.TestCase):
         hear(listen.Listener(ears), speech(749), silence(300))
         self.assertTrue(all(a.any() for a in ears.read))
 
+        # Nor is a pause that follows a cut which emptied the held audio, though the speech
+        # after the pause is: the next cut falls at that pause (code review).
+        for pause in (7, 20, 93):
+            with self.subTest(pause=pause):
+                ears = Ears(finished=False)
+                hear(listen.Listener(ears), speech(750), silence(pause), speech(743), silence(7))
+                self.assertEqual([bool(a.any()) for a in ears.read], [True, True])
+                self.assertEqual(len(ears.read[1]), 750 * FRAME, "the speech after the pause is read whole")
+
     def held(self, listener):
         """Every sample the Listener can reach."""
         return sum(self.samples(v) for v in vars(listener).values())
@@ -159,6 +168,7 @@ class Listen(unittest.TestCase):
             "_held": "the frame's length",
             "_silence": "one more frame of silence",
             "_cut": "the pause is long enough to cut a long turn at",
+            "_cut_spoken": "whether the audio before that pause has speech in it",
         }
         ears = Ears(finished=False)
         l = listen.Listener(ears)

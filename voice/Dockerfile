@@ -15,9 +15,11 @@ FROM python:3.12.16-slim-trixie@sha256:df5f432ededef71dda688441d1e57f631b2427541
 
 # HF_HUB_OFFLINE: a library that would fetch a model fails instead. TQDM_DISABLE: no progress
 # bars. Compiled files are written when a package is installed, and never by the service.
+# VOICE_HOST: a container's loopback is reachable by nothing, so the image listens on every
+# address of the container; the GPU host's own token stands in front of it (Story 5.7).
 ENV HF_HUB_OFFLINE=1 TQDM_DISABLE=1 PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_ROOT_USER_ACTION=ignore \
-    VOICE_WEIGHTS=/weights
+    VOICE_WEIGHTS=/weights VOICE_HOST=0.0.0.0
 RUN useradd --create-home --uid 10001 service
 WORKDIR /app
 EXPOSE 8081

@@ -1,5 +1,5 @@
 # generated: 2026-09-27T20:20+1000
-# last_updated: 2026-12-25T05:10+1100
+# last_updated: 2026-12-25T06:19+1100
 # project: mentor-scaffold
 # project_key: NOKEY
 # tracking_system: file-system
@@ -50,7 +50,7 @@
 # - Size-flagged stories (2.6, 3.4, 3.8, 4.5, 5.6, 9.6, 12.1) may be split at create-story time.
 
 generated: 2026-09-27T20:20+1000
-last_updated: 2026-12-25T05:10+1100
+last_updated: 2026-12-25T06:19+1100
 project: mentor-scaffold
 project_key: NOKEY
 tracking_system: file-system
@@ -117,7 +117,7 @@ development_status:
   5-3-the-anthropic-model-adapter: backlog
   5-4-the-openai-model-adapter-and-choosing-a-model: backlog
   5-5-a-free-ranging-turn-over-the-knowledge-base: backlog
-  5-6-the-voice-service-listen-and-speak-without-keeping-anything: review  # developed 25 Dec 2026 by an unattended session on story/5-6-develop: 29 mutation rows held, one validation round, its corrections re-read by no independent agent; the image has not run on a GPU (Story 5.7); the changeset is applied; created 25 Dec 2026 by an unattended session under the owner's standing instructions of 24 Dec 2026, against 8121c68; not split, though size-flagged; three rulings taken under delegation, one to be read first (CI runs the real models on every push); one changeset, to the spine's Stack table and Deferred; what waits for the owner is in owner-queue/5-6-the-voice-service-listen-and-speak-without-keeping-anything.md
+  5-6-the-voice-service-listen-and-speak-without-keeping-anything: done  # developed 25 Dec 2026 by an unattended session on story/5-6-develop (Opus 5.6); reviewed 25 Dec 2026 by an unattended session (Fable 5.1): 27 findings, 13 patched in code with guards, 7 in the record, 3 deferred, 4 dismissed; 46 of 55 mutation rows run by the review, all red; PR #31
   5-7-deploy-the-voice-service-to-the-operators-gpu: backlog
   5-8-a-voice-turn-end-to-end-with-audio-reaching-only-the-instance: backlog
   5-9-the-web-app-session-screens: backlog

@@ -3,7 +3,8 @@
 It speaks the voice schema of protocol/ over one WebSocket, at /v1/voice, and nothing else.
 The instance opens every connection with `hello`. The service answers `ready` once both of its
 halves are loaded, and `starting` before that. Then audio comes up and transcripts go down,
-sentences come up and marked audio goes down, and neither waits for the other.
+sentences come up and marked audio goes down, and one model never holds up the other's work;
+a full queue slows the sender.
 
 It is told no member, pseudonym or session, and it writes nothing: from the moment it prints
 `voice: ready` its standard output and error point at the null device, whatever library writes
@@ -48,6 +49,10 @@ MESSAGE_BYTES = 1_400_000
 # the sender.
 HEARD_WAITING = 8  # speech chunks of at most a second
 SPEAK_WAITING = 32  # sentences
+
+# How long a connection may take to say hello. The instance says it at once; anything else
+# holding a connection open is let go, with an error and a close like any other refusal.
+HELLO_SECONDS = 10.0
 
 DEVICES = ("cpu", "cuda", "mps")
 
@@ -199,7 +204,12 @@ class Service:
         await socket.close()
 
     async def _hello(self, socket: ServerConnection) -> None:
-        check_hello(parse(await socket.recv()))
+        try:
+            async with asyncio.timeout(HELLO_SECONDS):
+                first = await socket.recv()
+        except TimeoutError:
+            raise Refused(INVALID) from None
+        check_hello(parse(first))
         if not self._ready.is_set():
             await send(socket, voice_v1.Starting(type="starting"))
             early = asyncio.ensure_future(socket.recv())
@@ -237,24 +247,31 @@ class Service:
         # In the thread: it loads this connection's own speech detector from its file.
         listener = await loop.run_in_executor(self._listening, listen.Listener, self.ears)
         while True:
-            samples = await heard.get()
-            for words in await loop.run_in_executor(self._listening, listener.hear, samples):
-                await send(socket, voice_v1.Transcript(type="transcript", text=words))
+            # Each chunk in a call of its own, so that no frame here holds the audio, or the
+            # words read from it, once they have been dealt with.
+            await self._hear(socket, listener, await heard.get())
+
+    async def _hear(self, socket: ServerConnection, listener: listen.Listener, samples: np.ndarray) -> None:
+        loop = asyncio.get_running_loop()
+        for words in await loop.run_in_executor(self._listening, listener.hear, samples):
+            await send(socket, voice_v1.Transcript(type="transcript", text=words))
 
     async def _speak(self, socket: ServerConnection, wanted: asyncio.Queue) -> None:
-        loop = asyncio.get_running_loop()
         while True:
-            utterance, text = await wanted.get()
-            pieces = self.voice.pieces(text)
-            for n, piece in enumerate(pieces, 1):
-                pcm = await loop.run_in_executor(self._speaking, self.voice.say, piece)
-                parts = list(speak.chunks(pcm))
-                if not parts and n == len(pieces):
-                    parts = [b""]
-                for m, part in enumerate(parts, 1):
-                    await send(socket, down(utterance, n == len(pieces) and m == len(parts), part))
-            if not pieces:
-                await send(socket, down(utterance, True, b""))
+            await self._say(socket, *await wanted.get())
+
+    async def _say(self, socket: ServerConnection, utterance: int, text: str) -> None:
+        loop = asyncio.get_running_loop()
+        pieces = self.voice.pieces(text)
+        for n, piece in enumerate(pieces, 1):
+            pcm = await loop.run_in_executor(self._speaking, self.voice.say, piece)
+            parts = list(speak.chunks(pcm))
+            if not parts and n == len(pieces):
+                parts = [b""]
+            for m, part in enumerate(parts, 1):
+                await send(socket, down(utterance, n == len(pieces) and m == len(parts), part))
+        if not pieces:
+            await send(socket, down(utterance, True, b""))
 
 
 def down(utterance: int, last: bool, pcm: bytes) -> voice_v1.SpeechChunkDown:
@@ -309,10 +326,14 @@ async def run(service: Service, host: str, port: int, listening: Callable[[int],
         listening(server.sockets[0].getsockname()[1])
         loading = asyncio.ensure_future(service.load())
         waiting = asyncio.ensure_future(told.wait())
-        await asyncio.wait((loading, waiting), return_when=asyncio.FIRST_COMPLETED)
-        if loading.done():
-            loading.result()
-        await waiting
+        try:
+            await asyncio.wait((loading, waiting), return_when=asyncio.FIRST_COMPLETED)
+            if loading.done():
+                loading.result()
+            await waiting
+        finally:
+            for task in (loading, waiting):
+                task.cancel()  # whichever is still waiting has nothing left to wait for
 
 
 def configuration() -> tuple[pathlib.Path, str, str, int]:
@@ -323,7 +344,7 @@ def configuration() -> tuple[pathlib.Path, str, str, int]:
     if device not in DEVICES:
         raise SystemExit(f"voice: VOICE_DEVICE is not one of {', '.join(DEVICES)}")
     port = os.environ.get("VOICE_PORT", "").strip() or "8081"
-    if not port.isascii() or not port.isdigit() or int(port) > 65535:
+    if not port.isascii() or not port.isdigit() or not 1 <= int(port) <= 65535:
         raise SystemExit("voice: VOICE_PORT is not a port")
     try:
         fetch_weights.present(pathlib.Path(weights), "gpu" if device == "cuda" else "cpu")

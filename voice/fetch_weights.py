@@ -88,6 +88,15 @@ def present(directory: pathlib.Path, build: str) -> None:
 def fetch_one(url: str, path: pathlib.Path, entry: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     part = path.with_name(path.name + ".part")
+    try:
+        fetch_part(url, part, entry)
+    except Refused:
+        part.unlink(missing_ok=True)  # a wrong file is not left on the disk
+        raise
+    os.replace(part, path)
+
+
+def fetch_part(url: str, part: pathlib.Path, entry: dict) -> None:
     for attempt in range(1, TRIES + 1):
         try:
             with urllib.request.urlopen(url, timeout=60) as answer, part.open("wb") as f:
@@ -104,7 +113,6 @@ def fetch_one(url: str, path: pathlib.Path, entry: dict) -> None:
                 raise Refused(f"{entry['path']} could not be fetched from {url}") from e
             time.sleep(PAUSE * attempt)
     verify(part, entry)
-    os.replace(part, path)
 
 
 def fetch(build: str, directory: pathlib.Path) -> None:

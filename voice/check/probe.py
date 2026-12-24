@@ -46,6 +46,7 @@ PASSAGE = (
     "The words are plain on purpose, and they name no one."
 )
 SILENCE_SECONDS = 4
+CONNECT_SECONDS = 120  # to reach the service, which listens from its first moment, loaded or not
 QUIET_SECONDS = 90  # with no transcript for this long, there are no more
 
 
@@ -65,6 +66,7 @@ def reading(marker, pcm: bytes) -> float:
 class Session:
     def __init__(self, socket):
         self.socket, self.heard, self.sent = socket, [], b""
+        self.heard_at = 0.0  # when the last transcript came
 
     def send(self, **message) -> None:
         self.socket.send(json.dumps(message))
@@ -75,6 +77,7 @@ class Session:
             raise SystemExit(f"probe: the service answered {message}")
         if message["type"] == "transcript":
             self.heard.append(message["text"])
+            self.heard_at = time.monotonic()
         return message
 
     def speak_to_it(self, enough) -> None:
@@ -116,11 +119,14 @@ def session(address: str) -> None:
     def enough(heard: list[str]) -> bool:
         return len(" ".join(heard).split()) >= len(PASSAGE.split())
 
+    asked = time.monotonic()
     while True:
         try:
             socket = connect(address, compression=None, max_size=None, ping_timeout=None)
             break
         except OSError:
+            if time.monotonic() - asked > CONNECT_SECONDS:
+                raise SystemExit(f"probe: nothing answered at {address} in {CONNECT_SECONDS} s")
             time.sleep(0.2)
     with socket:
         s = Session(socket)
@@ -134,7 +140,7 @@ def session(address: str) -> None:
 
         started = time.monotonic()
         s.speak_to_it(enough)
-        heard_in = time.monotonic() - started
+        heard_in = (s.heard_at or time.monotonic()) - started  # not the wait for more, if any
         marker = perth.PerthImplicitWatermarker()
         spoke, utterance = [], 0
         for name, text in TEXTS.items():

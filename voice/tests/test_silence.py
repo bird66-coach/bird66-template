@@ -34,7 +34,12 @@ class Loud(standins.Engine):
         return super().__call__(*a, **k)
 
 print("loading may print", flush=True)
-os.environ.update(VOICE_WEIGHTS="/nowhere", VOICE_PORT="0")
+os.environ.update(VOICE_WEIGHTS="/nowhere")
+# A core limit above zero first, so that the service is seen to set it to zero.
+import resource
+hard = resource.getrlimit(resource.RLIMIT_CORE)[1]
+assert hard != 0, "control: the core limit cannot be raised here, so this cannot show it set to 0"
+resource.setrlimit(resource.RLIMIT_CORE, (1 << 20 if hard == resource.RLIM_INFINITY else hard, hard))
 server.fetch_weights.present = lambda directory, build: None
 server.listen.load = lambda weights, device: standins.Ears()
 server.speak.load = lambda weights, device: speak.Voice(Loud())
@@ -43,7 +48,7 @@ real = server.run
 async def run(service, host, port):
     import asyncio
     found = asyncio.get_running_loop().create_future()
-    serving = asyncio.ensure_future(real(service, host, port, found.set_result))
+    serving = asyncio.ensure_future(real(service, host, 0, found.set_result))  # a port of the system's choosing
     async with standins.client(f"ws://127.0.0.1:{{await found}}{{server.PATH}}") as c:
         await c.send(type="speech_request", utterance=1, text=SECRET)
         assert (await c.next())["last"]
@@ -79,4 +84,5 @@ class Silence(unittest.TestCase):
         r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 1)
         self.assertIn("ZeroDivisionError", r.stderr)
+        self.assertIn("Traceback (most recent call last)", r.stderr, "the whole error, not its type alone")
         self.assertNotIn("voice: ready", r.stdout)
