@@ -4,7 +4,7 @@ baseline_commit: 5235d84
 
 # Story 3.3: The build identity and the content-only guard in CI
 
-Status: ready-for-dev
+Status: in-progress
 
 <!-- Created 24 December 2026 by bmad-create-story against 5235d84, which is main after Story 2.11's code review merged (#10). Every cite below is against 5235d84 unless it names the archive or a URL. The extraction began at 7faeac7 and the draft was written at dad89e1, by a session that stopped before validating it. A second session brought the branch to 5235d84 and found again every cite the two later merges (#9, #10) could have moved; it was stopped before its validation answered. A third session ran the validation below, corrected what it found and shipped.
 

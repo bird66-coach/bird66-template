@@ -1,5 +1,5 @@
 # generated: 2026-09-27T20:20+1000
-# last_updated: 2026-12-24T23:24+1100
+# last_updated: 2026-12-24T23:36+1100
 # project: mentor-scaffold
 # project_key: NOKEY
 # tracking_system: file-system
@@ -50,7 +50,7 @@
 # - Size-flagged stories (2.6, 3.4, 3.8, 4.5, 5.6, 9.6, 12.1) may be split at create-story time.
 
 generated: 2026-09-27T20:20+1000
-last_updated: 2026-12-24T23:24+1100
+last_updated: 2026-12-24T23:36+1100
 project: mentor-scaffold
 project_key: NOKEY
 tracking_system: file-system
@@ -90,7 +90,7 @@ development_status:
   epic-3: in-progress
   3-1-the-lexicon-and-claims-checks: ready-for-dev  # create step shipped 24 Dec 2026 by an unattended session under the owner's standing instructions of that day: main (6ad9877) merged in; four rulings taken under delegation (the pack's signature moves from the first commit of one pull request to the first commit of a second, which comes at the signature; the archive's commit carries the machine account's identity; the archived PRD's updated: line is left as it is; a disclaimer on which decision 4's rule and its list of passes disagreed is refused); the day's validation rounds and their counts are in the story's header; what waits for the owner is in owner-queue/3-1-the-lexicon-and-claims-checks.md; owner's read 8 Oct 2026 on PR #4: Ruling 1 A amended ("stage" freed from the lists), Ruling 2 A, Ruling 3 A with five pack edits (the owner signs; at the read, as the dev PR's first commit), Ruling 4 D (five approval words become an operator option at 3.8, default refuse), decisions 3 and 4 endorsed, CHANGESET-approval-words-and-stage-2026-10-08 prepared, and approved as its own question; created 7 Oct 2026 on Fable 5.1 against 55c7189 in this repository, three validation rounds; four rulings and one endorsement batch for the owner's read (the coach prompt's wording, which prompts the floor's lexicon test reads, the pack's list rules, where the approval list applies; the claim-phrase frames and the claims table); routine decisions taken at the owner's standing instruction
   3-2-the-checked-write-path-draft-revisions-and-the-business-page: ready-for-dev  # created 24 Dec 2026 by an unattended session under the owner's standing instructions of that day, against 5235d84; twelve rulings taken under delegation, three to be read first (a revision's author is a pseudonym kept for ever; images and a person's likeness; the seed refusal owed here since Stories 1.6 and 1.8 re-owed to 3.4); CHANGESET-revision-identifier-2026-12-24 (the spine's Identifiers row) approved under delegation and carried unapplied, development applies it at task A0; development starts once Story 3.1's first pull request is on main and does not wait for its Group S, until which every save on a running instance answers 503; three validation rounds, the third's fixes re-checked by no independent agent (counts in the story's header); what waits for the owner is in owner-queue/3-2-the-checked-write-path-draft-revisions-and-the-business-page.md
-  3-3-the-build-identity-and-the-content-only-guard-in-ci: ready-for-dev  # create step shipped 24 Dec 2026 by an unattended session under the owner's standing instructions of that day, against 5235d84: three rulings taken under delegation (the guard holds every bot's push, on every branch; the build gate's token gains contents: write; the planted App push is closed by tests now and by one real push at Story 3.4); no changeset; one validation round, whose counts are in the story's header and whose corrections no independent agent re-read; what waits for the owner is in owner-queue/3-3-the-build-identity-and-the-content-only-guard-in-ci.md
+  3-3-the-build-identity-and-the-content-only-guard-in-ci: in-progress  # create step shipped 24 Dec 2026 by an unattended session under the owner's standing instructions of that day, against 5235d84: three rulings taken under delegation (the guard holds every bot's push, on every branch; the build gate's token gains contents: write; the planted App push is closed by tests now and by one real push at Story 3.4); no changeset; one validation round, whose counts are in the story's header and whose corrections no independent agent re-read; what waits for the owner is in owner-queue/3-3-the-build-identity-and-the-content-only-guard-in-ci.md
   3-4-publish-and-serve-only-a-passed-snapshot: backlog
   3-5-choose-the-profile: backlog
   3-6-upload-the-knowledge-base: backlog
