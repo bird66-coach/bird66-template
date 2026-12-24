@@ -112,7 +112,7 @@ development_status:
 
   # Epic 5: A member talks with the mentor
   epic-5: in-progress
-  5-1-the-session-and-voice-protocols-defined-once: ready-for-dev  # created 24 Dec 2026 on Opus 5.6 against 5235d84 by an unattended session; two rulings taken under delegation (audio as base64 in the JSON message; the shells' stale comments pass to 10.2 and 10.5); what waits for the owner is in owner-queue/5-1-the-session-and-voice-protocols-defined-once.md
+  5-1-the-session-and-voice-protocols-defined-once: done  # created 24 Dec 2026 on Opus 5.6 against 5235d84 by an unattended session; two rulings taken under delegation (audio as base64 in the JSON message; the shells' stale comments pass to 10.2 and 10.5); what waits for the owner is in owner-queue/5-1-the-session-and-voice-protocols-defined-once.md; developed 24 Dec 2026 on Opus 5.6, every task done; reviewed 25 Dec 2026 on Fable 5.1 (19 findings: 11 patched, 1 deferred to 5.2, 7 dismissed; a third ruling under delegation, the schemas' limits as constants in every generated source) and merged
   5-2-the-session-socket-and-the-session-lifecycle: backlog
   5-3-the-anthropic-model-adapter: backlog
   5-4-the-openai-model-adapter-and-choosing-a-model: backlog

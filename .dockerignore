@@ -39,6 +39,7 @@ server/instance
 server/isolationgate
 server/migrate
 server/packsign
+server/protocolcheck
 server/requiredchecks
 server/schemagate
 server/seamcheck

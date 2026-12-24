@@ -66,6 +66,8 @@ go build -o /tmp/testran ./cmd/testran
 (set -o pipefail; go test -count=1 -json -run '^(TestPackSignature|TestTheEmbeddedPackIsCurrent)$' ./adapters/pack | /tmp/testran TestPackSignature TestPackSignature/the_tree_pack TestPackSignature/ten_years_on TestPackSignature/retired_key TestPackSignature/refusals TestPackSignature/no_clock TestPackSignature/no_network TestTheEmbeddedPackIsCurrent)
 go build -o /tmp/packsign ./cmd/packsign
 /tmp/packsign verify -pack ../pack
+go build -o /tmp/protocolcheck ./cmd/protocolcheck
+/tmp/protocolcheck ..
 go vet -tags egressplant ./cmd/instance
 go run ./cmd/deploysmoke run ..
 ../ci/build-identity.sh git
@@ -103,8 +105,28 @@ The schema gate and the isolation gate each make a scratch database and its role
 - Its isolation gate migrates another scratch database and fails unless the serving roles hold exactly the grants it expects, and the event, safety, suppression and consent logs refuse every change, chain every insert and hold no free text.
 - Its web job builds `web/` from the lockfile on Linux, type-checks it, copies the build into `server/transport/web/static/`, and fails unless the committed copy is unchanged.
 - Its pack signature check verifies the signed pack in the tree under the compiled supplier keys, checks that a pack issued ten years ago verifies as one issued today does, and fires every refusal. It fails unless `testran` reads that the pack test and each of its named subtests ran and passed, that nothing was skipped and that no package failed.
+- Its protocol drift check fails unless the Go, TypeScript and Python sources written from the schemas in `protocol/`, and the copy the instance embeds, are exactly what the schemas make them. It plants a difference of each kind first and fails if it does not see one (see "The protocol" below).
 - Its deploy check builds the image with plain Docker and runs it on an internal network against Postgres 18: the migrator must exit 0, the instance become ready and serve the console's sign-in, and within the check's window nothing be looked up, connected to or sent off the network, while the recorder is shown recording. The image's build identity must be the one CI computes for the tree. The same image built with three planted outbound calls and a bare-address dial must have each caught.
 - The workflow needs none of the owner's secrets.
+
+## The protocol
+
+`protocol/` holds every message between a client, the instance and the voice service, as JSON Schemas versioned by major number: `session.v1.json` for a client and the instance, `voice.v1.json` for the instance and the voice service. Each file's description says what may change within a major. Nothing speaks either protocol yet.
+
+The Go, TypeScript and Python types are written from the schemas and are never edited by hand, and the instance embeds a copy of the schemas. Each source carries the schema's limits as constants beside its types, so a receiver that holds a frame to one writes no number of its own. After any change to a schema, write both again. From `server/`:
+
+```sh
+go build -o /tmp/protocolcheck ./cmd/protocolcheck
+/tmp/protocolcheck -write ..
+```
+
+Then, from the repository root:
+
+```sh
+ci/copy-protocol.sh
+```
+
+`protocolcheck` reads a small part of JSON Schema and refuses any other keyword by name. It also refuses a new property name in the voice schema until the name is added to its closed list: the voice service is told no member, pseudonym or session identifier (AD-7).
 
 ## The supplier pack
 

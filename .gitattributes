@@ -8,3 +8,13 @@ server/adapters/pack/pack/** -text
 # a line ending in either.
 server/transport/web/static/** -text
 web/public/licences/** -text
+
+# protocolcheck compares the protocol's schemas with their embedded copy byte for byte, and the
+# four sources written from them with a fresh rendering, so no checkout may convert a line
+# ending in any of them.
+protocol/** -text
+server/transport/protocol/schemas/** -text
+server/transport/sessionv1/frames.go -text
+server/adapters/voice/voicev1/frames.go -text
+web/protocol/session_v1.ts -text
+tts/voice_v1.py -text

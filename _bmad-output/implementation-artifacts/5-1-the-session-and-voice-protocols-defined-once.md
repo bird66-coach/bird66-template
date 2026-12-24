@@ -4,7 +4,7 @@ baseline_commit: 5235d84
 
 # Story 5.1: The session and voice protocols, defined once
 
-Status: ready-for-dev
+Status: done
 
 <!-- Created 24 December 2026 by bmad-create-story against 5235d84, which was `main` that day. Every cite below is against 5235d84 unless it names the archive or a URL. The first story of Epic 5. It starts before Epics 3 and 4 finish, as CHANGESET-build-order-2026-12-24 allows: it builds on nothing unbuilt.
 
@@ -30,6 +30,15 @@ The owner's standing instructions of that day say no unattended session waits on
 - **Ruling 2: option B, taken.** The stale comments in the two shells pass to Stories 10.2 and 10.5. Six of the eight sit in the turn transport and its tests, which those stories replace; two sit in files that may stay (`CaptureEngine.kt`, `TokenParityTest.kt`), and are corrected there. Reason: correcting them now changes no behaviour and costs both app builds and a run on both simulators.
 
 Rejected: Ruling 1 options B and C; Ruling 2 option A.
+
+## Rulings taken under delegation at the code review — 25 December 2026
+
+The review ran on Fable 5.1 under the owner's standing instructions of 24 December 2026. One of its choices was not routine; it is recorded here and in the owner-queue file. The routine ones are in the Code Review Record.
+
+- **Ruling 3: option A, taken. The limits the schemas state are constants in every generated source.** Two review layers found that the reader parses every `minLength`, `maxLength` and `minimum` and keeps none, so a limit changed in the schema alone drifted nowhere; the development had seen it and left it noted (`deferred-work.md`, "Noted, and left").
+  - **Option A (taken): emit each limit as a constant** beside the types (`SessionAuthTicketMaxLength`; `SESSION_AUTH_TICKET_MAX_LENGTH`), and plant a changed limit in the self-test. Cost: about sixty lines across the reader, the three emitters and the self-test, and longer generated files; nothing imports them yet, so nothing else moved.
+  - **Option B: leave it to the receiver stories.** Story 5.2 would write 512 and 16,000 itself, and a later change to the schema alone would pass the check green: the drift this story exists to catch. Cost of leaving it: nothing today, one silent drift later.
+  - Reason: AC 4 wants the check to fail on a mismatch between the schemas and the sources that use them, and a source cannot mismatch a number it never carries. The emitters already carried the audio figures on the same reasoning.
 
 ## For the owner's read
 
@@ -110,7 +119,7 @@ tts/voice_v1.py                              NEW, generated; moves with tts/ at 
 ci/copy-protocol.sh                          NEW
 web/tsconfig.json                            include gains "protocol"
 .github/workflows/ci.yml, ci/required-checks.tsv, server/cmd/requiredchecks/*_test.go   the protocol job, its row and its pins
-.gitattributes                               protocol/** and the copy, -text
+.gitattributes                               protocol/**, the copy and (code review) the four sources, -text
 .dockerignore                                server/protocolcheck, the binary a bare build leaves
 README.md                                    the Test block, the CI list, a short section on the protocol
 this file, sprint-status.yaml, deferred-work.md, the owner-queue file   the record
@@ -176,18 +185,18 @@ Nothing else changes: no route, no port, no adapter behaviour, no schema of the 
 
 3. **One command writes the sources and checks them: `server/cmd/protocolcheck`.** `protocolcheck -write ROOT` writes the four generated files from the schemas. `protocolcheck ROOT` renders them again in memory, compares each byte for byte, compares the embedded copy with `protocol/`, and prints what differs.
    - **It reads a strict subset of draft 2020-12** and refuses anything else by name: `$schema`, `title`, `description`, `$defs`, `$ref`, `oneOf`, `type`, `const`, `enum`, `properties`, `required`, `additionalProperties`, `minLength`, `maxLength`, `minimum`, `contentEncoding`, and one keyword of our own, `x-audio`: `{"sample_rate", "channels", "bits", "byte_order", "max_seconds"}`. A misspelt keyword is an error, where a general validator would ignore it. There is no `$id`, which would need an address.
-   - **It refuses a schema that breaks a rule of this file:** a message with no constant `type`, or without `additionalProperties: false`; a name that is not snake_case; a message or property with no `description`; a message in neither direction list, or in both; two messages of one direction with the same `type`; an `x-audio` that is not mono, 16-bit and little-endian, or whose `maxLength` is not the base64 length of `max_seconds` of it; a file in `protocol/` that the command's table does not name.
+   - **It refuses a schema that breaks a rule of this file:** a message with no constant `type`, or without `additionalProperties: false`; a name that is not snake_case; a message or property with no `description`; a message in neither direction list, or in both; two messages of one direction with the same `type`; an `x-audio` that is not mono, 16-bit and little-endian, or whose `maxLength` is not the base64 length of `max_seconds` of it; a file in `protocol/` that the command's table does not name. Added at development: a key written twice in one object, and two types the sources would write under one name. Added at the code review: an optional boolean or integer, which `omitempty` would leave out of a Go frame when false or 0; a limit below 0, or a `minLength` above its `maxLength`; and a property name that is a Python keyword, which the Python source could not load.
    - **The voice schema's property names are a closed list in the command:** `type`, `protocol`, `reference_sample`, `audio`, `utterance`, `text`, `last`, `code`. A new one is refused until the list is changed in the same commit, with its reason (AC 2; AD-7).
    - **Its table** names, per schema, each output and its language. A Swift or Kotlin row, and its emitter, is Epic 10's to add.
-   - **Self-test, before every check.** It changes the parsed schemas in memory, after the rules have passed them, so no rule stands in a plant's way: it adds a field, renames a type, drops a `required`, and changes a sample rate in each schema, and changes one byte of the copy. Each must show as a difference in every source made from that schema, or in the copy. If one does not, it exits 2. The self-test and the check call one comparison function; the check's own verdict is a line apart from the self-test's, so the mutation table can neuter either.
+   - **Self-test, before every check.** It changes the parsed schemas in memory, after the rules have passed them, so no rule stands in a plant's way: it adds a field, renames a type, drops a `required`, changes a sample rate and (code review) changes a limit in each schema, and changes one byte of the copy. Each must show as a difference in every source made from that schema, or in the copy. If one does not, it exits 2. The self-test and the check call one comparison function; the check's own verdict is a line apart from the self-test's, so the mutation table can neuter either.
    - **Exit codes:** 0 when all agree, with a line such as `protocolcheck: 2 schemas, 19 messages, 4 sources and the embedded copy agree; self-test passed`; 1 with one line per difference, naming the file and the command that repairs it; 2 when it could not run, a schema is refused, or a plant did not fire. A missing source or copy is a difference, not a pass.
    - Cost: about 500 lines of Go with their tests, and a schema subset to widen when a later story needs another keyword.
    - Rejected: **sources written by hand and a test that parses them.** It needs a Python reader and a TypeScript reader, later a Swift and a Kotlin one, each able to miss a form it was not taught. **A general generator from npm or PyPI:** one tool per language, each its own pin and its own reading of the schema. **`testran` and a one-test job:** this is a command-run check like the schema gate, and its self-test is its proof of running.
    - What it cannot see: a hand-written second copy of a message beside the generated one. Stories 5.2, 5.6, 5.8 and 5.9 use the generated types and add none.
 
 4. **Where each source lives, and its form.** Each generated file opens with `Code generated by protocolcheck from protocol/<file>; DO NOT EDIT.` and carries each description as a comment. A second major is a second file or package beside the first, since the instance accepts the current and the previous.
-   - **Go:** `package sessionv1` and `package voicev1`. A constant `Major = 1`; a constant per type (`TypeSessionAuth`); a struct per message, named from its `$defs` key (`SpeechChunkUp`), JSON tags as the schema's names, `Type string` first; audio as `[]byte`, which `encoding/json` writes as standard base64; an optional field with `omitempty`; string constants per enum value (`ErrorCodeTicketRefused`); integer constants per audio field for its rate and its longest length in bytes. The text passes through `go/format`. No interface is exported (assertion 8).
-   - **TypeScript:** `web/protocol/session_v1.ts`. `export type` per message with a literal `type`, enums as unions of literals, `FromClient` and `FromInstance` unions, `export const` for the major, the rates and the lengths. Single quotes, two spaces, semicolons, as the tree has. It is a new directory because both `app/` and `embed/` will use it, as `theme/` is.
+   - **Go:** `package sessionv1` and `package voicev1`. A constant `Major = 1`; a constant per type (`TypeSessionAuth`); a struct per message, named from its `$defs` key (`SpeechChunkUp`), JSON tags as the schema's names, `Type string` first; audio as `[]byte`, which `encoding/json` writes as standard base64; an optional field with `omitempty`; string constants per enum value (`ErrorCodeTicketRefused`); integer constants per audio field for its rate and its longest length in bytes, and (code review, Ruling 3) per limit a field states: `SessionAuthTicketMaxLength`, `HelloProtocolMinimum`. The text passes through `go/format`. No interface is exported (assertion 8).
+   - **TypeScript:** `web/protocol/session_v1.ts`. `export type` per message with a literal `type`, enums as unions of literals, `FromClient` and `FromInstance` unions, `export const` for the major, the rates, the lengths and the limits. Single quotes, two spaces, semicolons, as the tree has. It is a new directory because both `app/` and `embed/` will use it, as `theme/` is.
    - **Python:** `tts/voice_v1.py`. `TypedDict` per message with a `Literal` type, `NotRequired` for an optional field, `FromInstance` and `FromVoiceService` unions, `Final` constants. Standard library only, so it imports without `torch`. It needs 3.11 or later.
    - Rejected: one Go package in `core`, which both sides could reach only through `app`. A wire format is delivery, not policy (AD-1).
 
@@ -210,7 +219,7 @@ Nothing else changes: no route, no port, no adapter behaviour, no schema of the 
 
 7. **What may change within a major.** These rules go in each schema's top `description`, so they reach every generated file:
    - Within a major, a schema may gain an optional field, a new message or a new enum value, and nothing else.
-   - A receiver ignores a field it does not know. A client also ignores a message type it does not know, and treats an unknown `reason` as `session_ended` and an unknown `code` as `internal_error`. The instance and the voice service answer an unknown type with `message_invalid`.
+   - A receiver ignores a field it does not know. A client also ignores a message type it does not know, and treats an unknown `reason` as `session_ended` and an unknown `code` as `internal_error`. The instance answers a client, and the voice service answers the instance, with `message_invalid` for an unknown type. The instance has no error to send on the voice socket: there it ignores an unknown type (corrected at development).
    - Anything else is a new major, in a new file.
    - `additionalProperties: false` says what a sender may send. It does not tell a receiver to refuse.
    - Until the first shell ships (Story 10.7) no client is out of the operator's reach, so a story of Epic 5, 6 or 9 may still change major 1 in place, in one commit with its sources. Nothing enforces the freeze after that (Owed to 10.7).
@@ -231,6 +240,10 @@ In `server/cmd/protocolcheck`, unless said.
 | `TestAudioRoundTrips` | one second of samples in `SpeechChunkUp` marshals to 42,668 characters of audio, and back unchanged |
 | `TestADriftIsNamed` | in a scratch tree: a hand edit in each source, a missing source, a stale copy and an extra file in the copy each give exit 1 and name the file |
 | `TestASilentSelfTestFails` | with a comparison that never differs, the command exits 2 |
+| `TestTheSelfTestReadsEverySource` | blind to one file at a time, the self-test misses its plant there and names the file, for every source and every file of the copy (added at development) |
+| `TestWriteRepairsTheSources` | what `-write` writes, the check passes (added at development) |
+| `TestItCannotRun` | no root, two roots, a flag for a root, no `protocol/`, `-write` with no root: each exits 2 with a reason (added at development) |
+| `TestTheSourcesKeepTheirBytes` | `.gitattributes` marks `-text` every file the check compares byte for byte: the two schemas, their copies and the four sources; a planted control is not covered (added at the code review) |
 
 ## Settled by the record
 
@@ -243,8 +256,8 @@ In `server/cmd/protocolcheck`, unless said.
 
 ### Preconditions
 
-- [ ] **P1.** `origin/main` holds this file. `git config user.name` prints the machine account. The seam check prints "all 19 seam assertions pass".
-- [ ] **P2.** Re-read facts 7 and 8 against the tree: Story 3.1 may have merged. If its Group S has, the counts start at fourteen.
+- [x] **P1.** `origin/main` holds this file. `git config user.name` prints the machine account. The seam check prints "all 19 seam assertions pass".
+- [x] **P2.** Re-read facts 7 and 8 against the tree: Story 3.1 may have merged. If its Group S has, the counts start at fourteen.
 
 ### Working rules
 
@@ -255,31 +268,31 @@ In `server/cmd/protocolcheck`, unless said.
 
 ### Group A — the schemas and the command (AC 1, 2, 3)
 
-- [ ] **A1.** `protocol/session.v1.json` and `protocol/voice.v1.json`, as decision 2's tables and decision 7's rules. Each is `$defs` for the messages, a `$defs` list per direction (`from_client`, `from_instance`; `from_instance`, `from_voice_service`), each a `oneOf` of `$ref`s, and a top `oneOf` of the two.
-- [ ] **A2.** `schema.go`: the strict reader and every refusal of decision 3, with `TestTheSubsetIsStrict`, `TestTheSessionMessages`, `TestTheAudioFormats` and `TestTheVoiceSchemaCarriesNoIdentifier`.
-- [ ] **A3.** `.gitattributes`: `protocol/** -text` and `server/transport/protocol/schemas/** -text`, with a comment that says why.
+- [x] **A1.** `protocol/session.v1.json` and `protocol/voice.v1.json`, as decision 2's tables and decision 7's rules. Each is `$defs` for the messages, a `$defs` list per direction (`from_client`, `from_instance`; `from_instance`, `from_voice_service`), each a `oneOf` of `$ref`s, and a top `oneOf` of the two.
+- [x] **A2.** `schema.go`: the strict reader and every refusal of decision 3, with `TestTheSubsetIsStrict`, `TestTheSessionMessages`, `TestTheAudioFormats` and `TestTheVoiceSchemaCarriesNoIdentifier`.
+- [x] **A3.** `.gitattributes`: `protocol/** -text` and `server/transport/protocol/schemas/** -text`, with a comment that says why.
 
 ### Group B — the sources and the copy (AC 4, 5)
 
-- [ ] **B1.** The three emitters and `TestTheEmitters`. Output order is the schema file's order, so read `$defs` and `properties` in order: a Go map loses it.
-- [ ] **B2.** `main.go` and `selftest.go`: `-write`, the check, the self-test, the exit codes.
-- [ ] **B3.** `ci/copy-protocol.sh`, executable, and `server/transport/protocol/embed.go`.
-- [ ] **B4.** Run `-write` and the copy. Commit the four sources and the copy.
-- [ ] **B5.** `web/tsconfig.json` gains `protocol`. `npm ci`, `npm run check`, `npm run build` and `ci/copy-web.sh` leave `server/transport/web/static/` unchanged, since nothing imports the new file. If it changes, find out why before going on.
-- [ ] **B6.** `TestTheTreeAgrees`, `TestTheGoTypesMatch`, `TestAudioRoundTrips`, `TestADriftIsNamed`, `TestASilentSelfTestFails`.
-- [ ] **B7.** Load `tts/voice_v1.py` with Python 3.12 or later: `python3 -I tts/voice_v1.py`, exit 0.
+- [x] **B1.** The three emitters and `TestTheEmitters`. Output order is the schema file's order, so read `$defs` and `properties` in order: a Go map loses it.
+- [x] **B2.** `main.go` and `selftest.go`: `-write`, the check, the self-test, the exit codes.
+- [x] **B3.** `ci/copy-protocol.sh`, executable, and `server/transport/protocol/embed.go`.
+- [x] **B4.** Run `-write` and the copy. Commit the four sources and the copy.
+- [x] **B5.** `web/tsconfig.json` gains `protocol`. `npm ci`, `npm run check`, `npm run build` and `ci/copy-web.sh` leave `server/transport/web/static/` unchanged, since nothing imports the new file. If it changes, find out why before going on.
+- [x] **B6.** `TestTheTreeAgrees`, `TestTheGoTypesMatch`, `TestAudioRoundTrips`, `TestADriftIsNamed`, `TestASilentSelfTestFails`.
+- [x] **B7.** Load `tts/voice_v1.py` with Python 3.12 or later: `python3 -I tts/voice_v1.py`, exit 0.
 
 ### Group C — CI and the words (AC 6)
 
-- [ ] **C1.** In one commit: the `protocol` job, its `needs:` entry, its row, and every place of fact 8.
-- [ ] **C2.** `.dockerignore`: `server/protocolcheck`, in the list's order.
-- [ ] **C3.** `README.md`: two lines in the Test block (build, run); a line in the CI list; a short section, "The protocol", with the two commands to run after a schema changes: `protocolcheck -write ..` from `server/`, then `ci/copy-protocol.sh` from the root.
+- [x] **C1.** In one commit: the `protocol` job, its `needs:` entry, its row, and every place of fact 8.
+- [x] **C2.** `.dockerignore`: `server/protocolcheck`, in the list's order.
+- [x] **C3.** `README.md`: two lines in the Test block (build, run); a line in the CI list; a short section, "The protocol", with the two commands to run after a schema changes: `protocolcheck -write ..` from `server/`, then `ci/copy-protocol.sh` from the root.
 
 ### Group D — proofs and the record
 
-- [ ] **D1.** The mutation table, by one script, with `git status` clean at its end.
-- [ ] **D2.** `deferred-work.md`: close dw:124 (its last part was the protocol's copy); move dw:42 to Stories 10.2 and 10.5 with fact 9's list; add the Owed items below that are not already there.
-- [ ] **D3.** The Dev Agent Record, the owner-queue file, status and sprint row `review`.
+- [x] **D1.** The mutation table, by one script, with `git status` clean at its end.
+- [x] **D2.** `deferred-work.md`: close dw:124 (its last part was the protocol's copy); move dw:42 to Stories 10.2 and 10.5 with fact 9's list; add the Owed items below that are not already there.
+- [x] **D3.** The Dev Agent Record, the owner-queue file, status and sprint row `review`.
 
 ## Guards made to fail on purpose — the mutation table
 
@@ -294,7 +307,7 @@ In `server/cmd/protocolcheck`, unless said.
 | 5 | one byte changed in the embedded copy | the check, exit 1, naming the copy | the check's own verdict on the copy |
 | 6 | the rule on a file the table does not name removed from `schema.go` | `TestTheSubsetIsStrict`, that case | that case's assertion |
 | 7 | the closed list of voice property names no longer consulted | `TestTheVoiceSchemaCarriesNoIdentifier` | its three planted cases |
-| 8 | `closing_up` taken out of `protocol/session.v1.json`, sources left as they are | `TestTheSessionMessages` | its direction assertion |
+| 8 | `closing_up` taken out of `protocol/session.v1.json`, both its `$defs` entry and its `$ref` in `from_client`, sources left as they are | `TestTheSessionMessages` | its direction assertion. (Corrected at the code review: with the `$ref` left, the reader refuses the schema and the test is red by `t.Fatal`, which no neutering of the assertion turns green; the review ran it both ways.) |
 | 9 | 16,000 made 24,000 for `speech_chunk_up`, with `maxLength` to match, sources left | `TestTheAudioFormats` | its rate assertion |
 | 10 | the rule that `maxLength` fits its `x-audio` removed | `TestTheSubsetIsStrict`, that case | that case's assertion |
 | 11 | the rule that a message is closed removed | `TestTheSubsetIsStrict`, that case | that case's assertion |
@@ -304,8 +317,24 @@ In `server/cmd/protocolcheck`, unless said.
 | 15 | the self-test's verdict ignored | `TestASilentSelfTestFails` | its assertion |
 | 16 | the `protocol` job's run line replaced with an echo | `TestEveryJobRunsItsCheck` | its assertion |
 | 17 | the `protocol` row removed from `ci/required-checks.tsv` | `TestTheRealFileLoads` | its assertion |
+| 18 | the comparison no longer sees an extra file in the copy (development) | `TestADriftIsNamed`, that case | its assertion |
+| 19 | two types the sources would write under one name let through (development) | `TestTheSubsetIsStrict`, that case | that case's assertion |
+| 20 | the self-test reads only the first source of each schema (development) | `TestTheSelfTestReadsEverySource`, naming the other two sources | its assertion |
+| 21 | a field renamed in `sessionv1/frames.go` (code review; the test had no row) | `TestTheTreeAgrees` | its assertion |
+| 22 | `SpeechChunkUpAudioMaxBytes` halved in `sessionv1/frames.go` (code review) | `TestAudioRoundTrips` | its two length assertions |
+| 23 | `-write` drops the first byte of each source (code review) | `TestWriteRepairsTheSources` | its assertion |
+| 24 | a usage error exits 1 (code review) | `TestItCannotRun` | its assertion |
+| 25 | a `minimum` changed in `protocol/session.v1.json` alone (code review) | the check, exit 1, naming both session sources and the copy | the check's own verdicts on sources and on the copy |
+| 26 | the Go emitter leaves the limits out, sources rewritten (code review) | the check, exit 2, naming "a changed limit" read in `sessionv1/frames.go`; and `TestTheEmitters` | the self-test's verdict; the test's assertion |
+| 27 | an optional boolean or integer let through (code review) | `TestTheSubsetIsStrict`, both cases | those cases |
+| 28 | a limit below 0 let through (code review) | `TestTheSubsetIsStrict`, that case | that case |
+| 29 | a `minLength` above its `maxLength` let through (code review) | `TestTheSubsetIsStrict`, that case | that case |
+| 30 | a Python keyword let through as a property name (code review) | `TestTheSubsetIsStrict`, that case | that case |
+| 31 | `tts/voice_v1.py -text` removed from `.gitattributes` (code review) | `TestTheSourcesKeepTheirBytes`, naming the file | its assertion |
+| 32 | an empty schema file reported as `EOF` again (code review) | `TestTheSubsetIsStrict`, that case | that case's assertion |
+| 33 | the `maxLength` refusal names `x-audio` again (code review) | `TestTheSubsetIsStrict`, "audio whose limit does not fit" | that case's expected text, widened |
 
-These rows were corrected after the validation round and have been reasoned, not run: the code does not exist yet. A row that does not behave as written is corrected in the record, with what it showed.
+Rows 1 to 17 were reasoned, not run, when the story was written. Development ran them, added 18 to 20, and recorded the results in the Dev Agent Record. The code review ran rows 5, 6, 7, 8 (as written and as corrected), 10, 11, 12, 14, 15, 16, 17, 19 and 20 again by its own script, and rows 21 to 33 for its own guards and for the four tests that had no row: the results are in the Code Review Record. A row that does not behave as written is corrected here, with what it showed.
 
 ## Dev Notes
 
@@ -337,14 +366,15 @@ These rows were corrected after the validation round and have been reasoned, not
 
 ## Owed to later stories
 
-- **Story 5.2.** Uses `sessionv1` and `Schemas()`; sets the instance's read limit on the session socket above 42,668 characters of audio plus the frame; reads the resume ticket from `hello`; adds its refusal codes (front door, jurisdiction, spend ceiling, a session already open) to `error`.
+- **Story 5.2.** Uses `sessionv1` and `Schemas()`; sets the instance's read limit on the session socket above 42,668 characters of audio plus the frame; reads the resume ticket from `hello`; adds its refusal codes (front door, jurisdiction, spend ceiling, a session already open) to `error`. Says, in the session schema's description, what follows an `error` (whether its sender closes the connection) and what the instance does with a `speech_chunk` before `ready`: the code review found both unsaid, and left them to the story that builds the socket.
+- **Stories 5.2 and 5.8.** A nil `Audio` marshals as `null`, which the schema refuses: a message with no samples left sends an empty slice that is not nil (recorded at development in `deferred-work.md`; the second trap there, an optional boolean or integer under `omitempty`, is closed by the reader's refusal at the code review).
 - **Story 5.5.** A member's turn as text has no message here. It adds one.
 - **Story 5.6.** Moves `tts/voice_v1.py` with the directory and changes the command's table row; brings a Python job, which may take over the job's third line; checks its server's own message limit against the reference sample.
 - **Story 5.8.** Sets the instance's read limit on the voice socket above 64,000 characters of audio plus the frame. Tests text-before-audio on the wire. End of speech to first audio is measured without an end-of-turn message (fact 10). If a member speaking over the mentor must stop playback, it adds that message.
 - **Story 5.10.** `disclosure` carries the text; its audio is `speech_chunk`s of the same `utterance`.
 - **Story 5.11.** Converts a clone's sample to 24 kHz mono 16-bit, at most 20 seconds. ElevenLabs audio must pass the voice service's mark step (AD-7), and no message here carries audio to be marked: it adds one.
 - **Stories 6.3, 6.4, 6.8 and 6.10.** Add the statement set, `crisis_statement`, the member's language (an optional field of `hello`) and the break prompt.
-- **Story 9.1.** The host-frame schema, as a third row.
+- **Story 9.1.** The host-frame schema, as a third row; the self-test's sample-rate and limit plants learn to be left out of a schema with no place for them.
 - **Stories 10.2 and 10.5.** Each shell sets its read limit above 64,000 characters of audio plus the frame. The Swift and Kotlin emitters and rows; the comments of fact 9 (Ruling 2).
 - **Story 10.7.** Before the first shell ships, major 1 is frozen: a check that a released schema changes only as decision 7 allows.
 
@@ -352,12 +382,128 @@ These rows were corrected after the validation round and have been reasoned, not
 
 ### Agent Model Used
 
+Opus 5.6 (`claude-opus-5-6`), 24 December 2026, an unattended session.
+
 ### Debug Log References
+
+**The mutation table,** run by one script over a scratch copy of the tree at the commit that ends the code, each file restored byte for byte. "Red" is the expected exit code with the expected text; "green" is exit 0 with the named verdict or assertion neutered.
+
+| Rows | (a) | (b) |
+|---|---|---|
+| 1, 2, 3, 5 | the check, exit 1, naming the file | green |
+| 4 | the check, exit 1, naming both session sources and the copy | green |
+| 6 to 12 | the named test red, naming the case | green |
+| 13 | `TestTheGoTypesMatch` red, and `TestTheEmitters` red | green, each with its own assertion neutered |
+| 14 | the check, exit 2, naming "an added field in session.v1.json" | green |
+| 15, 16, 17 | the named test red | green |
+| 18, added: the comparison no longer sees an extra file | `TestADriftIsNamed` red, that case | green |
+| 19, added: two types under one name let through | `TestTheSubsetIsStrict` red, that case | green |
+| 20, added: the self-test reads only the first source of each schema | `TestTheSelfTestReadsEverySource` red, naming the other two sources | green |
+
+Rows 11 and 12 each turn more than one case red (two and three), so their (b) neuters all of them. Row 20's first neutering did not switch its assertion off, by a slip in the script; corrected, it went green.
 
 ### Completion Notes List
 
+**Built.** The two schemas (11 and 8 messages); `protocolcheck`, which reads, writes and checks; the four generated sources; the copy, its script and its embed; the `protocol` job, its row and its pins, so the required checks are fourteen; the README's words. Nothing imports the generated types or the copy yet (decision 1).
+
+**The story against the tree, before the work.** Between 5235d84 and the branch's base only planning files changed, so every fact stood. Story 3.1 had not merged, so the counts started at thirteen.
+
+**Decisions taken at development,** each open to being overturned:
+1. **An unknown type on the voice socket.** Decision 7 had the instance answer it with `message_invalid`, and decision 2 gives the instance no `error` there. Options: add an `error` from the instance; or have it ignore the message, as a client does. Taken: ignore. A new voice message then does not break an older instance, and no message is added that nothing would read.
+2. **Groups A and B are one commit.** The command does not build without its emitters.
+3. **Two refusals beyond decision 3's list:** a key written twice in one object, which `encoding/json` lets the last one win; and two types the sources would write under one name, which Python would let pass in silence. A name part after an underscore must open with a letter, for the same reason.
+4. **In Go, each direction's messages are a comment,** since Go has no union to carry the direction's description.
+
+**Verified.**
+- `go test -race ./...` with a database of its own and `INSTANCE_REQUIRE_DB=1`: passes, before the validation round's corrections and again on the finished code.
+- gofmt, vet, the seam check (all 19), the schema gate, the isolation gate, denyscan and the boundary gate over the tree and over the range; actionlint 1.7.12 on the workflow.
+- The deploy check, in full: passes with `-work` naming a directory under the home directory. Without it two runs failed before reaching the image, because this machine's Docker cannot mount the system's temporary directory, which the README describes.
+- `npm ci`, `npm run check`, `npm run build` and the web copy: `static/` unchanged. A type error planted in `session_v1.ts` turned `npm run check` red, so the new directory is read.
+- `python3 -I tts/voice_v1.py`: exit 0, on Python 3.14.
+- A general JSON Schema validator (Python's `jsonschema`, in a scratch environment, not in the tree) accepts both schemas as draft 2020-12, nine good messages, and refuses seven bad ones.
+
+**Validation.** One round, one read-only agent on the cheaper model, about 150 items: 2 outright wrong, 1 correction not yet recorded (decision 1 above), 2 inputs that passed with a wrong source, 2 gaps in the tests.
+- Fixed: the rule that major 1 may still change was in neither description; the Go sources left out the directions' descriptions; names that become one; nine refusals with no planted case; no test that the self-test reads every source.
+- Left, in `deferred-work.md`: an absurd sample rate overflows.
+- **No independent agent has re-read the fixes.** The tests and the whole mutation table ran again over them.
+
+**Not verified.** The generated Python on 3.11 or 3.12 before CI, which runs 3.12. No message has crossed a socket: that is Stories 5.2 and 5.8. No simulator or browser run: the story has no screen and touches neither app. (Code review: CI's `protocol` job on fbbf19b ran the Python line on ubuntu-latest, Python 3.12, and passed.)
+
 ### File List
+
+New:
+- `protocol/session.v1.json`, `protocol/voice.v1.json`
+- `ci/copy-protocol.sh`
+- `server/cmd/protocolcheck/`: `main.go`, `schema.go`, `selftest.go`, `emit_go.go`, `emit_ts.go`, `emit_py.go`, `schema_test.go`, `emit_test.go`, `sources_test.go`
+- `server/transport/protocol/embed.go`, `server/transport/protocol/schemas/session.v1.json`, `server/transport/protocol/schemas/voice.v1.json`
+- `server/transport/sessionv1/frames.go`, `server/adapters/voice/voicev1/frames.go`, `web/protocol/session_v1.ts`, `tts/voice_v1.py` (generated)
+
+Changed:
+- `.github/workflows/ci.yml`, `ci/required-checks.tsv`, `server/cmd/requiredchecks/workflow_test.go`, `server/cmd/requiredchecks/requiredchecks_test.go`
+- `.gitattributes`, `.dockerignore`, `web/tsconfig.json`, `README.md`
+- this file, `sprint-status.yaml`, `deferred-work.md`, `owner-queue/5-1-the-session-and-voice-protocols-defined-once.md`
 
 ### Change Log
 
 - 24 December 2026: created on Opus 5.6 (claude-opus-5-6) against 5235d84 by an unattended session under the owner's standing instructions of that day; two rulings taken under delegation; status `ready-for-dev`.
+- 24 December 2026: developed on Opus 5.6; status `review`. Two corrections to the text above: decision 7's sentence on an unknown message type, and the note under the mutation table, which now points to its results.
+- 25 December 2026: reviewed on Fable 5.1 (claude-fable-5-1) by an unattended session under the owner's standing instructions; nineteen findings, eleven patched (six in code), one deferred to Story 5.2, seven dismissed; one ruling taken under delegation (Ruling 3, the limits as constants). Corrections to the text above: decision 3's refusal list and self-test, decision 4's constants, the design block's `.gitattributes` line, the tests table, mutation rows 8 and 18 to 33, and the Owed items of 5.2 and 9.1. Status `done`.
+
+## Code Review Record — 25 December 2026
+
+### Model and method
+
+Fable 5.1 (`claude-fable-5-1`), an unattended session under the owner's instructions of 24 December 2026, reviewing the development on Opus 5.6 in pull request #16 against this file. The change reviewed was `git diff origin/main...HEAD` at fbbf19b; `main` had not moved. One validation round, counted in `.autopilot/rounds-review`: the three review layers of `bmad-code-review` (the adversarial review, the edge-case walk and the acceptance audit) ran once, in parallel, over the diff and the tree; the review then read the code at every finding before rating it, and ran what the finding claimed where a run could settle it.
+
+### Run by the review before any patch
+
+Every check CI runs, on this machine: gofmt; vet; `go test -race ./...` with a database of its own and `INSTANCE_REQUIRE_DB=1` (33 packages, all ok); the seam check (all 19); denyscan and the boundary gate on the tree and over the range; `protocolcheck ..` (exit 0, the summary line as decision 3 gives it); `python3 -I tts/voice_v1.py` (exit 0, Python 3.14); `npm ci`, `npm run check`, `npm run build` and `ci/copy-web.sh`, with `static/` unchanged. CI on fbbf19b: every job green on the push and on the pull request, the `protocol` job included, whose Python line ran on ubuntu-latest's 3.12, the run the development had left unverified. The deploy check was not run on this machine; its CI job on fbbf19b and on the review's head is the run.
+
+### Findings
+
+Nineteen, after the three layers' reports were merged (two layers found the same three things).
+
+**Patched in code, six**, each with a test or a mutation row that would have caught it:
+1. The schemas' limits were parsed and discarded, so a `minLength`, `maxLength` or `minimum` changed alone drifted nowhere. Ruling 3; mutation rows 25 and 26; the self-test's fifth plant.
+2. An optional boolean or integer was accepted and given `omitempty`, so a Go sender could not say false or 0. The reader refuses one; row 27.
+3. A limit below 0, and a `minLength` above its `maxLength`, were accepted. Refused; rows 28 and 29.
+4. A property named by a Python keyword rendered a Python source that could not load, while the check passed. Refused; row 30. Latent today: the voice schema's closed list holds no keyword.
+5. The four generated sources were not `-text` in `.gitattributes`, so a checkout that converts line endings would fail the check for them. Marked, with `TestTheSourcesKeepTheirBytes`; row 31.
+6. A refusal of an audio field's `maxLength` named its `x-audio`, and an empty schema file was reported as `EOF`. Both now say the right thing; rows 32 and 33.
+
+**Patched in the record and the words, five:** the tests table lacked three tests the tree holds, and gains the review's one; the owner-queue file now says where the develop step's routine decisions are, and that CI's Python run is the one test the development had left unverified; this file's Owed list and `deferred-work.md` agree again; mutation row 8 as written could not go green, since the reader refuses the schema before the assertion runs, and now names both edits; the README's "The protocol" wrote the sources with `go run`, against decision 6's reason, and now builds the binary as the Test block does.
+
+**Deferred, one**, to Story 5.2 in `deferred-work.md` and the Owed list: neither schema's description says what follows an `error` (whether its sender closes the connection) or what the instance does with a `speech_chunk` before `ready`, so two clients could read the file differently. That is the socket's behaviour, which 5.2 builds and this story does not.
+
+**Dismissed, seven**, each with its reason in `deferred-work.md`'s "Noted, and left" or already recorded there: the self-test does not exercise the reading of the tree (decision 3's design; `TestADriftIsNamed` holds it in the required `test` job); the TypeScript type named `Error` shadows the built-in in a module that imports it by name (the name AC 1 fixes; alias on import); a zero-value required `Audio` marshals as `null` (the recorded trap for 5.2 and 5.8); the self-test exits 2 on a schema with no place for a plant (owed to 9.1); a `.DS_Store` in `protocol/` fails the local check and the copy script (decision 3's rule, deliberately; CI never sees one); `distinct()` misses a message name that collides with a Go constant (the `vet` job reports it); the copy script's comment says a failure leaves the copy as it was, which its last two lines do not quite keep (the pack's script has the same shape; left).
+
+### The mutation table, run by the review
+
+One script in the review's scratch directory, over this worktree, every file restored byte for byte after each row and `git status` clean at the end. Sampled from the development's rows: every fifth, every row that guards a refusal or a gate, and row 8 for the auditor's finding. Then the review's own rows, and one for each of the four tests that had none.
+
+| Rows | (a) | (b) |
+|---|---|---|
+| 5, 6, 7, 10, 11, 12, 14, 15, 16, 17, 19, 20 | red as the table says | green |
+| 8 as written | red by the reader's refusal: `from_client: it names closing_up, which $defs does not hold` | red still: the row could not go green, as the auditor said |
+| 8 as corrected | red, `from_client holds no closing message` | green |
+| 21 to 24 | red, each naming its case | green |
+| 25 | the check, exit 1, naming both session sources and the copy | green |
+| 26 | the check, exit 2, naming "a changed limit in session.v1.json, read in server/transport/sessionv1/frames.go"; `TestTheEmitters` red on `small.go` | green, each |
+| 27 to 33 | the named test red, naming the case | green |
+
+Row 28's first plant, a `maxLength` of -9, went red by the min-above-max rule instead, so its test case now plants a `minLength` of -1, which only the rule under test catches. Three neutering edits of the script did not compile at first (an unused variable each) and were corrected; no row went red for a reason other than its guard.
+
+### After the patches
+
+gofmt; vet; `go test -race ./...` with the database (33 packages, all ok); the seam check (all 19); `protocolcheck ..` (exit 0, "2 schemas, 19 messages, 4 sources and the embedded copy agree; self-test passed"); `python3 -I tts/voice_v1.py` (exit 0); `npm run check` (0 errors, 0 warnings), `npm run build` and `ci/copy-web.sh` with `static/` unchanged; denyscan and the boundary gate on the tree before each commit and over the range after; the forms scan fired on a plant and then clean before each commit. The pull request is merged only once every CI job on the review's head commit has passed (the owner's instruction 6).
+
+### What no independent agent has re-read
+
+The review's patches and this record. The review's tests and mutation rows ran over the patches; no second round was run, as instruction 7b has it: the first round found gaps in what the reader refuses and in what the sources carry, and nothing wrong in what the tree held.
+
+### Decisions taken at the review, routine
+
+- What follows an `error` is deferred to Story 5.2 rather than written into the descriptions here: it is the socket's behaviour, which 5.2 builds.
+- The TypeScript `Error` name stays: renaming the `$defs` key would part it from the wire name AC 1 fixes, for a shadowing that an alias on import avoids.
+- The develop step's decisions 2 to 4 stay out of the owner-queue's items to ratify: they are routine, as the standing instruction of 5 October 2026 has it, and the queue now says where they are.
+- The copy script keeps its comment and its last two lines, which match the pack's script; a half-removed copy is named by the next check and restored by `git checkout`.
