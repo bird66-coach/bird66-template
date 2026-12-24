@@ -1,58 +1,77 @@
-# Speech synthesis — self-hosted Chatterbox
+# The voice service
 
-The synthesiser is **Chatterbox, self-hosted**. This directory runs it locally, so clone quality and latency can be checked on a development machine before any GPU is rented.
+It turns a member's speech into text and the mentor's text into speech, on the operator's own GPU, and keeps nothing. One process does both, over one WebSocket, in the messages of `protocol/voice.v1.json`. Only the Go instance talks to it.
 
-It runs as a **separate process**, reached over HTTP. That is the point: relocating it to a GPU box later changes `INSTANCE_TTS_ENDPOINT` and nothing else, so there is no second version of the app — the same discipline applies to the model vendor.
+- **Listening** (`listen.py`): Silero VAD finds the speech, Smart Turn v3.2 says whether a pause ends the turn, and Parakeet TDT 0.6B v2 writes the words. It reads English only, by its own model card.
+- **Speaking** (`speak.py`): Chatterbox Turbo, in the stock voice of `voices/stock.wav`. Every utterance passes the Perth mark, in one function, `mark()`.
+- **The socket** (`server.py`): the handshake, readiness, and one queue each way, so a long sentence never stops the listening.
 
-## Running it
+## What it does not do
 
-```bash
-cd tts && source .venv/bin/activate && python server.py
+- **It is told no member, pseudonym or session.** The schema has no field for one.
+- **It writes nothing.** From the moment it prints `voice: ready`, its standard output and error point at the null device. If the process dies it writes one word, the kind of error. So a session that failed shows in the instance's log and not here. A member's audio is dropped once it has been read, and the end-of-turn answer is kept nowhere.
+- **It does not filter.** The instance's output filter runs before text arrives here.
+- **It clones no other voice yet.** A `hello` with a `reference_sample` is refused.
+- **It guards no door of its own** beyond refusing browsers, which send an `Origin`. It listens on loopback unless told otherwise. On a GPU host, the host's own token stands in front of it.
+
+## Running it on a Mac
+
+It needs [uv](https://docs.astral.sh/uv/), an Apple silicon Mac on macOS 14 or later, and 3.7 GB for the weights. **Keep the weights outside the repository:** the dependency scan reads every file in the tree, and the fetcher refuses a directory inside it.
+
+From this directory:
+
+```sh
+uv venv --python 3.12 .venv
+uv pip install --no-deps --require-hashes -r requirements-macos.txt
+.venv/bin/python fetch_weights.py cpu ~/voice-weights
+VOICE_WEIGHTS=~/voice-weights VOICE_DEVICE=mps HF_HUB_OFFLINE=1 .venv/bin/python server.py
 ```
 
-It listens on `127.0.0.1:8081` — **loopback only**. In development it is a local process; it is not a service anything else may reach.
+In another shell, one whole session with it (press Return when it says `ready`):
 
-First start loads the model (a few seconds on Apple Silicon via MPS). The model itself is cached under `~/.cache/huggingface` and is not in this repo.
-
-## Setting it up from scratch
-
-```bash
-cd tts && uv venv --python 3.12 .venv && source .venv/bin/activate && uv pip install -r requirements.txt
+```sh
+.venv/bin/python check/probe.py ws://127.0.0.1:8081/v1/voice
 ```
 
-## Which model
+The unit tests use stand-in models and need no weights:
 
-`VOICE_MODEL` selects the Chatterbox variant. **`turbo` is the default and is what the product runs.**
-
-| Variant | Params | Why |
-|---|---|---|
-| `turbo` | 350M | The low-latency model. Resemble publishes 75ms latency and "6× faster than real-time on a GPU". |
-| `original` | 500M | Creative controls this product has no use for, and materially slower. |
-
-The variant is selectable only so the two can be measured against each other on the same machine, which is how a latency figure can be traced to the model rather than to the hardware.
-
-## Voices
-
-`voices/<name>.wav` is the reference clip Chatterbox clones. The instance names the voice in each request, from its own `INSTANCE_TTS_VOICE` setting; this server reads no variable for it.
-
-`voices/stock.wav` is the template's **stock voice**: a render of Chatterbox Turbo's built-in voice, used as the reference clip for every request until an operator supplies a consented clone. What it is, where its weights come from, how it was rendered and its licence are recorded beside it in `voices/stock.LICENCE.md`.
-
-## What this service deliberately does not do
-
-- **It never sees a member identifier.** It receives a sentence of text and a voice name.
-- **It stores nothing.** No request text written to disk, no audio cached. The transcript store is the server's, and is the only place a turn is recorded. Synthesis text is never logged — only its length and timing.
-- **It adds no watermark of its own.** Chatterbox applies the Perth watermark inside `generate`, so every clip it returns carries it; this service adds nothing on top (CCR-05).
-- **It does not filter.** The instance's output filter (Story 6.7) runs before text ever arrives here.
-
-## Deny-list scanning
-
-`requirements.txt` and every `.py` file are scanned by `denyscan` like any other dependency manifest and source (AD-22) — the requirement file is the *declaration*, which is what has to be readable. The installed `.venv/` is not scanned, on the same principle that `go.mod` and `go.sum` are scanned rather than the module cache: the declaration is the thing under change control.
-
-## API
-
-```
-GET  /health      → {"ok": true, "device": "mps"}
-POST /v1/speak    {"text": "...", "voice": "stock"} → audio/wav (16-bit PCM mono)
+```sh
+.venv/bin/python -m unittest discover -s tests
 ```
 
-One sentence per request. The server splits replies into sentences (`core.Sentences`) so the member hears the first while the second is still synthesising, and so "only what was actually spoken" has a unit it can be true about.
+| Variable | Default | What it is |
+| --- | --- | --- |
+| `VOICE_WEIGHTS` | none, required; `/weights` in the image | the directory `fetch_weights.py` filled |
+| `VOICE_DEVICE` | `cpu`; `cuda` in the GPU image | `cpu`, `cuda` or `mps`. With `mps` only the voice runs on the Mac's GPU |
+| `VOICE_HOST` | `127.0.0.1` | the address to listen on |
+| `VOICE_PORT` | `8081` | the port |
+
+## The image
+
+From the repository root:
+
+```sh
+docker build --target cpu -t voice:cpu voice
+python3 -I voice/check/smoke.py voice:cpu
+```
+
+`smoke.py` is what CI runs. It runs the unit tests in the image, compares the installed packages with the lock, holds one session on a network with no route out, and then searches the container and its log for anything the session left. It plants three things for the same search to find, so a search that sees nothing fails. It prints how long the voice took. Arguments after the image's name go to `docker run`, so `-v "$PWD/voice/speak.py:/app/speak.py:ro"` checks a changed file without a build.
+
+`--target gpu` builds the image an operator's GPU runs, with full-precision models. `--target gpu-libs` is that image without its weights; its last step fails unless the recogniser's CUDA runtime loads on the libraries torch brings. That needs no GPU. **Nothing here has run on a GPU yet:** Story 5.7 does that first.
+
+The images are for Linux on x86-64. On an Apple silicon Mac add `--platform linux/amd64` to the build; it is slow.
+
+## Changing a package or a model
+
+Every package is held to a hash and every weight to a revision and a SHA-256.
+
+- **A package.** Change its pin in `requirements.in`, or in `constraints.txt` if something else asks for it, and run `./lock.sh`. It writes the three locks: `requirements-cpu.txt`, `requirements-gpu.txt` and `requirements-macos.txt`. `overrides.txt` leaves out two packages the voice engine declares and never uses, so `pip check` reports them missing. Before a new release of the engine, check that they are still unused and that its `watermarker` is still where `speak.py` replaces it.
+- **The recogniser's package** stays at `onnx-asr` 0.10.2, the last release with no speaker model in it. `smoke.py` holds its list of files.
+- **The recogniser's runtime** stays on a CUDA 12 build for as long as the voice engine pins torch 2.6.0.
+- **A model.** Change its row in `weights.json`: revision, size and SHA-256.
+
+`voice_v1.py` is written from the schema by `protocolcheck` and never edited by hand (see "The protocol" in the root `README.md`).
+
+## Licences
+
+The models' licences are in `THIRD-PARTY-NOTICES.md`. The stock sample's is `voices/stock.LICENCE.md`.

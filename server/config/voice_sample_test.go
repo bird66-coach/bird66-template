@@ -7,15 +7,14 @@ import (
 	"testing"
 )
 
-// TestTheDefaultVoiceHasASample ties the default voice name to the file the voice service
-// clones for it (Story 1.4's review).
+// TestTheDefaultVoiceHasASample ties the default voice name to the sample the voice service
+// clones (Story 1.4's review).
 //
-// The service always clones voice/voices/<name>.wav, and the name travels in each request
-// from INSTANCE_TTS_VOICE, defaulting to DefaultTTSVoice. The licence guard
-// (voice.TestEveryVoiceSampleHasItsLicenceBesideIt) accepts any sample name, so renaming
-// stock.wav together with its licence, or missing one rename site, leaves every other
-// check green while every sentence fails at synthesis. This holds both limbs: the sample
-// exists, and the service's own request default names the same voice.
+// The service clones voice/voices/<STOCK_VOICE>.wav once, while it loads, and speaks in it.
+// The licence guard (voice.TestEveryVoiceSampleHasItsLicenceBesideIt) accepts any sample
+// name, so renaming stock.wav together with its licence, or missing one rename site, leaves
+// every other Go check green while the service cannot load. This holds both limbs: the sample
+// exists, and the service's stock voice is the one DefaultTTSVoice names.
 func TestTheDefaultVoiceHasASample(t *testing.T) {
 	root := voiceRepoRoot(t)
 
@@ -24,16 +23,16 @@ func TestTheDefaultVoiceHasASample(t *testing.T) {
 		t.Fatalf("DefaultTTSVoice is %q, but voice/voices/%s.wav does not exist: the voice service would have nothing to clone", DefaultTTSVoice, DefaultTTSVoice)
 	}
 
-	server, err := os.ReadFile(filepath.Join(root, "voice", "server.py"))
+	speak, err := os.ReadFile(filepath.Join(root, "voice", "speak.py"))
 	if err != nil {
-		t.Fatalf("read voice/server.py: %v", err)
+		t.Fatalf("read voice/speak.py: %v", err)
 	}
-	m := regexp.MustCompile(`(?m)^\s*voice: str = "([^"]*)"`).FindSubmatch(server)
+	m := regexp.MustCompile(`(?m)^STOCK_VOICE = "([^"]*)"`).FindSubmatch(speak)
 	if m == nil {
-		t.Fatalf("voice/server.py no longer declares `voice: str = \"…\"`: this check would pass on nothing")
+		t.Fatalf("voice/speak.py no longer declares `STOCK_VOICE = \"…\"`: this check would pass on nothing")
 	}
 	if got := string(m[1]); got != DefaultTTSVoice {
-		t.Errorf("voice/server.py defaults to voice %q, but DefaultTTSVoice is %q", got, DefaultTTSVoice)
+		t.Errorf("voice/speak.py speaks in %q, but DefaultTTSVoice is %q", got, DefaultTTSVoice)
 	}
 }
 

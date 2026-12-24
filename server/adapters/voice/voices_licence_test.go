@@ -15,7 +15,7 @@ import (
 // Each voice/voices/<name>.wav needs voice/voices/<name>.LICENCE.md, and the licence must
 // carry the wav's SHA-256, so a sample swapped for another without its record fails here
 // rather than shipping under the old one's licence. An empty directory fails too: the
-// service always clones a file (voice/server.py), so a template with no sample cannot speak.
+// service always clones a file (voice/speak.py), so a template with no sample cannot speak.
 func TestEveryVoiceSampleHasItsLicenceBesideIt(t *testing.T) {
 	dir := filepath.Join(voicesRepoRoot(t), "voice", "voices")
 	wavs, err := filepath.Glob(filepath.Join(dir, "*.wav"))

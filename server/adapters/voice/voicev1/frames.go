@@ -9,9 +9,10 @@
 // nothing else; anything else is a new major, in a new file. Until the first shell ships, major
 // 1 may still change in place, in one commit with its sources. A receiver ignores a field it
 // does not know. The voice service answers a type it does not know with an error of
-// message_invalid. The instance has no error to send on this socket: it ignores a type it does
-// not know, and treats an unknown code as internal_error. Closed objects here say what a sender
-// may send; they do not tell a receiver to refuse.
+// message_invalid. It refuses anything but hello before ready with message_invalid, and after
+// any error it closes the connection. The instance has no error to send on this socket: it
+// ignores a type it does not know, and treats an unknown code as internal_error. Closed objects
+// here say what a sender may send; they do not tell a receiver to refuse.
 package voicev1
 
 // Major is the protocol major these messages are.
@@ -93,12 +94,14 @@ type Hello struct {
 	Protocol int `json:"protocol"`
 	// For a cloned voice, the sample to speak in, sent once per connection. At most twenty seconds
 	// of 24 kHz signed 16-bit little-endian PCM, one channel, no header, whole samples. In the
-	// JSON it is standard base64 with padding. Without it the service speaks in its stock voice.
+	// JSON it is standard base64 with padding. Without it the service speaks in its stock voice. A
+	// voice service that offers no clone refuses a sample with message_invalid.
 	ReferenceSample []byte `json:"reference_sample,omitempty"`
 }
 
 // SpeechChunkUp is the speech_chunk message from the instance. The next piece of audio to
-// listen to.
+// listen to. The instance sends silence as well as speech while it waits for a transcript,
+// since a turn ends on silence the service hears.
 type SpeechChunkUp struct {
 	// Always speech_chunk.
 	Type string `json:"type"`
@@ -141,7 +144,8 @@ type Transcript struct {
 }
 
 // SpeechChunkDown is the speech_chunk message from the voice service. The next piece of the
-// audio that speaks a requested sentence. It has passed the mark step.
+// audio that speaks a requested sentence. It has passed the mark step. A text with nothing to
+// speak in it gets one last piece with no audio.
 type SpeechChunkDown struct {
 	// Always speech_chunk.
 	Type string `json:"type"`
