@@ -15,7 +15,7 @@ import (
 // key's, or a typing mistake's, with the trigger gone.
 
 const (
-	immutable    = "revision is immutable except status"
+	immutable    = "revision is immutable except status and commit"
 	bornDraft    = "revision is born draft"
 	noTransition = "revision status transition refused"
 )
@@ -39,6 +39,21 @@ var pathTo = map[string][]string{
 	"publishing": {"publishing"},
 	"passed":     {"publishing", "passed"},
 	"failed":     {"publishing", "failed"},
+}
+
+// commitSHA is the commit the tests publish as.
+var commitSHA = strings.Repeat("c0", 20)
+
+// move takes a row to a status along one arrow, with the commit the guard asks for there: a
+// commit into publishing, none back to a draft, and the row's own on every other arrow.
+func move(to string) string {
+	switch to {
+	case "publishing":
+		return `UPDATE revision SET status = 'publishing', commit_sha = '` + commitSHA + `' WHERE revision_id = $1`
+	case "draft":
+		return `UPDATE revision SET status = 'draft', commit_sha = NULL WHERE revision_id = $1`
+	}
+	return `UPDATE revision SET status = '` + to + `' WHERE revision_id = $1`
 }
 
 // addRevision inserts one draft, with parent "" for the first, and returns its identifier.
@@ -98,7 +113,10 @@ func revisionColumns(t *testing.T, x interface {
 	return out
 }
 
-func TestRevisionRowsAreImmutableExceptStatus(t *testing.T) {
+// TestRevisionRowsAreImmutableExceptStatusAndCommit holds the guard of 0006: the status
+// moves along five arrows, the commit moves with it and never alone (the schema package's
+// TestTheGuardLetsTheCommitChangeOnlyWithTheStatus walks its rule), and nothing else does.
+func TestRevisionRowsAreImmutableExceptStatusAndCommit(t *testing.T) {
 	db, _, prefix := migrated(t)
 	for _, actor := range []struct {
 		name, role string
@@ -124,14 +142,16 @@ func TestRevisionRowsAreImmutableExceptStatus(t *testing.T) {
 			second := addRevision(t, tx, first)
 			addFiles(t, tx, second)
 
-			// Every column but status, alone and together with an arrow that is allowed: a
-			// changed value, a NULL filled in, and a value set to NULL.
+			// Every column but the two, alone and together with an arrow that is allowed: a
+			// changed value, a NULL filled in, and a value set to NULL. The commit alone is
+			// no move at all.
+			refusedWith(t, tx, noTransition, `UPDATE revision SET commit_sha = $1 WHERE revision_id = $2`, commitSHA, second)
 			columns := revisionColumns(t, tx)
 			if len(columns) != 9 {
 				t.Fatalf("revision has %d columns, want nine: %v", len(columns), columns)
 			}
 			for column, typ := range columns {
-				if column == "status" {
+				if column == "status" || column == "commit_sha" {
 					continue
 				}
 				other := `'` + digest(t) + `'`
@@ -147,7 +167,7 @@ func TestRevisionRowsAreImmutableExceptStatus(t *testing.T) {
 						continue // already NULL: nothing would change
 					}
 					refusedWith(t, tx, immutable, `UPDATE revision SET `+column+` = `+value+` WHERE revision_id = $1`, second)
-					refusedWith(t, tx, immutable, `UPDATE revision SET `+column+` = `+value+`, status = 'publishing' WHERE revision_id = $1`, second)
+					refusedWith(t, tx, immutable, `UPDATE revision SET `+column+` = `+value+`, status = 'publishing', commit_sha = $2 WHERE revision_id = $1`, second, commitSHA)
 				}
 			}
 
@@ -159,16 +179,16 @@ func TestRevisionRowsAreImmutableExceptStatus(t *testing.T) {
 					tried++
 					mustExec(t, tx, `SAVEPOINT walk`)
 					for _, step := range pathTo[from] {
-						mustExec(t, tx, `UPDATE revision SET status = $1 WHERE revision_id = $2`, step, second)
+						mustExec(t, tx, move(step), second)
 					}
 					if arrows[[2]string{from, to}] {
-						mustExec(t, tx, `UPDATE revision SET status = $1 WHERE revision_id = $2`, to, second)
+						mustExec(t, tx, move(to), second)
 						var now string
 						if err := tx.QueryRowContext(context.Background(), `SELECT status FROM revision WHERE revision_id = $1`, second).Scan(&now); err != nil || now != to {
 							t.Errorf("%s to %s left the row at %q, %v", from, to, now, err)
 						}
 					} else {
-						refusedWith(t, tx, noTransition, `UPDATE revision SET status = $1 WHERE revision_id = $2`, to, second)
+						refusedWith(t, tx, noTransition, move(to), second)
 					}
 					mustExec(t, tx, `ROLLBACK TO SAVEPOINT walk`)
 				}

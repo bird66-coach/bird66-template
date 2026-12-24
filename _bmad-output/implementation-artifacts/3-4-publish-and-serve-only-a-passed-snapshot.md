@@ -4,7 +4,7 @@ baseline_commit: ab4502c
 
 # Story 3.4: Publish, and serve only a passed snapshot
 
-Status: ready-for-dev
+Status: in-progress
 
 <!-- Created 25 December 2026 by bmad-create-story, in an unattended session, against ab4502c, which is `main` after Story 3.5's create step (#14). Every cite is against ab4502c unless it names the archive; the archive is read at its own `main`, 0fe4d38.
 
@@ -381,7 +381,7 @@ Every GitHub test runs against `githubtest`, which keeps blobs, trees, commits, 
 
 ### Group A0: the changeset (delegated rulings 1 and 2)
 
-- [ ] **A0.1** Run the "before" counts of `docs/decisions/CHANGESET-published-commit-2026-12-25.md`, make its two edits, run the "after" counts, and set its status line as it says.
+- [x] **A0.1** Run the "before" counts of `docs/decisions/CHANGESET-published-commit-2026-12-25.md`, make its two edits, run the "after" counts, and set its status line as it says.
 
 ### Group A: `core` and `config` (AC 1, 4, 5)
 

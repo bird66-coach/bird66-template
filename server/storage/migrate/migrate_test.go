@@ -707,7 +707,7 @@ func TestTheServingRolesLogInOnlyWithTheirPassword(t *testing.T) {
 
 // privileges lists every privilege PUBLIC and the five serving roles hold in the schema,
 // with and without grant option, one line each: "<grantee> <kind> <object> <privilege>".
-// A column privilege is listed only where the table privilege is not held.
+// A column privilege is listed only where the table privilege is not held, by its column.
 func (f fixture) privileges(t *testing.T) []string {
 	t.Helper()
 	grantees := []string{"public"}
@@ -736,9 +736,10 @@ func (f fixture) privileges(t *testing.T) []string {
 	}{
 		{`SELECT g || ' table ' || c.relname || ' ' || p FROM unnest($1::text[]) g, unnest($2::text[]) p, pg_class c
 		  WHERE c.relnamespace = $3::regnamespace AND has_table_privilege(g, c.oid, p)`, tablePrivs},
-		{`SELECT g || ' column ' || c.relname || ' ' || p FROM unnest($1::text[]) g, unnest($2::text[]) p, pg_class c
-		  WHERE c.relnamespace = $3::regnamespace AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
-		    AND has_any_column_privilege(g, c.oid, p) AND NOT has_table_privilege(g, c.oid, p)`, columnPrivs},
+		{`SELECT g || ' column ' || c.relname || '.' || a.attname || ' ' || p
+		  FROM unnest($1::text[]) g, unnest($2::text[]) p, pg_class c JOIN pg_attribute a ON a.attrelid = c.oid
+		  WHERE c.relnamespace = $3::regnamespace AND c.relkind IN ('r', 'p', 'v', 'm', 'f') AND a.attnum > 0 AND NOT a.attisdropped
+		    AND has_column_privilege(g, c.oid, a.attnum, p) AND NOT has_table_privilege(g, c.oid, p)`, columnPrivs},
 		{`SELECT g || ' routine ' || r.proname || ' ' || p FROM unnest($1::text[]) g, unnest($2::text[]) p, pg_proc r
 		  WHERE r.pronamespace = $3::regnamespace AND has_function_privilege(g, r.oid, p)`,
 			[]string{"EXECUTE", "EXECUTE WITH GRANT OPTION"}},
@@ -788,6 +789,9 @@ func (f fixture) wantPrivileges(t *testing.T) []string {
 		console+" table schema_applied SELECT",
 		console+" table revision SELECT",
 		console+" table revision INSERT",
+		console+" column revision.status UPDATE",
+		console+" column revision.commit_sha UPDATE",
+		console+" routine revision_was_served EXECUTE",
 		console+" table content_file SELECT",
 		console+" table content_file INSERT",
 		identity+" routine append_consent_record EXECUTE",

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"image"
 	"slices"
@@ -167,4 +168,14 @@ func ChecksRecord(profile Profile, packVersion, packHash, field string, kind Kin
 		r.Results = append(r.Results, CheckRun{Check: c, Kind: kind, Result: "passed"})
 	}
 	return canonicalJSON(r)
+}
+
+// ReadChecks returns the checks a stored record holds, and none for a record that cannot
+// be read: it is shown, and nothing turns on it.
+func ReadChecks(record []byte) []CheckRun {
+	var r checksRecord
+	if json.Unmarshal(record, &r) != nil {
+		return nil
+	}
+	return r.Results
 }

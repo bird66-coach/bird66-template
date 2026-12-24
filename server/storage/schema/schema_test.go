@@ -189,9 +189,10 @@ func TestTheFirstMigrationIsTheTrackingTable(t *testing.T) {
 // migrated chain carries tables, their primary and unique keys, the tracking table's one
 // default, the four logs' protections from 0003 and 0004 (their bounds, their three triggers
 // each and the eight functions), and the revision tables' from 0005 (the five foreign keys,
-// the eight CHECKs, the eleven triggers and the guard's one function), and nothing else. So
-// no CHECK, default, function, trigger or type of the chain that stood here before comes
-// back (FR-3), and no index stands beside the keys' own. The gate holds the tables and
+// the eight CHECKs, the eleven triggers and the guard's one function) and 0006 (one CHECK,
+// one function and its one index), and nothing else. So no CHECK, default, function,
+// trigger or type of the chain that stood here before comes back (FR-3), and no other
+// index stands beside the keys' own. The gate holds the tables and
 // their columns to the schedule, and the isolation gate the functions, the triggers and the
 // logs' bounds. It reads only the migrated schema, because other tests create schemas in
 // the same database at the same time.
@@ -232,7 +233,7 @@ func TestTheChainHoldsOnlyTablesAndKeys(t *testing.T) {
 
 	same("functions", strs(`SELECT proname FROM pg_proc WHERE pronamespace = {ns} ORDER BY proname COLLATE "C"`), []string{
 		"append_consent_record", "append_event_log", "append_safety_log", "append_suppression_log",
-		"log_chain", "log_refuse", "log_row_hash", "revision_guard", "verify_chain",
+		"log_chain", "log_refuse", "log_row_hash", "revision_guard", "revision_was_served", "verify_chain",
 	})
 	var triggers []string
 	for _, log := range []string{"consent_record", "event_log", "safety_log", "suppression_log"} {
@@ -273,7 +274,7 @@ func TestTheChainHoldsOnlyTablesAndKeys(t *testing.T) {
 	}
 	for _, b := range []string{
 		"content_file_path", "content_file_sha256",
-		"revision_author", "revision_change_kind", "revision_content_hash", "revision_parent_id",
+		"revision_author", "revision_change_kind", "revision_commit_sha", "revision_content_hash", "revision_parent_id",
 		"revision_revision_id", "revision_status",
 	} {
 		bounds = append(bounds, b+"_bound c")
@@ -287,7 +288,7 @@ func TestTheChainHoldsOnlyTablesAndKeys(t *testing.T) {
 	sort.Strings(bounds)
 	same("constraints other than keys", strs(`SELECT conname || ' ' || contype::text FROM pg_constraint WHERE connamespace = {ns} AND contype NOT IN ('p', 'u', 'n') ORDER BY conname COLLATE "C"`), bounds)
 	same("indexes other than the keys' own", strs(`SELECT i.relname FROM pg_class i WHERE i.relnamespace = {ns} AND i.relkind IN ('i', 'I')
-		AND NOT EXISTS (SELECT 1 FROM pg_constraint k WHERE k.conindid = i.oid AND k.contype IN ('p', 'u')) ORDER BY 1`), nil)
+		AND NOT EXISTS (SELECT 1 FROM pg_constraint k WHERE k.conindid = i.oid AND k.contype IN ('p', 'u')) ORDER BY 1`), []string{"event_log_revision_served"})
 	same("column defaults", strs(`SELECT c.relname || '.' || a.attname FROM pg_attrdef d JOIN pg_class c ON c.oid = d.adrelid JOIN pg_attribute a ON a.attrelid = d.adrelid AND a.attnum = d.adnum WHERE c.relnamespace = {ns} ORDER BY 1`),
 		[]string{"schema_applied.applied_at"})
 	same("comments", strs(`SELECT description FROM pg_description WHERE objoid IN (SELECT oid FROM pg_class WHERE relnamespace = {ns} UNION SELECT oid FROM pg_constraint WHERE connamespace = {ns} UNION SELECT {ns}::oid) ORDER BY 1`), nil)

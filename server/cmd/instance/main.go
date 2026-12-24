@@ -70,8 +70,10 @@ type options struct {
 	Shutdown time.Duration
 	Append   time.Duration // bounds the pack_loaded append
 	step     func(string)
+	looped   func() // a test's own: called when the publishing loop has returned
 	pack     packLoader
 	identity string // the build identity as the linker set it: empty, or 64 characters
+	gitHub   string // GitHub's API address; empty is GitHub's own
 }
 
 // packLoader loads and verifies the supplier pack. It is the pack seam's method set; cmd
@@ -134,7 +136,8 @@ var errStopping = errors.New("instance: stopping")
 var errPackUnrecorded = errors.New("instance: the pack_loaded event is not yet written")
 
 // run serves until ctx ends or serving fails, then stops in order: readiness answers not
-// ready, the maintenance loop stops, the server stops serving, and the lock is released. So
+// ready, the maintenance loop and the publishing loop stop and a publish in hand is ended,
+// the server stops serving, and the lock is released. So
 // a waiting copy can take the lock only after this one has stopped serving. A server that
 // has not drained within the shutdown bound has its remaining connections closed before
 // the lock goes.
@@ -228,7 +231,12 @@ func run(ctx context.Context, cfg config.Config, log *slog.Logger, ln net.Listen
 		log.Error("adapters refused", "error", err)
 		return err
 	}
-	root := routes(cfg, door, store, ps, ps.lexicon, built.voice != nil, ready, time.Now, log)
+	// The loops stop when run stops, whichever ended it: the signal, or serving failing.
+	loop, stopLoop := context.WithCancel(ctx)
+	defer stopLoop()
+
+	pub := newPublishing(loop, cfg, opts.gitHub, store, ps, ps.lexicon, identity, time.Now, log)
+	root := routes(cfg, door, store, ps, ps.lexicon, pub, built.voice != nil, ready, time.Now, log)
 	hooks := plants()
 	srv := newServer(hooks.Request(root), log)
 
@@ -239,13 +247,19 @@ func run(ctx context.Context, cfg config.Config, log *slog.Logger, ln net.Listen
 		"hosts", cfg.AllowList,
 		"build_identity", identity)
 
-	// The loop stops when run stops, whichever ended it: the signal, or serving failing.
-	loop, stopLoop := context.WithCancel(ctx)
-	defer stopLoop()
 	maintained := make(chan struct{})
 	go func() {
 		defer close(maintained)
 		maintain(loop, holder, ready, func(c context.Context) { record(c); hooks.Tick(loop) }, pools.UsingPrevious, opts.Retry, log)
+	}()
+
+	published := make(chan struct{})
+	go func() {
+		defer close(published)
+		publishLoop(loop, pub.publisher, ready, opts.Retry)
+		if opts.looped != nil {
+			opts.looped()
+		}
 	}()
 
 	served := make(chan error, 1)
@@ -267,6 +281,8 @@ func run(ctx context.Context, cfg config.Config, log *slog.Logger, ln net.Listen
 	stopLoop()
 	<-maintained
 	step("maintenance_stopped")
+	<-published
+	step("publishing_stopped")
 
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), opts.Shutdown)
 	defer cancel()

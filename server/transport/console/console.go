@@ -43,6 +43,12 @@ const (
 	ImageSavePath           = "POST /v1/console/business/image"
 	ImagePath               = "GET /v1/console/business/image/{file}"
 	DraftThemePath          = "GET /v1/console/theme.css"
+	RevisionsPath           = "GET /v1/console/revisions"
+	ExportPath              = "GET /v1/console/revisions/export"
+	PublishStatePath        = "GET /v1/console/publish"
+	PublishPath             = "POST /v1/console/publish"
+	GitHubBeginPath         = "POST /v1/console/github/begin"
+	GitHubFinishPath        = "POST /v1/console/github/finish"
 	SessionCookie           = "__Host-console-session"
 	EnrolCookie             = "__Host-console-enrol"
 	maxBody           int64 = 64 << 10
@@ -72,13 +78,27 @@ var Routes = []struct {
 	{SignOutPath, Operator}, {OverviewPath, Operator},
 	{BusinessPath, Operator}, {BusinessSavePath, Operator}, {ImageSavePath, Operator},
 	{ImagePath, Operator}, {DraftThemePath, Operator},
+	{RevisionsPath, Operator}, {ExportPath, Operator}, {PublishStatePath, Operator}, {PublishPath, Operator},
+	{GitHubBeginPath, Operator}, {GitHubFinishPath, Operator},
 }
 
 // Overview is what the console's Overview shows.
 type Overview struct {
-	Pack     Pack   `json:"pack"`
-	GPU      GPU    `json:"gpu"`
-	Sessions string `json:"sessions"`
+	Pack       Pack       `json:"pack"`
+	GPU        GPU        `json:"gpu"`
+	Sessions   string     `json:"sessions"`
+	Publishing Publishing `json:"publishing"`
+}
+
+// Publishing is where publishing stands: the word of why it is off, or that a draft is
+// ready; the page of the commit the word is about; and which revision is served, or the
+// word of why the newest that passed is not. Known is false when the store did not answer.
+type Publishing struct {
+	Known    bool   `json:"known"`
+	Gate     string `json:"gate"`
+	Page     string `json:"page"`
+	Served   string `json:"served"`
+	Unserved string `json:"unserved"`
 }
 
 // Pack is the pack's state: verified, with its version and hash, or refused, with the
@@ -105,6 +125,8 @@ type Settings struct {
 	Door     door
 	Overview func(ctx context.Context) Overview
 	Write    writePath
+	Publish  publisher
+	Connect  connector
 	Log      *slog.Logger
 
 	// Site is the built web site; nil means web.Static().
@@ -159,12 +181,22 @@ func Register(mux *http.ServeMux, s Settings) {
 	mux.Handle(ImageSavePath, g.guard(Operator, http.HandlerFunc(g.saveImage)))
 	mux.Handle(ImagePath, g.guard(Operator, http.HandlerFunc(g.image)))
 	mux.Handle(DraftThemePath, g.guard(Operator, http.HandlerFunc(g.draftTheme)))
+	mux.Handle(RevisionsPath, g.guard(Operator, http.HandlerFunc(g.revisions)))
+	mux.Handle(ExportPath, g.guard(Operator, http.HandlerFunc(g.export)))
+	mux.Handle(PublishStatePath, g.guard(Operator, http.HandlerFunc(g.publishState)))
+	mux.Handle(PublishPath, g.guard(Operator, http.HandlerFunc(g.publish)))
+	mux.Handle(GitHubBeginPath, g.guard(Operator, http.HandlerFunc(g.gitHubBegin)))
+	mux.Handle(GitHubFinishPath, g.guard(Operator, http.HandlerFunc(g.gitHubFinish)))
 }
 
 // policy is every console response's content policy: nothing but the console's own
 // origin, no inline script or style, no form, never framed.
 const policy = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; " +
 	"connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+
+// indexPolicy is the page's own, and differs in one word: its one form may be posted to
+// GitHub, which is how an App is made from a manifest. No other response opens it.
+var indexPolicy = strings.Replace(policy, "form-action 'none'", "form-action https://github.com", 1)
 
 func headers(h http.Header) {
 	h.Set("Content-Security-Policy", policy)
@@ -306,6 +338,7 @@ func (g *group) serveFile(w http.ResponseWriter, name, contentType, cache string
 }
 
 func (g *group) index(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Security-Policy", indexPolicy)
 	g.serveFile(w, "console/index.html", "text/html; charset=utf-8", "no-cache")
 }
 
@@ -625,6 +658,14 @@ type findingBody struct {
 	Withheld  bool   `json:"withheld"`
 }
 
+func refuseFindings(w http.ResponseWriter, refusal *app.Refusal) {
+	findings := make([]findingBody, 0, len(refusal.Findings))
+	for _, f := range refusal.Findings {
+		findings = append(findings, findingBody(f))
+	}
+	replyStatus(w, http.StatusUnprocessableEntity, map[string]any{"error": "refused", "findings": findings, "more": refusal.More})
+}
+
 // save hands the change to the write path as the signed-in operator and answers for it. The
 // log gets the field and the count of a refusal, and never a passage or a value.
 func (g *group) save(w http.ResponseWriter, r *http.Request, parent string, change app.Change) {
@@ -635,13 +676,9 @@ func (g *group) save(w http.ResponseWriter, r *http.Request, parent string, chan
 	case err == nil:
 		reply(w, map[string]any{"revision_id": saved.RevisionID, "unchanged": saved.Unchanged})
 	case errors.As(err, &refusal):
-		findings := make([]findingBody, 0, len(refusal.Findings))
-		for _, f := range refusal.Findings {
-			findings = append(findings, findingBody(f))
-		}
 		// The write path refuses only a field it knows, so its name is not the caller's text.
 		g.Log.Info("draft refused", "field", change.Field, "findings", len(refusal.Findings)+refusal.More)
-		replyStatus(w, http.StatusUnprocessableEntity, map[string]any{"error": "refused", "findings": findings, "more": refusal.More})
+		refuseFindings(w, refusal)
 	case errors.As(err, &invalid):
 		replyStatus(w, http.StatusUnprocessableEntity, map[string]string{"error": "invalid", "field": invalid.Field, "reason": invalid.Reason})
 	case errors.Is(err, app.ErrDraftMoved):

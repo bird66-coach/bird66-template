@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { fetchState, type State } from './api';
+  import { takeReturn } from './connection.svelte';
   import Door from './Door.svelte';
   import Frame from './Frame.svelte';
   import copy from './copy.json';
@@ -10,6 +11,9 @@
     loading: copy['console.shell.loading'],
     unreachable: copy['console.shell.unreachable'],
   };
+
+  // First of all: GitHub's page may have sent the browser back with values in the address.
+  takeReturn();
 
   let current = $state<State | null>(null);
   let unavailable = $state(false);

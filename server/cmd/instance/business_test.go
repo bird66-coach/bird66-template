@@ -50,7 +50,7 @@ func TestLogScanPath7ARefusedDraft(t *testing.T) {
 	mux := http.NewServeMux()
 	consolehttp.Register(mux, consolehttp.Settings{
 		Host: consoleHost, Origin: consoleOrigin, Door: plantedDoor{}, Log: newLogger(&out, slog.LevelDebug),
-		Overview: overviewOf(&packState{}, false), Write: plantedWriter{},
+		Overview: overviewOf(&packState{}, false, noState), Write: plantedWriter{},
 	})
 	w := consolePost(mux, "/v1/console/business", `{"parent":"","field":"tagline","value":"`+planted["body"]+`"}`)
 	if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), planted["words"]) || !strings.Contains(w.Body.String(), planted["body"]) {
@@ -93,9 +93,10 @@ func TestADraftSaveLeavesTheServedStylesheet(t *testing.T) {
 	}
 	quiet := newLogger(io.Discard, slog.LevelError)
 	held := lexicon
-	h := routes(config.Config{Console: config.ConsoleConfig{Origin: consoleOrigin, Host: consoleHost}},
-		draftDoor{}, console.New(pools.DB(roles.Console)), loadPack(goodPack(t), quiet),
-		func() *core.CompiledLexicon { return held }, false, func() error { return nil }, time.Now, quiet)
+	cfg := config.Config{Console: config.ConsoleConfig{Origin: consoleOrigin, Host: consoleHost}}
+	store, ps, checks := console.New(pools.DB(roles.Console)), loadPack(goodPack(t), quiet), func() *core.CompiledLexicon { return held }
+	h := routes(cfg, draftDoor{}, store, ps, checks, newPublishing(context.Background(), cfg, "", store, ps, checks, noIdentity, time.Now, quiet),
+		false, func() error { return nil }, time.Now, quiet)
 	read := func(host, path string) string {
 		t.Helper()
 		r := httptest.NewRequest(http.MethodGet, "https://"+host+path, nil)

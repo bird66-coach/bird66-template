@@ -5,12 +5,15 @@
 // ROOT is the repository. The command loads the pack the binary embeds, compiles its
 // lexicon lists, and reads every source in its table with the same function the instance
 // uses on an operator's content, core's CheckKind: the coach prompt under the prompt kind,
-// and each surface's copy table and page title under the scaffold-copy kind. A source that
-// does not exist yet is in the table too, and every run says it was not read.
+// and each surface's copy table and page title under the scaffold-copy kind. The published
+// snapshot under content/, where there is one, is held to its manifest and each of its files
+// read under its own kind. A source that does not exist yet is in the table too, and every
+// run says it was not read.
 //
 // It exits 0 when no source holds a listed term or a claim, 1 when one does, and 2 when it
 // could not check: the pack did not load, its lists did not compile, a planted claim was
-// not refused, or a file a source names is missing. A missing file is never "0 read".
+// not refused, a file a source names is missing, or a published snapshot does not hold
+// together. A missing file is never "0 read".
 //
 // # Its proof of running
 //
@@ -53,9 +56,20 @@ func main() {
 // lexicon is what the check needs of the compiled lists.
 type lexicon interface {
 	CheckKind(kind core.Kind, profile core.Profile, value any, opts ...core.CheckOption) ([]core.Finding, error)
+	CheckSnapshot(profile core.Profile, bodies map[string][]byte) ([]core.Finding, error)
 }
 
-func compile(lists []core.LexiconList) (lexicon, error) { return core.NewLexicon(lists) }
+// compiled is the compiled lists, with core's check of a whole snapshot under them.
+type compiled struct{ *core.CompiledLexicon }
+
+func (c compiled) CheckSnapshot(profile core.Profile, bodies map[string][]byte) ([]core.Finding, error) {
+	return core.CheckSnapshot(c.CompiledLexicon, profile, bodies)
+}
+
+func compile(lists []core.LexiconList) (lexicon, error) {
+	l, err := core.NewLexicon(lists)
+	return compiled{l}, err
+}
 
 // check is one run's inputs. main gives it the embedded pack under the compiled keys; a
 // test gives it a pack of its own, and the prompts or the compiled lists it needs.
@@ -79,11 +93,12 @@ type part struct {
 
 // source is one row of the sources table.
 type source struct {
-	name  string
-	kind  core.Kind
-	unit  string                        // what an active row counts
-	until string                        // an inactive row: the story or epic that adds it
-	read  func(c check) ([]part, error) // an active row: what it reads
+	name     string
+	kind     core.Kind
+	unit     string                        // what an active row counts
+	until    string                        // an inactive row: the story or epic that adds it
+	read     func(c check) ([]part, error) // an active row: what it reads
+	snapshot bool                          // the row that is content/, whose files name their kinds
 }
 
 // sources is the table (story 3.1, decision 9). The story that creates a source makes its
@@ -92,7 +107,7 @@ var sources = []source{
 	{name: "the coach prompt", kind: core.KindPrompt, unit: "texts", read: promptTexts},
 	{name: "the web copy tables and titles", kind: core.KindScaffoldCopy, unit: "strings", read: webCopy},
 	{name: "fixture transcripts", kind: core.KindTranscript, until: "Story 12.1"},
-	{name: "the published snapshot", until: "Story 3.4"},
+	{name: "the published snapshot", unit: "files", snapshot: true},
 	{name: "the shells' copy", kind: core.KindScaffoldCopy, until: "Epic 10"},
 	{name: "store listing text", kind: core.KindScaffoldCopy, until: "Story 10.7"},
 	{name: "document templates", kind: core.KindScaffoldCopy, until: "Story 11.5"},
@@ -209,7 +224,7 @@ var plantedRules = []string{"CCR-11", "CCR-12"}
 func selfTest(lex lexicon) error {
 	var kinds []core.Kind
 	for _, s := range sources {
-		if s.until == "" && !slices.Contains(kinds, s.kind) {
+		if s.read != nil && !slices.Contains(kinds, s.kind) {
 			kinds = append(kinds, s.kind)
 		}
 	}
@@ -237,7 +252,7 @@ func selfTest(lex lexicon) error {
 			}
 		}
 	}
-	return nil
+	return contentSelfTest(lex)
 }
 
 // run is the whole check. It writes the report to out and anything that stopped it to
@@ -262,10 +277,46 @@ func run(c check, out, errOut io.Writer) int {
 	fmt.Fprintln(out, "self-test: the planted claim was refused under each kind read")
 
 	hits, read, waiting := 0, 0, 0
+	report := func(s source, where string, findings []core.Finding) {
+		for _, f := range findings {
+			hits++
+			at := fmt.Sprintf("line %d", f.Line)
+			if f.Field != "" {
+				at = f.Field
+			}
+			list := ""
+			if f.List != "" {
+				list = " (" + f.List + ")"
+			}
+			fmt.Fprintf(out, "HIT %s: %s: %s: %s%s %q in: %s\n", s.name, where, at, f.Rule, list, f.Term, f.Passage)
+		}
+	}
 	for _, s := range sources {
 		if s.until != "" {
 			waiting++
 			fmt.Fprintf(out, "%s: not read until %s\n", s.name, s.until)
+			continue
+		}
+		if s.snapshot {
+			files, err := readContent(c.root)
+			if err != nil {
+				return fail("%s: %v", s.name, err)
+			}
+			if files == nil {
+				fmt.Fprintf(out, "%s: no published snapshot in this checkout\n", s.name)
+				continue
+			}
+			bodies, err := verifyContent(files)
+			if err != nil {
+				return fail("%s: %v", s.name, err)
+			}
+			findings, err := lex.CheckSnapshot(core.SnapshotProfile(bodies), bodies)
+			if err != nil {
+				return fail("%s: %v", s.name, err)
+			}
+			report(s, contentDir, findings)
+			read++
+			fmt.Fprintf(out, "%s: %d %s\n", s.name, len(bodies), s.unit)
 			continue
 		}
 		parts, err := s.read(c)
@@ -279,18 +330,7 @@ func run(c check, out, errOut io.Writer) int {
 			if err != nil {
 				return fail("%s: %s: %v", s.name, pt.where, err)
 			}
-			for _, f := range findings {
-				hits++
-				at := fmt.Sprintf("line %d", f.Line)
-				if f.Field != "" {
-					at = f.Field
-				}
-				list := ""
-				if f.List != "" {
-					list = " (" + f.List + ")"
-				}
-				fmt.Fprintf(out, "HIT %s: %s: %s: %s%s %q in: %s\n", s.name, pt.where, at, f.Rule, list, f.Term, f.Passage)
-			}
+			report(s, pt.where, findings)
 		}
 		read++
 		fmt.Fprintf(out, "%s: %d %s\n", s.name, count, s.unit)

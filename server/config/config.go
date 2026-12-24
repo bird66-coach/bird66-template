@@ -10,6 +10,9 @@
 package config
 
 import (
+	"crypto/rsa"
+	"crypto/x509"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"net"
@@ -58,10 +61,37 @@ type Config struct {
 	// relay that carries the enrolment code. An empty Origin means no console is mounted.
 	Console ConsoleConfig
 
+	// GitHub is the operator's repository and the App the instance publishes with. An empty
+	// Repository means publishing is not set up.
+	GitHub GitHubConfig
+
 	// AllowList is the outbound hosts the configuration names, sorted and without ports.
 	// It is a value: nothing refuses a connection with it at run time.
 	AllowList []string
 }
+
+// GitHubConfig is the operator's repository and their own GitHub App.
+type GitHubConfig struct {
+	// Repository is the repository's owner and name, "owner/name". It may stand alone, which
+	// is the state before the App is made.
+	Repository string
+
+	// AppID is the App's id, and key its private key: both are set or neither is.
+	AppID string
+
+	// key is unexported and has no text form here, so that nothing that prints or encodes a
+	// Config can reach it.
+	key *rsa.PrivateKey
+}
+
+// Key is the App's private key, or nil while no App is configured.
+func (g GitHubConfig) Key() *rsa.PrivateKey { return g.key }
+
+// Enabled reports whether the instance has an App to publish with.
+func (g GitHubConfig) Enabled() bool { return g.key != nil }
+
+// GitHubAPIHost is the one GitHub host the instance calls.
+const GitHubAPIHost = "api.github.com"
 
 // SecretConfig is the instance secret, and the one before it during a rotation.
 type SecretConfig struct {
@@ -426,6 +456,54 @@ var variables = []variable{
 	{name: "INSTANCE_MAIL_FROM", apply: func(c *Config, v string) error {
 		return address(&c.Console.Mail.From, v)
 	}},
+	{name: gitHubRepositoryVariable, apply: func(c *Config, v string) error {
+		if v != "" && !repository(v) {
+			return ErrInvalid
+		}
+		c.GitHub.Repository = v
+		return nil
+	}},
+	{name: gitHubAppIDVariable, apply: func(c *Config, v string) error {
+		if v != "" && !appID.MatchString(v) {
+			return ErrInvalid
+		}
+		c.GitHub.AppID = v
+		return nil
+	}},
+	{name: gitHubKeyVariable, apply: func(c *Config, v string) error {
+		if v == "" {
+			return nil
+		}
+		key, ok := appKey(v)
+		if !ok {
+			return ErrInvalid
+		}
+		c.GitHub.key = key
+		return nil
+	}},
+}
+
+// The three GitHub variables, named once: load names the one that is missing.
+const (
+	gitHubRepositoryVariable = "INSTANCE_GITHUB_REPOSITORY"
+	gitHubAppIDVariable      = "INSTANCE_GITHUB_APP_ID"
+	gitHubKeyVariable        = "INSTANCE_GITHUB_APP_PRIVATE_KEY"
+)
+
+// gitHubMissing names the variable that is missing beside the ones that are set, or "".
+// The App's id and key come together, and need the repository.
+func gitHubMissing(g GitHubConfig) string {
+	switch {
+	case g.AppID == "" && g.key == nil:
+		return ""
+	case g.Repository == "":
+		return gitHubRepositoryVariable
+	case g.AppID == "":
+		return gitHubAppIDVariable
+	case g.key == nil:
+		return gitHubKeyVariable
+	}
+	return ""
 }
 
 // consoleGroup are the variables a configured console needs, in the order they are named
@@ -580,6 +658,10 @@ func load(lookup func(string) (string, bool), environ func() []string, suppliers
 		}
 	}
 
+	if name := gitHubMissing(c.GitHub); name != "" {
+		return Config{}, fmt.Errorf("%w: %s", ErrMissing, name)
+	}
+
 	type outbound struct{ host, from string }
 	var hosts []outbound
 	modelFrom := "INSTANCE_VENDOR"
@@ -592,6 +674,10 @@ func load(lookup func(string) (string, bool), environ func() []string, suppliers
 	}
 	if c.Console.Enabled() {
 		hosts = append(hosts, outbound{c.Console.Mail.Host, "INSTANCE_MAIL_HOST"})
+	}
+	if c.GitHub.Repository != "" {
+		// With the repository alone the one call is the App's making, from the console.
+		hosts = append(hosts, outbound{GitHubAPIHost, gitHubRepositoryVariable})
 	}
 
 	seen := map[string]bool{}
@@ -924,6 +1010,49 @@ func address(dst *string, v string) error {
 	}
 	*dst = v
 	return nil
+}
+
+// repository reports whether v is a repository's owner and name, in GitHub's characters.
+func repository(v string) bool {
+	owner, name, ok := strings.Cut(v, "/")
+	return ok && repositoryOwner.MatchString(owner) && repositoryName.MatchString(name) && name != "." && name != ".."
+}
+
+var (
+	repositoryOwner = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$`)
+	repositoryName  = regexp.MustCompile(`^[A-Za-z0-9._-]{1,100}$`)
+	appID           = regexp.MustCompile(`^[1-9][0-9]{0,18}$`)
+)
+
+// minKeyBits is the shortest App key accepted. GitHub's own are of this length.
+const minKeyBits = 2048
+
+// appKey reads the App's private key: one PEM block, RSA, PKCS#1 as GitHub gives it or
+// PKCS#8. A value on one line with a written \n for each line's end is how an .env file or a
+// JSON paste carries it, and is read as the lines it stands for.
+func appKey(v string) (*rsa.PrivateKey, bool) {
+	if !strings.Contains(v, "\n") {
+		v = strings.ReplaceAll(v, `\n`, "\n")
+	}
+	block, rest := pem.Decode([]byte(v))
+	if block == nil || strings.TrimSpace(string(rest)) != "" {
+		return nil, false
+	}
+	key, err := x509.ParsePKCS1PrivateKey(block.Bytes)
+	if err != nil {
+		other, err := x509.ParsePKCS8PrivateKey(block.Bytes)
+		if err != nil {
+			return nil, false
+		}
+		var ok bool
+		if key, ok = other.(*rsa.PrivateKey); !ok {
+			return nil, false
+		}
+	}
+	if key.N.BitLen() < minKeyBits || key.Validate() != nil {
+		return nil, false
+	}
+	return key, true
 }
 
 func listenAddr(v string) bool {

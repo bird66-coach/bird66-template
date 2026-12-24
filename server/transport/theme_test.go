@@ -9,7 +9,7 @@ import (
 )
 
 func TestTheServedStylesheetIsTheServedTheme(t *testing.T) {
-	var served app.ServedTheme
+	var served app.Served
 	mux := http.NewServeMux()
 	Theme(mux, &served)
 	read := func(want string) {
@@ -29,8 +29,6 @@ func TestTheServedStylesheetIsTheServedTheme(t *testing.T) {
 		}
 	}
 	read("")
-	if err := served.Set(map[string]string{"bg": "#ffffff"}); err != nil {
-		t.Fatal(err)
-	}
+	served.Set(app.Snapshot{Stylesheet: "html:root{--bg:#ffffff;}\n"})
 	read("html:root{--bg:#ffffff;}\n")
 }

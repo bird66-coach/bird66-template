@@ -15,15 +15,15 @@
 //     function;
 //   - a revision carries exactly its guard and its two refusing triggers, and each of the
 //     four file tables its two, held the same way, and no other table carries a trigger;
-//   - the schema holds exactly the eight functions of 0003 and the guard of 0005, with
-//     their signatures, owners, definer flags and settings;
+//   - the schema holds exactly the eight functions of 0003, the guard of 0005 and the one
+//     question of 0006, with their signatures, owners, definer flags and settings;
 //   - every text column of a log carries one bound of its column's class, and no log
 //     column has a type that could hold text unbounded, so no log holds free text;
 //   - no role the migration creates is privileged, or outside the shape the tests use.
 //
 // Before it reports, it plants a read path from the conversation role, an extra grant, a
-// disabled TRUNCATE refusal, a free-text column and a disabled revision guard, each in a
-// transaction it rolls back.
+// disabled TRUNCATE refusal, a free-text column, a disabled revision guard and an UPDATE
+// of one more column of a revision, each in a transaction it rolls back.
 // It then appends to each log, tries an UPDATE, a DELETE and a TRUNCATE on each and
 // requires the refusal, and edits the chain once and requires the verifier to see it. It
 // refuses to report when any of these does not turn out as it must.
@@ -98,7 +98,8 @@ func (f Finding) String() string {
 }
 
 // Grant is one privilege a grantee holds on one object. Kind is "table", "column" (a
-// column privilege on a table whose table privilege is not held), "routine" or "schema".
+// privilege on one column of a table whose table privilege is not held; Object is then
+// "table.column"), "routine" or "schema".
 type Grant struct {
 	Grantee, Kind, Object, Privilege string
 }
@@ -223,10 +224,14 @@ func Expected(prefix, schemaName string, sched schedule.Schedule) Matrix {
 	}
 	// dw:195: the two grants AD-10 does not list are the schema USAGE above and this.
 	add(roles.Console, "table", "schema_applied", "SELECT")
-	// The checked write path (Story 3.2) reads and adds revisions and their files. No
-	// UPDATE: the story that first makes a status transition grants it.
+	// The checked write path (Story 3.2) reads and adds revisions and their files. Publishing
+	// (Story 3.4) moves a revision's status and the commit it was published as, and no other
+	// column, and asks whether a revision was served.
 	add(roles.Console, "table", "revision", "SELECT")
 	add(roles.Console, "table", "revision", "INSERT")
+	add(roles.Console, "column", "revision.status", "UPDATE")
+	add(roles.Console, "column", "revision.commit_sha", "UPDATE")
+	add(roles.Console, "routine", "revision_was_served", "EXECUTE")
 	add(roles.Console, "table", "content_file", "SELECT")
 	add(roles.Console, "table", "content_file", "INSERT")
 	add(roles.Conversation, "routine", "append_event_log", "EXECUTE")
@@ -294,9 +299,10 @@ func Read(ctx context.Context, tx *sql.Tx, schemaName, prefix string, sched sche
 			`SELECT g, c.relname, p FROM unnest($1::text[]) g, unnest($2::text[]) p, pg_class c
 			 WHERE c.relnamespace = $3 AND has_table_privilege(g, c.oid, p)`, withOption(tablePrivs)},
 		{"column privileges", "column",
-			`SELECT g, c.relname, p FROM unnest($1::text[]) g, unnest($2::text[]) p, pg_class c
-			 WHERE c.relnamespace = $3 AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
-			   AND NOT has_table_privilege(g, c.oid, p) AND has_any_column_privilege(g, c.oid, p)`,
+			`SELECT g, c.relname || '.' || a.attname, p
+			 FROM unnest($1::text[]) g, unnest($2::text[]) p, pg_class c JOIN pg_attribute a ON a.attrelid = c.oid
+			 WHERE c.relnamespace = $3 AND c.relkind IN ('r', 'p', 'v', 'm', 'f') AND a.attnum > 0 AND NOT a.attisdropped
+			   AND NOT has_table_privilege(g, c.oid, p) AND has_column_privilege(g, c.oid, a.attnum, p)`,
 			withOption([]string{"SELECT", "INSERT", "UPDATE", "REFERENCES"})},
 		{"routine privileges", "routine",
 			`SELECT g, r.proname, p FROM unnest($1::text[]) g, unnest($2::text[]) p, pg_proc r
@@ -643,7 +649,8 @@ var fileTriggers = []expectedTrigger{
 	{"refuse_statement", "log_refuse", 58, false},
 }
 
-// expectedFunction is one function the chain makes: 0003's eight and 0005's guard.
+// expectedFunction is one function the chain makes: 0003's eight, 0005's guard and 0006's
+// question.
 type expectedFunction struct {
 	arguments, result string
 	definer, utc      bool
@@ -659,7 +666,8 @@ var functions = map[string]expectedFunction{
 	"log_chain":    {"", "trigger", true, true, true},
 	"log_refuse":   {"", "trigger", false, false, false},
 	// The guard is no definer and sets nothing, as log_refuse is and does.
-	"revision_guard": {"", "trigger", false, false, false},
+	"revision_guard":      {"", "trigger", false, false, false},
+	"revision_was_served": {"p_revision_id text, p_prompt_hash text", "boolean", true, false, false},
 	"append_event_log": {"p_pseudonym text, p_session_id text, p_event_type text, p_modality text, p_version text, p_prompt_hash text, p_pack_hash text",
 		"void", true, false, false},
 	"append_safety_log": {"p_pseudonym text, p_event_type text, p_classifier_route text, p_statement_id text, p_served_country text, p_served_region text",
@@ -1173,7 +1181,7 @@ func asOwner(ctx context.Context, tx *sql.Tx, prefix string) error {
 }
 
 // plant is one difference the self-test makes on the scratch database, and the finding
-// it must produce. The plants name the logs and, for the last, revision: no plant names a
+// it must produce. The plants name the logs and, for the last two, revision: no plant names a
 // member-linked table.
 type plant struct {
 	name      string
@@ -1202,6 +1210,11 @@ var plants = []plant{
 	{"a disabled revision guard",
 		func(string) string { return `ALTER TABLE revision DISABLE TRIGGER guard` },
 		Trigger, "", "revision.guard", ""},
+	{"an UPDATE of a revision's author",
+		func(p string) string {
+			return `GRANT UPDATE (author) ON revision TO ` + quote(roles.Name(p, roles.Console))
+		},
+		Privilege, roles.Console, "column revision.author", "UPDATE"},
 }
 
 func found(fs []Finding, k Kind, role, object, privilege string) bool {
