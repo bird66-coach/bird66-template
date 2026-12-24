@@ -32,7 +32,7 @@ RECOGNISER_FILES = (19, "c282edc40ca44a19625afdca7a30db92d4ec968a9509170c23acc7f
 # audio tells it less), and up to 0.65 on the same audio before the mark.
 MARKED = 0.9  # at least, on every piece of the texts of more than a word
 MARKED_ONE_WORD = 0.5  # at least, on the text of one word
-UNMARKED = 0.7  # under, on the control
+UNMARKED = 0.8  # under, on the control
 WORDS_HEARD = 0.9  # of the passage, in order
 CHUNK_BYTES = 48_000
 READY = re.compile(rb"^voice: ready, on \w+, in [\d.]+ s\n", re.M)

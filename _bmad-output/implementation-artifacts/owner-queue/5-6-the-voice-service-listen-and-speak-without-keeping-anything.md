@@ -10,7 +10,7 @@ Three, each taken under the standing instructions of 24 December 2026. Each is i
 
 1. **Listening and speaking run in one image** (delegated ruling 1). The two need different versions of NVIDIA's libraries at their newest, so the recogniser runs on a build from March 2026. Two containers would each be current, and you would rent and start two.
 2. **This story proves the image only as far as it can without a GPU** (delegated ruling 2). Its build shows that the libraries load. The first run on a GPU is Story 5.7's, in your Modal account. If it fails there, the choice above comes back to you.
-3. **Every push runs the real voice in CI** (delegated ruling 3). It fetches about 3.6 GB and may take 10 to 15 minutes, twice for a pull request. That is an estimate: the development step replaces it with the measured time. GitHub counts a private repository's minutes against your plan. A weekly run is the cheaper choice, and a fault could then stand for a week.
+3. **Every push runs the real voice in CI** (delegated ruling 3). It fetches about 3.6 GB. **Measured on 25 December 2026: 5 minutes 26 seconds** a run, against the 10 to 15 estimated, and twice for a pull request. GitHub counts a private repository's minutes against your plan. A weekly run is the cheaper choice, and a fault could then stand for a week.
 
 Three things to know, each settled by the record or by the story's own decisions:
 
@@ -21,7 +21,7 @@ Three things to know, each settled by the record or by the story's own decisions
 Added by the development step on 25 December 2026, small and settled, for you to know:
 
 - **How sure the check must be that speech is marked** was moved after measuring 140 utterances. Sentences must still read 0.9 or more. One word on its own must read 0.5, because under a second of sound the detector is less sure, even though the mark is there.
-- **On an ordinary processor the voice is slow:** about four to five times longer to make than to hear, on this machine. It is for tests. Real sessions need the GPU.
+- **On an ordinary processor the voice is slow:** on GitHub's runner a sentence takes about twice as long to make as to hear, and a single word nearly four times. It is for tests. Real sessions need the GPU.
 
 ## Changesets to ratify
 
