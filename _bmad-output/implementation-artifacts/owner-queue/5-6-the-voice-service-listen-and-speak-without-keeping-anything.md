@@ -18,13 +18,19 @@ Three things to know, each settled by the record or by the story's own decisions
 - **A member may wait three seconds** when the service is not sure they have finished. In the trial it doubted one finished sentence in six. Story 5.12 measures this on real phones.
 - **The recogniser understands English only,** by its own model card.
 
+Added by the development step on 25 December 2026, small and settled, for you to know:
+
+- **How sure the check must be that speech is marked** was moved after measuring 140 utterances. Sentences must still read 0.9 or more. One word on its own must read 0.5, because under a second of sound the detector is less sure, even though the mark is there.
+- **On an ordinary processor the voice is slow:** about four to five times longer to make than to hear, on this machine. It is for tests. Real sessions need the GPU.
+
 ## Changesets to ratify
 
-1. `docs/decisions/CHANGESET-voice-image-2026-12-25.md`: three edits to the architecture spine. The Stack table takes the older build, and the socket library in place of the two web packages; and the deferred question "one voice image or two" becomes "one image, still to run on a GPU". Not yet applied: the story's development applies it.
+1. `docs/decisions/CHANGESET-voice-image-2026-12-25.md`: three edits to the architecture spine. The Stack table takes the older build, and the socket library in place of the two web packages; and the deferred question "one voice image or two" becomes "one image, still to run on a GPU". Applied on 25 December 2026 by the story's development, as written. If you overturn it, the three edits are listed there with their old text.
 
 ## Acts waiting
 
-None from the create step.
+1. **Push the archive's commit.** Development added one line to the spine's memory log in your private archive (commit 70ebdd4 on its `main`, under the machine account's name) and did not push it.
+   - Run `git push` in the archive, after reading `git show 70ebdd4`.
 
 ## Tests waiting
 

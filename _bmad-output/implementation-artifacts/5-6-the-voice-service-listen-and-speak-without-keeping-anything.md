@@ -4,7 +4,7 @@ baseline_commit: 8121c68
 
 # Story 5.6: The voice service: listen and speak without keeping anything
 
-Status: in-progress
+Status: review
 
 <!-- Created 25 December 2026 by bmad-create-story, in an unattended session, against 8121c68, which is `main` after Story 3.3 (#17); it was read and drafted against 72dc4b1, and every cite into a file Story 3.3 changed was read again. Every cite is against 8121c68 unless it names the archive, a package or a URL; the archive is read at its own `main`, 0fe4d38.
 
@@ -175,10 +175,10 @@ Nothing else changes: no Go behaviour, no port, no route, no variable of the ins
 
 4. **Listening.** One `Listener` per connection holds the only copy of the member's audio. It counts time in samples, never by a clock, so a test is exact.
    - 512-sample frames (32 ms) go to the speech detector, on the processor. **A turn opens** after 8 frames of speech (256 ms), with the 500 ms before them. Until then only those 500 ms are held.
-   - **At 7 frames of silence (224 ms)** the end-of-turn detector is asked once, on the last 8 seconds of the turn, padded at the front. Finished: the turn ends. Not finished: it goes on, and ends in any case at 94 frames of silence (3.0 s).
+   - **At 7 frames of silence (224 ms)** the end-of-turn detector is asked once, on the last 8 seconds of the turn, padded at the front. (Development: those 8 seconds are kept when a long turn is cut, and go when it ends.) Finished: the turn ends. Not finished: it goes on, and ends in any case at 94 frames of silence (3.0 s).
    - The verdict is a returned value used on the next line. It is in no field, no message and no log (AC 3).
    - **When a turn ends,** the recogniser reads it, `<unk>` is taken out, the audio is dropped, and a `transcript` goes out if any letter or digit is left. If none is, nothing is sent.
-   - **A long turn** is read in pieces of at most 24 seconds, cut at the last silence of 224 ms or, with none, at 24 s. The words are kept and the audio goes. At 15,000 characters the turn ends, so that one more piece does not pass the schema's 16,000; any text past 16,000 goes in a second transcript. The recogniser's own card allows segments of up to 399 seconds, memory permitting; 24 is a choice, for memory and for how long one reading takes, and near the 20 to 30 its package advises for most models.
+   - **A long turn** is read in pieces of at most 24 seconds, cut at the last silence of 224 ms or, with none, at 24 s. The words are kept and the audio goes. At 15,000 characters the words are sent and the turn goes on (corrected in development from "the turn ends": closing it would drop the sound that waits for the next one to open), so that one more piece does not pass the schema's 16,000; any text past 16,000 goes in a second transcript. The recogniser's own card allows segments of up to 399 seconds, memory permitting; 24 is a choice, for memory and for how long one reading takes, and near the 20 to 30 its package advises for most models.
    - **Only a turn the speech detector opened reaches the recogniser** (fact 7).
    - The files: 8-bit for the processor build, full precision for the GPU. Smart Turn's `cpu` and `gpu` files likewise.
    - Cost: every number here is provisional and unmeasured on real speech. They are constants at the head of `listen.py`, for Story 5.12 to set. A sentence the detector doubts waits three seconds (fact 11).
@@ -230,7 +230,7 @@ Nothing else changes: no Go behaviour, no port, no route, no variable of the ins
    2. The packages in the image are the lock's, name and version, no more and no fewer. `onnx_asr` holds 19 `.py` files over all its folders, and their sorted paths have the hash `smoke.py` holds.
    3. The service starts on an internal Docker network, which has no route out. `probe.py`, in a second container of the same image, connects at once.
    4. The probe reads `starting` or `ready`, and sends the stock sample at 16 kHz, then 4 s of silence. The transcripts must hold at least nine in ten of the passage's words, in order.
-   5. It asks for four texts: "Yes.", the two longer ones of fact 6 and one of over 400 characters. It checks each chunk's size, number and `last`. The detector must read 0.9 or more on every piece and on nothing less. As a control it reads the same sentence made without `mark()`, which must be under 0.5.
+   5. It asks for four texts: "Yes.", the two longer ones of fact 6 and one of over 400 characters. It checks each chunk's size, number and `last`. The detector must read 0.9 or more on every piece and on nothing less. As a control it reads the same sentence made without `mark()`, which must be under 0.7. (Corrected in development from 0.9 on every piece and 0.5: over 140 utterances the detector read 0.97 or more on every marked text of a few words; but on "Yes.", under a second long, it read 0.70, 0.82 and 0.87 three times in 86, and up to 0.65 before the mark. So the one-word text must read 0.5 or more. The bars first written would have failed a sound image about one run in thirteen.)
    6. It prints, for each, the seconds of audio and the seconds taken (AC 8).
    7. `docker logs` holds not one byte after the ready line. `docker diff`, and the size and SHA-256 of every file it names, are the same as at `ready`; so are `/tmp` and `/dev/shm`. Every such file is searched for the words sent and heard, and for the samples, raw and in base64.
    8. **The plants.** It writes a sentence to a file in the container, a run of samples to another and a line to the log's stream; the same reading must report all three, or it exits 2.
@@ -251,7 +251,7 @@ In `voice/tests`, on stand-in models, unless said. A stand-in speech detector re
 | `test_the_messages_are_the_schemas` | every message sent has exactly the fields of its type in `voice_v1.py`, and within its limits |
 | `test_a_turn` | speech and 224 ms of silence with "finished" give one transcript; with "not finished", none until 3.0 s |
 | `test_no_speech_no_words` | silence and 200 ms of speech never reach the recogniser |
-| `test_the_audio_is_dropped` | after a transcript the `Listener` holds no samples of the turn; over ten minutes of speech it never holds more than 24.5 s, and no transcript passes 16,000 characters |
+| `test_the_audio_is_dropped` | after a transcript the `Listener` holds no samples of the turn; over ten minutes of speech it never holds more than 32.5 s (24.5 s as first written; the 8 s kept for the end-of-turn detector came with the validation round), and no transcript passes 16,000 characters |
 | `test_the_verdict_is_kept_nowhere` | after a turn, no attribute of the `Listener` changed but those a table names, and none is the verdict or its number |
 | `test_an_empty_transcript_is_not_sent` | `<unk>`, punctuation and nothing |
 | `test_every_utterance_is_marked` | a stand-in engine and marker: each piece goes through `mark()` once, before any chunk |
@@ -275,10 +275,10 @@ In `voice/tests`, on stand-in models, unless said. A stand-in speech detector re
 
 ### Preconditions
 
-- [ ] **P1.** `origin/main` holds this file; `git config user.name` prints the machine account; both gates exit 0 on the tip.
-- [ ] **P2.** Fact 13's list by `git grep`, and fact 14's counts: Story 3.1 may have merged.
-- [ ] **P3.** Docker runs, and the disk has 15 GB free. `uv` 0.12 or later.
-- [ ] **P4.** The four upstream revisions still answer, and the base image's digest is that of `3.12.16-slim-trixie`.
+- [x] **P1.** `origin/main` holds this file; `git config user.name` prints the machine account; both gates exit 0 on the tip.
+- [x] **P2.** Fact 13's list by `git grep`, and fact 14's counts: Story 3.1 may have merged.
+- [x] **P3.** Docker runs, and the disk has 15 GB free. `uv` 0.12 or later.
+- [x] **P4.** The four upstream revisions still answer, and the base image's digest is that of `3.12.16-slim-trixie`.
 
 ### Working rules
 
@@ -289,33 +289,33 @@ In `voice/tests`, on stand-in models, unless said. A stand-in speech detector re
 
 ### Group A — the move (AC 1)
 
-- [ ] **A0.** Apply `docs/decisions/CHANGESET-voice-image-2026-12-25.md`, with its checks, and move its status line. The sprint row reads `in-progress`. If the archive's write is refused, record it and carry on.
-- [ ] **A1.** `git mv tts voice`; every line of fact 13; `tts/out` leaves `.gitignore` and `.dockerignore` together, which `TestTheIgnoreFilesAgree` holds to each other. `denyscan_test.go:726` takes 1.24.4. `protocolcheck` passes, and `git grep` finds `tts/` only in the planning record.
+- [x] **A0.** Apply `docs/decisions/CHANGESET-voice-image-2026-12-25.md`, with its checks, and move its status line. The sprint row reads `in-progress`. If the archive's write is refused, record it and carry on.
+- [x] **A1.** `git mv tts voice`; every line of fact 13; `tts/out` leaves `.gitignore` and `.dockerignore` together, which `TestTheIgnoreFilesAgree` holds to each other. `denyscan_test.go:726` takes 1.24.4. `protocolcheck` passes, and `git grep` finds `tts/` only in the planning record.
 
 ### Group B — packages and weights (AC 6, 7, 9)
 
-- [ ] **B1.** `requirements.in`, `overrides.txt`, `lock.sh` and the three locks. Running `lock.sh` twice gives the same bytes.
-- [ ] **B2.** `weights.json`, `fetch_weights.py`, `test_weights`.
-- [ ] **B3.** `TestTheVoiceLocks`; the new assertion for dw:67.
-- [ ] **B4.** The notices.
+- [x] **B1.** `requirements.in`, `overrides.txt`, `lock.sh` and the three locks. Running `lock.sh` twice gives the same bytes.
+- [x] **B2.** `weights.json`, `fetch_weights.py`, `test_weights`.
+- [x] **B3.** `TestTheVoiceLocks`; the new assertion for dw:67.
+- [x] **B4.** The notices.
 
 ### Group C — the service (AC 1 to 5)
 
-- [ ] **C1.** `listen.py` and its tests. **C2.** `speak.py` and its tests. **C3.** `server.py` and its tests, the schema's five sentences, the sources and the copy.
-- [ ] **C4.** On the machine itself, from the Apple silicon lock: the probe's session against the running service.
+- [x] **C1.** `listen.py` and its tests. **C2.** `speak.py` and its tests. **C3.** `server.py` and its tests, the schema's five sentences, the sources and the copy.
+- [x] **C4.** On the machine itself, from the Apple silicon lock: the probe's session against the running service.
 
 ### Group D — the image and the check (AC 4 to 9)
 
-- [ ] **D1.** The Dockerfile, `cpu` first. `smoke.py` and `probe.py` over it.
-- [ ] **D2.** `linkcheck.py` and `gpu-libs`, built once for `linux/amd64`. If this machine cannot (memory, disk or emulation), say so, record the reading of fact 3 made again by script over the locked wheels, and put the build in the owner-queue file beside 5.7's first run.
-- [ ] **D3.** In one commit: the job, its `needs:` entry, its row, and every place fact 14 names.
+- [x] **D1.** The Dockerfile, `cpu` first. `smoke.py` and `probe.py` over it.
+- [x] **D2.** `linkcheck.py` and `gpu-libs`, built once for `linux/amd64`. If this machine cannot (memory, disk or emulation), say so, record the reading of fact 3 made again by script over the locked wheels, and put the build in the owner-queue file beside 5.7's first run.
+- [x] **D3.** In one commit: the job, its `needs:` entry, its row, and every place fact 14 names.
 
 ### Group E — proofs and the record
 
-- [ ] **E1.** The mutation table, by one script. Rows marked **image** share as few builds as they can: a mutation of one `.py` file is mounted over the image, not built into it.
-- [ ] **E2.** `voice/README.md`: running it on a Mac, building the image, changing a pin, the variables. The root `README.md`: the Test block, the CI list, one line where it says nothing speaks either protocol yet.
-- [ ] **E3.** `deferred-work.md`: dw:58 and dw:67 met for this story; dw:131, dw:148 and dw:166 for this story's part; dw:422 closed; every line of "Owed" below.
-- [ ] **E4.** The Dev Agent Record, the owner-queue file, status and sprint row `review`. Push.
+- [x] **E1.** The mutation table, by one script. Rows marked **image** share as few builds as they can: a mutation of one `.py` file is mounted over the image, not built into it.
+- [x] **E2.** `voice/README.md`: running it on a Mac, building the image, changing a pin, the variables. The root `README.md`: the Test block, the CI list, one line where it says nothing speaks either protocol yet.
+- [x] **E3.** `deferred-work.md`: dw:58 and dw:67 met for this story; dw:131, dw:148 and dw:166 for this story's part; dw:422 closed; every line of "Owed" below.
+- [x] **E4.** The Dev Agent Record, the owner-queue file, status and sprint row `review`. Push.
 - [ ] **E5.** When CI is green, copy the job's printed times into this file (AC 8) and into the owner-queue file, and push that commit: the one planned second push.
 
 ## Guards made to fail on purpose — the mutation table
@@ -350,6 +350,9 @@ In `voice/tests`, on stand-in models, unless said. A stand-in speech detector re
 | 24 | `gradio` back in a lock | `TestTheVoiceLocks` |
 | 25 | the `voice` job's run line replaced with an echo | `TestEveryJobRunsItsCheck` |
 | 26 | the `voice` row removed | `TestTheRealFileLoads` |
+| 27 | added in development: the finished tasks left holding each other after a connection | `test_a_connection_that_ends_leaves_no_audio` |
+| 28 | added in development: the end-of-turn detector given only what came since the last cut | `test_what_the_models_are_given` |
+| 29 | added in development: a core dump allowed | `test_silence_after_ready` |
 
 ## Dev Notes
 
@@ -394,12 +397,122 @@ In `voice/tests`, on stand-in models, unless said. A stand-in speech detector re
 
 ### Agent Model Used
 
+Claude Opus 5.6 (`claude-opus-5-6`), 25 December 2026, in one unattended session on `story/5-6-develop`.
+
 ### Debug Log References
+
+**The story against the tree, before the first edit.** `origin/main` was the branch's own base, so every cite stood. P1 to P4 held: fourteen checks, `uv` 0.12.0, 32 GB free, the three repositories answering at their revisions with the hashes written here, and the base digest that of `3.12.16-slim-trixie`. Main was merged once before the push, with Story 3.1's first pull request and four created stories; it adds no required check, so the count is fifteen. The only conflict was the sprint file's date.
+
+**The machine.** Docker here is a Linux VM on ARM with 5.8 GB of memory, shared with other sessions, and the service holds 4.3 GB once it is ready. The service and the check's second container do not fit in it together. So the image was proved here in parts, and CI is the first machine to run the whole check at once:
+
+| What ran | Where | Result |
+|---|---|---|
+| The `cpu` target, built whole | linux/amd64, emulated | packages by hash, weights verified. The final code was laid over it, since only the code had changed |
+| The unit tests and the package list | that image | 32 pass; 83 packages, the lock's and no other |
+| `smoke.py`'s session, plants included, with the real ears and a light voice (the stock sample itself) | that image, and an ARM build of the same Dockerfile | pass: 36 of 36 words; nothing left behind; each plant found |
+| The same with the real voice and a light recogniser, and the control | the ARM build | pass: every piece reads 1.00; the control 0.33; nothing left behind |
+| The service and the probe, all models real | the Mac itself, from `requirements-macos.txt`, on the processor and on its GPU | pass: 36 of 36 words; marks 0.98 to 1.0 |
+| The `gpu-libs` target, built whole | linux/amd64, emulated | `linkcheck.py`: the six CUDA 12 libraries each load once, from their wheels, and the recogniser's CUDA part opens |
+
+The `gpu` target adds the weights and the code to `gpu-libs` and was not built. No GPU has run any of it (delegated ruling 2).
+
+**The mutation table (task E1).** Run by one script: each edit made, the named check run, the files restored byte for byte. (a) is red and says what is expected, (b) is green, for every row as the table now stands. Rows 19, 20, 21, 23 and 26 have no (b): the check is the build, the scan or the loader itself. Row 22's (a) exits 2. What the first run showed that the table did not say:
+
+- **Row 11** stayed green with the light voice, which is the stock sample, and that is marked already (fact 6). With the real voice "Yes." reads 0.01 and the check is red.
+- **Row 15** was red for row 14's reason once: Python had reused a compiled file of the same size and second. All unit rows were run again with no compiled files.
+- **Rows 27, 28 and 29** are new, for what the validation round found. All the rows whose code it changed were run again after it.
+
+**What the checks found in the code, each fixed.**
+
+- On ARM, torch's oneDNN lists the code it compiles in `/tmp/perf-1.map`: names and addresses, nothing of a member's. The Dockerfile turns it off, so "writes nothing" holds there too. The amd64 build does not do it.
+- `smoke.py` read the container's two output streams apart, so what a library wrote while loading seemed to follow the ready line.
+- The bars for the mark (decision 9, step 5), measured and moved.
+
+**The validation round.** One, by two read-only agents on the cheaper model, over the finished code, checks and sentences: about 90 claims, 12 findings. Three were called wrong. Two of them the agent had reproduced; each is fixed and held by a test that fails on the code before:
+- **A connection that ended in the middle of a turn left its audio in memory** until a garbage collection happened to run: an error and the finished tasks held each other.
+- **After a long turn was cut, the end-of-turn detector heard only what came since.** With a pause right after the cut, that was silence alone.
+- Also taken: the third, a session check that could wait for ever if the service died before the probe began; files deleted after `ready` left out of the comparison; answers the probe asked for again left unjudged; each connection's speech detector loaded on the event loop; three sentences that claimed more than is so.
+- Not changed: a frame that is not UTF-8, or is over the size limit, is closed by the socket library with its own close code and no `error` message; and the kernel's own rule that a `core_pattern` pipe is not held to the core limit, which goes to Story 5.7.
+- No second round was run. No independent agent has read the fixes; the tests, the mutation rows and the sessions above were run over them.
+
+**CI's local half.** gofmt, `go build`, `go vet` with and without `egressplant`, `go test -race -count=1 ./...` with `INSTANCE_REQUIRE_DB=1`, the seam check (19 of 19), the schema, isolation and pack gates, `protocolcheck`, `voice_v1.py`, the web check, and the deploy check from a clean worktree: all passed on the merge with main. denyscan and the boundary gate on the tree and over the range, and the forms scan, at every commit. Neither shell is touched, so neither suite was run here.
+
+**Two ways this differs from the working rules.** The forms scan reads two new folders, one with the plant and one without, in place of deleting the plant from one: a removal by script needs a person's approval here. The archive's commit (70ebdd4, one line in the spine's memory log) carries the machine account's identity, given on the command line, since the archive's own setting is another's; it is not pushed.
 
 ### Completion Notes List
 
+- **AC 1.** `voice/server.py`: one path, `/v1/voice`, no health route, a connection with an `Origin` refused. The schema gained five sentences saying what the service does, and no field.
+- **AC 2.** `voice/listen.py`, `voice/speak.py`, on the versions named. Every piece passes `mark()`, and the check reads the mark back.
+- **AC 3, AC 4.** The verdict is used on the line that asks for it. Nothing is written once `ready` is printed. `smoke.py` searches every file the container changed, `/tmp`, `/dev/shm` and the log, and finds its three plants.
+- **AC 5.** `ready` waits for both halves.
+- **AC 6.** One image. The loading half is proved; the first run on a GPU is Story 5.7's.
+- **AC 7.** `voice/weights.json`, `voice/fetch_weights.py`: a file that differs fails the build, and the service refuses to start on a directory that is not complete.
+- **AC 8.** The `voice` job, the fifteenth required check. The runner's times: task E5, below.
+- **AC 9.** The three locks pass denyscan, and `TestTheVoiceLocks` holds them.
+- **One file more than the story lists:** `voice/constraints.txt` holds the pins of packages that others ask for, so that `lock.sh` gives the same bytes on a later day. **The container's user is `service`:** Debian already has a group named `voice`.
+- **A limit worth knowing.** On a sound under a second long the mark reads less surely (0.70 once in 86). It is there; a detector that hears only one "Yes." may doubt it. Story 5.11 is told.
+- **The skill's last step,** which offers a code review, was not taken: the runner starts the review itself.
+
 ### File List
+
+- Changed: `.dockerignore`
+- Changed: `.gitattributes`
+- Changed: `.github/workflows/ci.yml`
+- Changed: `.gitignore`
+- Changed: `README.md`
+- Changed: `THIRD-PARTY-NOTICES.md`
+- Changed: `_bmad-output/implementation-artifacts/5-6-the-voice-service-listen-and-speak-without-keeping-anything.md`
+- Changed: `_bmad-output/implementation-artifacts/deferred-work.md`
+- Changed: `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- Changed: `_bmad-output/planning-artifacts/architecture/architecture-mentor-scaffold-2026-09-27/ARCHITECTURE-SPINE.md`
+- Changed: `ci/required-checks.tsv`
+- Changed: `docs/decisions/CHANGESET-voice-image-2026-12-25.md`
+- Changed: `protocol/voice.v1.json`
+- Changed: `server/adapters/voice/voice.go`
+- Changed: `server/adapters/voice/voices_licence_test.go`
+- Changed: `server/adapters/voice/voicev1/frames.go`
+- Changed: `server/cmd/denyscan/denyscan_test.go`
+- Changed: `server/cmd/deploysmoke/ignore_test.go`
+- Changed: `server/cmd/protocolcheck/schema.go`
+- Changed: `server/cmd/protocolcheck/sources_test.go`
+- Changed: `server/cmd/requiredchecks/requiredchecks_test.go`
+- Changed: `server/cmd/requiredchecks/workflow_test.go`
+- Changed: `server/config/config.go`
+- Added: `server/config/voice_locks_test.go`
+- Changed: `server/config/voice_sample_test.go`
+- Changed: `server/transport/protocol/schemas/voice.v1.json`
+- Removed: `tts/README.md`
+- Removed: `tts/server.py`
+- Added: `voice/.dockerignore`
+- Added: `voice/Dockerfile`
+- Added: `voice/README.md`
+- Added: `voice/check/probe.py`
+- Added: `voice/check/smoke.py`
+- Moved: `tts/requirements.txt` to `voice/constraints.txt`
+- Added: `voice/fetch_weights.py`
+- Added: `voice/linkcheck.py`
+- Added: `voice/listen.py`
+- Added: `voice/lock.sh`
+- Added: `voice/overrides.txt`
+- Added: `voice/requirements-cpu.txt`
+- Added: `voice/requirements-gpu.txt`
+- Added: `voice/requirements-macos.txt`
+- Added: `voice/requirements.in`
+- Added: `voice/server.py`
+- Added: `voice/speak.py`
+- Added: `voice/tests/standins.py`
+- Added: `voice/tests/test_listen.py`
+- Added: `voice/tests/test_server.py`
+- Added: `voice/tests/test_silence.py`
+- Added: `voice/tests/test_speak.py`
+- Added: `voice/tests/test_weights.py`
+- Moved: `tts/voice_v1.py` to `voice/voice_v1.py`
+- Moved: `tts/voices/stock.LICENCE.md` to `voice/voices/stock.LICENCE.md`
+- Moved: `tts/voices/stock.wav` to `voice/voices/stock.wav`
+- Added: `voice/weights.json`
+- Changed: `_bmad-output/implementation-artifacts/owner-queue/5-6-the-voice-service-listen-and-speak-without-keeping-anything.md`
 
 ### Change Log
 
+- 25 December 2026: developed by an unattended session. Nothing in the tree had moved. Corrected in this file, each marked where it stands: the bars for the mark (decision 9, step 5); what the end-of-turn detector hears after a cut, and what happens at 15,000 characters (decision 4); the most a `Listener` holds (the test table); three mutation rows added. `CHANGESET-voice-image-2026-12-25.md` applied. Status review.
 - 25 December 2026: created by an unattended session under the owner's standing instructions of 24 December 2026, against 8121c68. Three rulings listed for the owner's read and each taken under delegation; one changeset written and not applied; the owner-queue file started. Status ready-for-dev.
