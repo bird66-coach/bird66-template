@@ -14,7 +14,8 @@ import (
 // Pass is one look at the store and at GitHub. It serves what this build has served before,
 // which asks GitHub nothing; it settles the publishes that did not land; it judges the
 // revisions that wait, and the ones that may yet pass; and it reads the gate again. A step
-// that GitHub fails ends that step alone.
+// that GitHub fails ends that step alone. It writes only while this copy may: the lock can
+// be lost while GitHub is asked.
 func (p *Publisher) Pass(ctx context.Context) {
 	give, err := p.take(ctx)
 	if err != nil {
@@ -30,6 +31,11 @@ func (p *Publisher) Pass(ctx context.Context) {
 		p.askGitHub(ctx, rows)
 	}
 }
+
+// mayWrite reports whether this copy may still write: it is not stopping, and it holds the
+// lock. A pass that began ready may have lost the lock while GitHub was asked, and a copy
+// without it writes nothing, as a publish does not (decision 6).
+func (p *Publisher) mayWrite() bool { return p.life.Err() == nil && p.Ready() == nil }
 
 func (p *Publisher) standing(ctx context.Context) ([]console.Row, bool) {
 	rows, err := p.store.Standing(ctx)
@@ -213,6 +219,9 @@ func (p *Publisher) unservable(r console.Row, word string) {
 // notLanded puts back a revision whose commit is not on the branch: the publish was cut
 // between the row and the branch, or the branch was moved from under it.
 func (p *Publisher) notLanded(ctx context.Context, r console.Row) {
+	if !p.mayWrite() {
+		return
+	}
 	if err := p.store.Move(ctx, r.RevisionID, console.StatusPublishing, console.StatusDraft, ""); err != nil {
 		p.storeFailed(ctx, err)
 		return
@@ -283,6 +292,9 @@ func (p *Publisher) settle(ctx context.Context, head github.Head, r console.Row)
 		})
 	case fails:
 		if r.Status == console.StatusPublishing {
+			if !p.mayWrite() {
+				return
+			}
 			if err := p.store.Move(ctx, r.RevisionID, r.Status, console.StatusFailed, ""); err != nil {
 				p.storeFailed(ctx, err)
 				return
@@ -300,6 +312,9 @@ func (p *Publisher) settle(ctx context.Context, head github.Head, r console.Row)
 func (p *Publisher) pass(ctx context.Context, r console.Row, snap core.Snapshot, commit string) {
 	rows, ok := p.standing(ctx)
 	if !ok {
+		return
+	}
+	if !p.mayWrite() {
 		return
 	}
 	write := console.Passed{RevisionID: r.RevisionID, From: r.Status}
@@ -326,6 +341,9 @@ func (p *Publisher) pass(ctx context.Context, r console.Row, snap core.Snapshot,
 	}
 	// One that passed late, or that this build may not serve, is recorded as passed: it is
 	// not tagged, no event says that it was served, and what was served goes on.
+	if !p.mayWrite() {
+		return
+	}
 	if err := p.store.Pass(ctx, write); err != nil {
 		p.storeFailed(ctx, err)
 		return

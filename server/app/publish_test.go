@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"slices"
 	"strings"
@@ -922,6 +923,57 @@ func TestACopyWithoutTheLockPublishesNothing(t *testing.T) {
 	}
 }
 
+// TestACopyWithoutTheLockPassesNothing: a pass that loses the lock while GitHub is asked
+// writes nothing after that, as a publish does not: not the tag, not the status, not the
+// event, and nothing is served. The copy that holds the lock finishes the work on its own.
+func TestACopyWithoutTheLockPassesNothing(t *testing.T) {
+	another := errors.New("the lock is another's")
+	x := newPress(t)
+	first := x.save(Change{Field: "name", Text: "Example Studio"}).RevisionID
+	x.hub.Result(x.publish(first), testBuild, "success")
+	x.hub.On("statuses", func(w http.ResponseWriter, next func(http.ResponseWriter)) {
+		x.ready = another
+		next(w)
+	})
+	x.pass()
+	x.at(first, "publishing")
+	if _, ok := x.served.Current(); ok {
+		t.Error("a copy without the lock served")
+	}
+	if n, tags := x.events(first), x.hub.Tags(); n != 0 || len(tags) != 0 {
+		t.Errorf("a copy without the lock wrote %d events and the tags %v", n, tags)
+	}
+	x.hub.On("statuses", nil)
+	x.ready = nil
+	x.pass()
+	x.serves(first)
+
+	// Nor does it put back a publish that did not land.
+	second := x.save(Change{Field: "intended_purpose", Text: "A place to practise."}).RevisionID
+	x.hub.On("move branch", githubtest.HangUp)
+	if got, err := x.p.Publish(context.Background(), second); err != nil || got.Confirmed {
+		t.Fatalf("Publish = %+v, %v", got, err)
+	}
+	x.hub.On("move branch", nil)
+	x.ready = another
+	x.pass()
+	x.at(second, "publishing")
+	x.ready = nil
+	x.pass()
+	x.at(second, "draft")
+
+	// Nor does it write that a revision failed.
+	third := x.save(Change{Field: "intended_purpose", Text: "A place to practise, daily."}).RevisionID
+	x.hub.Result(x.publish(third), testBuild, "failure")
+	x.ready = another
+	x.pass()
+	x.at(third, "publishing")
+	x.ready = nil
+	x.pass()
+	x.at(third, "failed")
+	x.serves(first)
+}
+
 // TestARefusedPublishClosesTheGate: what a publish was told by GitHub is what the tab says
 // from then on, and not only after the next look.
 func TestARefusedPublishClosesTheGate(t *testing.T) {
@@ -1086,14 +1138,19 @@ func TestTheExport(t *testing.T) {
 	if strings.Contains(out.String(), "Example Studio") || strings.Contains(out.String(), "practise") {
 		t.Error("the export holds a file's words")
 	}
-	if err := x.p.Export(ctx, failingWriter{}); err == nil {
-		t.Error("a writer that fails is not told of")
+	// A reader that stops taking the export is told of in words that name nothing of it: the
+	// error a connection gives holds the peer's address, which no log line may.
+	gone := &net.OpError{Op: "write", Net: "tcp", Addr: &net.TCPAddr{IP: net.IPv4(203, 0, 113, 7), Port: 51234}, Err: errors.New("broken pipe")}
+	if err := x.p.Export(ctx, failingWriter{gone}); !errors.Is(err, ErrExportCut) ||
+		strings.Contains(err.Error(), "203.0.113.7") || strings.Contains(err.Error(), "broken pipe") {
+		t.Errorf("a writer that fails is told of as %v", err)
 	}
 }
 
-type failingWriter struct{}
+// failingWriter is a reader that has gone, in the words a connection says it in.
+type failingWriter struct{ err error }
 
-func (failingWriter) Write([]byte) (int, error) { return 0, errors.New("gone") }
+func (f failingWriter) Write([]byte) (int, error) { return 0, f.err }
 
 // brokenStore fails the calls it is told to.
 type brokenStore struct {

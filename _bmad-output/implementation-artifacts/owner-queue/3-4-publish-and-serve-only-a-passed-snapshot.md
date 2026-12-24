@@ -2,6 +2,8 @@
 
 Everything Story 3.4 leaves for the owner, in one place. Started by the create step on 25 December 2026. A later step adds to it and marks what is done, with the date.
 
+**Checked at the code review, 25 December 2026:** every ruling, the changeset, the acts and the tests of the story are here, and the review adds nothing. Test 7 could be simulated with a clipboard permission granted over the browser's debugging protocol; it is left, since you press the button during act 2 in any case.
+
 "The story" below is `_bmad-output/implementation-artifacts/3-4-publish-and-serve-only-a-passed-snapshot.md`. This file names no other business and not the owner.
 
 ## Decisions to ratify

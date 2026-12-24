@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -23,6 +24,10 @@ const (
 
 // historyLimit is how many revisions the tab lists.
 const historyLimit = 200
+
+// ErrExportCut is an export whose reader stopped taking it. It says nothing of the reader:
+// the error a connection gives names the peer, and no log line may.
+var ErrExportCut = errors.New("app: the export was cut short by its reader")
 
 // Revision is one revision as the console shows it.
 type Revision struct {
@@ -158,11 +163,28 @@ type exported struct {
 	Files       []core.SnapshotFile `json:"files"`
 }
 
+// cutWriter writes to the reader's writer and keeps of a failure only that there was one.
+type cutWriter struct {
+	w   io.Writer
+	cut bool
+}
+
+func (c *cutWriter) Write(b []byte) (int, error) {
+	n, err := c.w.Write(b)
+	if err != nil {
+		c.cut = true
+		return n, ErrExportCut
+	}
+	return n, nil
+}
+
 // Export writes the whole history as one JSON document, oldest first, as it reads it.
 // Nothing is written when the history cannot be read at all; a failure after that leaves
-// the document without its end.
+// the document without its end. A reader that stops taking it is ErrExportCut, whatever
+// the writer said of it.
 func (p *Publisher) Export(ctx context.Context, w io.Writer) error {
-	out := bufio.NewWriter(w)
+	cut := &cutWriter{w: w}
+	out := bufio.NewWriter(cut)
 	orNull := func(s string) *string {
 		if s == "" {
 			return nil
@@ -192,7 +214,10 @@ func (p *Publisher) Export(ctx context.Context, w io.Writer) error {
 		_, err = out.Write(row)
 		return err
 	})
-	if err != nil {
+	switch {
+	case cut.cut:
+		return ErrExportCut
+	case err != nil:
 		return fmt.Errorf("%w: %w", ErrStore, err)
 	}
 	if between == begin {

@@ -4,7 +4,7 @@ baseline_commit: ab4502c
 
 # Story 3.4: Publish, and serve only a passed snapshot
 
-Status: review
+Status: done
 
 <!-- Created 25 December 2026 by bmad-create-story, in an unattended session, against ab4502c, which is `main` after Story 3.5's create step (#14). Every cite is against ab4502c unless it names the archive; the archive is read at its own `main`, 0fe4d38.
 
@@ -326,11 +326,11 @@ Every GitHub test runs against `githubtest`, which keeps blobs, trees, commits, 
 | `TestTheErrorClasses` | infra/github | each status code and a cut connection; no error text holds the address, the body or the token |
 | `TestNoRedirectIsFollowed` | infra/github | the second host is never called |
 | `TestTheGuardLetsTheCommitChangeOnlyWithTheStatus` | storage/schema | every pair of statuses with a commit set, changed, cleared; every other column refused, alone and together with an allowed arrow; DELETE and TRUNCATE still refused |
-| `TestRevisionWasServed` | storage/schema | true for the pair, false for either half; no other role may call it; the console role still cannot read the log |
+| `TestRevisionWasServed` | storage/schema | true for the pair, false for either half; the answer is a boolean and no row of the log. That no other role may call it, and that the console role still cannot read the log, is `TestTheConsoleRoleMovesOnlyStatusAndCommit`'s (corrected at the code review) |
 | `TestTheGateNamesTheColumn` | storage/isolationgate | a grant on `revision.author` turns the gate red and names it; the two expected ones do not |
 | `TestTheConsoleRoleMovesOnlyStatusAndCommit` | storage/migrate | an UPDATE of `author` as the console role is refused by privilege |
 | `TestPublishCommitsTheWholeSnapshot` | app | one commit, its parent the head, the diff only under `content/`, a dropped file gone, the bytes as stored, no skip directive |
-| `TestPublishRefuses` | app | each word of decisions 6 and 10, a finding (422), no lexicon (503) and a stored byte that does not match (500); no object is made and no row moves. And what must stay open: a failed head that names this build, and a head whose revision is overdue |
+| `TestPublishRefuses` | app | each word of decision 10 and of decision 6's steps 1 to 5, a finding (422), no lexicon (503) and a stored byte that does not match (500); no object is made and no row moves. And what must stay open: a failed head that names this build, and a head whose revision is overdue. Step 9's `branch_moved` and a refused move are `TestAPublishThatDoesNotLand`'s, and `not_ready` and `stopping` are `TestACopyWithoutTheLockPublishesNothing`'s (corrected at the code review) |
 | `TestAPublishThatDoesNotLand` | app | another commit landed between steps 5 and 9, and still there afterwards; no answer from the move, landed and not landed; a stop between steps 8 and 9 |
 | `TestOnlyAPassedCommitIsServed` | app | each condition of decision 7 broken by itself, with the older snapshot still served; `none` planted in the binary, the status and the report together |
 | `TestTheStatusIsReadStrictly` | app | another context, another creator, a newer pending over a success, a success on the second page |
@@ -339,15 +339,17 @@ Every GitHub test runs against `githubtest`, which keeps blobs, trees, commits, 
 | `TestARestartServesWithoutGitHub` | app | same build: served with GitHub silent, also with another revision `publishing`. Another build: nothing until it answers |
 | `TestACodeDeployCarriesTheSnapshot` | app | a revision already `passed` is served by the code commit: tagged with its suffix, its row untouched, one event |
 | `TestAReRun` | app | the same files saved back as a new revision wait for their own commit's run; failed then passed is served; passed then failed changes nothing; an older revision that passes late is `passed`, with no tag, no event and not served; a failed revision passes on a later code commit |
-| `TestAnOverlayThePackRefuses` | app | at publish: refused before a commit. At start: nothing served, still ready |
+| `TestAnOverlayThePackRefuses` | app | at publish: refused before a commit. At start: nothing served, and the fault shown on the newest passed row alone. Readiness is not the publisher's to change, so no test asks `/readyz` (corrected at the code review) |
 | `TestTheConnectFlow` | transport/console, app | the manifest's exact keys; a state wrong, stale, used; a new session of the same operator is accepted; the key in the one answer and in no log line or later answer |
 | `TestTheIndexAloneMayPostToGitHub` | transport/console | the policy of every route |
-| `TestTheLoopStopsBeforeTheLock` | cmd/instance | the order of the stop; a publish in hand is ended |
+| `TestTheLoopStopsBeforeTheLock` | cmd/instance | the order of the stop, with a GitHub call hung (corrected at the code review) |
+| `TestTheLoopIsWaitedFor` | cmd/instance | a publish in hand ends unconfirmed at the stop, the loop ends with the instance, and GitHub is asked nothing after (the develop step's test, named here at the code review) |
 | `TestAnUnconnectedInstanceCallsNobody` | cmd/instance | several passes of the loop with no App: no request to the fake |
 | `TestLogScanPath7GitHub` | cmd/instance | the plants of decision 12 |
 | `TestTheContentRow` | cmd/lexiconcheck | absent, whole, and each fault of decision 11 with its exit status |
 | `TestWhatTheRevisionsTabIsTold` | app, transport/console | `checking` for `publishing`; `passed`; `failed` and `skipped` each with a reason; an overdue wait; a reason not yet read after a restart; the served mark |
-| `TestTheExport` | transport/console, app | the shape, the order, every row, no bytes |
+| `TestTheExport` | transport/console, app | the shape, the order, every row, no bytes; a reader that fails is told of in words that hold nothing of what it said (the last added at the code review) |
+| `TestACopyWithoutTheLockPassesNothing` | app | a pass that loses the lock while GitHub is asked writes no tag, no status and no event, puts no publish back and moves none to `failed`; the copy that holds the lock does, on its own pass (added at the code review) |
 
 **By hand, in the develop step:** a browser walk of the connect page, a publish, `checking`, `passed`, `failed`, a blocked gate and the export, on a local stack against `githubtest`, signed in with test values only, at 320, 768 and 1280 pixels and with the keyboard alone.
 
@@ -418,6 +420,15 @@ Every GitHub test runs against `githubtest`, which keeps blobs, trees, commits, 
 
 - [x] **H1.** `deferred-work.md`: dw:103 stays open with this story's reading; dw:161 and dw:358 closed; dw:238's remainder closed; dw:396 narrowed to code pushes, which the App does not make. **H2.** 3.1's sources table row, if the file is the record of it. **H3.** The owner-queue file. **H4.** The sprint row, `review`. The develop step does not merge.
 
+### Review Findings
+
+Code review, 25 December 2026, on `claude-fable-5-1`: three reviewers in parallel (Blind Hunter 10, Edge Case Hunter 6, Acceptance Auditor 8), 24 findings, 23 after one merge, each read against the code by the reviewer before it was rated: 10 patched, 1 deferred, 12 dismissed. The record of the review is under "Dev Agent Record".
+
+- [x] [Review][Patch] An export cut short by its reader logged the writer's own error, which names the peer's address [server/app/history.go:164] — `ErrExportCut` stands in for whatever the writer said; `TestTheExport` holds it.
+- [x] [Review][Patch] `Pass` wrote to the store and to GitHub without asking whether this copy still holds the lock, where `Publish` asks twice [server/app/pass.go:300] — `mayWrite` before the tag, before the move back to `draft` and before the move to `failed`; `TestACopyWithoutTheLockPassesNothing` holds it.
+- [x] [Review][Patch] The tests table named four tests for content that lives in others, and the record left out words and readings the code adds [this file] — corrected in the table and under "Where the code departs from this file".
+- [x] [Review][Defer] GitHub calls in one pass are bounded only by the design's figures, and grow with the `publishing` rows that never settle and the commits after each [server/app/pass.go:232] — deferred: a design figure for the owner, in `deferred-work.md`.
+
 ## Guards made to fail on purpose — the mutation table
 
 Each is broken in the code, seen red by the test named, and put back.
@@ -465,6 +476,8 @@ Each is broken in the code, seen red by the test named, and put back.
 | 39 | it does not ask again before the row moves | the same |
 | 40 | a publish that GitHub refuses leaves the gate open | `TestARefusedPublishClosesTheGate` |
 | 41 | the fault of one revision is shown on another | `TestAnOverlayThePackRefuses` |
+| 42 | `Pass` writes without asking whether this copy may still write: before the tag, before the move back to `draft`, before the move to `failed` (three edits, each a row of the review's script) | `TestACopyWithoutTheLockPassesNothing` |
+| 43 | the export passes the writer's own error on | `TestTheExport` |
 
 ## Dev Notes
 
@@ -580,6 +593,8 @@ The browser's console held two 409 lines, both asked for. While the clock was mo
 - A 401 makes the client forget its token. A 404 from the comparison is confirmed against the repository before a row is put back to `draft`.
 - The publish button is shown disabled beside the gate's sentence (UX-DR15). The tab is one column of rows with details, not a list and a detail, and its three placeholder rows of copy were removed. It asks once more after `checking` ends.
 - The ordered stop has one more step, `publishing_stopped`. `options.looped` is a test's own hook.
+- Found at the code review and recorded here: the reason `no_status` as well; the transport's own three errors, `not_published` (500), `not_begun` and `not_finished` (503); the build identity must end the description, which is stricter than decision 7's "after the last `; build `" and is what CI writes; the description shown to the operator has its `; build ` suffix removed as well as being cut; the tag's four lines are labelled `assembled-prompt`, `content`, `pack` and `build`.
+- Added at the code review: `app.ErrExportCut`, what `Export` returns when its reader stops taking it, in place of the writer's own error; and `Pass` asks `Ready` before each of its three writes, as `Publish` does.
 
 **Outside this repository.** One line was added to the spine's `.memlog.md` in the archive, as Story 3.2 did: commit `ee7bf14` on its `main`, not pushed (act 6 of the owner-queue file).
 
@@ -686,7 +701,35 @@ The browser's console held two 409 lines, both asked for. While the clock was mo
 - `server/transport/web/static/assets/embed-DLukifkQ.js`
 - `server/transport/web/static/assets/legacy-Bbrfjz0z.js`
 
+### Code review record
+
+**Reviewed 25 December 2026 on `claude-fable-5-1`,** in an unattended session on `story/3-4-develop`, as the diff against `origin/main` at 0f20ffd, which had not moved. Not the model that developed the story.
+
+**Run by the reviewer before the record was trusted:** `gofmt -l`, `go build ./...`, `go vet ./...`, `go vet -tags egressplant ./cmd/instance`, and `go test -race -count=1 ./...` with the database required: 36 packages, all pass. `npm ci`, `npm run check` (0 errors, 0 warnings) and `npm run build`: the committed bundle is byte for byte the fresh build. Read whole: the publisher, the judge, the pass, the connect flow, the history and the export, the client and its repository calls, the manifest, the store's publish half, the migration, the transport's routes, the configuration's GitHub half and the loop; the grants, the gate's column query and the console policy by their hunks. Nothing was tried against GitHub, as in development.
+
+**One round, as instruction 7b allows:** the skill's three reviewers in parallel, once (Blind Hunter 10 findings, Edge Case Hunter 6, Acceptance Auditor 8), each finding read against the code by the reviewer before it was rated. 24 findings, 23 after one merge. **Patched, 10:** two in code, each with a test and mutation rows (an export cut short by its reader logged the writer's own error, which names the peer: `ErrExportCut` now stands in for it; `Pass` wrote to the store and GitHub without asking whether this copy still holds the lock, where `Publish` asks twice: `mayWrite` now stands before each of its three writes); eight in this file (four test-table rows that named a test for content another holds; the departures the record left out). **Deferred, 1:** the GitHub calls in one pass are bounded by the design's figures alone (`deferred-work.md`). **Dismissed, 12,** each with its reason:
+
+- a failed revision's own commit is judged without asking whether it is still on the branch, so an operator who rewinds their protected branch and re-runs the old run could serve from a commit off it: the evidence AC 4 names is complete, and the rewind is the operator's own act against the rules the guide sets;
+- a revision that passes on a later code commit keeps its own commit in the row, and the tag's suffix names the other: delegated ruling 8 and decision 7, recorded;
+- a report over 1 MiB, or a blob over 10 MiB, is `ErrRefused` each pass and the shown reason stays stale: a size no report of Story 3.3's approaches;
+- an abandoned publish holds the gate for an hour again after each restart: decision 7's "starts the hour again";
+- a publishing revision whose run never reports has no end but the operator's re-run: decision 7's overdue is the design's own escape;
+- the gate reads a newest `conformance` status that CI did not post as `code_checking`: fail-closed, and CI's own status supersedes it when the workflow runs;
+- an export cut short is also logged as `handler panicked`: the develop step's recorded departure;
+- a browser that gives up while waiting for the turn is logged at Error: a log level;
+- `lookAt` compares the description's build without asking first that the binary's is an identity: unreachable, since `build_unknown` is read before it and `buildNamed` never answers `none`;
+- a content commit whose run fails before the mark (the guard, the report) closes the gate as `code_failed`: decision 10's own sentence, with the link to run the checks again;
+- a renamed repository reads as `github_refused`: decision 2's recorded cost;
+- a failed revision published again and refused at the move goes back to `draft`, its failed commit gone from the row: decision 6's recorded cost.
+
+**The mutation table.** One script in the review's scratch directory: each row's edit made, the one test run, the files restored byte for byte and checked. 41 rows: 15 of the developer's sampled (5, 10, 15, 16, 17, 20, 25, 26, 27, 28, 29, 30, 35, 40 and 41: every fifth, and every row that guards a gate or a refusal); one for each of the 22 tests the table named no row for; rows 42 (three edits, one each) and 43 for the review's own patches. **All 41 red** in the test named. Three went red only in a second form: row 30's first edit logged the key under a message not on the logger's fixed list, which the logger withheld before the scan could meet it, so the edit was moved under an allowed message and key; the trigger test's row named the schema package where the test is the isolation gate's; the colours row's first edit let one finding by where the failing pair raises two.
+
+**The owner-queue file** was read against the story: the eight rulings, the one changeset, the six acts and the seven tests are there, and the review adds nothing to it. Test 7, the copy button, could be simulated with a clipboard permission granted over the browser's debugging protocol; it is left, since the owner presses the button during act 2 in any case.
+
+**Not verified here:** anything only GitHub can show; the browser walk, which was not repeated (the story has no `ios/` or `android/`). **No independent agent re-checked the two patches:** the review step is the independent check, and instruction 7b allows no further round.
+
 ### Change Log
 
 - 25 December 2026: created, ready for development. Seven rulings taken under delegation; one changeset, not applied.
 - 25 December 2026: developed; status `review`. The changeset applied (task A0). One ruling taken in development (8). Corrected against the tree, each set out under "Completion Notes": the words, log messages and stop step added to the story's own; `Publish` without an operator argument; the gate's sentence beside a disabled button; the Revisions tab in one column; how a stopped or cut call is told from GitHub's silence. Four rows added to the mutation table (38 to 41) and one validation round, whose fixes no independent agent re-checked.
+- 25 December 2026: reviewed on Fable 5.1; status `done`. Two patches in code, each with a test and mutation rows; the tests table and the departures corrected; one item deferred; 41 mutation rows run, all red; nothing tried against GitHub.
