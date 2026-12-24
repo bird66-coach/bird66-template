@@ -26,8 +26,9 @@ None.
 
 ## Acts waiting
 
-None from the create step.
+None. The development step of 25 December 2026 added no decision, no changeset and no act.
 
 ## Tests waiting
 
-1. **Your own mail relay's record on a deployed instance.** It needs this story built and deployed, and the signed pack of Story 3.1's Group S: until then every save answers that the checks are unavailable. In the console's Vendors and processors tab, find your relay under "In use on this instance". Fill in its record from the relay's own terms and save. You should see nothing left under "Missing", and a line saying that it takes effect when the draft is published and passes. If a question cannot be answered from the relay's terms, note which one: that is the most useful thing you can report about this story.
+1. **Your own mail relay's record on a deployed instance.** It needs this story deployed (built on 25 December 2026), publishing connected to your repository (Story 3.4's owner-queue file), and the signed pack of Story 3.1's Group S: until then every save answers that the checks are unavailable. In the console's Vendors and processors tab, find your relay under "In use on this instance". Fill in its record from the relay's own terms and save. You should see nothing left under "Missing", and a line saying that it takes effect when the draft is published and passes. If a question cannot be answered from the relay's terms, note which one: that is the most useful thing you can report about this story. After the publish has passed, the relay should read "May serve members".
+2. **The tab in a screen reader.** The walk in a browser reached and used every control by keyboard, and each has a name; no screen reader was run. On the same tab, listen to one record's form and to one refused save, and note anything that is not read out.
