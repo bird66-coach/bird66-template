@@ -8,7 +8,7 @@ and are not repeated here:
 - the fonts: `android/app/licences/`, `ios/Mentor/DesignSystem/Fonts/`, `web/public/licences/`
   and `server/transport/web/static/licences/`;
 - the web console's bundled runtime: `server/transport/web/static/licences/bundled.md`;
-- the stock voice sample: `tts/voices/stock.LICENCE.md`.
+- the stock voice sample: `voice/voices/stock.LICENCE.md`.
 
 ## The BMad Method, version 6.10.0 (core and bmm)
 

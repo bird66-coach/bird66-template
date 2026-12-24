@@ -15,7 +15,7 @@ SHA-256 of `stock.wav`:
 ## Where the voice comes from
 
 - The model repository: `ResembleAI/chatterbox-turbo` on Hugging Face (huggingface.co/ResembleAI/chatterbox-turbo), at snapshot revision `749d1c1a46eb10492095d68fbcf55691ccf137cd`.
-- The package: `chatterbox-tts==0.1.7` (`tts/requirements.txt`).
+- The package: `chatterbox-tts==0.1.7` (`voice/requirements.txt`).
 - The built-in voice is the `conds.pt` file in that snapshot. The render passes no `audio_prompt_path`, so `generate` conditions on `conds.pt` alone.
 
 `from_pretrained` resolves the repository's `main` with no revision pin. The render used the cached snapshot above with `HF_HUB_OFFLINE=1`. SHA-256 of every file in that snapshot that the load reads:
@@ -57,7 +57,7 @@ The passage was written for this repository. It is plain and names no one:
 
 ## How it was rendered
 
-On 29 September 2026, on an Apple Silicon Mac (macOS 26.6.2, arm64), device `mps`, torch 2.6.0, Python 3.12, in a fresh venv installed from `tts/requirements.txt`. The seed is `torch.manual_seed(0)`, set immediately before `generate` and after the model load. The environment set `HF_HUB_OFFLINE=1`. The command ran inside that venv, from a scratch directory outside the repository, with a scratch output path:
+On 29 September 2026, on an Apple Silicon Mac (macOS 26.6.2, arm64), device `mps`, torch 2.6.0, Python 3.12, in a fresh venv installed from `voice/requirements.txt`. The seed is `torch.manual_seed(0)`, set immediately before `generate` and after the model load. The environment set `HF_HUB_OFFLINE=1`. The command ran inside that venv, from a scratch directory outside the repository, with a scratch output path:
 
 ```bash
 HF_HUB_OFFLINE=1 python render_stock.py <scratch>/stock.wav
@@ -66,9 +66,9 @@ HF_HUB_OFFLINE=1 python render_stock.py <scratch>/stock.wav
 The script, in full:
 
 ```python
-"""Render tts/voices/stock.wav from Chatterbox Turbo's built-in voice.
+"""Render voice/voices/stock.wav from Chatterbox Turbo's built-in voice.
 
-Run from tts/ inside its venv, with HF_HUB_OFFLINE=1:
+Run from voice/ inside its venv, with HF_HUB_OFFLINE=1:
     HF_HUB_OFFLINE=1 python render_stock.py voices/stock.wav
 """
 import io
@@ -105,7 +105,7 @@ open(sys.argv[1], "wb").write(buf.getvalue())
 print(f"sample rate {model.sr}, {len(pcm) / model.sr:.2f} s, torch {torch.__version__}")
 ```
 
-The output was copied to `tts/voices/stock.wav` unchanged. Two renders in separate processes gave byte-identical files. The render is reproducible only on the same device, torch version and script: round two's validation trial found that a CPU render differs, and so does a render seeded before the model load.
+The output was copied to `voice/voices/stock.wav` unchanged. Two renders in separate processes gave byte-identical files. The render is reproducible only on the same device, torch version and script: round two's validation trial found that a CPU render differs, and so does a render seeded before the model load.
 
 ## The watermark
 

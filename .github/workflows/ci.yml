@@ -491,7 +491,7 @@ jobs:
         run: |
           go build -o "$RUNNER_TEMP/protocolcheck" ./cmd/protocolcheck
           "$RUNNER_TEMP/protocolcheck" ..
-      - run: python3 -I ../tts/voice_v1.py
+      - run: python3 -I ../voice/voice_v1.py
 
   # The web build and its copy (AD-19, AD-28): the app, the embed frame and the console are
   # built from the lockfile on Linux, type-checked with no warning allowed, and copied into

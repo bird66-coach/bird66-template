@@ -349,7 +349,7 @@ func TestProseDirectoriesAreSkippedOnlyAtTheRoot(t *testing.T) {
 	root := t.TempDir()
 	write(t, filepath.Join(root, "docs", "policy.json"), "forbidden-thing\n")
 	write(t, filepath.Join(root, "web", "app", "src", "routes", "docs", "page.svelte"), "forbidden-thing\n")
-	write(t, filepath.Join(root, "tts", "_bmad", "x.py"), "forbidden-thing\n")
+	write(t, filepath.Join(root, "voice", "_bmad", "x.py"), "forbidden-thing\n")
 	write(t, filepath.Join(root, "web", "app", "dist", "assets", "index.js"), "forbidden-thing\n")
 	write(t, filepath.Join(root, "web", "app", ".svelte-kit", "output", "x.js"), "forbidden-thing\n")
 
@@ -362,7 +362,7 @@ func TestProseDirectoriesAreSkippedOnlyAtTheRoot(t *testing.T) {
 		where = append(where, filepath.ToSlash(h.where))
 	}
 	got := strings.Join(where, "\n")
-	for _, want := range []string{"web/app/src/routes/docs/page.svelte:1", "tts/_bmad/x.py:1"} {
+	for _, want := range []string{"web/app/src/routes/docs/page.svelte:1", "voice/_bmad/x.py:1"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("%s was not scanned; a prose directory name deeper than the root is product source\n%s", want, got)
 		}
@@ -723,7 +723,7 @@ func TestThePinnedStackIsNotForbidden(t *testing.T) {
 		"models--pipecat-ai--smart-turn-v3", "smart-turn-v3.2-gpu.onnx",
 		// Voice-service packages (onnx-asr at 0.10.2: Story 1.5, Ruling 1 option A).
 		"chatterbox-tts==0.1.7", "resemble-perth==1.0.1", "onnx-asr[gpu]==0.10.2",
-		"onnxruntime-gpu==1.30.0", "silero-vad==6.2.3", "elevenlabs==2.69.0", "modal==1.5.5",
+		"onnxruntime-gpu==1.24.4", "silero-vad==6.2.3", "elevenlabs==2.69.0", "modal==1.5.5",
 		"gradio==6.8.0", "huggingface-hub==1.28.0",
 		// Voice-service code.
 		"from librosa import amplitude_to_db", `wave.open(buf, "wb")`,

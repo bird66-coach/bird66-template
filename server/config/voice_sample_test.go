@@ -10,7 +10,7 @@ import (
 // TestTheDefaultVoiceHasASample ties the default voice name to the file the voice service
 // clones for it (Story 1.4's review).
 //
-// The service always clones tts/voices/<name>.wav, and the name travels in each request
+// The service always clones voice/voices/<name>.wav, and the name travels in each request
 // from INSTANCE_TTS_VOICE, defaulting to DefaultTTSVoice. The licence guard
 // (voice.TestEveryVoiceSampleHasItsLicenceBesideIt) accepts any sample name, so renaming
 // stock.wav together with its licence, or missing one rename site, leaves every other
@@ -19,21 +19,21 @@ import (
 func TestTheDefaultVoiceHasASample(t *testing.T) {
 	root := voiceRepoRoot(t)
 
-	sample := filepath.Join(root, "tts", "voices", DefaultTTSVoice+".wav")
+	sample := filepath.Join(root, "voice", "voices", DefaultTTSVoice+".wav")
 	if _, err := os.Stat(sample); err != nil {
-		t.Fatalf("DefaultTTSVoice is %q, but tts/voices/%s.wav does not exist: the voice service would have nothing to clone", DefaultTTSVoice, DefaultTTSVoice)
+		t.Fatalf("DefaultTTSVoice is %q, but voice/voices/%s.wav does not exist: the voice service would have nothing to clone", DefaultTTSVoice, DefaultTTSVoice)
 	}
 
-	server, err := os.ReadFile(filepath.Join(root, "tts", "server.py"))
+	server, err := os.ReadFile(filepath.Join(root, "voice", "server.py"))
 	if err != nil {
-		t.Fatalf("read tts/server.py: %v", err)
+		t.Fatalf("read voice/server.py: %v", err)
 	}
 	m := regexp.MustCompile(`(?m)^\s*voice: str = "([^"]*)"`).FindSubmatch(server)
 	if m == nil {
-		t.Fatalf("tts/server.py no longer declares `voice: str = \"…\"`: this check would pass on nothing")
+		t.Fatalf("voice/server.py no longer declares `voice: str = \"…\"`: this check would pass on nothing")
 	}
 	if got := string(m[1]); got != DefaultTTSVoice {
-		t.Errorf("tts/server.py defaults to voice %q, but DefaultTTSVoice is %q", got, DefaultTTSVoice)
+		t.Errorf("voice/server.py defaults to voice %q, but DefaultTTSVoice is %q", got, DefaultTTSVoice)
 	}
 }
 

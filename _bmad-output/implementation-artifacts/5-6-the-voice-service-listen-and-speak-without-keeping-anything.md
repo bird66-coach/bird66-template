@@ -4,7 +4,7 @@ baseline_commit: 8121c68
 
 # Story 5.6: The voice service: listen and speak without keeping anything
 
-Status: ready-for-dev
+Status: in-progress
 
 <!-- Created 25 December 2026 by bmad-create-story, in an unattended session, against 8121c68, which is `main` after Story 3.3 (#17); it was read and drafted against 72dc4b1, and every cite into a file Story 3.3 changed was read again. Every cite is against 8121c68 unless it names the archive, a package or a URL; the archive is read at its own `main`, 0fe4d38.
 

@@ -270,7 +270,7 @@ var checkingLines = map[string][]string{
 	"protocol": {
 		`go build -o "$RUNNER_TEMP/protocolcheck" ./cmd/protocolcheck`,
 		`"$RUNNER_TEMP/protocolcheck" ..`,
-		"- run: python3 -I ../tts/voice_v1.py",
+		"- run: python3 -I ../voice/voice_v1.py",
 	},
 	"web": {
 		"package-manager-cache: false",
