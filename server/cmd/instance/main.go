@@ -51,7 +51,7 @@ func main() {
 		stop()
 		os.Exit(1)
 	}
-	if err := run(ctx, cfg, logger, ln, options{LockKey: lifetime.InstanceKey, Prefix: roles.Prefix, Retry: 5 * time.Second, Shutdown: 10 * time.Second, Append: 10 * time.Second, pack: embeddedPack()}); err != nil {
+	if err := run(ctx, cfg, logger, ln, options{LockKey: lifetime.InstanceKey, Prefix: roles.Prefix, Retry: 5 * time.Second, Shutdown: 10 * time.Second, Append: 10 * time.Second, pack: embeddedPack(), identity: buildIdentity}); err != nil {
 		stop()
 		os.Exit(1)
 	}
@@ -72,6 +72,7 @@ type options struct {
 	Append   time.Duration // bounds the pack_loaded append
 	step     func(string)
 	pack     packLoader
+	identity string // the build identity as the linker set it: empty, or 64 characters
 }
 
 // packLoader loads and verifies the supplier pack. It is the pack seam's method set; cmd
@@ -118,6 +119,15 @@ func run(ctx context.Context, cfg config.Config, log *slog.Logger, ln net.Listen
 		if opts.step != nil {
 			opts.step(name)
 		}
+	}
+
+	// Empty is a plain build. A malformed one is a broken image, and stops the start: read as
+	// none, it would surface only as a publish that never passes.
+	identity, err := checkedIdentity(opts.identity)
+	if err != nil {
+		ln.Close()
+		log.Error("build identity refused")
+		return err
 	}
 
 	built, err := wire(cfg)
@@ -211,7 +221,8 @@ func run(ctx context.Context, cfg config.Config, log *slog.Logger, ln net.Listen
 		"addr", ln.Addr().String(),
 		"vendor", cfg.Model.Vendor,
 		"voice", built.voice != nil,
-		"hosts", cfg.AllowList)
+		"hosts", cfg.AllowList,
+		"build_identity", identity)
 
 	// The loop stops when run stops, whichever ended it: the signal, or serving failing.
 	loop, stopLoop := context.WithCancel(ctx)

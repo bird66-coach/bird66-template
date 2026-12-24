@@ -494,6 +494,41 @@ func TestNoConfigurationKeyCarriesATenantScope(t *testing.T) {
 	walk("", reflect.TypeOf(MigratorConfig{}))
 }
 
+// TestNoConfigurationKeySetsTheBuildIdentity: the linker alone sets the instance's build
+// identity (AD-13). A variable that could would let a deploy claim code CI never ran.
+func TestNoConfigurationKeySetsTheBuildIdentity(t *testing.T) {
+	named := func(name string) bool {
+		return strings.Contains(strings.ToUpper(name), "BUILD") || strings.Contains(strings.ToUpper(name), "IDENTITY")
+	}
+	var names []string
+	for _, v := range variables {
+		names = append(names, v.name)
+	}
+	for _, v := range migratorVariables {
+		names = append(names, v.name)
+	}
+	for _, name := range names {
+		if named(name) {
+			t.Errorf("the variable %s names the build identity, which only the linker sets", name)
+		}
+	}
+	for _, typ := range []reflect.Type{reflect.TypeOf(Config{}), reflect.TypeOf(MigratorConfig{})} {
+		for i := 0; i < typ.NumField(); i++ {
+			if named(typ.Field(i).Name) {
+				t.Errorf("%s.%s names the build identity, which only the linker sets", typ.Name(), typ.Field(i).Name)
+			}
+		}
+	}
+	if len(names) < 10 {
+		t.Errorf("read %d variables: the tables were not read", len(names))
+	}
+	for _, name := range []string{"INSTANCE_BUILD_IDENTITY", "INSTANCE_BUILD", "INSTANCE_IDENTITY"} {
+		if !named(name) {
+			t.Errorf("control: %s was not seen", name)
+		}
+	}
+}
+
 func camelWords(s string) []string {
 	var out []string
 	start := 0

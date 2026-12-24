@@ -1,8 +1,33 @@
-# The image builds from server/ and pack/ only; nothing else is sent to the builder.
-*
-!server/
-!pack/
-server/**/*.test
+# The build context is every tracked file outside content/, and nothing else: the image build
+# computes the build identity over what it is sent (ci/build-identity.sh walk), and CI over
+# what git tracks, and the two must agree. So this file names what git does not track.
+.git
+# What the instance publishes: outside the identity, and in no image.
+content
+# Each line of .gitignore, in the form Docker reads. TestTheIgnoreFilesAgree holds the two
+# files together.
+**/node_modules
+**/.env
+**/.env.local
+**/.venv
+**/__pycache__
+**/dist
+**/build
+**/.DS_Store
+**/_to_delete
+.claude/settings.local.json
+**/*.test
+tts/out
+**/xcuserdata
+**/*.xcuserdatad
+ios/Local.xcconfig
+android/.gradle
+android/build
+android/app/build
+android/local.properties
+android/.kotlin
+.claude/worktrees
+_bmad-output/party-mode
 # A developer's environment file, and the binary a bare `go build ./cmd/<name>` leaves
 # beside its command: neither belongs in the build context.
 server/.env*

@@ -25,6 +25,8 @@ var allowedKeys = map[string]bool{
 	"version":   true,
 	"pack_hash": true,
 	"draft":     true,
+	// The SHA-256 of the tree the binary was built from, or "none".
+	"build_identity": true,
 }
 
 // fixedMessages are the messages the logger writes. Any other message is replaced with
@@ -32,6 +34,7 @@ var allowedKeys = map[string]bool{
 var fixedMessages = map[string]bool{
 	"configuration refused":            true,
 	"listen failed":                    true,
+	"build identity refused":           true,
 	"adapters refused":                 true,
 	"database configuration refused":   true,
 	"starting":                         true,
