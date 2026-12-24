@@ -26,6 +26,11 @@ import (
 type plantedWriter struct{}
 
 func (plantedWriter) Save(_ context.Context, _ app.Author, _ string, c app.Change) (app.Saved, error) {
+	if p := c.Processor; p != nil && p.Record != nil {
+		return app.Saved{}, &app.Refusal{Findings: []app.Finding{
+			{Field: "name", Passage: p.Record.Name + " " + p.Record.TermsVersion + " " + p.Host, Rule: "CCR-10", Statement: "The rule, stated."},
+		}}
+	}
 	return app.Saved{}, &app.Refusal{More: 1, Findings: []app.Finding{
 		{Field: c.Field, Passage: planted["words"], Rule: "CCR-10", Statement: "The rule, stated."},
 		{Field: c.Field, Passage: c.Text, Rule: "CCR-11", Statement: "The rule, stated."},
@@ -61,6 +66,19 @@ func TestLogScanPath7ARefusedDraft(t *testing.T) {
 	}
 	if found := leaked(out.String()); len(found) > 0 {
 		t.Errorf("path 7: a refused draft wrote %q:\n%s", found, out.String())
+	}
+
+	// A refused record: its name, its host and its terms version stay out too.
+	w = consolePost(mux, "/v1/console/processors", `{"parent":"","field":"processor_terms","value":{"role":"mail_relay","vendor":"","host":"`+planted["host"]+
+		`","record":{"name":"`+planted["name"]+`","terms_version":"`+planted["terms_version"]+`","training":"","human_access":"","dpa":"","retention":""}}}`)
+	if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), planted["name"]+" "+planted["terms_version"]+" "+planted["host"]) {
+		t.Fatalf("path 7 control: the answer does not quote the record: %d %s", w.Code, w.Body.String())
+	}
+	if !strings.Contains(out.String(), `msg="draft refused" field=processor_terms findings=1`) {
+		t.Fatalf("path 7 control: the refused record's line is missing:\n%s", out.String())
+	}
+	if found := leaked(out.String()); len(found) > 0 {
+		t.Errorf("path 7: a refused record wrote %q:\n%s", found, out.String())
 	}
 }
 

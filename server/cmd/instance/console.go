@@ -73,12 +73,16 @@ func routes(cfg config.Config, door consoleDoor, store *console.Store, served *a
 		log.Info("console not configured")
 		return member
 	}
+	write, inUse := app.NewWriter(store, lexicon, ps.identity, now), partiesInUse(cfg)
 	mux := http.NewServeMux()
 	transport.Health(mux, ready)
 	consolehttp.Register(mux, consolehttp.Settings{
 		Host: cfg.Console.Host, Origin: cfg.Console.Origin, Door: door, Log: log,
 		Overview: overviewOf(ps, voiceConfigured),
-		Write:    app.NewWriter(store, lexicon, ps.identity, now),
+		Write:    write,
+		Processors: func(ctx context.Context) (app.Processors, error) {
+			return write.Processors(ctx, inUse, served)
+		},
 	})
 	log.Info("console mounted")
 	return split(cfg.Console.Host, cfg.Console.Origin, mux, member)

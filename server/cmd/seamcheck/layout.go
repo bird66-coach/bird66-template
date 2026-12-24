@@ -904,6 +904,8 @@ var routes = []string{
 	"POST /v1/console/business/image",
 	"GET /v1/console/business/image/{file}",
 	"GET /v1/console/theme.css",
+	"GET /v1/console/processors",
+	"POST /v1/console/processors",
 	// The served theme's stylesheet, which the member surfaces link.
 	"GET /v1/theme.css",
 }
