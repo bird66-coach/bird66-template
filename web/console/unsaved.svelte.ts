@@ -1,3 +1,5 @@
+import type { Persona } from './api';
+
 // What the operator has typed or chosen on the Business tab and the Persona and voice tab and not yet saved. It is held here, and
 // not in the form, because a session that ends puts the door in the form's place: after the
 // sign-in the form finds it again. It is held in memory only, never in the browser's
@@ -18,3 +20,11 @@ export const unsaved = $state<{
   colours: null,
   persona: {},
 });
+
+// The stored persona as the instance last gave it. It is held here for the same reason: a save
+// that answers after the operator left the tab and came back must show in the form that stands
+// there now, and not in the one that sent it.
+export const stored = $state<{ persona: Persona | null }>({ persona: null });
+
+// asked counts the reads of it, across the forms.
+export const asked = { persona: 0 };

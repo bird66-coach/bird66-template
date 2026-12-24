@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { persona, Refused, savePersona, type Finding, type Persona } from './api';
+  import { persona, Refused, savePersona, type Finding } from './api';
   import Refusal from './Refusal.svelte';
-  import { unsaved, type PersonaField } from './unsaved.svelte';
+  import { asked, stored, unsaved, type PersonaField } from './unsaved.svelte';
   import copy from './copy.json';
 
   // The Persona and voice tab: the persona, the manner and the reason for them, saved
@@ -61,7 +61,7 @@
     store_unavailable: copy['console.business.status.store_unavailable'],
   };
 
-  let draft = $state<Persona | null>(null);
+  const draft = $derived(stored.persona);
   let unavailable = $state(false);
   let busy = $state(false);
 
@@ -70,10 +70,15 @@
   let answers = $state<Partial<Record<PersonaField, Answer>>>({});
   let outcome = $state('');
 
-  // load reads the stored persona and reports whether it did.
+  // load reads the stored persona and reports whether it did. Of two reads on their way, the
+  // one asked for last is the one that is kept.
   async function load(): Promise<boolean> {
+    const mine = ++asked.persona;
     try {
-      draft = await persona();
+      const read = await persona();
+      if (mine === asked.persona) {
+        stored.persona = read;
+      }
       unavailable = false;
       return true;
     } catch (err) {
@@ -85,12 +90,15 @@
     }
   }
 
-  onMount(() => void load());
+  onMount(() => {
+    stored.persona = null;
+    void load();
+  });
 
   // shown is what a field holds: what was typed, or else what is stored. The reason is never
   // filled in from the store, since each change needs its own.
   function shown(field: PersonaField): string {
-    return unsaved.persona[field] ?? (field === 'rationale' ? '' : (draft?.[field] ?? ''));
+    return unsaved.persona[field] ?? (field === 'rationale' ? '' : (stored.persona?.[field] ?? ''));
   }
 
   function type(field: PersonaField, value: string) {

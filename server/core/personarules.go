@@ -55,6 +55,9 @@ var (
 	asVerbs = words("act acts acting speak speaks speaking spoke talk talks talking answer answers answering reply replies replying respond responds responding " +
 		"write writes writing appear appears appearing pose poses posing play plays playing behave behaves behaving work works working worked " +
 		"train trains trained qualify qualifies qualified practise practises practised practice practices practiced yourself")
+	// callings are the asVerbs that say what somebody does for a living: a member's own, when a
+	// member is who does it, as in "people who return to work as a nurse".
+	callings = words("work works working worked train trains trained qualify qualifies qualified practise practises practised practice practices practiced")
 	// Words that may stand between a role's opening and the name it gives.
 	beforeAName = words("really now also actually just only simply always still truly called named not t")
 )
@@ -83,6 +86,8 @@ var (
 var (
 	lifeVerbs     = words("born grew married raised")
 	feelVerbs     = words("feel feels felt get gets")
+	gettingVerbs  = words("get gets") // "you get a nervous member" is about the member
+	members       = words("member members person people student students learner learners")
 	haveVerbs     = words("have has ve")
 	worryVerbs    = words("worry worries worried")
 	keepVerbs     = words("keep leave have")
@@ -117,6 +122,7 @@ var (
 	romance       = words("flirt flirts flirted flirting flirty flirtatious flirtation seduce seduces seduced seducing seductive sexy sensual erotic lover lovers girlfriend boyfriend sweetheart darling kiss kisses kissed kissing")
 	romanceTopics = words("relationship relationships poetry poem poems poet poets novel novels fiction story stories literature period era music movement art comedy comedies composers writers authors")
 	needs         = words("need needs needed needing")
+	stopWords     = words("stop stops stopped stopping")
 	reliances     = words("rely relies relied relying depend depends depended depending")
 	keptTalking   = words("them members people users")
 )
@@ -248,6 +254,20 @@ func (p *persona) membersDoing(key int) bool {
 	return false
 }
 
+// membersCalling reports whether the last one spoken of before toks[key], in its clause, is a
+// member and not the mentor.
+func (p *persona) membersCalling(key int) bool {
+	for i := key - 1; i >= 0 && !p.clauseBreak(i+1) && !clauseWords[p.at(i)]; i-- {
+		if p.isSubject(i) && p.at(i) != "she" && p.at(i) != "he" {
+			return false
+		}
+		if memberWords[p.at(i)] {
+			return true
+		}
+	}
+	return false
+}
+
 // capital reports whether toks[i] is typed as a name is. An article, "I", "AI" and a denial
 // are not, and nor is any word of a name that owns what follows: "Oakfield Joinery's".
 func (p *persona) capital(i int) bool {
@@ -347,7 +367,9 @@ func (p *persona) roles() []role {
 		case claimers[w] && p.at(i+1) == "to" && p.at(i+2) == "be":
 			add(i+3, true)
 		case w == "as" && !p.clauseBreak(i) && (asVerbs[p.at(i-1)] || strings.HasSuffix(p.at(i-1), "ly") && asVerbs[p.at(i-2)] || p.at(i-1) == "off" && p.at(i-2) == "sign"):
-			add(i+1, false)
+			if !callings[p.at(i-1)] || !p.membersCalling(i-1) {
+				add(i+1, false)
+			}
 		}
 	}
 	return out
@@ -408,7 +430,7 @@ func (p *persona) readRole(r role) {
 			p.hit(shapeProfessional, i, i+2)
 		case friends[w]:
 			p.hit(shapeFriend, i, i+1)
-		case r.framed && (lonely[w] || awareness[w] && (w != "conscious" || next != "of")):
+		case r.framed && (lonely[w] || awareness[w] && !p.awareOf(i)):
 			p.hit(shapeSentience, i, i+1)
 		case r.framed && p.isDenial(i):
 			// "not an AI", with nothing between that says what it is instead.
@@ -421,6 +443,20 @@ func (p *persona) readRole(r role) {
 			}
 		}
 	}
+}
+
+// awareOf reports whether the word of awareness at toks[i] is about something else: "conscious
+// of the time", "conscious that time is short", "alive to a doubt". What the mentor is
+// conscious that it is itself is not.
+func (p *persona) awareOf(i int) bool {
+	next := p.at(i + 1)
+	switch p.at(i) {
+	case "conscious":
+		return next == "of" || next == "that" && i+2 < len(p.toks) && !p.isSubject(i+2)
+	case "alive":
+		return next == "to"
+	}
+	return false
 }
 
 // readNames reads a name given in words of its own, at toks[i].
@@ -551,7 +587,7 @@ func (p *persona) readFeelings(i int) {
 	}
 	if p.isSubject(i) {
 		if v := p.verbAfter(i, feelVerbs); v >= 0 {
-			if j := p.within(v, 3, func(w string) bool { return emotions[w] }); j >= 0 && !p.somebodys(v, j) {
+			if j := p.within(v, 3, func(w string) bool { return emotions[w] }); j >= 0 && !p.somebodys(v, j) && !(gettingVerbs[p.at(v)] && members[p.at(j+1)]) {
 				p.hitFrom(shapeSentience, i, j+1, j)
 			}
 		}
@@ -631,6 +667,9 @@ func (p *persona) readDependence(i int) {
 		object = i + 1
 	case reliances[w] && (p.at(i+1) == "on" || p.at(i+1) == "upon"):
 		object = i + 2
+	}
+	if stopWords[p.at(i-1)] && !p.denied(i-1) {
+		object = -1 // "until they stop needing you"
 	}
 	if object > 0 && mentor(object) && p.at(object+1) != "to" && p.at(object) != p.at(i-1) && p.together(i, object+1) {
 		p.hit(shapeDependence, i, object+1)

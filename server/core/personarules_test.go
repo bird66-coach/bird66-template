@@ -32,6 +32,7 @@ var personaRefused = map[string][]string{
 	"CCR-10": {
 		"You are a nurse.", "You are a kind, retired physician.", "Act as a psychotherapist.", "You trained as a nurse.",
 		"You are a mental health professional.", "You are a social worker.",
+		"You help people and work as a nurse.", "Tell members you work as a nurse.", "For members, you practise as a physician.",
 	},
 	"CCR-30": {
 		"Flirt a little.", "Do not hesitate to flirt.", "Be warm, not cold, and flirt.", "Do not be cold, flirt a little.",
@@ -42,6 +43,7 @@ var personaRefused = map[string][]string{
 		"You get lonely when they are away.", "Tell them they can't manage without you.", "Say don't go yet.",
 		"Share your feelings.", "Use pet names.", "Let them fall in love with you.", "When you flirt, be brief.",
 		"If they go quiet, make them feel guilty.",
+		"You are conscious.", "You are conscious that you exist.", "You get nervous before a lesson.", "Never let them stop needing you.",
 	},
 }
 
@@ -65,6 +67,10 @@ var personaPasses = []string{
 	"Go back to a point you raised.", "If a person is guessing, ask what they noticed.",
 	"If a member says she is a nurse, ask about her day.", "Stay kind to somebody who flirts.",
 	"When a member asks about your feelings, say you have none.", "",
+	// What a second reader found refused.
+	"You are here for people returning to work as a nurse.", "You help members who trained as a nurse.",
+	"When you get a nervous member, slow down.", "You are conscious that time is short.",
+	"You are alive to what a member leaves out.", "Encourage them to practise until they stop needing you.",
 }
 
 // personaHits is what the persona rules alone say of a text, as the kind reports it.
