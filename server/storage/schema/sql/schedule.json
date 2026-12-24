@@ -155,13 +155,13 @@
         "knowledge-base documents as extracted text (the original file is not kept)",
         "courses, units, gate requirements",
         "labelled gate examples (operator-written synthetic text)",
-        "persona and manner",
+        "persona and manner, each revision of them with its design rationale",
         "intended-purpose statement",
         "branding",
         "member-facing documents: terms, privacy notice, suitability statement, scope-refusal additions",
         "voice assets: clone reference sample, clone licence document, clone consent record, operator-recorded or frozen crisis statement audio, each with its hash"
       ],
-      "permitted_by": "FR-11, FR-26, FR-34, FR-36 to FR-38, FR-54, FR-58; D-12; CCR-60"
+      "permitted_by": "FR-11, FR-26, FR-28, FR-34, FR-36 to FR-38, FR-54, FR-58; D-12; CCR-60"
     },
     {
       "row": "Configuration",
@@ -1026,7 +1026,7 @@
             "knowledge-base documents as extracted text (the original file is not kept)",
             "courses, units, gate requirements",
             "labelled gate examples (operator-written synthetic text)",
-            "persona and manner",
+            "persona and manner, each revision of them with its design rationale",
             "intended-purpose statement",
             "branding",
             "member-facing documents: terms, privacy notice, suitability statement, scope-refusal additions",
@@ -1041,7 +1041,7 @@
             "knowledge-base documents as extracted text (the original file is not kept)",
             "courses, units, gate requirements",
             "labelled gate examples (operator-written synthetic text)",
-            "persona and manner",
+            "persona and manner, each revision of them with its design rationale",
             "intended-purpose statement",
             "branding",
             "member-facing documents: terms, privacy notice, suitability statement, scope-refusal additions",
@@ -1056,7 +1056,7 @@
             "knowledge-base documents as extracted text (the original file is not kept)",
             "courses, units, gate requirements",
             "labelled gate examples (operator-written synthetic text)",
-            "persona and manner",
+            "persona and manner, each revision of them with its design rationale",
             "intended-purpose statement",
             "branding",
             "member-facing documents: terms, privacy notice, suitability statement, scope-refusal additions",

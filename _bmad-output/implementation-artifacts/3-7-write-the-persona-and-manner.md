@@ -4,7 +4,7 @@ baseline_commit: 06d2eba
 
 # Story 3.7: Write the persona and manner
 
-Status: ready-for-dev
+Status: in-progress
 
 <!-- Created 25 December 2026 by bmad-create-story, in an unattended session, against 06d2eba, which is `main` after Story 3.6's create step (#19). Every cite is against 06d2eba unless it names the archive or a branch; the archive is read at its own `main`, 0fe4d38.
 
@@ -259,7 +259,7 @@ Each came out as written in the trial. `TestThePersonaRules` calls the persona r
 
 ### Group A0: the changeset (delegated ruling 4)
 
-- [ ] **A0.** Apply `docs/decisions/CHANGESET-persona-rationale-2026-12-25.md`, both edits, with its checks, and move its status line. The sprint row reads `in-progress`. If the archive's write is refused, record it, apply Edit 2 alone, put Edit 1 in the owner-queue file, and carry on.
+- [x] **A0.** Apply `docs/decisions/CHANGESET-persona-rationale-2026-12-25.md`, both edits, with its checks, and move its status line. The sprint row reads `in-progress`. If the archive's write is refused, record it, apply Edit 2 alone, put Edit 1 in the owner-queue file, and carry on.
 
 ### Group A: the rules (AC 1, 2, 5)
 
