@@ -493,6 +493,26 @@ jobs:
           "$RUNNER_TEMP/protocolcheck" ..
       - run: python3 -I ../voice/voice_v1.py
 
+  # The voice service check (FR-8, FR-11, FR-15, FR-17; CCR-05; AD-7, AD-22, AD-28). It builds
+  # the processor image from voice/Dockerfile: every package held to a hash, every model file
+  # to a revision and a SHA-256, fetched while the image builds and never after. smoke.py then
+  # runs the unit tests in that image, holds its packages to the lock, and holds one session
+  # with the real models on a network with no route out: it speaks the stock sample to the
+  # service, asks for four texts, and reads the mark on every piece that comes back and, as a
+  # control, low on one made without it. Afterwards it searches every file the container
+  # changed, /tmp, /dev/shm and the log for the words and the samples of that session. It
+  # plants three things last for the same search to find, and exits 2 if one is missed. It
+  # prints how long the voice takes on this runner. About 3.6 GB of weights are fetched on
+  # every run, and no cache is used.
+  voice:
+    name: voice service
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker build --target cpu -t voice:cpu ../voice
+      - run: python3 -I ../voice/check/smoke.py voice:cpu
+
   # The web build and its copy (AD-19, AD-28): the app, the embed frame and the console are
   # built from the lockfile on Linux, type-checked with no warning allowed, and copied into
   # server/transport/web/static, which the instance embeds. A fresh build copied in must
@@ -564,7 +584,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     if: always()
-    needs: [format, vet, test, seams, denyscan, ios, android, boundary, schema, isolation, pack, protocol, web, deploy]
+    needs: [format, vet, test, seams, denyscan, ios, android, boundary, schema, isolation, pack, protocol, voice, web, deploy]
     permissions:
       contents: write
       statuses: write

@@ -272,6 +272,10 @@ var checkingLines = map[string][]string{
 		`"$RUNNER_TEMP/protocolcheck" ..`,
 		"- run: python3 -I ../voice/voice_v1.py",
 	},
+	"voice": {
+		"- run: docker build --target cpu -t voice:cpu ../voice",
+		"- run: python3 -I ../voice/check/smoke.py voice:cpu",
+	},
 	"web": {
 		"package-manager-cache: false",
 		"- run: npm ci",
@@ -312,7 +316,7 @@ func TestEveryJobRunsItsCheck(t *testing.T) {
 // holding a runner for six hours (code review of 30 September 2026, ruling 3).
 var timeouts = map[string]string{
 	"format": "20", "vet": "20", "test": "20", "seams": "20", "denyscan": "20",
-	"ios": "45", "android": "45", "boundary": "10", "schema": "10", "isolation": "10", "pack": "10", "protocol": "10", "web": "10", "deploy": "20", gateJobKey: "10",
+	"ios": "45", "android": "45", "boundary": "10", "schema": "10", "isolation": "10", "pack": "10", "protocol": "10", "voice": "30", "web": "10", "deploy": "20", gateJobKey: "10",
 }
 
 // skipWords are what would let a part of the pack test go unrun and pass.

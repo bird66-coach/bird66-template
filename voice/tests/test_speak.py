@@ -63,9 +63,9 @@ class Speak(unittest.IsolatedAsyncioTestCase):
     async def test_the_voice_is_never_given_audio(self):
         """Over a whole session, on load()'s own code: the reference is set once, before the
         first connection, from the stock sample, and every later call holds text alone."""
-        import torch
-
         calls = []
+        wave = mock.Mock()  # a tensor of one row, as the engine gives
+        wave.squeeze.return_value.numpy.return_value = np.zeros(2400, np.float32)
 
         class Engine:
             sr = speak.RATE
@@ -76,7 +76,7 @@ class Speak(unittest.IsolatedAsyncioTestCase):
 
             def generate(self, *args, **kwargs):
                 calls.append(("text", args, kwargs))
-                return torch.zeros(1, 2400)
+                return wave
 
         modules = {
             "perth": types.SimpleNamespace(PerthImplicitWatermarker=standins.Marker),
