@@ -4,7 +4,7 @@ baseline_commit: 499a995
 
 # Story 3.6: Upload the knowledge base
 
-Status: ready-for-dev
+Status: in-progress
 
 <!-- Created 25 December 2026 by bmad-create-story, in an unattended session, against 499a995, which is `main` after Story 3.4's create step (#18). Every cite is against 499a995 unless it names the archive or a branch; the archive is read at its own `main`, 0fe4d38.
 

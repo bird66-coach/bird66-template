@@ -41,7 +41,7 @@ The owner's architecture decisions of 27 September 2026 are in `.memlog.md`: rul
 | Ports | `server/ports` | Exactly three vendor interfaces — `Model`, `Voice`, `PackLoader` — whose signatures use only `core` types. |
 | Application | `server/app` | Use cases: run a session, check and publish a revision, serve a passed snapshot, judge a unit, export and delete a member, verify the pack. |
 | Vendor adapters | `server/adapters/{model,voice,pack}` | The only code that calls a model vendor, a voice vendor or the GPU host, or reads the signed pack. |
-| Infrastructure adapters | `server/storage` (incl. the OIDC provider's storage), `server/transport`, `server/identity`, `server/infra/{mail,github,geo}` | Postgres; HTTP and WebSocket delivery; member and operator sign-in; SMTP, GitHub, the local IP database. Concrete types, no vendor-swap interface. |
+| Infrastructure adapters | `server/storage` (incl. the OIDC provider's storage), `server/transport`, `server/identity`, `server/infra/{mail,github,geo,extract}` | Postgres; HTTP and WebSocket delivery; member and operator sign-in; SMTP, GitHub, the local IP database, the text of an uploaded document. Concrete types, no vendor-swap interface. |
 | Configuration | `server/config` | The only reader of the environment. |
 | Composition root | `server/cmd/instance` | Loads config, opens one pool per database role, builds adapters and typed stores, starts the server. |
 
@@ -295,6 +295,8 @@ No arrow may be added without amending AD-1. Every command under `cmd/` is bound
 | coreos/go-oidc | v3.21.0 |
 | wneessen/go-mail | v0.8.1 |
 | oschwald/maxminddb-golang | v2.6.0 |
+| klippa-app/go-pdfium | v1.22.0 (PDFium as WebAssembly, inside the module; no C code is linked) |
+| tetratelabs/wazero | v1.12.0 (runs it, by interpreter) |
 | anthropics/anthropic-sdk-go | v1.75.0 |
 | openai/openai-go | v3.66.0 |
 | PostgreSQL | 18 (Railway image `postgres-ssl:18`) |
@@ -363,7 +365,7 @@ server/                  # Go module (renamed per FR-4)
   core/  ports/  app/  config/
   adapters/{model,voice,pack}/
   storage/               # the one persistence module; schema/sql/0001…; appendix-c schedule
-  transport/  identity/  infra/{mail,github,geo}/
+  transport/  identity/  infra/{mail,github,geo,extract}/
   cmd/instance/          # composition root
   cmd/migrate/           # one-shot migrator service (AD-20)
   cmd/{seamcheck,denyscan,schemagate,…}/
