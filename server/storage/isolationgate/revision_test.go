@@ -71,8 +71,12 @@ func addRevision(t *testing.T, x execer, parent string) string {
 
 func addFiles(t *testing.T, x execer, revision string) {
 	t.Helper()
-	for _, table := range fileTables { // a path every table's own bound takes
-		mustExec(t, x, `INSERT INTO `+table+` (revision_id, path, body, sha256) VALUES ($1, 'configuration/a.json', 'x', $2)`, revision, digest(t))
+	for _, table := range fileTables { // a path the table's own bound takes
+		path := "configuration/a.json"
+		if table == "overlay_file" {
+			path = "overlays/a.json"
+		}
+		mustExec(t, x, `INSERT INTO `+table+` (revision_id, path, body, sha256) VALUES ($1, $2, 'x', $3)`, revision, path, digest(t))
 	}
 }
 

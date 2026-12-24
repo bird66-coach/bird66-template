@@ -22,6 +22,9 @@ func file(path, body string) File {
 	if strings.HasPrefix(path, "configuration/") {
 		table = core.TableConfiguration
 	}
+	if strings.HasPrefix(path, "overlays/") {
+		table = core.TableOverlay
+	}
 	return File{core.SnapshotFile{Path: path, SHA256: core.HashOf([]byte(body))}, table, []byte(body)}
 }
 
@@ -44,11 +47,12 @@ func draftOn(t *testing.T, parent string, after []File, written []File, notCarri
 		Checks: []byte("{}\n"), CreatedAt: savedAt, Written: written, NotCarried: notCarried}
 }
 
-// filesOf reads a revision's file rows in both tables as the superuser.
+// filesOf reads a revision's file rows in the three tables as the superuser.
 func filesOf(t *testing.T, super *sql.DB, id string) map[string]string {
 	t.Helper()
 	rows, err := super.QueryContext(context.Background(), `SELECT path, body, sha256 FROM content_file WHERE revision_id = $1
-		UNION ALL SELECT path, body, sha256 FROM configuration_file WHERE revision_id = $1`, id)
+		UNION ALL SELECT path, body, sha256 FROM configuration_file WHERE revision_id = $1
+		UNION ALL SELECT path, body, sha256 FROM overlay_file WHERE revision_id = $1`, id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -365,5 +369,129 @@ func TestAPathInBothTablesIsRefused(t *testing.T) {
 	// Another revision's rows are not read as this one's.
 	if files, err := store.Files(ctx, core.HashOf(nil)); err != nil || len(files) != 0 {
 		t.Errorf("a revision that is not there: %v, %v", files, err)
+	}
+}
+
+// TestASnapshotSpansTheOverlayTable saves a file in each table and then changes each in turn,
+// and holds that every reading of the last revision still has the other two.
+func TestASnapshotSpansTheOverlayTable(t *testing.T) {
+	super, store := setup(t)
+	ctx := context.Background()
+	overlay, profile, name := file("overlays/resources.json", "a list"), file("configuration/profile.json", "a profile"), file("branding/business.json", "a name")
+	again, other := file(overlay.Path, "another list"), file(name.Path, "another name")
+	parent := ""
+	for _, step := range []struct {
+		name     string
+		after    []File // in byte order of the paths
+		written  File
+		overlays int
+	}{
+		{"an overlay", []File{overlay}, overlay, 1},
+		{"a profile, the overlay carried", []File{profile, overlay}, profile, 2},
+		{"a name, both carried", []File{name, profile, overlay}, name, 3},
+		{"the overlay changed", []File{name, profile, again}, again, 4},
+		{"the name changed", []File{other, profile, again}, other, 5},
+	} {
+		d := draftOn(t, parent, step.after, []File{step.written}, []string{step.written.Path})
+		if err := store.SaveDraft(ctx, d); err != nil {
+			t.Fatalf("%s: %v", step.name, err)
+		}
+		if n := count(t, super, "overlay_file"); n != step.overlays {
+			t.Errorf("%s: %d overlay rows, want %d: one for each revision", step.name, n, step.overlays)
+		}
+		h, err := store.Head(ctx, []string{overlay.Path})
+		if err != nil || h.RevisionID != d.RevisionID || len(h.Files) != len(step.after) {
+			t.Fatalf("%s: the head is %+v, %v", step.name, h, err)
+		}
+		last := step.after[len(step.after)-1]
+		if string(h.Bodies[overlay.Path]) != string(last.Body) {
+			t.Errorf("%s: the head's list is %q, want %q", step.name, h.Bodies[overlay.Path], last.Body)
+		}
+		all, err := store.Files(ctx, d.RevisionID)
+		if err != nil || len(all) != len(step.after) {
+			t.Errorf("%s: Files = %q, %v", step.name, all, err)
+		}
+		snap, err := store.Snapshot(ctx, d.RevisionID)
+		if err != nil {
+			t.Fatalf("%s: %v", step.name, err)
+		}
+		if _, err := core.VerifySnapshot(snap); err != nil {
+			t.Errorf("%s: the snapshot does not verify: %v", step.name, err)
+		}
+		for _, f := range step.after {
+			if string(all[f.Path]) != string(f.Body) || string(snap.Bodies[f.Path]) != string(f.Body) {
+				t.Errorf("%s: %s reads %q and %q, want %q", step.name, f.Path, all[f.Path], snap.Bodies[f.Path], f.Body)
+			}
+		}
+		parent = d.RevisionID
+	}
+	// The export lists the files of every table, so that each identifier can be made again.
+	n := 0
+	if err := store.EachRevision(ctx, func(r Row, files []core.SnapshotFile) error {
+		n++
+		if id, err := core.RevisionID(r.ParentID, files); err != nil || id != r.RevisionID {
+			t.Errorf("the export's row %d lists %v, which make %s, %v", r.Position, files, id, err)
+		}
+		return nil
+	}); err != nil || n != 5 {
+		t.Errorf("the export holds %d revisions, %v; want five", n, err)
+	}
+	// A list taken out is carried on by nothing.
+	d := draftOn(t, parent, []File{other, profile}, nil, []string{overlay.Path})
+	if err := store.SaveDraft(ctx, d); err != nil {
+		t.Fatal(err)
+	}
+	if rows := filesOf(t, super, d.RevisionID); len(rows) != 2 || rows[overlay.Path] != "" {
+		t.Errorf("after the list was taken out the rows are %q", rows)
+	}
+	// The same path in two tables is read as neither.
+	if _, err := super.ExecContext(ctx, `INSERT INTO content_file (revision_id, path, body, sha256) VALUES ($1, 'overlays/a.json', 'x', $1)`, d.RevisionID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := super.ExecContext(ctx, `INSERT INTO overlay_file (revision_id, path, body, sha256) VALUES ($1, 'overlays/a.json', 'x', $1)`, d.RevisionID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Head(ctx, nil); !errors.Is(err, ErrRevision) {
+		t.Errorf("a path in two tables: %v, want ErrRevision", err)
+	}
+}
+
+// TestAnOptionChangeIsAppendedWithItsRevision holds the event to the save it belongs to: one
+// row that names the revision and nothing else, none for another save, and no revision where
+// the append fails.
+func TestAnOptionChangeIsAppendedWithItsRevision(t *testing.T) {
+	super, store := setup(t)
+	ctx := context.Background()
+	at := file("configuration/options.json", "options")
+	d := draftOn(t, "", []File{at}, []File{at}, []string{at.Path})
+	d.OptionChange = true
+	if err := store.SaveDraft(ctx, d); err != nil {
+		t.Fatal(err)
+	}
+	var version string
+	var bare bool
+	if err := super.QueryRowContext(ctx, `SELECT version, num_nulls(pseudonym, session_id, modality, prompt_hash, pack_hash) = 5
+		FROM event_log WHERE event_type = 'option_change'`).Scan(&version, &bare); err != nil || version != d.RevisionID || !bare {
+		t.Errorf("the event names %s and is bare %v, %v; want %s alone", version, bare, err, d.RevisionID)
+	}
+	name := file("branding/business.json", "a name")
+	second := draftOn(t, d.RevisionID, []File{name, at}, []File{name}, []string{name.Path})
+	if err := store.SaveDraft(ctx, second); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(t, super, "event_log"); n != 1 {
+		t.Errorf("%d events after a name's save, want the option's one", n)
+	}
+
+	if _, err := super.ExecContext(ctx, `ALTER FUNCTION append_event_log(text, text, text, text, text, text, text) RENAME TO gone`); err != nil {
+		t.Fatal(err)
+	}
+	third := draftOn(t, second.RevisionID, []File{name, file(at.Path, "others")}, []File{file(at.Path, "others")}, []string{at.Path})
+	third.OptionChange = true
+	if err := store.SaveDraft(ctx, third); !errors.Is(err, ErrAppend) {
+		t.Errorf("with no append function: %v, want ErrAppend", err)
+	}
+	if r, e := count(t, super, "revision"), count(t, super, "event_log"); r != 2 || e != 1 {
+		t.Errorf("%d revisions and %d events after the failed append, want 2 and 1", r, e)
 	}
 }

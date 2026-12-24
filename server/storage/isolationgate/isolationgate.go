@@ -237,6 +237,9 @@ func Expected(prefix, schemaName string, sched schedule.Schedule) Matrix {
 	// So does the profile (Story 3.5), in the snapshot's second file table.
 	add(roles.Console, "table", "configuration_file", "SELECT")
 	add(roles.Console, "table", "configuration_file", "INSERT")
+	// And the operator's crisis additions and closures (Story 3.8), in its third.
+	add(roles.Console, "table", "overlay_file", "SELECT")
+	add(roles.Console, "table", "overlay_file", "INSERT")
 	add(roles.Conversation, "routine", "append_event_log", "EXECUTE")
 	add(roles.Conversation, "routine", "append_safety_log", "EXECUTE")
 	add(roles.Conversation, "routine", "append_suppression_log", "EXECUTE")
