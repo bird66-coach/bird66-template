@@ -8,22 +8,30 @@ import (
 	"mentor.example/server/core"
 )
 
-// ErrServedColours is returned for colours that may not be served.
-var ErrServedColours = errors.New("app: the colours do not pass the theme's checks")
+var (
+	// ErrServedColours is returned for colours that may not be served.
+	ErrServedColours = errors.New("app: the colours do not pass the theme's checks")
+
+	// ErrServedProfile is returned for a profile file that does not read as a whole setting.
+	ErrServedProfile = errors.New("app: the profile is not one an instance can run under")
+)
 
 // Snapshot is what the instance serves its members: one published revision whose commit
-// passed, composed with the pack. It is made whole and replaced whole.
+// passed, composed with the pack. It is made whole and replaced whole, so no reader meets
+// one revision's colours with another's profile.
 type Snapshot struct {
 	RevisionID  string
 	ContentHash string
-	PromptHash  string    // the assembled prompt hash a session records
-	Stylesheet  string    // the operator's colours, empty while no role is set
+	PromptHash  string              // the assembled prompt hash a session records
+	Stylesheet  string              // the operator's colours, empty while no role is set
+	Profile     core.ProfileSetting // the profile the snapshot names, the zero value while it names none
+	HasProfile  bool
 	Pack        core.Pack // the verified pack with the snapshot's additions
 }
 
 // Served holds the served snapshot in memory. The zero value serves none: the member
-// surfaces then show the default theme, and no member session may start, since Current is
-// the only way to a composed pack. A draft never reaches it.
+// surfaces then show the default theme and no profile, and no member session may start,
+// since Current is the only way to a composed pack. A draft never reaches it.
 type Served struct{ now atomic.Pointer[Snapshot] }
 
 // Current is the snapshot being served. False is that there is none, and a route that
@@ -40,6 +48,15 @@ func (s *Served) Current() (Snapshot, bool) {
 func (s *Served) Stylesheet() string {
 	snap, _ := s.Current()
 	return snap.Stylesheet
+}
+
+// Profile is the profile the front door runs under. False means that no snapshot is served
+// or that the served one names no profile, and then there is none: teaching is not
+// assumed, since a wellbeing instance's members give a consent that teaching's do not, and
+// no member may sign up until the operator has chosen.
+func (s *Served) Profile() (core.ProfileSetting, bool) {
+	snap, _ := s.Current()
+	return snap.Profile, snap.HasProfile
 }
 
 // Set replaces what is served, whole.
@@ -71,7 +88,8 @@ type compose func(core.Pack, core.Overlays) (core.Pack, error)
 func overlaysOf(core.Snapshot) core.Overlays { return core.Overlays{} }
 
 // servable makes what is served from a verified snapshot, or says in one word why it may
-// not be.
+// not be. The colours and the profile are read again here, whatever passed when the
+// snapshot was published: the release serving it may not be the one that checked it.
 func servable(s core.Snapshot, promptHash string, pack core.Pack, with compose) (Snapshot, string, error) {
 	composed, err := with(pack, overlaysOf(s))
 	if err != nil {
@@ -87,5 +105,12 @@ func servable(s core.Snapshot, promptHash string, pack core.Pack, with compose) 
 	if err != nil {
 		return Snapshot{}, wordColoursRefused, err
 	}
-	return Snapshot{RevisionID: s.RevisionID, ContentHash: s.ContentHash, PromptHash: promptHash, Stylesheet: css, Pack: composed}, "", nil
+	setting, chosen, err := core.SnapshotProfile(s.Bodies)
+	if err != nil || (chosen && !setting.Valid()) {
+		return Snapshot{}, wordProfileRefused, ErrServedProfile
+	}
+	return Snapshot{
+		RevisionID: s.RevisionID, ContentHash: s.ContentHash, PromptHash: promptHash,
+		Stylesheet: css, Profile: setting, HasProfile: chosen, Pack: composed,
+	}, "", nil
 }

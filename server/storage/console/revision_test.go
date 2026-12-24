@@ -18,7 +18,11 @@ const author = "operator:abcdefghijklmnopqrstuvwxyz"
 var savedAt = time.Date(2026, 12, 25, 1, 2, 3, 456000000, time.UTC)
 
 func file(path, body string) File {
-	return File{core.SnapshotFile{Path: path, SHA256: core.HashOf([]byte(body))}, []byte(body)}
+	table := core.TableContent
+	if strings.HasPrefix(path, "configuration/") {
+		table = core.TableConfiguration
+	}
+	return File{core.SnapshotFile{Path: path, SHA256: core.HashOf([]byte(body))}, table, []byte(body)}
 }
 
 // draftOn makes a save on a parent that holds the files after, writing written.
@@ -40,10 +44,11 @@ func draftOn(t *testing.T, parent string, after []File, written []File, notCarri
 		Checks: []byte("{}\n"), CreatedAt: savedAt, Written: written, NotCarried: notCarried}
 }
 
-// filesOf reads a revision's file rows as the superuser.
+// filesOf reads a revision's file rows in both tables as the superuser.
 func filesOf(t *testing.T, super *sql.DB, id string) map[string]string {
 	t.Helper()
-	rows, err := super.QueryContext(context.Background(), `SELECT path, body, sha256 FROM content_file WHERE revision_id = $1`, id)
+	rows, err := super.QueryContext(context.Background(), `SELECT path, body, sha256 FROM content_file WHERE revision_id = $1
+		UNION ALL SELECT path, body, sha256 FROM configuration_file WHERE revision_id = $1`, id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -248,5 +253,117 @@ func TestASecondChildIsRefused(t *testing.T) {
 	cancel()
 	if _, err := store.Head(ended, nil); !errors.Is(err, ErrRevision) || !errors.Is(err, context.Canceled) {
 		t.Errorf("an ended request: %v", err)
+	}
+}
+
+// TestASnapshotSpansBothTables saves a profile and then a name, and holds that the name's
+// revision still has the profile: nothing else would say that it was dropped.
+func TestASnapshotSpansBothTables(t *testing.T) {
+	super, store := setup(t)
+	ctx := context.Background()
+	const at = "configuration/profile.json"
+	one, two := file(at, "one"), file(at, "two")
+	name, purpose := file("branding/business.json", "a name"), file("intended-purpose.txt", "a purpose\n")
+
+	parent := ""
+	for _, step := range []struct {
+		name          string
+		after         []File
+		written       []File
+		notCarried    []string
+		configuration int // configuration rows in the whole table after it
+	}{
+		{"a profile", []File{one}, []File{one}, []string{at}, 1},
+		{"a name, the profile carried", []File{name, one}, []File{name}, []string{name.Path}, 2},
+		{"the profile changed", []File{name, two}, []File{two}, []string{at}, 3},
+		{"a statement, both carried", []File{name, two, purpose}, []File{purpose}, []string{purpose.Path}, 4},
+	} {
+		d := draftOn(t, parent, step.after, step.written, step.notCarried)
+		if err := store.SaveDraft(ctx, d); err != nil {
+			t.Fatalf("%s: %v", step.name, err)
+		}
+		h, err := store.Head(ctx, []string{at})
+		if err != nil || h.RevisionID != d.RevisionID {
+			t.Fatalf("%s: the head is %+v, %v", step.name, h, err)
+		}
+		want := map[string]string{}
+		var wantPaths, paths []string
+		for _, f := range step.after { // each in byte order of the paths
+			want[f.Path] = string(f.Body)
+			wantPaths = append(wantPaths, f.Path)
+		}
+		for _, f := range h.Files {
+			paths = append(paths, f.Path)
+		}
+		if !slices.Equal(paths, wantPaths) || string(h.Bodies[at]) != want[at] || len(h.Bodies) != 1 {
+			t.Errorf("%s: the head holds %v and the bodies %q, want %v", step.name, paths, h.Bodies, wantPaths)
+		}
+		if id, err := core.RevisionID(parent, h.Files); err != nil || id != d.RevisionID {
+			t.Errorf("%s: the manifest rebuilt from the head gives %s, %v; the identifier is %s", step.name, id, err, d.RevisionID)
+		}
+		rows := filesOf(t, super, d.RevisionID)
+		all, err := store.Files(ctx, d.RevisionID)
+		if err != nil || len(all) != len(want) || len(rows) != len(want) {
+			t.Errorf("%s: %d files read and %d rows, %v; want %d", step.name, len(all), len(rows), err, len(want))
+		}
+		for path, body := range want {
+			if string(all[path]) != body || rows[path] != body {
+				t.Errorf("%s: %s holds %q and is read as %q, want %q", step.name, path, rows[path], all[path], body)
+			}
+		}
+		if n := count(t, super, "configuration_file"); n != step.configuration {
+			t.Errorf("%s: %d configuration rows, want %d: one for each revision", step.name, n, step.configuration)
+		}
+		parent = d.RevisionID
+	}
+
+	// A file that names no table is refused, and so is one sent to the wrong table; nothing
+	// is stored.
+	before := count(t, super, "revision")
+	lost, astray := one, name
+	lost.Table, astray.Table = "", core.TableConfiguration
+	for what, f := range map[string]File{"no table": lost, "the wrong table": astray} {
+		if err := store.SaveDraft(ctx, draftOn(t, parent, []File{f}, []File{f}, []string{f.Path})); !errors.Is(err, ErrRevision) {
+			t.Errorf("%s: %v, want ErrRevision", what, err)
+		}
+	}
+	if n := count(t, super, "revision"); n != before {
+		t.Errorf("%d revisions after the refused saves, want %d", n, before)
+	}
+	if files, err := store.Files(ctx, core.HashOf(nil)); err != nil || len(files) != 0 {
+		t.Errorf("a revision that is not there has the files %v, %v", files, err)
+	}
+}
+
+// TestAPathInBothTablesIsRefused holds that a path standing in both file tables of one
+// revision is not read as either: the head and the files both fail, and name the path.
+func TestAPathInBothTablesIsRefused(t *testing.T) {
+	super, store := setup(t)
+	ctx := context.Background()
+	const at = "configuration/profile.json"
+	profile, name := file(at, "a profile"), file("branding/business.json", "a name")
+	d := draftOn(t, "", []File{name, profile}, []File{name, profile}, nil)
+	if err := store.SaveDraft(ctx, d); err != nil {
+		t.Fatal(err)
+	}
+	if h, err := store.Head(ctx, []string{at}); err != nil || len(h.Files) != 2 {
+		t.Fatalf("before the stray: %+v, %v", h, err)
+	}
+	// The stray: the same path in content_file, which 0005's bound admits. Only the
+	// superuser can write it; the store never does.
+	if _, err := super.ExecContext(ctx,
+		`INSERT INTO content_file (revision_id, path, body, sha256) VALUES ($1, $2, 'astray', $3)`,
+		d.RevisionID, at, core.HashOf([]byte("astray"))); err != nil {
+		t.Fatal(err)
+	}
+	if h, err := store.Head(ctx, []string{at}); !errors.Is(err, ErrRevision) || !strings.Contains(err.Error(), at) || h.RevisionID != "" {
+		t.Errorf("the head over a path in both tables: %+v, %v; want ErrRevision naming the path and no head", h, err)
+	}
+	if files, err := store.Files(ctx, d.RevisionID); !errors.Is(err, ErrRevision) || !strings.Contains(err.Error(), at) || files != nil {
+		t.Errorf("the files over a path in both tables: %v, %v; want ErrRevision naming the path and no files", files, err)
+	}
+	// Another revision's rows are not read as this one's.
+	if files, err := store.Files(ctx, core.HashOf(nil)); err != nil || len(files) != 0 {
+		t.Errorf("a revision that is not there: %v, %v", files, err)
 	}
 }

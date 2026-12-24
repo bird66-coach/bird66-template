@@ -189,8 +189,8 @@ func TestTheFirstMigrationIsTheTrackingTable(t *testing.T) {
 // migrated chain carries tables, their primary and unique keys, the tracking table's one
 // default, the four logs' protections from 0003 and 0004 (their bounds, their three triggers
 // each and the eight functions), and the revision tables' from 0005 (the five foreign keys,
-// the eight CHECKs, the eleven triggers and the guard's one function) and 0006 (one CHECK,
-// one function and its one index), and nothing else. So no CHECK, default, function,
+// the eight CHECKs, the eleven triggers and the guard's one function), 0006 (two CHECKs) and
+// 0007 (one CHECK, one function and its one index), and nothing else. So no CHECK, default, function,
 // trigger or type of the chain that stood here before comes back (FR-3), and no other
 // index stands beside the keys' own. The gate holds the tables and
 // their columns to the schedule, and the isolation gate the functions, the triggers and the
@@ -254,8 +254,8 @@ func TestTheChainHoldsOnlyTablesAndKeys(t *testing.T) {
 		AND NOT EXISTS (SELECT 1 FROM pg_type e JOIN pg_class c ON c.reltype = e.oid AND c.relkind IN ('r', 'p') WHERE e.typarray = t.oid)
 		ORDER BY 1`), nil)
 	// contype 'n' keeps this true on Postgres 18, which records NOT NULL as constraints.
-	// Every text column of a log carries one bound; revision and content_file carry the
-	// vocabulary of their first writer; nothing else carries a CHECK. The foreign keys are
+	// Every text column of a log carries one bound; revision, content_file and
+	// configuration_file carry the vocabulary of their first writer; nothing else carries a CHECK. The foreign keys are
 	// the five that tie a revision to its parent and each file to its revision.
 	var bounds []string
 	for _, b := range []string{
@@ -273,7 +273,7 @@ func TestTheChainHoldsOnlyTablesAndKeys(t *testing.T) {
 		bounds = append(bounds, b+"_bound c")
 	}
 	for _, b := range []string{
-		"content_file_path", "content_file_sha256",
+		"configuration_file_path", "configuration_file_sha256", "content_file_path", "content_file_sha256",
 		"revision_author", "revision_change_kind", "revision_commit_sha", "revision_content_hash", "revision_parent_id",
 		"revision_revision_id", "revision_status",
 	} {

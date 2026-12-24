@@ -91,6 +91,33 @@ func TestTheHistoryIsReadInItsOwnOrder(t *testing.T) {
 	}
 }
 
+// TestASnapshotIsReadFromBothFileTables holds Snapshot to the two tables a snapshot stands
+// in: the profile is a configuration file, and a published snapshot carries it with the rest.
+func TestASnapshotIsReadFromBothFileTables(t *testing.T) {
+	super, store := setup(t)
+	ctx := context.Background()
+	business, profile := file("branding/business.json", "{}\n"), file("configuration/profile.json", "{\n  \"schema\": {\n    \"profile\": \"core\"\n  }\n}\n")
+	d := draftOn(t, "", []File{business, profile}, []File{business, profile}, nil)
+	if err := store.SaveDraft(ctx, d); err != nil {
+		t.Fatal(err)
+	}
+	snap, err := store.Snapshot(ctx, d.RevisionID)
+	if err != nil || len(snap.Files) != 2 || !slices.Equal(snap.Bodies[profile.Path], profile.Body) || !slices.Equal(snap.Bodies[business.Path], business.Body) {
+		t.Fatalf("Snapshot = %+v, %v; want both tables' files", snap, err)
+	}
+	if _, err := core.VerifySnapshot(snap); err != nil {
+		t.Errorf("a snapshot of both tables does not verify: %v", err)
+	}
+	// A path met in both tables cannot be read whole, so it is not read at all.
+	if _, err := super.ExecContext(ctx, `INSERT INTO content_file (revision_id, path, body, sha256) VALUES ($1, $2, $3, $4)`,
+		d.RevisionID, profile.Path, profile.Body, profile.SHA256); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Snapshot(ctx, d.RevisionID); !errors.Is(err, ErrRevision) {
+		t.Errorf("a path in both tables: %v, want ErrRevision", err)
+	}
+}
+
 func TestMoveIsHeldToTheStatusRead(t *testing.T) {
 	super, store := setup(t)
 	ctx := context.Background()

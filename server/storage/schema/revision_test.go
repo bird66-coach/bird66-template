@@ -105,7 +105,7 @@ func TestTheRevisionVocabularyIsHeld(t *testing.T) {
 				if _, err := tx.ExecContext(ctx, `ALTER TABLE revision DISABLE TRIGGER guard`); err != nil {
 					return err
 				}
-				// With a commit, which 0006's CHECK asks of every row that is no draft.
+				// With a commit, which 0007's CHECK asks of every row that is no draft.
 				_, err := tx.ExecContext(ctx, `INSERT INTO revision (revision_id, parent_id, author, change_kind, content_hash, status, commit_sha, created_at)
 					VALUES ($1, $2, $3, 'content', $1, 'live', $4, now())`, hashOf("third"), second.id, testAuthor, strings.Repeat("c", 40))
 				return err
@@ -142,9 +142,50 @@ func TestTheRevisionVocabularyIsHeld(t *testing.T) {
 			})
 			for _, table := range []string{"content_file", "configuration_file", "processor_terms_file", "overlay_file"} {
 				refused(t, tx, "a file of no revision in "+table, table+"_revision_id_fkey", func() error {
-					return file(tx, table, hashOf("nowhere"), "a.txt", hashOf("x"))
+					return file(tx, table, hashOf("nowhere"), "configuration/a.json", hashOf("x"))
 				})
 			}
 		})
+	}
+}
+
+// TestTheConfigurationVocabularyIsHeld tries the two CHECKs of 0006, each by its name.
+func TestTheConfigurationVocabularyIsHeld(t *testing.T) {
+	db := dbtest.Open(t)
+	ctx := context.Background()
+	if _, err := Apply(ctx, db); err != nil {
+		t.Fatalf("Apply: %v", err)
+	}
+	id := hashOf("first")
+	if _, err := db.ExecContext(ctx, `INSERT INTO revision (revision_id, author, change_kind, content_hash, status, created_at)
+		VALUES ($1, $2, 'configuration', $1, 'draft', '2026-12-25T00:00:00Z')`, id, testAuthor); err != nil {
+		t.Fatal(err)
+	}
+	insert := func(path, sum string) error {
+		_, err := db.ExecContext(ctx, `INSERT INTO configuration_file (revision_id, path, body, sha256) VALUES ($1, $2, 'x', $3)`, id, path, sum)
+		return err
+	}
+	refused := func(what, constraint string, err error) {
+		t.Helper()
+		var pg *pgconn.PgError
+		if !errors.As(err, &pg) || pg.ConstraintName != constraint {
+			t.Errorf("%s: %v, want a refusal by %s", what, err, constraint)
+		}
+	}
+	const under = "configuration/"
+	for _, path := range []string{
+		"", "branding/business.json", "profile.json", "configurations/a.json", "a/configuration/b.json", "/configuration/a.json",
+		"configuration", under, under + "/a", under + "a/", under + "A.json", under + "a b", under + "..", under + "../a", under + "./a",
+		under + "a\n", under + "é", under + strings.Repeat("a", 187),
+	} {
+		refused("the path "+path, "configuration_file_path_bound", insert(path, hashOf("x")))
+	}
+	for name, sum := range map[string]string{"no hash": "none", "upper case": strings.ToUpper(hashOf("x")), "a short one": hashOf("x")[:63]} {
+		refused(name, "configuration_file_sha256_bound", insert(under+"a.json", sum))
+	}
+	for _, path := range []string{under + "profile.json", under + "a_b/..c", under + strings.Repeat("a", 186)} {
+		if err := insert(path, hashOf("x")); err != nil {
+			t.Errorf("the path %q was refused: %v", path, err)
+		}
 	}
 }

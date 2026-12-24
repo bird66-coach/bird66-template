@@ -1,4 +1,4 @@
--- 0006: a revision takes the commit it was published as, and the console role may ask
+-- 0007: a revision takes the commit it was published as, and the console role may ask
 -- whether a revision was served (Story 3.4; AD-10 and AD-13 as
 -- docs/decisions/CHANGESET-published-commit-2026-12-25.md amends them).
 --

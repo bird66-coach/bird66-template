@@ -86,7 +86,7 @@ func TestTheContentRow(t *testing.T) {
 		}, code: 2, says: "a file is missing"},
 		{name: "a file no kind reads", files: func() map[string]string {
 			return contentOf(t, map[string]string{"notes.md": "Notes."})
-		}, code: 2, says: "a path no kind has"},
+		}, code: 2, says: "unknown content path"},
 		{name: "a link", files: clean, edit: func(t *testing.T, root string) {
 			at := filepath.Join(root, "content", filepath.FromSlash(core.PathIntendedPurpose))
 			target := filepath.Join(root, "outside.md")

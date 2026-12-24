@@ -1,0 +1,12 @@
+# The image takes what the Dockerfile names; this keeps the rest out of the build context.
+*
+!requirements-cpu.txt
+!requirements-gpu.txt
+!weights.json
+!fetch_weights.py
+!linkcheck.py
+!server.py
+!listen.py
+!speak.py
+!voice_v1.py
+!voices/stock.wav

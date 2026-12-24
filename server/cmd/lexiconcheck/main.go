@@ -63,7 +63,8 @@ type lexicon interface {
 type compiled struct{ *core.CompiledLexicon }
 
 func (c compiled) CheckSnapshot(profile core.Profile, bodies map[string][]byte) ([]core.Finding, error) {
-	return core.CheckSnapshot(c.CompiledLexicon, profile, bodies)
+	found, _, err := core.CheckSnapshot(c.CompiledLexicon, profile, bodies)
+	return found, err
 }
 
 func compile(lists []core.LexiconList) (lexicon, error) {
@@ -310,7 +311,11 @@ func run(c check, out, errOut io.Writer) int {
 			if err != nil {
 				return fail("%s: %v", s.name, err)
 			}
-			findings, err := lex.CheckSnapshot(core.SnapshotProfile(bodies), bodies)
+			profile, err := core.CheckedUnder(bodies)
+			if err != nil {
+				return fail("%s: %v", s.name, err)
+			}
+			findings, err := lex.CheckSnapshot(profile, bodies)
 			if err != nil {
 				return fail("%s: %v", s.name, err)
 			}

@@ -87,7 +87,7 @@ func contentSelfTest(lex lexicon) error {
 		return fmt.Errorf("the self-test's planted snapshot: %v", err)
 	}
 	files := map[string][]byte{core.PathBusiness: business}
-	findings, err := lex.CheckSnapshot(core.SnapshotProfile(files), files)
+	findings, err := lex.CheckSnapshot(core.ProfileTeaching, files)
 	if err != nil {
 		return fmt.Errorf("the self-test's planted snapshot: %v", err)
 	}

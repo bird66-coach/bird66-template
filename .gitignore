@@ -12,9 +12,6 @@ _to_delete/
 # Go build output
 *.test
 
-# Generated synthesis output (benchmarks, scratch)
-tts/out/
-
 # Xcode per-user state
 xcuserdata/
 *.xcuserdatad/

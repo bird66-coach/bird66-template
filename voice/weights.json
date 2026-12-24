@@ -1,0 +1,84 @@
+{
+  "fetched": [
+    {
+      "repository": "ResembleAI/chatterbox-turbo",
+      "revision": "749d1c1a46eb10492095d68fbcf55691ccf137cd",
+      "licence": "MIT",
+      "directory": "voice",
+      "files": [
+        {"path": "conds.pt", "size": 169454, "builds": ["cpu", "gpu"],
+         "sha256": "b1852099306fd6a7814eb9d0bd10186caba7249596cc23868f78a0eefbfa5033"},
+        {"path": "t3_turbo_v1.safetensors", "size": 1915480052, "builds": ["cpu", "gpu"],
+         "sha256": "fcf1f8c1d651bb7e3acd69ee5be269b4ac10c02980b7708213d598bc9f7cdf87"},
+        {"path": "s3gen_meanflow.safetensors", "size": 1064875036, "builds": ["cpu", "gpu"],
+         "sha256": "d65cb687a2ed581ee6cc297e919ffefa63386944f42364ae13b78a594945514f"},
+        {"path": "ve.safetensors", "size": 5695784, "builds": ["cpu", "gpu"],
+         "sha256": "f0921cab452fa278bc25cd23ffd59d36f816d7dc5181dd1bef9751a7fb61f63c"},
+        {"path": "vocab.json", "size": 999186, "builds": ["cpu", "gpu"],
+         "sha256": "f6bd25a65e4e63ca31360e9fb11c7e4f9a391a78385d640acd814092dd6eee4f"},
+        {"path": "merges.txt", "size": 456318, "builds": ["cpu", "gpu"],
+         "sha256": "1ce1664773c50f3e0cc8842619a93edc4624525b728b188a9e0be33b7726adc5"},
+        {"path": "tokenizer_config.json", "size": 3878, "builds": ["cpu", "gpu"],
+         "sha256": "bca16a2ac1ddbd78b8d6228f0031884cc74b6ea54b967d6f6d2ebae9ccde23e6"},
+        {"path": "special_tokens_map.json", "size": 470, "builds": ["cpu", "gpu"],
+         "sha256": "92ba8063bf40aa163eadebbfe0de07c2aebe44cf0d4a9e8726580b0781fd2640"},
+        {"path": "added_tokens.json", "size": 418, "builds": ["cpu", "gpu"],
+         "sha256": "72e4ab6acb0d9309ac3df4b526ae5fd80a2da5bc5ab7bb02d85096a374f69193"}
+      ]
+    },
+    {
+      "repository": "istupakov/parakeet-tdt-0.6b-v2-onnx",
+      "revision": "13288b36e8b7a7e90d46f10cae60d9c5ec7b1d45",
+      "licence": "CC-BY-4.0",
+      "directory": "recogniser",
+      "files": [
+        {"path": "config.json", "size": 221, "builds": ["cpu", "gpu"],
+         "sha256": "eaab520009b972fb278a2ecdadb80661031aac7d14cda8b23b6a89eefe1ddd1c"},
+        {"path": "vocab.txt", "size": 9384, "builds": ["cpu", "gpu"],
+         "sha256": "ec182b70dd42113aff6c5372c75cac58c952443eb22322f57bbd7f53977d497d"},
+        {"path": "encoder-model.int8.onnx", "size": 636386400, "builds": ["cpu"],
+         "sha256": "4aa078000b297e76b2620d1d07becfb1fd612971845fd3e27fcca35e9114d89d"},
+        {"path": "decoder_joint-model.int8.onnx", "size": 9716793, "builds": ["cpu"],
+         "sha256": "097d6c656ab40d266b8030c369a4d836934cb7f3aaea7b8827a37784a1b6ee19"},
+        {"path": "encoder-model.onnx", "size": 3410015, "builds": ["gpu"],
+         "sha256": "81107a685fe531b58219307cc59d10028d9253c65eade7aafac4f5c1827c86e9"},
+        {"path": "encoder-model.onnx.data", "size": 2476376064, "builds": ["gpu"],
+         "sha256": "82da3f8696afb2aabf0502061d585caedb1ed66219d9d5953d5b24fa1ffeafe0"},
+        {"path": "decoder_joint-model.onnx", "size": 35792060, "builds": ["gpu"],
+         "sha256": "4ded50ac400a360b8a31eee9ea1598799a42ca94475aa997fb58ae41cc502276"}
+      ]
+    },
+    {
+      "repository": "pipecat-ai/smart-turn-v3",
+      "revision": "f766f81d3cfdf7737ac64aad813d91bbfd56bf93",
+      "licence": "BSD-2-Clause",
+      "directory": "end-of-turn",
+      "files": [
+        {"path": "smart-turn-v3.2-cpu.onnx", "size": 8679182, "builds": ["cpu"],
+         "sha256": "2bb026316b14a660486a75b1733cd3fbab8c2fd0314dc9af7be49f8cca967e4f"},
+        {"path": "smart-turn-v3.2-gpu.onnx", "size": 32411198, "builds": ["gpu"],
+         "sha256": "ab8dc64b88713f90b571c15b714bd1330e6c883cad8763dacf65c9376dc539be"}
+      ]
+    }
+  ],
+  "installed": [
+    {
+      "package": "silero-vad",
+      "version": "6.2.3",
+      "licence": "MIT",
+      "files": [
+        {"path": "silero_vad/data/silero_vad.onnx", "size": 2327524, "builds": ["cpu", "gpu"],
+         "sha256": "1a153a22f4509e292a94e67d6f9b85e8deb25b4988682b7e174c65279d8788e3"}
+      ]
+    },
+    {
+      "package": "resemble-perth",
+      "version": "1.0.1",
+      "licence": "MIT",
+      "files": [
+        {"path": "perth/perth_net/pretrained/implicit/perth_net_250000.pth.tar", "size": 37429684, "builds": ["cpu", "gpu"],
+         "sha256": "a15bce457ebc53ce5e6c9c3f11df78cf7ee2bf9cdab0a798902135b4c4027670"}
+      ]
+    }
+  ]
+}

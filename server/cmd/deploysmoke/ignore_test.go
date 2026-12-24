@@ -197,7 +197,7 @@ func TestTheIgnoreFilesAgree(t *testing.T) {
 	// Controls for the tracked files: what each form of line keeps out, as Docker reads it.
 	paths := []string{"server/main.go", "web/build/app.js", "scripts/build", "content", "content/page.json", "docs/content/x.md",
 		"server/.env.example", "a/node_modules/b/c.js", "x.test", "deep/y.test", "server/instance", "server/instance/main.go",
-		"_bmad/custom/me.user.toml", "_bmad/custom/deep/me.user.toml", "tts/out/a.wav", "tts/output/a.wav", "android/build.gradle", "android/app/build/x"}
+		"_bmad/custom/me.user.toml", "_bmad/custom/deep/me.user.toml", "voice/out/a.wav", "voice/output/a.wav", "android/build.gradle", "android/app/build/x"}
 	for _, c := range []struct {
 		pattern string
 		want    []string
@@ -209,7 +209,7 @@ func TestTheIgnoreFilesAgree(t *testing.T) {
 		{"**/*.test", []string{"x.test", "deep/y.test"}},
 		{"server/instance", []string{"server/instance", "server/instance/main.go"}},
 		{"_bmad/custom/**/*.user.toml", []string{"_bmad/custom/me.user.toml", "_bmad/custom/deep/me.user.toml"}},
-		{"tts/out", []string{"tts/out/a.wav"}},
+		{"voice/out", []string{"voice/out/a.wav"}},
 		{"android/app/build", []string{"android/app/build/x"}},
 		{".git", nil},
 		{"*.test", []string{"x.test"}},

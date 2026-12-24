@@ -39,6 +39,7 @@ const (
 	wordRerunNeeded      = "rerun_needed"
 	wordOverlayRefused   = "overlay_refused"
 	wordColoursRefused   = "colours_refused"
+	wordProfileRefused   = "profile_refused"
 	wordSnapshotDamaged  = "snapshot_damaged"
 	wordNotLanded        = "not_landed"
 	wordStopping         = "stopping"
@@ -471,7 +472,11 @@ func (p *Publisher) checked(snap core.Snapshot) error {
 	if lexicon == nil {
 		return ErrChecksUnavailable
 	}
-	found, err := core.CheckSnapshot(lexicon, core.SnapshotProfile(snap.Bodies), snap.Bodies)
+	profile, err := core.CheckedUnder(snap.Bodies)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrNotPublished, err)
+	}
+	found, _, err := core.CheckSnapshot(lexicon, profile, snap.Bodies)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrNotPublished, err)
 	}

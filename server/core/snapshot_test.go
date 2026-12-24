@@ -3,24 +3,11 @@ package core
 import (
 	"bytes"
 	"errors"
-	"image"
-	"image/jpeg"
-	"image/png"
-	"maps"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
-
-// imageBytes is one small picture as a PNG and as a JPEG.
-func imageBytes(t *testing.T) (asPNG, asJPEG []byte) {
-	t.Helper()
-	picture := image.NewGray(image.Rect(0, 0, 4, 4))
-	var p, j bytes.Buffer
-	if err := errors.Join(png.Encode(&p, picture), jpeg.Encode(&j, picture, nil)); err != nil {
-		t.Fatal(err)
-	}
-	return p.Bytes(), j.Bytes()
-}
 
 func TestTheAssembledPromptHash(t *testing.T) {
 	a, b, d := strings.Repeat("a", 64), strings.Repeat("b", 64), strings.Repeat("d", 64)
@@ -128,67 +115,122 @@ func TestVerifySnapshot(t *testing.T) {
 	}
 }
 
-func TestCheckSnapshotReadsEveryKind(t *testing.T) {
-	l := compile(t, testLists())
-	business, err := Canonical(KindBusiness, Business{Name: "North Lane", Colours: map[string]string{}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	bad, err := Canonical(KindBusiness, Business{Name: "North Lane", Tagline: "we cure it", Colours: map[string]string{}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	asPNG, asJPEG := imageBytes(t)
-	purpose := []byte("Practice between lessons.\n")
-
-	// Each registered path has a reader, and its good file passes.
-	examples := map[Kind][]byte{KindBusiness: business, KindIntendedPurpose: purpose, KindBrandImage: asPNG}
+func TestEveryContentPathReadsBack(t *testing.T) {
 	for _, p := range ContentPaths() {
-		body, ok := examples[p.Kind]
-		other := asJPEG
-		if p.Type == "image/jpeg" {
-			body, other = asJPEG, asPNG
-		}
-		if !ok || readers[p.Kind] == nil {
-			t.Errorf("%s: the kind %s has no reader, or this test no example", p.Path, p.Kind)
+		if p.Kind == "" || p.Table == "" || p.Read == nil || len(p.Checks) == 0 {
+			t.Errorf("%s lacks its kind, its table, its checks or its reader", p.Path)
 			continue
 		}
-		found, err := CheckSnapshot(l, SnapshotProfile(nil), map[string][]byte{p.Path: body})
-		if err != nil || len(found) > 0 {
-			t.Errorf("%s: %v, %v", p.Path, found, err)
+		if (p.Field == "") != (p.Kind == KindBusiness) {
+			t.Errorf("%s names the field %q: every file names one but the business file, whose findings name their own", p.Path, p.Field)
 		}
-		if p.Kind == KindBrandImage {
-			if _, err := CheckSnapshot(l, SnapshotProfile(nil), map[string][]byte{p.Path: other}); !errors.Is(err, ErrSnapshotFile) {
-				t.Errorf("an image of the other format at %s: %v, want ErrSnapshotFile", p.Path, err)
-			}
+		configuration := strings.HasPrefix(p.Path, "configuration/")
+		if configuration != (p.Table == TableConfiguration) || !configuration && p.Table != TableContent {
+			t.Errorf("%s lives in %s: configuration/ and configuration_file go together", p.Path, p.Table)
 		}
+		value := valueFor(t, p.Kind, "Ben & Co <b>write</b> here")
+		if p.Type == "image/jpeg" {
+			value = BrandImage{Slot: p.Slot, Bytes: jpegOf(t, 2, 2)}
+		}
+		body, err := Canonical(p.Kind, value)
+		if err != nil {
+			t.Fatalf("%s: %v", p.Path, err)
+		}
+		back, err := p.Read(p, body)
+		if err != nil {
+			t.Errorf("%s does not read back: %v", p.Path, err)
+			continue
+		}
+		if b, ok := back.(BrandImage); ok && b.Slot != p.Slot {
+			t.Errorf("%s reads back into the slot %q", p.Path, b.Slot)
+		}
+		if again, err := Canonical(p.Kind, back); err != nil || !bytes.Equal(again, body) {
+			t.Errorf("%s written again is %q, %v; want %q", p.Path, again, err, body)
+		}
+	}
+}
+
+func TestCheckSnapshotReadsEveryFile(t *testing.T) {
+	l := compile(t, testLists())
+	lesson := "See your " + "pro" + "gress through the three units."
+	business, err := Canonical(KindBusiness, Business{Name: "Example Studio", Tagline: lesson})
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := map[string][]byte{
+		PathIntendedPurpose: []byte(lesson + "\n"),
+		PathBusiness:        business,
+		PathProfile:         []byte(teachingFile),
+		"branding/logo.png": pngOf(t, 2, 2),
+	}
+	found, ran, err := CheckSnapshot(l, ProfileWellbeing, files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	type hit struct{ field, rule, passage string }
+	var got []hit
+	for _, f := range found {
+		got = append(got, hit{f.Field, f.Rule, f.Passage})
+	}
+	if want := []hit{{"tagline", "CCR-11", lesson}, {"intended_purpose", "CCR-09", lesson}}; !slices.Equal(got, want) {
+		t.Errorf("the findings are %+v, want %+v in path order", got, want)
+	}
+	if want := slices.Concat(Passed(KindBusiness, "lexicon", "contrast"), Passed(KindBrandImage, "shape"),
+		Passed(KindProfile, "shape"), Passed(KindIntendedPurpose, "lexicon")); !reflect.DeepEqual(ran, want) {
+		t.Errorf("the checks that ran are %+v, want %+v", ran, want)
+	}
+	if found, _, err := CheckSnapshot(l, ProfileTeaching, files); err != nil || len(found) != 0 {
+		t.Errorf("under teaching: %+v, %v; want no finding", found, err)
 	}
 
-	whole := map[string][]byte{PathBusiness: business, PathIntendedPurpose: purpose, "branding/logo.png": asPNG}
-	if found, err := CheckSnapshot(l, ProfileTeaching, whole); err != nil || len(found) != 0 {
-		t.Errorf("a good snapshot: %v, %v", found, err)
-	}
-	planted := maps.Clone(whole)
-	planted[PathBusiness], planted[PathIntendedPurpose] = bad, []byte("It will cure you.\n")
-	found, err := CheckSnapshot(l, ProfileTeaching, planted)
-	if err != nil || len(found) != 2 || found[0].Field != FieldTagline || found[1].Field != "intended_purpose" {
-		t.Errorf("two plants gave %+v, %v; want one in the tagline and one in the statement", found, err)
-	}
-
-	for name, change := range map[string]func(map[string][]byte){
-		"an unknown path":        func(b map[string][]byte) { b["notes.txt"] = []byte("x") },
-		"a stored manifest":      func(b map[string][]byte) { b[ManifestPath] = []byte("{}\n") },
-		"a business file cut":    func(b map[string][]byte) { b[PathBusiness] = business[:10] },
-		"an image cut":           func(b map[string][]byte) { b["branding/logo.png"] = asPNG[:10] },
-		"two images in one slot": func(b map[string][]byte) { b["branding/logo.jpg"] = asJPEG },
+	for name, c := range map[string]struct {
+		path, body string
+		want       error
+	}{
+		"a path no kind owns":                 {"courses/one.json", "{}\n", ErrUnknownPath},
+		"a stored manifest":                   {ManifestPath, "{}\n", ErrUnknownPath},
+		"a business file that does not parse": {PathBusiness, "{", ErrKindValue},
+		"a business file with more after it":  {PathBusiness, "{}}{\"tagline\":\"" + lesson + "\"}", ErrKindValue},
+		"a profile file that does not read":   {PathProfile, "{}\n", ErrKindValue},
+		"an image that is none":               {"branding/logo.png", "no picture", ErrKindValue},
+		"an image at the other format's path": {"branding/logo.jpg", string(pngOf(t, 2, 2)), ErrSnapshotFile},
 	} {
-		b := maps.Clone(whole)
-		change(b)
-		if found, err := CheckSnapshot(l, ProfileTeaching, b); found != nil || !errors.Is(err, ErrSnapshotFile) {
-			t.Errorf("%s: %v, %v; want ErrSnapshotFile", name, found, err)
+		with := map[string][]byte{PathIntendedPurpose: []byte("A place to practise.\n"), c.path: []byte(c.body)}
+		if found, ran, err := CheckSnapshot(l, ProfileTeaching, with); !errors.Is(err, c.want) || found != nil || ran != nil {
+			t.Errorf("%s: %+v, %+v, %v; want %v", name, found, ran, err, c.want)
 		}
 	}
-	if _, err := CheckSnapshot(nil, ProfileTeaching, whole); err == nil {
-		t.Error("a check with no lexicon passed")
+	twoInOneSlot := map[string][]byte{"branding/logo.png": pngOf(t, 2, 2), "branding/logo.jpg": jpegOf(t, 2, 2)}
+	if found, ran, err := CheckSnapshot(l, ProfileTeaching, twoInOneSlot); !errors.Is(err, ErrSnapshotFile) || found != nil || ran != nil {
+		t.Errorf("two images in one slot: %+v, %+v, %v; want ErrSnapshotFile", found, ran, err)
+	}
+	if _, _, err := CheckSnapshot(nil, ProfileTeaching, nil); !errors.Is(err, ErrLexicon) {
+		t.Errorf("with no lexicon: %v, want ErrLexicon", err)
+	}
+	if found, ran, err := CheckSnapshot(l, ProfileTeaching, nil); err != nil || len(found)+len(ran) != 0 {
+		t.Errorf("a snapshot of no file: %+v, %+v, %v", found, ran, err)
+	}
+}
+
+func TestASnapshotIsCheckedUnderTheProfileItNames(t *testing.T) {
+	wellbeing, err := Canonical(KindProfile, ProfileSetting{Profile: ProfileWellbeing, CoursePosition: PositionHidden})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct {
+		files map[string][]byte
+		want  Profile
+	}{
+		"no profile file":  {map[string][]byte{PathBusiness: []byte("{}\n")}, ProfileTeaching},
+		"no file at all":   {nil, ProfileTeaching},
+		"a teaching file":  {map[string][]byte{PathProfile: []byte(teachingFile)}, ProfileTeaching},
+		"a wellbeing file": {map[string][]byte{PathProfile: wellbeing}, ProfileWellbeing},
+	} {
+		if got, err := CheckedUnder(c.files); err != nil || got != c.want {
+			t.Errorf("%s: %q, %v; want %q", name, got, err, c.want)
+		}
+	}
+	if got, err := CheckedUnder(map[string][]byte{PathProfile: []byte("{}\n")}); !errors.Is(err, ErrKindValue) || got != "" {
+		t.Errorf("a profile file that does not read: %q, %v; want ErrKindValue and no profile", got, err)
 	}
 }

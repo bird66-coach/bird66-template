@@ -532,7 +532,7 @@ Go tests only, beside the code; table-driven where there are more than two cases
 
 - **P1.** Holds. 3.1's first pull request, 3.2 and 3.3 are on `main`. What each built is what fact 1 lists, with one difference: the instance gave the member transport a literal `ServedTheme` and kept no handle to it. `ServedTheme` is replaced by `app.Served`, which the publisher holds and the stylesheet reads.
 - **P2.** Story 3.5 is not on `main`, so `core/snapshot.go` and `Served` were built here. 3.1's Group S is not there either, so on a real instance every save still answers 503 and there is nothing to publish.
-- **P3.** Before: 17 console routes, 25 patterns on the seam list, migrations to 0005, nine functions in the isolation gate, 14 required checks. After: 23, 31, 0006, ten, and 14.
+- **P3.** Before: 17 console routes, 25 patterns on the seam list, migrations to 0005, nine functions in the isolation gate, 14 required checks. After: 23, 31, 0006 (0007 once `main` was merged: Story 3.5's 0006 had landed first), ten, and 14.
 - **P4.** GitHub's pages were read again on 25 December 2026. Their shapes are as this file has them.
 
 **The mutation table (task G3).** One script: each row's edit made, the named test run, the files restored byte for byte. All 41 rows are red in the test they name. In the first run 10, 18, 32 and 37 stayed green and 8 did not compile. For 10, 32 and 37 the tests were too weak and were strengthened; 18's edit was mended by the same pass, so the edit now stops the mending too; 8's edit was corrected. Rows 38 to 41 hold what the validation round found; 38 stayed green once, and its test was strengthened. After the validation fixes, rows 11, 13 to 20, 30 to 32 and 35 to 37 were run again, all red; the others' code had not changed. The tree's hash was the same before and after.
@@ -585,7 +585,7 @@ The browser's console held two 409 lines, both asked for. While the clock was mo
 **Where the code departs from this file, or says more than it.**
 
 - `State` reads the store each time and takes only GitHub's part from memory.
-- Words beyond decisions 6 and 10: `not_read_yet`, `not_ready`, `overlay_refused`, `colours_refused`, `snapshot_damaged`, `stopping`, `not_landed`, `github_connected`, `conversion_refused`, `state_refused`. Reasons beyond decision 7: `status_pending`, `not_read`, `checks_failed`. Each that reaches a screen has its sentence in `copy.json`.
+- Words beyond decisions 6 and 10: `not_read_yet`, `not_ready`, `overlay_refused`, `colours_refused`, `profile_refused` (from the merge of Story 3.5), `snapshot_damaged`, `stopping`, `not_landed`, `github_connected`, `conversion_refused`, `state_refused`. Reasons beyond decision 7: `status_pending`, `not_read`, `checks_failed`. Each that reaches a screen has its sentence in `copy.json`.
 - Log messages beyond decision 12's six: `revision not served`, `publish failed`, `publish pass failed`, `export cut short`.
 - `Publish` takes no operator argument: the revision's author is the draft's, and no field holds a publisher. The state of the connect flow is only in the address and in memory. Beginning is refused while an App is configured.
 - An export that is cut short ends the connection, so a short file is not kept as a whole one. The access log also calls that `handler panicked`.
@@ -626,7 +626,7 @@ The browser's console held two 409 lines, both asked for. While the clock was mo
 - `server/storage/isolationgate/column_test.go`
 - `server/storage/migrate/console_test.go`
 - `server/storage/schema/published_test.go`
-- `server/storage/schema/sql/0006_published_commit.sql`
+- `server/storage/schema/sql/0007_published_commit.sql` (0006 until `main` was merged)
 - `server/transport/console/publish.go`
 - `server/transport/console/publish_test.go`
 - `server/transport/web/static/assets/app-DKVMrBe2.js`
@@ -733,3 +733,4 @@ The browser's console held two 409 lines, both asked for. While the clock was mo
 - 25 December 2026: created, ready for development. Seven rulings taken under delegation; one changeset, not applied.
 - 25 December 2026: developed; status `review`. The changeset applied (task A0). One ruling taken in development (8). Corrected against the tree, each set out under "Completion Notes": the words, log messages and stop step added to the story's own; `Publish` without an operator argument; the gate's sentence beside a disabled button; the Revisions tab in one column; how a stopped or cut call is told from GitHub's silence. Four rows added to the mutation table (38 to 41) and one validation round, whose fixes no independent agent re-checked.
 - 25 December 2026: reviewed on Fable 5.1; status `done`. Two patches in code, each with a test and mutation rows; the tests table and the departures corrected; one item deferred; 41 mutation rows run, all red; nothing tried against GitHub.
+- 25 December 2026: `main` merged into the branch at the review's end, Story 3.5 having landed on it meanwhile. The migration is 0007, since 3.5's 0006 was applied first. The snapshot check is 3.5's registry-driven one, with this story's two image guards kept and `CheckedUnder` added for the profile a whole snapshot is checked under; the served `Snapshot` carries the profile with the colours, and `Served.Profile()` reads it; the store reads a snapshot from both file tables; a profile file that does not read at serve time is `profile_refused`. Each with a test.

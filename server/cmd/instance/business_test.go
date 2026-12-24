@@ -95,8 +95,8 @@ func TestADraftSaveLeavesTheServedStylesheet(t *testing.T) {
 	held := lexicon
 	cfg := config.Config{Console: config.ConsoleConfig{Origin: consoleOrigin, Host: consoleHost}}
 	store, ps, checks := console.New(pools.DB(roles.Console)), loadPack(goodPack(t), quiet), func() *core.CompiledLexicon { return held }
-	h := routes(cfg, draftDoor{}, store, ps, checks, newPublishing(context.Background(), always, cfg, "", store, ps, checks, noIdentity, time.Now, quiet),
-		false, func() error { return nil }, time.Now, quiet)
+	pub := newPublishing(context.Background(), always, cfg, "", store, ps, checks, noIdentity, time.Now, quiet)
+	h := routes(cfg, draftDoor{}, store, ps, checks, pub, false, func() error { return nil }, time.Now, quiet)
 	read := func(host, path string) string {
 		t.Helper()
 		r := httptest.NewRequest(http.MethodGet, "https://"+host+path, nil)
@@ -125,6 +125,19 @@ func TestADraftSaveLeavesTheServedStylesheet(t *testing.T) {
 	}
 	if got := read(member, "/v1/theme.css"); got != before || got != "" {
 		t.Errorf("the member stylesheet went from %q to %q on a draft", before, got)
+	}
+
+	// Nor does a drafted profile reach the front door, which has none until a snapshot is
+	// served: teaching is not assumed there.
+	w = consolePost(h, "/v1/console/business", `{"parent":"`+saved.RevisionID+`","field":"profile","value":"teaching_profile"}`)
+	if err := json.Unmarshal(w.Body.Bytes(), &saved); err != nil || w.Code != http.StatusOK {
+		t.Fatalf("the profile's save answered %d %s", w.Code, w.Body.String())
+	}
+	if got := read(consoleHost, "/v1/console/business"); !strings.Contains(got, `"profile":"teaching_profile"`) {
+		t.Errorf("the console's read after the save is %s", got)
+	}
+	if got, chosen := pub.publisher.Served.Profile(); chosen || got != (core.ProfileSetting{}) {
+		t.Errorf("a drafted profile is served as %+v, chosen %v", got, chosen)
 	}
 
 	// The lexicon's function is asked at every save.

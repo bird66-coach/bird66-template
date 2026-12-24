@@ -16,7 +16,7 @@
 //   - a revision carries exactly its guard and its two refusing triggers, and each of the
 //     four file tables its two, held the same way, and no other table carries a trigger;
 //   - the schema holds exactly the eight functions of 0003, the guard of 0005 and the one
-//     question of 0006, with their signatures, owners, definer flags and settings;
+//     question of 0007, with their signatures, owners, definer flags and settings;
 //   - every text column of a log carries one bound of its column's class, and no log
 //     column has a type that could hold text unbounded, so no log holds free text;
 //   - no role the migration creates is privileged, or outside the shape the tests use.
@@ -234,6 +234,9 @@ func Expected(prefix, schemaName string, sched schedule.Schedule) Matrix {
 	add(roles.Console, "routine", "revision_was_served", "EXECUTE")
 	add(roles.Console, "table", "content_file", "SELECT")
 	add(roles.Console, "table", "content_file", "INSERT")
+	// So does the profile (Story 3.5), in the snapshot's second file table.
+	add(roles.Console, "table", "configuration_file", "SELECT")
+	add(roles.Console, "table", "configuration_file", "INSERT")
 	add(roles.Conversation, "routine", "append_event_log", "EXECUTE")
 	add(roles.Conversation, "routine", "append_safety_log", "EXECUTE")
 	add(roles.Conversation, "routine", "append_suppression_log", "EXECUTE")
@@ -649,7 +652,7 @@ var fileTriggers = []expectedTrigger{
 	{"refuse_statement", "log_refuse", 58, false},
 }
 
-// expectedFunction is one function the chain makes: 0003's eight, 0005's guard and 0006's
+// expectedFunction is one function the chain makes: 0003's eight, 0005's guard and 0007's
 // question.
 type expectedFunction struct {
 	arguments, result string

@@ -130,3 +130,8 @@ func canonicalBrandImage(value any) ([]byte, error) {
 	}
 	return b.Bytes, nil
 }
+
+// readBrandImage takes the stored bytes as they are: the kind's check decodes them.
+func readBrandImage(p ContentPath, body []byte) (any, error) {
+	return BrandImage{Slot: p.Slot, Bytes: body}, nil
+}

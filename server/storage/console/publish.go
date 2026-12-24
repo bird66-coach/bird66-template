@@ -12,7 +12,7 @@ import (
 )
 
 // What publishing reads and changes (Story 3.4). A revision's status and commit are the only
-// columns that move, by the guard of migration 0006 and by the role's own grant.
+// columns that move, by the guard of migration 0007 and by the role's own grant.
 
 // The stored words of a revision's status.
 const (
@@ -143,8 +143,9 @@ func (s *Store) EachRevision(ctx context.Context, each func(Row, []core.Snapshot
 	return nil
 }
 
-// Snapshot returns one revision with the bytes of its files, as they are stored: the caller
-// verifies them.
+// Snapshot returns one revision with the bytes of its files, from both file tables, as they
+// are stored: the caller verifies them. A path met in both tables is an error, as it is in
+// Head.
 func (s *Store) Snapshot(ctx context.Context, id string) (core.Snapshot, error) {
 	out := core.Snapshot{RevisionID: id, Bodies: map[string][]byte{}}
 	if err := s.db.QueryRowContext(ctx, `SELECT coalesce(parent_id, ''), content_hash FROM revision WHERE revision_id = $1`, id).
@@ -152,7 +153,11 @@ func (s *Store) Snapshot(ctx context.Context, id string) (core.Snapshot, error) 
 		return core.Snapshot{}, revisionErr(err)
 	}
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT path, sha256, body FROM content_file WHERE revision_id = $1 ORDER BY path COLLATE "C"`, id)
+		`SELECT path, sha256, body FROM (
+			SELECT path, sha256, body FROM content_file WHERE revision_id = $1
+			UNION ALL
+			SELECT path, sha256, body FROM configuration_file WHERE revision_id = $1
+		 ) f ORDER BY path COLLATE "C"`, id)
 	if err != nil {
 		return core.Snapshot{}, revisionErr(err)
 	}
@@ -162,6 +167,9 @@ func (s *Store) Snapshot(ctx context.Context, id string) (core.Snapshot, error) 
 		var body []byte
 		if err := rows.Scan(&f.Path, &f.SHA256, &body); err != nil {
 			return core.Snapshot{}, revisionErr(err)
+		}
+		if _, seen := out.Bodies[f.Path]; seen {
+			return core.Snapshot{}, twice(f.Path)
 		}
 		out.Files = append(out.Files, f)
 		out.Bodies[f.Path] = body

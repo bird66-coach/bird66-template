@@ -49,7 +49,8 @@ func lists(t *testing.T, more ...string) *core.CompiledLexicon {
 	t.Helper()
 	l, err := core.NewLexicon([]core.LexiconList{
 		{ID: "professional", Rule: "CCR-10", Terms: terms(append([]string{"therapist", "diagnose"}, more...)...)},
-		{ID: "outcome", Rule: "CCR-11", Terms: terms("cure", "reduce anxiety")},
+		{ID: "outcome", Rule: "CCR-11", Terms: append(terms("cure", "reduce anxiety"),
+			core.LexiconTerm{Term: "progress", Profiles: []string{"teaching_profile"}})},
 		{ID: "condition", Rule: "CCR-24", Terms: terms("depression")},
 		{ID: "approval", Rule: "CCR-12", Terms: terms("clinically proven")},
 		{ID: "option", Rule: "CCR-12", OperatorOption: true, Terms: terms("endorsed")},
@@ -96,11 +97,11 @@ func newBench(t *testing.T) *bench {
 	return b
 }
 
-// rows counts the two tables' rows.
-func (b *bench) rows() (n [2]int) {
+// rows counts the three tables' rows: the revisions, and the files of each file table.
+func (b *bench) rows() (n [3]int) {
 	b.t.Helper()
 	if err := b.super.QueryRowContext(context.Background(),
-		`SELECT (SELECT count(*) FROM revision), (SELECT count(*) FROM content_file)`).Scan(&n[0], &n[1]); err != nil {
+		`SELECT (SELECT count(*) FROM revision), (SELECT count(*) FROM content_file), (SELECT count(*) FROM configuration_file)`).Scan(&n[0], &n[1], &n[2]); err != nil {
 		b.t.Fatal(err)
 	}
 	return n
@@ -154,7 +155,7 @@ func refused[E error](b *bench, name string, c Change) E {
 func (b *bench) paths() []string {
 	b.t.Helper()
 	rows, err := b.super.QueryContext(context.Background(),
-		`SELECT path FROM content_file WHERE revision_id = $1`, b.read().RevisionID)
+		`SELECT path FROM content_file WHERE revision_id = $1 UNION ALL SELECT path FROM configuration_file WHERE revision_id = $1`, b.read().RevisionID)
 	if err != nil {
 		b.t.Fatal(err)
 	}
@@ -255,7 +256,7 @@ func TestSaveWithoutALexiconStoresNothing(t *testing.T) {
 			t.Errorf("%s: %v, want ErrChecksUnavailable", c.Field, err)
 		}
 	}
-	if n := b.rows(); n != [2]int{} {
+	if n := b.rows(); n != [3]int{} {
 		t.Errorf("the rows are %v, want none", n)
 	}
 }
@@ -316,6 +317,13 @@ func TestAnInvalidValueIsNamedByItsReason(t *testing.T) {
 		{"an unknown role with no colour", "colours", "unknown_role", Change{Field: "colours", Colours: map[string]string{"nope": "white"}}},
 		{"two at fault, the lower a value", "colours", "not_a_colour", Change{Field: "colours", Colours: map[string]string{"bg": "white", "nope": "#112233"}}},
 		{"two at fault, the lower a role", "colours", "unknown_role", Change{Field: "colours", Colours: map[string]string{"aaa": "#112233", "bg": "white"}}},
+		{"no profile", "profile", "not_a_profile", Change{Field: "profile"}},
+		{"a third profile", "profile", "not_a_profile", Change{Field: "profile", Text: "wellbeing"}},
+		{"a key-shaped profile", "profile", "not_a_profile", Change{Field: "profile", Text: "AK" + "IA" + "QXMWRTKCVBNHJDFG"}},
+		{"colours for a profile", "profile", "wrong_value", Change{Field: "profile", Colours: map[string]string{}}},
+		{"no position", "course_position", "not_a_position_choice", Change{Field: "course_position"}},
+		{"a third position", "course_position", "not_a_position_choice", Change{Field: "course_position", Text: "true"}},
+		{"an image for a position", "course_position", "wrong_value", Change{Field: "course_position", Image: aLogo}},
 		{"a GIF", "logo", "not_an_image", Change{Field: "logo", Image: encoded(t, "gif")}},
 		{"a large backdrop", "backdrop", "image_too_large", Change{Field: "backdrop", Image: append(slices.Clone(aLogo), make([]byte, 1048576)...)}},
 	} {
@@ -431,6 +439,19 @@ func TestAnUnchangedSaveStoresNothing(t *testing.T) {
 	unchanged("the same name", head, Change{Field: "name", Text: "Example Studio"})
 	unchanged("the same logo", head, Change{Field: "logo", Image: encoded(t, "png")})
 
+	// The profile chosen again is unchanged, and keeps the course position; it is not
+	// checked again either, so a passage the lists have come to refuse does not refuse it.
+	b.save(Change{Field: "profile", Text: "teaching_profile"})
+	head = b.save(Change{Field: "course_position", Text: "shown"}).RevisionID
+	unchanged("the same position", head, Change{Field: "course_position", Text: "shown"})
+	b.lexicon = lists(t, "studio")
+	unchanged("the same profile over a stale name", head, Change{Field: "profile", Text: "teaching_profile"})
+	if got := b.read(); got.Profile != "teaching_profile" || got.CoursePosition != "shown" {
+		t.Errorf("after the profile was chosen again the read is %q, %q", got.Profile, got.CoursePosition)
+	}
+	refused[*Refusal](b, "another profile over a stale name", Change{Field: "profile", Text: "core"})
+	b.lexicon = lists(t)
+
 	// Changed and changed back is a new revision, not an old identifier again.
 	b.save(Change{Field: "name", Text: "Another"})
 	if back := b.save(Change{Field: "name", Text: "Example Studio"}); back.RevisionID == head {
@@ -460,25 +481,45 @@ func TestAStaleParentIsRefused(t *testing.T) {
 		try("no such parent", packHash, c)
 		try("no parent", "", c)
 	}
+	// The head decides whether the field is there at all, so a stale parent is told first.
+	try("a position on an old parent", first, Change{Field: "course_position", Text: "shown"})
+	try("a profile on an old parent", first, Change{Field: "profile", Text: "teaching_profile"})
 }
 
 func TestTheChecksRecordNamesWhatRan(t *testing.T) {
 	b := newBench(t)
-	record := func(field, kind string, checks ...string) string {
-		s := "{\n  \"checks_version\": 1,\n  \"profile\": \"core\",\n  \"pack_version\": \"" + packVersion +
+	under := "core"
+	run := func(kind string, checks ...string) (out [][2]string) {
+		for _, c := range checks {
+			out = append(out, [2]string{c, kind})
+		}
+		return out
+	}
+	recordOf := func(field string, checks ...[2]string) string {
+		s := "{\n  \"checks_version\": 1,\n  \"profile\": \"" + under + "\",\n  \"pack_version\": \"" + packVersion +
 			"\",\n  \"pack_hash\": \"" + packHash + "\",\n  \"field\": \"" + field + "\",\n  \"results\": "
 		if len(checks) == 0 {
 			return s + "[]\n}\n"
 		}
 		s += "[\n"
 		for i, c := range checks {
-			s += "    {\n      \"check\": \"" + c + "\",\n      \"kind\": \"" + kind + "\",\n      \"result\": \"passed\"\n    }"
+			s += "    {\n      \"check\": \"" + c[0] + "\",\n      \"kind\": \"" + c[1] + "\",\n      \"result\": \"passed\"\n    }"
 			if i < len(checks)-1 {
 				s += ","
 			}
 			s += "\n"
 		}
 		return s + "  ]\n}\n"
+	}
+	record := func(field, kind string, checks ...string) string { return recordOf(field, run(kind, checks...)...) }
+	stored := func(change Change) string {
+		t.Helper()
+		saved := b.save(change)
+		var got string
+		if err := b.super.QueryRowContext(context.Background(), `SELECT checks FROM revision WHERE revision_id = $1`, saved.RevisionID).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		return got
 	}
 	for _, c := range []struct {
 		change Change
@@ -497,14 +538,30 @@ func TestTheChecksRecordNamesWhatRan(t *testing.T) {
 		{Change{Field: "colours", Colours: map[string]string{}}, record("colours", "business", "shape", "contrast")},
 		{Change{Field: "domain", Text: ""}, record("domain", "business", "shape", "key_shapes")},
 	} {
-		saved := b.save(c.change)
-		var got string
-		if err := b.super.QueryRowContext(context.Background(), `SELECT checks FROM revision WHERE revision_id = $1`, saved.RevisionID).Scan(&got); err != nil {
-			t.Fatal(err)
-		}
-		if got != c.want {
+		if got := stored(c.change); got != c.want {
 			t.Errorf("%s: the record is\n%s\nwant\n%s", c.change.Field, got, c.want)
 		}
+	}
+
+	// A switch records the profile's own check and then every stored file's, in path order,
+	// under the profile it brings. The first choice, over an empty draft, has its own alone.
+	if got, want := stored(Change{Field: "profile", Text: "core"}), record("profile", "profile", "shape"); got != want {
+		t.Errorf("the first choice's record is\n%s\nwant\n%s", got, want)
+	}
+	b.save(Change{Field: "name", Text: "Example Studio"})
+	b.save(Change{Field: "intended_purpose", Text: "A place to practise."})
+	b.save(Change{Field: "logo", Image: encoded(t, "png")})
+	under = "teaching_profile"
+	want := recordOf("profile", slices.Concat(run("profile", "shape"), run("business", "lexicon", "contrast"),
+		run("brand_image", "shape"), run("intended_purpose", "lexicon"))...)
+	if got := stored(Change{Field: "profile", Text: "teaching_profile"}); got != want {
+		t.Errorf("the switch's record is\n%s\nwant\n%s", got, want)
+	}
+	if got, want := stored(Change{Field: "course_position", Text: "shown"}), record("course_position", "profile", "shape"); got != want {
+		t.Errorf("the position's record is\n%s\nwant\n%s", got, want)
+	}
+	if got, want := stored(Change{Field: "tagline", Text: "Clear words."}), record("tagline", "business", "shape", "key_shapes", "lexicon"); got != want {
+		t.Errorf("a later save's record is\n%s\nwant\n%s", got, want)
 	}
 }
 
@@ -588,7 +645,9 @@ func TestTheReadGivesTheHeadTheValuesAndTheDefaults(t *testing.T) {
 	b.save(Change{Field: "intended_purpose", Text: "A place to practise.\nNothing more.\n\n"})
 	b.save(Change{Field: "colours", Colours: map[string]string{"bg": "#FFFFFF"}})
 	b.save(Change{Field: "logo", Image: encoded(t, "png")})
-	head := b.save(Change{Field: "backdrop", Image: encoded(t, "jpeg")})
+	b.save(Change{Field: "backdrop", Image: encoded(t, "jpeg")})
+	head := b.save(Change{Field: "profile", Text: "teaching_profile"})
+	want.Profile, want.CoursePosition = "teaching_profile", "hidden"
 	want.RevisionID, want.Name, want.Tagline, want.Domain = head.RevisionID, "Example Studio", "Clear words.", "studio.example"
 	want.IntendedPurpose, want.Logo, want.Backdrop = "A place to practise.\nNothing more.", true, true
 	want.Colours = map[string]string{"bg": "#ffffff"}

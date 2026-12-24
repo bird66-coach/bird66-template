@@ -437,6 +437,8 @@ var grants = []grantRow{
 	{roles.Console, "EXECUTE", onRoutine, "revision_was_served", nil},
 	{roles.Console, "SELECT", onTable, "content_file", nil},
 	{roles.Console, "INSERT", onTable, "content_file", nil},
+	{roles.Console, "SELECT", onTable, "configuration_file", nil},
+	{roles.Console, "INSERT", onTable, "configuration_file", nil},
 	{roles.Identity, "EXECUTE", onRoutine, "append_consent_record", nil},
 	{roles.Identity, "SELECT", onTable, "operator_user", nil},
 	{roles.Identity, "INSERT", onTable, "operator_user", nil},

@@ -154,7 +154,7 @@ type VoiceConfig struct {
 	Endpoint string
 
 	// Voice names the reference voice to clone. The default is the template's stock
-	// sample, tts/voices/stock.wav, whose licence sits beside it.
+	// sample, voice/voices/stock.wav, whose licence sits beside it.
 	Voice string
 
 	// TimeoutSeconds bounds one sentence's synthesis.

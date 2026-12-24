@@ -299,12 +299,11 @@ No arrow may be added without amending AD-1. Every command under `cmd/` is bound
 | openai/openai-go | v3.66.0 |
 | PostgreSQL | 18 (Railway image `postgres-ssl:18`) |
 | Python (voice service) | 3.12 |
-| FastAPI | 0.141.1 |
-| uvicorn | 0.52.4 (repo pin; 0.54.0 current) |
+| websockets (Python) | 17.4 |
 | chatterbox-tts | 0.1.7 (pins torch 2.6.0, CUDA 12) |
 | resemble-perth | 1.0.1 (includes the detector) |
 | onnx-asr | 0.10.2 (the last release without speaker embedding; 0.11.0 and later ship it, AD-22) |
-| onnxruntime-gpu | 1.30.0 (CUDA 13; see Deferred) |
+| onnxruntime-gpu | 1.24.4 (CUDA 12, on the libraries torch 2.6.0 brings; `onnxruntime` 1.24.4 in the CPU build) |
 | silero-vad | 6.2.3 |
 | Smart Turn (Pipecat) | v3.2 ONNX |
 | Parakeet TDT 0.6B v2 | provisional recogniser (FR-16) |
@@ -404,7 +403,7 @@ AGENTS.md                # setup agent entry point
 - **Nearest-GPU routing** (multi-region or edge): one region per instance (ruling 2); an edge service in the audio path would be a named processor.
 - **GPU class and cold start:** L4 provisionally, fixed from the D-8 measurement and A-2's report before the first real member.
 - **Recogniser:** Parakeet provisional behind the listen side (FR-16).
-- **One voice image or two:** chatterbox pins CUDA 12 and onnxruntime-gpu 1.30 targets CUDA 13; the voice story proves one image (a CUDA 12 onnxruntime build) or splits listen and speak into two containers behind the same protocol. Either obeys AD-7.
+- **One voice image, still to run on a GPU:** Story 5.6 chose one image, on the CUDA 12 build of onnxruntime. The image's build fails unless that build loads on the libraries torch brings. Story 5.7 runs it on the operator's GPU for the first time; if it fails there, the choice opens again: two containers behind the same protocol, or the recogniser on the processor. Each obeys AD-7.
 - **CPU voice in CI:** the conformance story times the stock voice on a GitHub runner; if too slow, the provenance check synthesises one short fixed utterance.
 - **Modal WebSocket duration:** the voice story proves a socket held beyond the longest session.
 - **Region names to ISO codes:** DB-IP gives subdivision names; `infra/geo` maps them, tested against the register's subdivisions.

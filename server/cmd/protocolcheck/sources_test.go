@@ -217,7 +217,7 @@ func TestADriftIsNamed(t *testing.T) {
 		sessionGo = "server/transport/sessionv1/frames.go"
 		voiceGo   = "server/adapters/voice/voicev1/frames.go"
 		sessionTS = "web/protocol/session_v1.ts"
-		voicePy   = "tts/voice_v1.py"
+		voicePy   = "voice/voice_v1.py"
 	)
 	for _, c := range []struct {
 		name  string

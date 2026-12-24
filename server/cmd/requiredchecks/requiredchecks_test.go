@@ -16,10 +16,10 @@ import (
 // builds its own required-checks file and its own needs JSON, and asserts the exact line
 // that says why a run passed or failed.
 
-// theFourteen are the rows ci/required-checks.tsv holds: the first seven checks, the boundary
+// theFifteen are the rows ci/required-checks.tsv holds: the first seven checks, the boundary
 // gate, the schema gate, the isolation gate, the pack signature check, the protocol drift
-// check, the web build and the deploy check.
-var theFourteen = []string{"format", "vet", "test", "seams", "denyscan", "ios", "android", "boundary", "schema", "isolation", "pack", "protocol", "web", "deploy"}
+// check, the voice service check, the web build and the deploy check.
+var theFifteen = []string{"format", "vet", "test", "seams", "denyscan", "ios", "android", "boundary", "schema", "isolation", "pack", "protocol", "voice", "web", "deploy"}
 
 // checksFile writes a required-checks file of the given lines into a fresh directory.
 func checksFile(t *testing.T, lines ...string) string {
@@ -34,11 +34,11 @@ func checksFile(t *testing.T, lines ...string) string {
 // rowFor is a valid row for job.
 func rowFor(job string) string { return job + "\tchecks " + job + "\tfixture only" }
 
-// fourteenRows is a file holding the fourteen real job names.
-func fourteenRows(t *testing.T) string {
+// fifteenRows is a file holding the fifteen real job names.
+func fifteenRows(t *testing.T) string {
 	t.Helper()
-	lines := []string{"# the fourteen jobs"}
-	for _, j := range theFourteen {
+	lines := []string{"# the fifteen jobs"}
+	for _, j := range theFifteen {
 		lines = append(lines, rowFor(j))
 	}
 	return checksFile(t, lines...)
@@ -58,10 +58,10 @@ func needsJSON(t *testing.T, results map[string]string) string {
 	return string(b)
 }
 
-// allPassing is every one of the fourteen jobs at success.
+// allPassing is every one of the fifteen jobs at success.
 func allPassing() map[string]string {
 	out := map[string]string{}
-	for _, j := range theFourteen {
+	for _, j := range theFifteen {
 		out[j] = "success"
 	}
 	return out
@@ -162,30 +162,30 @@ func description(t *testing.T, r result) string {
 }
 
 func TestEveryListedJobPassing(t *testing.T) {
-	r := verdict(t, fourteenRows(t), needsJSON(t, allPassing()))
+	r := verdict(t, fifteenRows(t), needsJSON(t, allPassing()))
 	wantCode(t, r, 0)
-	for _, j := range theFourteen {
+	for _, j := range theFifteen {
 		wantLine(t, r.stdout, "PASS "+j)
 	}
-	wantLine(t, r.stdout, "14 of 14 required checks passed")
+	wantLine(t, r.stdout, "15 of 15 required checks passed")
 	wantLine(t, r.output, "state=success")
-	wantLine(t, r.output, "description=14 of 14 required checks passed"+buildEnding)
+	wantLine(t, r.output, "description=15 of 15 required checks passed"+buildEnding)
 }
 
 func TestAMissingJobFails(t *testing.T) {
 	results := allPassing()
 	delete(results, "denyscan")
-	r := verdict(t, fourteenRows(t), needsJSON(t, results))
+	r := verdict(t, fifteenRows(t), needsJSON(t, results))
 	wantCode(t, r, 1)
 	wantLine(t, r.stdout, "MISSING denyscan")
 	wantLine(t, r.output, "state=failure")
-	wantLine(t, r.output, "description=13 of 14 required checks passed; missing: denyscan"+buildEnding)
+	wantLine(t, r.output, "description=14 of 15 required checks passed; missing: denyscan"+buildEnding)
 }
 
 func TestASkippedJobFails(t *testing.T) {
 	results := allPassing()
 	results["seams"] = "skipped"
-	r := verdict(t, fourteenRows(t), needsJSON(t, results))
+	r := verdict(t, fifteenRows(t), needsJSON(t, results))
 	wantCode(t, r, 1)
 	wantLine(t, r.stdout, "SKIPPED seams")
 	wantLine(t, r.output, "state=failure")
@@ -195,7 +195,7 @@ func TestASkippedJobFails(t *testing.T) {
 func TestACancelledJobFails(t *testing.T) {
 	results := allPassing()
 	results["ios"] = "cancelled"
-	r := verdict(t, fourteenRows(t), needsJSON(t, results))
+	r := verdict(t, fifteenRows(t), needsJSON(t, results))
 	wantCode(t, r, 1)
 	wantLine(t, r.stdout, "CANCELLED ios")
 	wantLine(t, r.output, "state=failure")
@@ -205,7 +205,7 @@ func TestACancelledJobFails(t *testing.T) {
 func TestAFailedJobFails(t *testing.T) {
 	results := allPassing()
 	results["test"] = "failure"
-	r := verdict(t, fourteenRows(t), needsJSON(t, results))
+	r := verdict(t, fifteenRows(t), needsJSON(t, results))
 	wantCode(t, r, 1)
 	wantLine(t, r.stdout, "FAILED test")
 	wantLine(t, r.output, "state=failure")
@@ -215,7 +215,7 @@ func TestAFailedJobFails(t *testing.T) {
 func TestAnUnknownResultFails(t *testing.T) {
 	results := allPassing()
 	results["vet"] = "neutral"
-	r := verdict(t, fourteenRows(t), needsJSON(t, results))
+	r := verdict(t, fifteenRows(t), needsJSON(t, results))
 	wantCode(t, r, 1)
 	wantLine(t, r.stdout, "UNKNOWN vet (neutral)")
 	wantLine(t, r.output, "state=failure")
@@ -225,17 +225,17 @@ func TestAnUnlistedJobFails(t *testing.T) {
 	results := allPassing()
 	results["extra"] = "success"
 	results["another"] = "success"
-	r := verdict(t, fourteenRows(t), needsJSON(t, results))
+	r := verdict(t, fifteenRows(t), needsJSON(t, results))
 	wantCode(t, r, 1)
 	// Sorted, so the output does not change between runs.
 	if i, j := strings.Index(r.stdout, "UNLISTED another"), strings.Index(r.stdout, "UNLISTED extra"); i < 0 || j < 0 || i > j {
 		t.Errorf("the unlisted jobs are not both reported, in order:\n%s", r.stdout)
 	}
 	wantLine(t, r.output, "state=failure")
-	// Every row passed, so the count alone would read 14 of 14: the reason must be there too.
+	// Every row passed, so the count alone would read 15 of 15: the reason must be there too.
 	// The summary, 80 characters, is cut to the 68 the build identity leaves it.
-	wantLine(t, r.stdout, "14 of 14 required checks passed; not in the required-checks file: another, extra")
-	wantLine(t, r.output, "description=14 of 14 required checks passed; not in the required-checks file: a…"+buildEnding)
+	wantLine(t, r.stdout, "15 of 15 required checks passed; not in the required-checks file: another, extra")
+	wantLine(t, r.output, "description=15 of 15 required checks passed; not in the required-checks file: a…"+buildEnding)
 }
 
 // malformedFiles are the loader's refusals: each file, and the message that names it.
@@ -281,7 +281,7 @@ func badNeeds() map[string]string {
 func TestBadNeedsJSONIsRefused(t *testing.T) {
 	for name, needs := range badNeeds() {
 		t.Run(name, func(t *testing.T) {
-			r := verdict(t, fourteenRows(t), needs)
+			r := verdict(t, fifteenRows(t), needs)
 			wantCode(t, r, 2)
 			wantContains(t, r.stderr, "NEEDS_JSON")
 			wroteNothing(t, r)
@@ -322,7 +322,7 @@ func TestTheFlagsComeTogether(t *testing.T) {
 		}
 		return out
 	}
-	needs, file := needsJSON(t, allPassing()), fourteenRows(t)
+	needs, file := needsJSON(t, allPassing()), fifteenRows(t)
 	for _, c := range []struct {
 		name  string
 		flags []string
@@ -360,21 +360,21 @@ func TestTheFlagsComeTogether(t *testing.T) {
 // everyKind is one verdict of each kind of failure, and one that passes.
 func everyKind(t *testing.T) map[string]result {
 	t.Helper()
-	out := map[string]result{"passing": verdict(t, fourteenRows(t), needsJSON(t, allPassing()))}
+	out := map[string]result{"passing": verdict(t, fifteenRows(t), needsJSON(t, allPassing()))}
 	for _, word := range []string{"skipped", "cancelled", "failure", "neutral"} {
 		one, all := allPassing(), allPassing()
 		one["seams"] = word
 		for j := range all {
 			all[j] = word
 		}
-		out["one "+word] = verdict(t, fourteenRows(t), needsJSON(t, one))
-		out["all "+word] = verdict(t, fourteenRows(t), needsJSON(t, all))
+		out["one "+word] = verdict(t, fifteenRows(t), needsJSON(t, one))
+		out["all "+word] = verdict(t, fifteenRows(t), needsJSON(t, all))
 	}
 	missing := allPassing()
 	delete(missing, "ios")
-	out["one missing"] = verdict(t, fourteenRows(t), needsJSON(t, missing))
+	out["one missing"] = verdict(t, fifteenRows(t), needsJSON(t, missing))
 	missing["extra"] = "success"
-	out["one missing, one unlisted"] = verdict(t, fourteenRows(t), needsJSON(t, missing))
+	out["one missing, one unlisted"] = verdict(t, fifteenRows(t), needsJSON(t, missing))
 	return out
 }
 
@@ -401,7 +401,7 @@ func TestTheReportIsTheVerdict(t *testing.T) {
 	results["vet"], results["test"], results["seams"], results["denyscan"] = "failure", "skipped", "cancelled", "neutral"
 	delete(results, "ios")
 	results["zeta"], results["extra"] = "success", "failure"
-	r := verdict(t, fourteenRows(t), needsJSON(t, results))
+	r := verdict(t, fifteenRows(t), needsJSON(t, results))
 	wantCode(t, r, 1)
 	want := `{
   "schema": 1,
@@ -411,12 +411,12 @@ func TestTheReportIsTheVerdict(t *testing.T) {
   "checks": [
 `
 	given := map[string]string{"vet": "failure", "test": "skipped", "seams": "cancelled", "denyscan": "neutral", "ios": "missing"}
-	for i, j := range theFourteen {
+	for i, j := range theFifteen {
 		word, comma := "success", ","
 		if g, ok := given[j]; ok {
 			word = g
 		}
-		if i == len(theFourteen)-1 {
+		if i == len(theFifteen)-1 {
 			comma = ""
 		}
 		want += "    {\n      \"job\": \"" + j + "\",\n      \"result\": \"" + word + "\"\n    }" + comma + "\n"
@@ -433,25 +433,25 @@ func TestTheReportIsTheVerdict(t *testing.T) {
 	}
 
 	// A pass: the state agrees with the output's, and no list is null.
-	r = verdict(t, fourteenRows(t), needsJSON(t, allPassing()))
+	r = verdict(t, fifteenRows(t), needsJSON(t, allPassing()))
 	wantCode(t, r, 0)
 	wantLine(t, r.output, "state=success")
 	wantLine(t, r.report, `  "state": "success",`)
 	wantLine(t, r.report, `  "unlisted": []`)
-	if n := strings.Count(r.report, `"result": "success"`); n != len(theFourteen) {
-		t.Errorf("the report holds %d passing checks, want %d:\n%s", n, len(theFourteen), r.report)
+	if n := strings.Count(r.report, `"result": "success"`); n != len(theFifteen) {
+		t.Errorf("the report holds %d passing checks, want %d:\n%s", n, len(theFifteen), r.report)
 	}
 
 	// A second run writes the same bytes, a second or more later: no date is in them.
 	time.Sleep(1100 * time.Millisecond)
-	if again := verdict(t, fourteenRows(t), needsJSON(t, allPassing())); again.report != r.report {
+	if again := verdict(t, fifteenRows(t), needsJSON(t, allPassing())); again.report != r.report {
 		t.Errorf("a second run wrote other bytes:\n%s\nthe first wrote\n%s", again.report, r.report)
 	}
 
 	// Nothing is written on exit 2, for a file or a needs value that cannot be trusted.
 	for name, bad := range map[string]result{
 		"a bad checks file": verdict(t, checksFile(t, "format\tgofmt"), needsJSON(t, allPassing())),
-		"a bad NEEDS_JSON":  verdict(t, fourteenRows(t), "null"),
+		"a bad NEEDS_JSON":  verdict(t, fifteenRows(t), "null"),
 	} {
 		t.Run(name, func(t *testing.T) {
 			wantCode(t, bad, 2)
@@ -462,7 +462,7 @@ func TestTheReportIsTheVerdict(t *testing.T) {
 	// An output file that cannot be written is exit 2, and takes the report back.
 	rep := filepath.Join(t.TempDir(), "report.json")
 	var stdout, stderr bytes.Buffer
-	code := run([]string{"-commit", fixtureCommit, "-build-identity", fixtureIdentity, "-report", rep, "-output", t.TempDir(), fourteenRows(t)}, needsJSON(t, allPassing()), &stdout, &stderr)
+	code := run([]string{"-commit", fixtureCommit, "-build-identity", fixtureIdentity, "-report", rep, "-output", t.TempDir(), fifteenRows(t)}, needsJSON(t, allPassing()), &stdout, &stderr)
 	if _, err := os.Stat(rep); code != 2 || !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("an output file that cannot be written: exit %d, the report's stat %v; want 2 and no report", code, err)
 	}
@@ -481,9 +481,9 @@ func longCases(t *testing.T) map[string]result {
 	}
 	return map[string]result{
 		"fifty missing rows":     verdict(t, checksFile(t, lines...), "{}"),
-		"multi-byte unlisted":    verdict(t, fourteenRows(t), needsJSON(t, unlisted)),
-		"a control character":    verdict(t, fourteenRows(t), needsJSON(t, map[string]string{"format": "success", "x\ny": "success"})),
-		"every row not success":  verdict(t, fourteenRows(t), needsJSON(t, map[string]string{"format": "failure", "vet": "skipped", "test": "cancelled", "seams": "neutral"})),
+		"multi-byte unlisted":    verdict(t, fifteenRows(t), needsJSON(t, unlisted)),
+		"a control character":    verdict(t, fifteenRows(t), needsJSON(t, map[string]string{"format": "success", "x\ny": "success"})),
+		"every row not success":  verdict(t, fifteenRows(t), needsJSON(t, map[string]string{"format": "failure", "vet": "skipped", "test": "cancelled", "seams": "neutral"})),
 		"one row passing of two": verdict(t, checksFile(t, rowFor("a"), rowFor("b")), needsJSON(t, map[string]string{"a": "success"})),
 	}
 }
@@ -525,12 +525,12 @@ func TestTheCopyClaimsNothing(t *testing.T) {
 		outs = append(outs, verdict(t, checksFile(t, c.body), needsJSON(t, allPassing())))
 	}
 	for _, needs := range badNeeds() {
-		outs = append(outs, verdict(t, fourteenRows(t), needs))
+		outs = append(outs, verdict(t, fifteenRows(t), needs))
 	}
 	for _, r := range longCases(t) {
 		outs = append(outs, r)
 	}
-	outs = append(outs, verdictWith(t, nil, needsJSON(t, allPassing()), fourteenRows(t)))
+	outs = append(outs, verdictWith(t, nil, needsJSON(t, allPassing()), fifteenRows(t)))
 	// The workflow's own sentences, which the status carries when the verdict does not.
 	sentences := fixedSentences(t)
 	for _, s := range sentences {
@@ -561,7 +561,7 @@ func TestTheRealFileLoads(t *testing.T) {
 	for _, r := range rows {
 		jobs = append(jobs, r.job)
 	}
-	if got, want := strings.Join(jobs, " "), strings.Join(theFourteen, " "); got != want {
+	if got, want := strings.Join(jobs, " "), strings.Join(theFifteen, " "); got != want {
 		t.Errorf("the real file's rows are %q, want %q", got, want)
 	}
 }
