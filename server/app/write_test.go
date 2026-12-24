@@ -711,3 +711,24 @@ func TestAStoredFileThatDoesNotParseIsAStoreFailure(t *testing.T) {
 		}
 	}
 }
+
+// TestNewWriterNeedsItsSettings holds that a write path with no extractor or no randomness
+// is refused where it is built, and not at the first upload.
+func TestNewWriterNeedsItsSettings(t *testing.T) {
+	whole := DocumentSettings{Extract: extract.Text, Random: cryptorand.Reader}
+	for name, s := range map[string]DocumentSettings{
+		"nothing": {}, "no extractor": {Random: whole.Random}, "no randomness": {Extract: whole.Extract},
+	} {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("%s: NewWriter returned a writer", name)
+				}
+			}()
+			NewWriter(nil, nil, nil, nil, s)
+		}()
+	}
+	if NewWriter(nil, nil, nil, nil, whole) == nil {
+		t.Error("whole settings give no writer")
+	}
+}

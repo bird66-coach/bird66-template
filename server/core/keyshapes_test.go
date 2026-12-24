@@ -84,3 +84,23 @@ func TestKeyShapesNameTheRuleAndNeverTheText(t *testing.T) {
 		}
 	}
 }
+
+// TestAKeyWrappedAtALineIsFound holds that a key a page's width broke across two lines, as
+// a PDF's text comes out, is found as the key it is once copied; and that two plain lines
+// joined are not a key.
+func TestAKeyWrappedAtALineIsFound(t *testing.T) {
+	for id, plant := range keyPlants() {
+		at := len(plant) / 2
+		for name, text := range map[string]string{
+			"broken":            "the key is " + plant[:at] + "\n" + plant[at:] + " and no more",
+			"broken and set in": "the key is " + plant[:at] + "\r\n  \t" + plant[at:] + " and no more",
+		} {
+			if got := KeyShapes(text); !slices.Contains(got, id) {
+				t.Errorf("%s %s: the rules found are %v", id, name, got)
+			}
+		}
+	}
+	if got := KeyShapes("one line of words\nand another, with no key in either"); len(got) != 0 {
+		t.Errorf("two plain lines joined read as %v", got)
+	}
+}

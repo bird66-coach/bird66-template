@@ -2,6 +2,8 @@
 
 Everything Story 3.6 leaves for the owner, in one place. Started by the create step on 25 December 2026. A later step adds to it and marks what is done, with the date.
 
+**Code review, 25 December 2026:** read whole and found complete. Nothing added: the review took no ruling, and what it left is in `deferred-work.md`, none of it a decision for the owner. The three tests below still wait.
+
 "The story" below is `_bmad-output/implementation-artifacts/3-6-upload-the-knowledge-base.md`. This file names no other business and not the owner.
 
 ## Decisions to ratify

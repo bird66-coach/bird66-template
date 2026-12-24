@@ -4,7 +4,7 @@ baseline_commit: 499a995
 
 # Story 3.6: Upload the knowledge base
 
-Status: review
+Status: done
 
 <!-- Created 25 December 2026 by bmad-create-story, in an unattended session, against 499a995, which is `main` after Story 3.4's create step (#18). Every cite is against 499a995 unless it names the archive or a branch; the archive is read at its own `main`, 0fe4d38.
 
@@ -149,7 +149,7 @@ Nothing else changes: no migration, no grant, no schedule entry, no required che
    - **Step 2, the shape:** the name's bounds; the file's size; the format; the extraction; the cleaning; whether there is text and whether it reads as words. A text longer than the whole budget is `too_much_text`, which needs no head.
    - **Step 3:** the key shapes, over the name and the text.
    - **Step 4, once the head is read:** the name against the names kept, the count against 200, the size against the room left. This is before the lexicon, so an operator over the budget is not first sent to mend passages.
-   - **Step 5:** `CheckKind` on the new document alone, under the head's profile. Every finding refuses. 3.2's rule that a finding refuses only for the field being saved would let all of them through, since the save's field is `document_add` and the finding's is `document`.
+   - **Step 5:** `CheckKind` on the new document alone, under the head's profile. Every finding refuses. 3.2's rule that a finding refuses only for the field being saved would let all of them through, since the save's field is `document_add` and the finding's is `document`. **Read again at the code review:** inexact. `app`'s `ownFindings` already gives a one-field kind's findings the saved field, so they would have refused under 3.2's rule as well; what this step settles is the finding's field, its label and its cut (row 28).
    - For `document_remove`, step 4 finds the identifier in the head, or answers `unknown_document`; steps 3 and 5 have nothing to read. Its checks record holds `shape` alone; an upload's holds `shape`, `key_shapes` and `lexicon`; the kind is `knowledge_document` (3.2's decision 7). A draft over its budget can always have a document removed, and other fields still save.
    - **One extraction at a time.** A second upload while one is read answers `ErrBusy` at once, 503 `busy`.
    - **Cost:** a stale `parent` is found after the file is read, up to two minutes in. The page keeps the chosen file and sends it again.
@@ -180,7 +180,7 @@ Nothing else changes: no migration, no grant, no schedule entry, no required che
    - **Rejected: the name in the path.** The path CHECK takes no space and no capital, and a rename would be a new document.
    - **Rejected: a JSON file.** The text is what a person reads in the repository's history.
    - **Cost:** the cleaning rules are now a stored form. A later change to them makes an older document unreadable, so it is a story with a plan for what is stored.
-5. **A finding names its document.** `core.Finding` and `app.Finding` gain `Label`, empty for every other kind. For this one it is the document's name. `CheckSnapshot` makes findings one when field, **label**, passage and rule are equal: without the label in that key, one sentence in two documents would name only the first. `lexiconcheck`'s content row prints the label. So a refused profile switch, and a red CI run, says which documents.
+5. **A finding names its document.** `core.Finding` and `app.Finding` gain `Label`, empty for every other kind. For this one it is the document's name. `app` makes a switch's findings one when field, **label**, passage and rule are equal (`distinct`, in `write.go`; `CheckSnapshot` itself makes nothing one, as P1 found and the code review confirmed): without the label in that key, one sentence in two documents would name only the first. `lexiconcheck`'s content row prints the label. So a refused profile switch, and a red CI run, says which documents.
    - **An upload's findings are all listed, up to 200, and `More` counts the rest.** The operator mends the file elsewhere and each try is a whole upload, so twelve at a time would cost many.
    - **A document's passage is at most 400 characters,** in an upload's answer and in a switch's: a longer one is cut around the hit, at spaces, with "…" at each cut. The matcher knows where the hit begins and today does not say; `core.Finding` gains `At`, the offset in the passage. The finding's `Term` will not do, since it can be another form of the word or a construction's name (3-1:331).
    - **A switch's list stays uncut.** 3.5 asks this story to look again at its length: a document's entries are now short, and the operator needs them all.
@@ -236,7 +236,7 @@ Nothing else changes: no migration, no grant, no schedule entry, no required che
 | `app` | `TestAnUploadUsesTheStoredProfile` | "See your progress through the three units." is stored under teaching and refused under wellbeing; the switch to wellbeing is refused and names the document |
 | `app` | `TestTheBudgetRefusesAnUpload` | one token under is stored and one over is `over_budget` with its size and the room; over the budget with a plant in it is still `over_budget`; a draft over its budget takes a removal and a name |
 | `app` | `TestRemovingADocumentIsARevision` | the file gone from the new head and present in its parent; an identifier not in the head is `unknown_document`; a path or an empty text is too |
-| `app` | `TestEveryUploadReasonStoresNothing` | the fourteen reasons, each by its word and field, with no row; the answer's own text holds the word and nothing of the library's; `ErrBusy` while one upload is held open |
+| `app` | `TestEveryUploadReasonStoresNothing` | thirteen of decision 8's fourteen reasons, each by its word and field, with no row (`unknown_document` is `TestRemovingADocumentIsARevision`'s); the answer's own text holds the word and nothing of the library's; `ErrBusy` while one upload is held open |
 | `app` | `TestAnUploadListsItsFindings` | 201 passages: 200 and `More` 1; the switch lists all 201 |
 | `app` | `TestTheTabsRead` | the head's documents by name, with their words, the sum, the budget and whether the model is known; an empty draft; one document's text; another revision's document is not found |
 | `transport/console` | 3.2's tests that walk the routes; `TestTheKnowledgeRoutes` | four more; the keys of decision 7; a body of 13 MiB is read whole here, and 3.2's `TestTheImageRouteTakesALargerBody` leaves this route out by name and holds every other; text as `text/plain`; 404; 503 `busy` |
@@ -309,6 +309,23 @@ Nothing else changes: no migration, no grant, no schedule entry, no required che
 - [x] **F2.** `deferred-work.md`: dw:239 met for this kind; every line of "Owed to later stories" below.
 - [x] **F3.** The owner-queue file. Status and the sprint row `review`.
 
+### Review Findings
+
+Code review, 25 December 2026, on `claude-fable-5-1`: three reviewers in parallel (Blind Hunter 7, Edge Case Hunter 6, Acceptance Auditor 3), 16 findings, 15 after one merge, each read against the code by the reviewer before it was rated: 8 patched (5 in code, 3 in this file), 4 deferred, 3 dismissed. The record of the review is under "Dev Agent Record".
+
+- [x] [Review][Patch] A key a PDF's width broke across two lines passed the key-shape gate: `KeyShapes` read the text as it was, and no shape has a line feed in it [server/core/keyshapes.go] — the text is read unwrapped as well, with and without its format characters; `TestAKeyWrappedAtALineIsFound` and the case "wrapped in the text" of `TestEveryUploadReasonStoresNothing` hold it.
+- [x] [Review][Patch] A text file that quotes `%PDF-` in its first 1,024 bytes was refused as an unreadable PDF (two reviewers; the validation round had left it) [server/infra/extract/extract.go] — when PDFium cannot read a file whose mark is not at its very start, the file is read as text; two cases of `TestAFormatIsToldByItsContent` hold it, one of them bytes that quote the mark and are no text.
+- [x] [Review][Patch] A browser that went away while its file was read, up to two minutes in, was logged as "draft not saved" at `Error`, as if the store had failed, and answered 503 to no one [server/transport/console/console.go, server/app/write.go] — `Save` passes the context's own error on, and the transport logs "draft save abandoned" at `Info`; `TestAnAbandonedUploadIsNotAStoreFailure`, in `app` and in the console's transport, holds it.
+- [x] [Review][Patch] `NewWriter` took a zero `DocumentSettings` and failed inside the first upload's request, on a nil function [server/app/write.go] — it refuses at construction, as the instance does a missing pack loader; `TestNewWriterNeedsItsSettings` holds it, and `cmd/instance`'s `publish_test.go` passes the settings.
+- [x] [Review][Patch] Nothing held that the deadline reaches the sandbox itself, as distinct from the reader's own loop [server/infra/extract/pdf.go] — `TestACancelledSandboxReadsNothing` is a canary: a sandbox made on a cancelled context reads nothing.
+- [x] [Review][Patch] This file said `CheckSnapshot` makes findings one, named one test for the owner where there are three, and counted fourteen reasons in a test that holds thirteen [this file] — corrected in decision 5, under "Owed to later stories" and in the tests table; and, from the review's own mutation run, row 28 and the note in decision 1.
+- [x] [Review][Defer] `name_in_use`, `too_many_documents` and a moved draft are told only after the file is read, with the one extraction slot held [server/app/write.go] — deferred, decision 1's accepted cost; in `deferred-work.md`.
+- [x] [Review][Defer] The profile switch's refusal list is uncut, and 200 documents can make a response of megabytes [server/app/write.go] — deferred, pre-existing from Story 3.5 and kept by decision 5; a design question, in `deferred-work.md`.
+- [x] [Review][Defer] Two names equal under Unicode normalisation are both kept [server/app/knowledge.go] — deferred, in `deferred-work.md`.
+- [x] [Review][Defer] A `.docx` whose main part is not at `word/document.xml` is refused as unsupported (suspected, not tried) [server/infra/extract/docx.go] — deferred, in `deferred-work.md`.
+
+Dismissed, each read against the code: an oversize body and a malformed one are both 400, so the tab says "larger than 10 MB" for either (Story 3.2's convention; the form checks the size first, and a PDF of no pages told as unreadable, a nit inside the `%PDF-` finding, is right); the window figures, read again on the vendor's page (one million tokens for the default model, 200,000 the smallest, "roughly 555k words"); the PDFium licence notice, already in `deferred-work.md`. The publisher's refusal built without `distinct`, which the auditor saw beside a record finding, is pre-existing from Story 3.4 and is in `deferred-work.md`.
+
 ## Guards made to fail on purpose — the mutation table
 
 3.2's rules: **(a)** mutates the product and exactly the named tests go red; **(b)** keeps the mutation, neuters the guard, and the suite goes green.
@@ -342,7 +359,7 @@ Nothing else changes: no migration, no grant, no schedule entry, no required che
 | 25 | The reader takes a text that is not clean | `TestTheDocumentFormIsPinned` |
 | 26 | The joiners are read before the other marks are removed | `TestCleanDocument` |
 | 27 | The label is left out of the key by which `app` makes a switch's findings one | `TestAnUploadUsesTheStoredProfile` |
-| 28 | An upload's findings refuse only for the field `document_add` | `TestAPlantInAnUploadIsRefused`, `TestAnUploadUsesTheStoredProfile`, `TestAnUploadListsItsFindings` |
+| 28 | An upload's findings refuse only for the field `document_add` | `TestAPlantInAnUploadIsRefused`, `TestAnUploadListsItsFindings`; `TestAnUploadUsesTheStoredProfile` stays green, since `ownFindings` gives the findings the saved field anyway (seen at the code review) |
 | 29 | Word's hidden text is read | `TestWordTextIsWhatAReaderSees` |
 | 30 | The bound on one XML token is taken off | `TestTheReaderIsBounded` |
 | 31 | The bound on XML depth is taken off | `TestTheReaderIsBounded` |
@@ -352,10 +369,25 @@ Nothing else changes: no migration, no grant, no schedule entry, no required che
 | 35 | A cut passage may lose part of its hit | `TestAFindingNamesItsDocument` |
 | 36 | `lexiconcheck` does not print the label | `TestAFindingsLabelIsPrinted`, `TestTheContentRow` |
 | 37 | `app`'s finding drops the label | `TestADocumentIsPublished`; also `TestAPlantInAnUploadIsRefused`, `TestAnUploadUsesTheStoredProfile` |
+| 38 | The name's bound is one more | `TestADocumentsNameIsOneShortLine` |
+| 39 | A stored document that does not read is let through | `TestAStoredDocumentThatDoesNotReadIsAStoreFailure` |
+| 40 | The head's documents are every file of the revision, not `knowledge/` alone | `TestTheHeadsDocuments` |
+| 41 | An empty page is not counted | `TestEmptyPagesAreCounted` |
+| 42 | The upload route has no body limit of its own | `TestTheKnowledgeRoutes` |
+| 43 | UTF-16 big-endian text is not decoded | `TestEachFormatIsRead` |
+| 44 | The threshold for unreadable text moves by one twentieth | `TestUnreadableText` |
+| 45 | The key-shape gate does not read the text unwrapped (the review's patch) | `TestAKeyWrappedAtALineIsFound`; in `app`, `TestEveryUploadReasonStoresNothing` |
+| 46 | `Save` treats the caller's cancelled context as any other error (the review's patch) | `TestAnAbandonedUploadIsNotAStoreFailure`, `app` |
+| 47 | The transport logs an abandoned save as not saved (the review's patch) | `TestAnAbandonedUploadIsNotAStoreFailure`, console |
+| 48 | `NewWriter` takes a zero `DocumentSettings` (the review's patch) | `TestNewWriterNeedsItsSettings` |
+| 49 | A file PDFium cannot read is never read as text (the review's patch) | `TestAFormatIsToldByItsContent` |
+| 50 | The sandbox is made on the background context, not the caller's (the review's patch) | `TestACancelledSandboxReadsNothing` |
 
 A row that turns another test red as well is recorded with that test's name, and the table is amended.
 
 **Result, 25 December 2026: all 37 rows, (a) red and (b) green.** Rows 29 to 37 were added by the development: 29 to 35 for what the validation round found, 36 and 37 for the label's last two steps. Row 27 was moved from `core` to `app`, where findings are in fact made one.
+
+**At the code review, the same day:** all 37 run again by the review's own script in a scratch worktree, each file put back byte for byte, the worktree clean at the end; 36 red in every test named, and row 28 red in two of its three (amended above). Rows 38 to 44 are the review's, for tests the table named no row for; 45 to 50 are for its patches. All 13 red. (b) was not run again at the review. `TestAHyphenAtALinesEnd` has no row: it is a canary on the library's output, not on this code.
 
 ## Dev Notes
 
@@ -393,7 +425,7 @@ A row that turns another test red as well is recorded with that test's name, and
 - **Story 11.1.** The setup agent uploads through the same `Save`, with its own author.
 - **A later schedule change.** Every revision stores every document again, a change of name included: up to 1.25 MB a save. 3.2 recorded the cure, a table of bodies keyed by hash.
 - **Whoever first distributes a built image.** The binary carries PDFium, whose licence asks that its text go with it. `THIRD-PARTY-NOTICES.md` covers what the repository carries, and no Go module is listed there. This is a question for all of them at once.
-- **The owner.** The two rulings, the changeset and one test, in the owner-queue file.
+- **The owner.** The two rulings, the changeset and three tests, in the owner-queue file.
 
 ## Dev Agent Record
 
@@ -472,6 +504,27 @@ One was left: a text file that quotes `%PDF-` in its first 1,024 bytes is refuse
 
 **One slip in the working rules.** In 57273c6 the built site was staged with `git add -A` on its own folder, against "never `git add -A`". The folder was then compared with the build and held nothing else. Every later commit was staged by name.
 
+**The code review** (25 December 2026, `claude-fable-5-1`, one unattended session; round one of one). Three reviewers once, in parallel, over `git diff origin/main...HEAD` at b09feb1 and this file: an adversarial reader, an edge-case reader and an acceptance auditor; the reviewer read every finding against the code before rating it, and took no ruling. `origin/main` had not moved since the merge. What was found is under "Review Findings".
+
+The checks, on the patched tree: `gofmt -l .` nothing; `go vet ./...`, and with `egressplant`, exit 0; `go test -race -count=1 ./...` with the database required, every package ok (`infra/extract` 55.7 s, `app` 51.2 s, `cmd/instance` 56.3 s); the seam check 19 of 19; the schema gate 24 tables and 124 columns; the protocol check; denyscan and the boundary gate over the tree and over the branch's commits; `npm ci`, `npm run check` with no error and no warning, `npm run build`, and the committed copy equals the build (no web file changed at the review); the deploy check from a clean worktree at the review's commit; the scan for the archive's forms, two folders, before each commit.
+
+The walk, again, on the patched code: headless Chrome on `localhost`, the real routes and store, the stand-in door, the lists that wait for signature, a fresh database dropped afterwards with its roles.
+
+| Step | What was seen |
+|---|---|
+| The empty tab; a PDF, a .docx, a .md and a .txt | as the development's walk: "About 0 words kept, of about 277,500 …"; each "saved as draft", the PDF's empty page reported, each text opened as plain text |
+| A Markdown file that quotes `%PDF-1.4` in its second line (the review's patch) | "saved as draft"; its text opens with the quote in it |
+| The key wrapped at a line feed in a .txt, and across two lines of a PDF (the review's patch) | each refused, `aws-access-key-id`, "The passage is not repeated here."; the one-line key likewise |
+| The planted PDF; no name; a name already kept, in another case | both passages, CCR-24 and CCR-11; "Give the document a name."; "A document with this name is already kept. …"; the revision unchanged through every refusal |
+| Removing | asks once; "Remove" removes, and the size line follows |
+| A page that starts a read and is closed while the file is held (the review's patch) | "Reading the file. …", then the page gone; the server's log holds `draft save abandoned` at `Info` and no `Error`; the next upload from another page is "saved as draft" |
+
+The browser's console held the missing favicon and the refusals' own 422 lines. The server's log held seven lines, four of them the refusals.
+
+The mutation table: rows 38 to 50 and the paragraph under it, above.
+
+**Not re-checked by any independent agent:** the review's five patches and their tests, and this file's corrections. The reviewers read the tree before the patches; the suite, the gates, the mutation rows and the walk are the reviewer's own.
+
 ### Completion Notes List
 
 **What was built.** The Knowledge base tab takes a PDF, a Word file, Markdown or plain text, turns it into text in a sandbox, cleans it, and holds it to the profile's lexicon and claims rules, twice over, before anything is stored. An accepted document is one text file in a new draft revision; the original is not kept. The tab shows the size against half the model's window and refuses what does not fit. A document is removed as a revision. Each failure has its sentence and stores nothing. With Story 3.4 merged, a published revision carries its documents.
@@ -500,7 +553,7 @@ One was left: a text file that quotes `%PDF-` in its first 1,024 bytes is refuse
 
 New: `server/app/knowledge.go`, `server/app/knowledge_test.go`, `server/core/budget.go`, `server/core/budget_test.go`, `server/core/document.go`, `server/core/document_test.go`, `server/infra/extract/docx.go`, `server/infra/extract/extract.go`, `server/infra/extract/extract_test.go`, `server/infra/extract/extracttest/extracttest.go`, `server/infra/extract/pdf.go`, `server/infra/extract/testdata/locked.pdf`, `server/infra/extract/testdata/scanned.pdf`, `server/infra/extract/testdata/typeset.pdf`, `server/transport/console/knowledge_test.go`, `web/console/Knowledge.svelte`.
 
-Changed: `_bmad-output/implementation-artifacts/3-6-upload-the-knowledge-base.md`, `_bmad-output/implementation-artifacts/deferred-work.md`, `_bmad-output/implementation-artifacts/owner-queue/3-6-upload-the-knowledge-base.md`, `_bmad-output/implementation-artifacts/sprint-status.yaml`, `_bmad-output/planning-artifacts/architecture/architecture-mentor-scaffold-2026-09-27/ARCHITECTURE-SPINE.md`, `docs/decisions/CHANGESET-document-extraction-2026-12-25.md`, `server/app/publish.go`, `server/app/write.go`, `server/app/write_test.go`, `server/cmd/instance/business_test.go`, `server/cmd/instance/console.go`, `server/cmd/instance/publish_test.go`, `server/cmd/lexiconcheck/check_test.go`, `server/cmd/lexiconcheck/content_test.go`, `server/cmd/lexiconcheck/main.go`, `server/cmd/seamcheck/layout.go`, `server/cmd/seamcheck/seamcheck_test.go`, `server/config/config.go`, `server/config/config_test.go`, `server/core/copy.go`, `server/core/kinds.go`, `server/core/kinds_test.go`, `server/core/manifest.go`, `server/core/snapshot.go`, `server/go.mod`, `server/go.sum`, `server/storage/console/revision.go`, `server/storage/console/revision_test.go`, `server/transport/console/business_test.go`, `server/transport/console/console.go`, `server/transport/console/console_test.go`, `server/transport/console/publish_test.go`, `web/console/Business.svelte`, `web/console/Frame.svelte`, `web/console/Refusal.svelte`, `web/console/Revisions.svelte`, `web/console/api.ts`, `web/console/copy.json`, `web/console/tabs.ts`, `web/console/unsaved.svelte.ts`.
+Changed: `_bmad-output/implementation-artifacts/3-6-upload-the-knowledge-base.md`, `_bmad-output/implementation-artifacts/deferred-work.md`, `_bmad-output/implementation-artifacts/owner-queue/3-6-upload-the-knowledge-base.md`, `_bmad-output/implementation-artifacts/sprint-status.yaml`, `_bmad-output/planning-artifacts/architecture/architecture-mentor-scaffold-2026-09-27/ARCHITECTURE-SPINE.md`, `docs/decisions/CHANGESET-document-extraction-2026-12-25.md`, `server/app/publish.go`, `server/app/write.go`, `server/app/write_test.go`, `server/cmd/instance/business_test.go`, `server/cmd/instance/console.go`, `server/cmd/instance/publish_test.go`, `server/cmd/lexiconcheck/check_test.go`, `server/cmd/lexiconcheck/content_test.go`, `server/cmd/lexiconcheck/main.go`, `server/cmd/seamcheck/layout.go`, `server/cmd/seamcheck/seamcheck_test.go`, `server/config/config.go`, `server/config/config_test.go`, `server/core/copy.go`, `server/core/keyshapes.go` (code review), `server/core/keyshapes_test.go` (code review), `server/core/kinds.go`, `server/core/kinds_test.go`, `server/core/manifest.go`, `server/core/snapshot.go`, `server/go.mod`, `server/go.sum`, `server/storage/console/revision.go`, `server/storage/console/revision_test.go`, `server/transport/console/business_test.go`, `server/transport/console/console.go`, `server/transport/console/console_test.go`, `server/transport/console/publish_test.go`, `web/console/Business.svelte`, `web/console/Frame.svelte`, `web/console/Refusal.svelte`, `web/console/Revisions.svelte`, `web/console/api.ts`, `web/console/copy.json`, `web/console/tabs.ts`, `web/console/unsaved.svelte.ts`.
 
 Built and committed: `server/transport/web/static/`, its three pages and its hashed scripts and styles.
 
@@ -508,3 +561,4 @@ Built and committed: `server/transport/web/static/`, its three pages and its has
 
 - 25 December 2026: created by an unattended session under the owner's standing instructions of 24 December 2026, against 499a995. Two rulings listed for the owner's read and each taken under delegation; one changeset written and not applied; the owner-queue file started. Status ready-for-dev.
 - 25 December 2026: developed by an unattended session on Opus 5.6. Facts 1, 4, 8 and 12 brought up to date; the changeset applied to the spine; Groups A0 to F done; `main` with Story 3.4 merged in; the mutation table amended and grown from 28 rows to 37; one validation round. Status review.
+- 25 December 2026: reviewed on Fable 5.1; status `done`. Five patches in code, each with a test and a mutation row: a key wrapped across lines, a text that quotes a PDF's mark, an abandoned upload, a zero `DocumentSettings`, a canary on the sandbox's context. This file corrected in decision 5, the tests table, row 28, decision 1's note and the owner's tests. Four items deferred, three dismissed. 50 mutation rows run, all red. The tab walked again on the patched code.

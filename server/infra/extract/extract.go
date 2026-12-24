@@ -68,7 +68,15 @@ const pdfMarkWithin = 1024
 func read(ctx context.Context, data []byte, maxText int) (Result, error) {
 	switch {
 	case bytes.Contains(data[:min(len(data), pdfMarkWithin)], pdfMark):
-		return pdf(ctx, data, maxText)
+		r, err := pdf(ctx, data, maxText)
+		if errors.Is(err, ErrUnreadable) && !bytes.HasPrefix(data, pdfMark) {
+			// A PDF may have bytes before its header, and a text may quote the header. What
+			// the PDF reader cannot read and plain can is text.
+			if text, textErr := plain(data); textErr == nil {
+				return sized(text, maxText)
+			}
+		}
+		return r, err
 	case bytes.HasPrefix(data, zipMark):
 		text, err := docx(ctx, data, maxText, maxUnpacked)
 		return Result{Text: text}, err
@@ -82,6 +90,11 @@ func read(ctx context.Context, data []byte, maxText int) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+	return sized(text, maxText)
+}
+
+// sized is a text as a result, unless it is longer than was asked for.
+func sized(text string, maxText int) (Result, error) {
 	if len(text) > maxText {
 		return Result{}, ErrTooMuch
 	}

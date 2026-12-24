@@ -289,7 +289,11 @@ func TestEveryUploadReasonStoresNothing(t *testing.T) {
 	b.documents.Window = 1_000_000
 
 	key := "AK" + "IA" + "QXMWRTKCVBNHJDFG"
-	for name, c := range map[string]Change{"in the text": uploading("Notes", "Words "+key), "in the name": uploading(key, "Words.")} {
+	for name, c := range map[string]Change{
+		"in the text": uploading("Notes", "Words "+key), "in the name": uploading(key, "Words."),
+		// A PDF's width can break a key across two lines; the text is checked unwrapped too.
+		"wrapped in the text": uploading("Notes", "Words "+key[:10]+"\n"+key[10:]+" and more."),
+	} {
 		r := refused[*Refusal](b, "a key "+name, c)
 		if len(r.Findings) != 1 || !r.Findings[0].Withheld || r.Findings[0].Field != core.FieldDocumentAdd || r.Findings[0].Passage != "" {
 			t.Errorf("a key %s: %+v", name, r)
@@ -469,5 +473,22 @@ func TestADocumentIsPublished(t *testing.T) {
 	var refusal *Refusal
 	if !errors.As(err, &refusal) || len(refusal.Findings) != 1 || refusal.Findings[0].Field != core.FieldDocument || refusal.Findings[0].Label != "Evening pages" {
 		t.Errorf("a document the lists now refuse: %v, %+v", err, refusal)
+	}
+}
+
+// TestAnAbandonedUploadIsNotAStoreFailure holds that a caller that goes away while its file
+// is read gets its own going-away back and not a store failure, and that nothing is stored.
+func TestAnAbandonedUploadIsNotAStoreFailure(t *testing.T) {
+	b := newBench(t)
+	head := b.read().RevisionID
+	gone, cancel := context.WithCancel(context.Background())
+	cancel()
+	before := b.rows()
+	_, err := b.Save(gone, operator, head, Change{Field: core.FieldDocumentAdd, Document: &Document{Name: "Notes", Data: extracttest.Word("One.")}})
+	if !errors.Is(err, context.Canceled) || errors.Is(err, ErrStore) {
+		t.Errorf("an abandoned upload: %v, want context.Canceled and not ErrStore", err)
+	}
+	if b.rows() != before {
+		t.Error("an abandoned upload stored something")
 	}
 }

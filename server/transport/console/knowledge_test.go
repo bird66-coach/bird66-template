@@ -1,8 +1,11 @@
 package console
 
 import (
+	"bytes"
+	"context"
 	"encoding/base64"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -98,5 +101,33 @@ func TestTheKnowledgeRoutes(t *testing.T) {
 	f.err = app.ErrBusy
 	if w := serve(mux, signedIn(DocumentAddPath, `{"name":"Notes","data":""}`)); w.Code != http.StatusServiceUnavailable || errorCode(t, w) != "busy" {
 		t.Errorf("a second file while one is read: %d %q", w.Code, w.Body.String())
+	}
+}
+
+// TestAnAbandonedUploadIsNotAStoreFailure holds that a request whose browser went away while
+// its file was read is not logged as a store failure: the log says it was abandoned, at the
+// level of ordinary events, and a failure on a request that is still there is still one.
+func TestAnAbandonedUploadIsNotAStoreFailure(t *testing.T) {
+	var log bytes.Buffer
+	d, f := &fakeDoor{}, &fakeWriter{reached: new(int)}
+	mux := http.NewServeMux()
+	Register(mux, Settings{
+		Host: host, Origin: origin, Door: d, Site: site, Write: f,
+		Publish: &fakePublisher{reached: f.reached, written: "{}"}, Connect: &fakeConnector{reached: f.reached},
+		Log:      slog.New(slog.NewTextHandler(&log, nil)),
+		Overview: func(context.Context) Overview { return Overview{} },
+	})
+	const body = `{"parent":"r1","name":"Notes","data":""}`
+	gone, cancel := context.WithCancel(context.Background())
+	cancel()
+	f.err = context.Canceled
+	serve(mux, signedIn(DocumentAddPath, body).WithContext(gone))
+	if strings.Contains(log.String(), "level=ERROR") || !strings.Contains(log.String(), `msg="draft save abandoned" field=document_add`) {
+		t.Errorf("an abandoned upload logged\n%s", log.String())
+	}
+	log.Reset()
+	f.err = app.ErrStore
+	if w := serve(mux, signedIn(DocumentAddPath, body)); w.Code != http.StatusServiceUnavailable || !strings.Contains(log.String(), `level=ERROR msg="draft not saved"`) {
+		t.Errorf("a store failure answered %d and logged\n%s", w.Code, log.String())
 	}
 }

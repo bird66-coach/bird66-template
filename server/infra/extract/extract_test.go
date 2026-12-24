@@ -13,6 +13,7 @@ import (
 	"time"
 	"unicode/utf16"
 
+	"github.com/klippa-app/go-pdfium/webassembly"
 	"github.com/tetratelabs/wazero"
 
 	"mentor.example/server/infra/extract/extracttest"
@@ -91,6 +92,8 @@ func TestAFormatIsToldByItsContent(t *testing.T) {
 		{"zero bytes", []byte("Row\x00ing."), ErrUnsupported},
 		{"neither encoding", []byte("Row\xff\xfeing."), ErrUnsupported},
 		{"text that names a format further in", []byte("A page about <html> and PK\x03\x04."), nil},
+		{"text that quotes a PDF's header", []byte("# Notes on files\n\nA PDF opens with the bytes %PDF-1.4 and ends with %%EOF.\n"), nil},
+		{"bytes that quote a PDF's header and are no text", []byte("x %PDF-1.4 \x00\x01\x02"), ErrUnreadable},
 	} {
 		got, err := Text(context.Background(), c.data, plenty)
 		if !errors.Is(err, c.want) || (c.want != nil && got != (Result{})) || (c.want == nil && got.Text == "") {
@@ -309,5 +312,26 @@ func TestEmptyPagesAreCounted(t *testing.T) {
 	got, err = Text(context.Background(), fixture(t, "scanned.pdf"), plenty)
 	if err != nil || got != (Result{EmptyPages: 1}) {
 		t.Errorf("a page that is only an image: %+v, %v", got, err)
+	}
+}
+
+// TestACancelledSandboxReadsNothing holds that the sandbox is made on the caller's context,
+// so that a deadline reaches the PDF reader itself and not only the loop of the test above:
+// once the context is done, a reader that was ready reads nothing. A release of the library
+// that no longer derives its workers' context from the one it is given goes red here.
+func TestACancelledSandboxReadsNothing(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	pool, err := webassembly.Init(sandbox(ctx))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	reader, err := pool.GetInstanceWithContext(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cancel()
+	if got, err := pages(reader, extracttest.PDF("Rowing."), plenty); err == nil || got != (Result{}) {
+		t.Errorf("a reader whose context is done read %+v, %v", got, err)
 	}
 }

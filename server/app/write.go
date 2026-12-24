@@ -320,8 +320,13 @@ type Writer struct {
 
 // NewWriter returns the write path over the console role's store. lexicon returns the lists
 // compiled from the loaded pack, or nil while there are none; pack returns the loaded pack's
-// version and hash; documents is what the knowledge base needs.
+// version and hash; documents is what the knowledge base needs, and must name its Extract
+// and its Random: NewWriter panics without them, at the composition root and not inside
+// the first upload's request.
 func NewWriter(store *console.Store, lexicon func() *core.CompiledLexicon, pack func() (version, hash string), now func() time.Time, documents DocumentSettings) *Writer {
+	if documents.Extract == nil || documents.Random == nil {
+		panic("app: NewWriter was given no extractor or no randomness")
+	}
 	return &Writer{store: store, lexicon: lexicon, pack: pack, now: now, documents: &reading{DocumentSettings: documents}}
 }
 
@@ -355,6 +360,8 @@ func (w *Writer) Save(ctx context.Context, author Author, parent string, change 
 			return Saved{}, invalid
 		case errors.Is(err, ErrBusy):
 			return Saved{}, ErrBusy
+		case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+			return Saved{}, err // the caller went away while its file was read: nothing failed
 		}
 		return Saved{}, failed("shape")
 	}

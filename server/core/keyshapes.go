@@ -86,20 +86,31 @@ var KeyRules = []KeyRule{
 		notADatabaseSecret},
 }
 
+// lineBreak is a line's end and the indentation of the next.
+var lineBreak = regexp.MustCompile(`\r?\n[ \t]*`)
+
 // KeyShapes returns the names of the rules that match text, in the table's order, and
 // nothing of the text: a caller that shows, logs or stores the result reveals no value.
 // The text is read as typed and, when it holds a format character, again with every one
 // taken out, as the lexicon reads it (normalise): a key split by a zero-width space or a
-// joiner is invisible where it stands and is a key once copied.
+// joiner is invisible where it stands and is a key once copied. And when it holds a line
+// break, again with each one taken out, together with the spaces that open the next line:
+// a key that a page's width wrapped, as a PDF's text comes out, is one line in the file it
+// was copied from.
 func KeyShapes(text string) []string {
 	bodies := [][]byte{[]byte(text)}
+	if strings.Contains(text, "\n") {
+		bodies = append(bodies, []byte(lineBreak.ReplaceAllString(text, "")))
+	}
 	if strings.ContainsFunc(text, isFormat) {
-		bodies = append(bodies, []byte(strings.Map(func(r rune) rune {
-			if isFormat(r) {
-				return -1
-			}
-			return r
-		}, text)))
+		for _, body := range slices.Clone(bodies) {
+			bodies = append(bodies, []byte(strings.Map(func(r rune) rune {
+				if isFormat(r) {
+					return -1
+				}
+				return r
+			}, string(body))))
+		}
 	}
 	var out []string
 	for _, r := range KeyRules {

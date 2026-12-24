@@ -725,6 +725,10 @@ func (g *group) save(w http.ResponseWriter, r *http.Request, parent string, chan
 		refuse(w, http.StatusServiceUnavailable, "checks_unavailable")
 	case errors.Is(err, app.ErrBusy):
 		refuse(w, http.StatusServiceUnavailable, "busy")
+	case r.Context().Err() != nil:
+		// The operator's browser went away while the file was read, which can take two
+		// minutes: there is no one to answer, and nothing failed.
+		g.Log.Info("draft save abandoned", "field", change.Field)
 	default:
 		g.Log.Error("draft not saved", "error", err)
 		refuse(w, http.StatusServiceUnavailable, "store_unavailable")
