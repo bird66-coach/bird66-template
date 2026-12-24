@@ -12,8 +12,9 @@
 # ci/required-checks.tsv ran and passed, the push was one the content-only guard lets
 # through, and the commit's report is on the conformance-reports branch; a job missing from
 # the run, skipped, cancelled or failed turns it to `failure` (AD-21). The status's
-# description ends in the build identity: the SHA-256 that names every tracked file outside
-# content/ (AD-13). A pull request's verdict is its `build gate` check, which branch
+# description carries the verdict and ends in the build identity: the SHA-256 that names
+# every tracked file outside content/ (AD-13). When there is no verdict, or the guard or the
+# report failed, it is a sentence that says so. A pull request's verdict is its `build gate` check, which branch
 # protection requires, and a pull request posts no status and commits no report.
 #
 # A push by a bot, which is what the instance's own GitHub App is, may change nothing
@@ -556,8 +557,8 @@ jobs:
       # author and committer are never read. Both ends of the push and every commit between
       # them must agree outside content/, and what git cannot compare is refused. It holds
       # paths, not kinds of file. Every value from the event arrives through env, never
-      # inside the script. When this step fails, the setup and verdict steps are skipped and
-      # the status says why.
+      # inside the script. When this step fails, the setup and verdict steps are skipped,
+      # and on the default branch the status points here.
       - name: a bot's push touches nothing outside content/
         id: guard
         working-directory: .
@@ -603,10 +604,11 @@ jobs:
             base="$BEFORE"
           fi
           # 0: the two trees agree outside content/. 1: they differ there. Anything else is refused.
-          # A .gitmodules can tell git to pass over a submodule's change; this does not.
+          # A .gitmodules can tell git to pass over a submodule's change; this does not. The
+          # exclusion is what is under content/, never a submodule or a file of that name.
           outside() {
             local rc=0
-            git diff --quiet --ignore-submodules=none "$1" "$2" -- ':(top)' ':(top,exclude)content/' || rc=$?
+            git diff --quiet --ignore-submodules=none "$1" "$2" -- ':(top)' ':(top,exclude,glob)content/**' || rc=$?
             case "$rc" in
               0) return 1 ;;
               1) return 0 ;;
@@ -614,7 +616,7 @@ jobs:
             esac
           }
           if outside "$base" "$AFTER"; then
-            git diff --name-status --no-renames --ignore-submodules=none "$base" "$AFTER" -- ':(top)' ':(top,exclude)content/' | head -n 20 || true
+            git diff --name-status --no-renames --ignore-submodules=none "$base" "$AFTER" -- ':(top)' ':(top,exclude,glob)content/**' | head -n 20 || true
             refuse "the push changes a file outside content/"
           fi
           commits="$(git rev-list "$base..$AFTER")" || refuse "git could not list the push's commits"
@@ -642,7 +644,8 @@ jobs:
       # The commit's report goes to <commit>/report.json on the conformance-reports branch,
       # which holds reports and nothing else (AD-13, AD-21). A push made with the run's own
       # token starts no workflow run, and the branch holds no workflow file, so no trigger
-      # has to leave it out. It is written for a failed verdict too. It runs under the post
+      # has to leave it out. It is written for a failed verdict too, and
+      # not when there is none, which fails this step. It runs under the post
       # step's own condition and before it, so a `success` status always has its report.
       - name: commit the report to the conformance-reports branch
         id: report
@@ -715,7 +718,8 @@ jobs:
       # STATE is success only when the guard let the push through, the verdict step itself
       # succeeded and said so, and the report is on its branch. The verdict on the checks is
       # never decided a second time here; the other two are facts that step cannot know.
-      # DESCRIPTION names the first of them that failed, or is the verdict's own.
+      # DESCRIPTION is the guard's sentence, the missing verdict's or the missing report's, in
+      # that order, and otherwise the verdict's own, a failed one included.
       - name: post the conformance status for the default branch's commit
         if: ${{ !cancelled() && github.event_name == 'push' && !github.event.deleted && github.event.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
         working-directory: .

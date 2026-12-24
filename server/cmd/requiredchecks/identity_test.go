@@ -368,7 +368,7 @@ func TestTheBuildIdentity(t *testing.T) {
 	t.Run("the usage errors", func(t *testing.T) {
 		t.Parallel()
 		s := identityRepo(t)
-		for _, args := range [][]string{{}, {""}, {"list"}, {"auto"}, {"git", "lists"}, {"walk", "list", "more"}} {
+		for _, args := range [][]string{{}, {""}, {"list"}, {"auto"}, {"git", "lists"}, {"git", ""}, {"git", "identity"}, {"walk", "list", "more"}} {
 			r := identity(t, s.dir, args...)
 			if r.code != 2 || r.stdout != "" {
 				t.Errorf("%q: exit %d, printed %q; want exit 2 and nothing", args, r.code, r.stdout)

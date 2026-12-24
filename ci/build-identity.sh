@@ -6,8 +6,9 @@
 # build compiles the same value into the instance (AD-13).
 #
 #   ci/build-identity.sh git          the files git tracks, read from the working tree
-#   ci/build-identity.sh walk         every file under the root but .git: for the image
-#                                     build, whose context holds the files and no repository
+#   ci/build-identity.sh walk         every file under the root, tracked or not, but .git
+#                                     and content/: for the image build, whose context holds
+#                                     the files and no repository
 #   ci/build-identity.sh MODE list    the sorted list itself, to find which file differs
 #
 # The caller names the mode and nothing guesses it. The mode and the file count go to
@@ -27,9 +28,9 @@ usage() {
 }
 [ "$#" -le 2 ] || usage
 mode="${1:-}"
-form="${2:-identity}"
+form="${2-identity}"
 case "$mode" in git | walk) ;; *) usage ;; esac
-case "$form" in identity | list) ;; *) usage ;; esac
+if [ "$#" -eq 2 ] && [ "$form" != list ]; then usage; fi
 
 if command -v sha256sum >/dev/null 2>&1; then hasher=(sha256sum); else hasher=(shasum -a 256); fi
 

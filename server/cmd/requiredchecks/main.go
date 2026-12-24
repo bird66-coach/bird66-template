@@ -23,8 +23,9 @@
 //
 // With -output FILE it appends `state=` and `description=` to FILE, in GitHub's step
 // output format, on exit 0 and 1 and never on exit 2. The build gate posts the
-// `conformance` status from those two values, so the check and the status are decided
-// by this one command. The description is the summary, cut to fit, then "; build " and the
+// `conformance` status from those two values, so the verdict on the checks is decided
+// by this one command. The status is a success only if the content-only guard and the
+// report's commit, which are steps of the workflow, succeeded as well. The description is the summary, cut to fit, then "; build " and the
 // build identity, which is always whole: the 64 characters that end it (AD-13).
 //
 // The report is one JSON object: the commit, the build identity, the state, and every

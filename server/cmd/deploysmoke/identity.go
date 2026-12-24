@@ -69,7 +69,7 @@ func sameIdentity(log, tree string) error {
 		return fmt.Errorf("%v; the tree's is %s", err, tree)
 	}
 	if image != tree {
-		return fmt.Errorf("the image's build identity is %s and the tree's is %s: the build context is not the tracked files outside content/ (compare `ci/build-identity.sh git list` with `walk list`; a file neither .gitignore nor .dockerignore names is the usual cause)", image, tree)
+		return fmt.Errorf("the image's build identity is %s and the tree's is %s: the build context is not the tracked files outside content/ (compare `ci/build-identity.sh git list` with `walk list`; an untracked file that .dockerignore does not name is the usual cause)", image, tree)
 	}
 	return nil
 }

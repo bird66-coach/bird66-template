@@ -175,7 +175,7 @@ When both services hold every setting and variable above, the instance has its v
 6. Open the instance's domain. It serves the console's sign-in, and `/readyz` on it answers `{"status":"ready"}`.
 7. See that Postgres still has no domain and no TCP proxy.
 
-From then on a push to your default branch deploys both services. Do the next two sections before you push to your default branch or merge anything into it.
+From then on a push to your default branch deploys both services, until "Watch paths" below leaves out a push that changes only `content/`. Do the next two sections before you push to your default branch or merge anything into it.
 
 ## Wait for CI
 
@@ -212,13 +212,13 @@ The pull-request rule has settings of its own. Set its number of required approv
 
 After **Create**, see the ruleset in the list with the status Active: GitHub's form starts on Disabled. On your first merge afterwards, see that the pull request named `build gate` as required, and that each service's new deployment waits in `WAITING` until the run ends: one that deploys at once means Wait for CI is not in force.
 
-With your own repository, Wait for CI and this ruleset, every commit that becomes the tip of the default branch from now on, which is what Railway deploys, has a tree CI passed on its pull request. A commit that carries a skip directive gets no run of its own, and the ruleset is what makes its tree one CI already ran: it arrived by a pull request whose `build gate` check passed on a branch that was up to date.
+With your own repository, Wait for CI and this ruleset, every commit that becomes the tip of the default branch from now on, which is what Railway deploys from, has a tree CI passed on its pull request. A commit that carries a skip directive gets no run of its own, and the ruleset is what makes its tree one CI already ran: it arrived by a pull request whose `build gate` check passed on a branch that was up to date.
 
 No job in CI reads your repository's rulesets or your Railway services' settings, so these two sections rest on you.
 
 ## Watch paths
 
-The instance is built knowing which code it is. Its build identity is a SHA-256 over every tracked file outside `content/`, and CI puts the same value at the end of the `conformance` status it posts on each commit of your default branch. `content/` is the directory for what your instance will publish. It is outside the identity, so a commit that changes nothing else needs no new build. Nothing publishes to it yet. Set this now all the same, so that it is in place when something does.
+The instance is built knowing which code it is. Its build identity is a SHA-256 over every tracked file outside `content/`, and CI ends the description of the `conformance` status with the same value, on the commit each push leaves at the tip of your default branch. `content/` is the directory for what your instance will publish. It is outside the identity, so a commit that changes nothing else needs no new build. Nothing publishes to it yet. Set this now all the same, so that it is in place when something does.
 
 Railway's page says: "Watch paths are gitignore-style patterns that can be used to trigger a new deployment based on what file paths have changed" (builds/build-configuration). In each of `migrate` and `instance`, open the service's settings, find the watch paths, and give these three patterns, one per line:
 
@@ -234,9 +234,9 @@ The page shows the field alone and does not say which part of the settings holds
 - **Keep all three.** The first takes in every file, and Railway's page says a negation works only after a rule that includes files (builds/build-configuration). The second leaves out the directory and the third what is in it. Railway names gitignore as the form, and git itself, given the first and the third alone, still matches a file under `content/`.
 - **Never narrow the first line to the code.** The identity covers every tracked file outside `content/`, a document included. A commit to one changes the identity, and an instance that was not rebuilt from that commit is no longer the code CI named.
 
-A commit that matches no pattern makes no deployment: Railway lists it under **Show Skipped**. The same page says: "If watch paths are configured, empty commits do not trigger a redeploy" (deployments/github-autodeploys). To deploy again without a change, redeploy the service.
+A commit whose every file the last two lines leave out makes no deployment: Railway lists it under **Show Skipped**. The same page says: "If watch paths are configured, empty commits do not trigger a redeploy" (deployments/github-autodeploys). To deploy again without a change, redeploy the service.
 
-**The branch `conformance-reports`.** After its checks on each commit of your default branch, CI commits a small report to this branch, at `<commit>/report.json`: the commit, its build identity, and every required check with its result. The first run makes the branch. It holds reports and nothing else.
+**The branch `conformance-reports`.** After its checks on each push to your default branch, passed or failed, CI commits a small report to this branch, at `<commit>/report.json`: the commit, its build identity, and every required check with its result. The first run makes the branch. It holds reports and nothing else.
 
 - Connect no service to it. Each service deploys from your default branch alone.
 - Do not delete it. It is the record of what CI checked.

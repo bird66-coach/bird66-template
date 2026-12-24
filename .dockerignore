@@ -4,8 +4,8 @@
 .git
 # What the instance publishes: outside the identity, and in no image.
 content
-# Each line of .gitignore, in the form Docker reads. TestTheIgnoreFilesAgree holds the two
-# files together.
+# Each line of every tracked .gitignore, in the form Docker reads. TestTheIgnoreFilesAgree
+# holds the files together.
 **/node_modules
 **/.env
 **/.env.local
@@ -28,6 +28,7 @@ android/local.properties
 android/.kotlin
 .claude/worktrees
 _bmad-output/party-mode
+_bmad/custom/**/*.user.toml
 # A developer's environment file, and the binary a bare `go build ./cmd/<name>` leaves
 # beside its command: neither belongs in the build context.
 server/.env*

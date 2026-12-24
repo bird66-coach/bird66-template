@@ -223,7 +223,13 @@ func TestTheGuardHoldsABotsPush(t *testing.T) {
 			return refuse(p, "git could not compare")
 		}},
 
-		// Beyond the story's 29: two ways round the comparison.
+		// Beyond the story's 29: ways round the comparison.
+		{"content/ replaced by a submodule named content", func(s scratch, f string) push {
+			s.git("rm", "-r", "--quiet", "--cached", "content")
+			s.git("update-index", "--add", "--cacheinfo", "160000,"+f+",content")
+			s.git("commit", "--quiet", "-m", "submodule")
+			return refuse(push{before: f, after: s.git("rev-parse", "HEAD")}, outside)
+		}},
 		{"a submodule moved where .gitmodules says to ignore it", func(s scratch, f string) push {
 			s.write(".gitmodules", "[submodule \"m\"]\n\tpath = m\n\turl = ./m\n\tignore = all\n")
 			s.commit("a person's submodule")
@@ -244,8 +250,8 @@ func TestTheGuardHoldsABotsPush(t *testing.T) {
 			return refuse(push{before: f, after: s.git("rev-parse", "HEAD")}, "has no parent")
 		}},
 	}
-	if len(cases) != 31 {
-		t.Errorf("%d planted pushes, want the 29 and the 2 beyond them", len(cases))
+	if len(cases) != 32 {
+		t.Errorf("%d planted pushes, want the 29 and the 3 beyond them", len(cases))
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
