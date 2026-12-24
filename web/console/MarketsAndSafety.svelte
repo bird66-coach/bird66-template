@@ -1,7 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import {
-    markets,
     Refused,
     saveMarkets,
     type Bounded,
@@ -20,8 +19,15 @@
 
   // The Markets and safety tab: seven groups, each saved by itself as one draft revision. What
   // no operator can change stands beside them as text, in a block marked data-floor, with its
-  // reason and with no control in it. head reads the frame's draft again after a save.
-  let { head, onSignedOut }: { head: () => Promise<boolean>; onSignedOut: () => void } = $props();
+  // reason and with no control in it. The frame holds what was read, so that a save which
+  // answers after the tab was left and opened again is seen in the new one: load reads it
+  // again, and head reads the frame's draft.
+  let {
+    data,
+    load,
+    head,
+    onSignedOut,
+  }: { data: Markets | null; load: () => Promise<void>; head: () => Promise<boolean>; onSignedOut: () => void } = $props();
 
   // Every word this component shows is a row of copy.json, but for the pack's own text, a
   // finding's, and the reasons and the word list the instance sends.
@@ -32,15 +38,17 @@
     draftOnly: copy['console.markets.draft_only'],
     save: copy['console.markets.save'],
     saved: copy['console.markets.saved'],
-    add: copy['console.markets.add'],
     remove: copy['console.markets.remove'],
     row: copy['console.markets.row'],
+    moved: copy['console.markets.moved'],
+    showNewer: copy['console.markets.show_newer'],
     choose: copy['console.markets.choose'],
     refusedList: copy['console.markets.refused_list'],
     refusedListEnd: copy['console.markets.refused_list_end'],
     servedExplain: copy['console.markets.served.explain'],
     servedNone: copy['console.markets.served.none'],
     servedAdd: copy['console.markets.served.add'],
+    addMarket: copy['console.markets.served.add_this'],
     servedNow: copy['console.markets.served.now'],
     servedLater: copy['console.markets.served.later'],
     servedClosed: copy['console.markets.served.closed'],
@@ -74,6 +82,7 @@
     closeCountry: copy['console.markets.closures.country'],
     closeRegion: copy['console.markets.closures.region'],
     closeWhole: copy['console.markets.closures.whole'],
+    addClosure: copy['console.markets.closures.add_this'],
     already: copy['console.markets.closures.already'],
     forTeaching: copy['console.markets.closures.for_teaching'],
     forWellbeing: copy['console.markets.closures.for_wellbeing'],
@@ -169,7 +178,6 @@
     store_unavailable: copy['console.business.status.store_unavailable'],
   };
 
-  let data = $state<Markets | null>(null);
   let message = $state('');
   type Answer = { message: string } | { findings: Finding[]; more: number };
   let answers = $state<Record<string, Answer>>({});
@@ -183,7 +191,7 @@
   // read reads the tab again and reports whether it did. What was read before stays in view.
   async function read(): Promise<boolean> {
     try {
-      data = await markets();
+      await load();
       message = '';
       return true;
     } catch (err) {
@@ -234,8 +242,22 @@
   // edit is a list the operator may change: the unsaved one, begun from the draft's.
   function edit<F extends keyof Lists>(field: F): Lists[F] {
     edited(field);
-    unsaved.lists[field] ??= stored(field) as (typeof unsaved.lists)[F];
+    if (unsaved.lists[field] === null) {
+      unsaved.lists[field] = stored(field) as (typeof unsaved.lists)[F];
+      unsaved.began[field] = JSON.stringify(stored(field));
+    }
     return unsaved.lists[field] as Lists[F];
+  }
+
+  // moved reports whether the draft holds another list by now than the one an unsaved one was
+  // begun from: a save would put the operator's rows in the place of rows they have not seen.
+  const moved = (field: keyof Lists) =>
+    data !== null && unsaved.lists[field] !== null && unsaved.began[field] !== JSON.stringify(stored(field));
+
+  // showNewer lets go of the unsaved rows, so that the draft's own are shown.
+  function showNewer(field: keyof Lists) {
+    unsaved.lists[field] = null;
+    delete answers[field];
   }
 
   // focus moves the keyboard to a control once the page shows it: the first of a row that was
@@ -290,15 +312,18 @@
     closingRegion = '';
   }
 
-  // take removes a row and leaves the keyboard on the group's own control.
+  // take removes a row and leaves the keyboard on the group's own control. An answer that
+  // names a row by its number goes with it: the rows after it have other numbers now.
   function take<F extends keyof Lists>(field: F, at: number, control: string) {
     edit(field).splice(at, 1);
+    delete answers[field];
     void focus(control);
   }
 
   // run saves one field and shows its answer under it. shown says whether the field still
-  // shows what was sent, and only then is it called saved; release lets go of what was typed.
-  async function run(field: string, value: unknown, shown: () => boolean, release: () => void) {
+  // shows what was sent, and only then is it called saved; release lets go of what was typed,
+  // once the draft was read again, or notes that more was typed since.
+  async function run(field: string, value: unknown, shown: () => boolean, release: (all: boolean) => void) {
     if (!data) {
       return;
     }
@@ -313,10 +338,11 @@
         answers[field] = { message: saved.row ? t.row + saved.row + ': ' + said : said };
       } else {
         const [again] = await Promise.all([read(), head()]);
-        if (shown()) {
-          if (again) {
-            release();
-          }
+        const all = shown();
+        if (again) {
+          release(all);
+        }
+        if (all) {
           answers[field] = { message: t.saved };
         }
       }
@@ -335,14 +361,27 @@
     }
   }
 
+  // saveList saves a list whole. A place chosen and not yet added is added first: the operator
+  // who chose it and pressed the button would otherwise read "saved" of a list without it.
   function saveList(field: keyof Lists) {
+    if (field === 'markets') {
+      addMarket();
+    } else if (field === 'closures') {
+      addClosure();
+    }
     const list = $state.snapshot(unsaved.lists[field] ?? stored(field));
     const sent = JSON.stringify(list);
     return run(
       field,
       field === 'closures' ? (list as string[]).map((code) => ({ code })) : list,
       () => JSON.stringify(unsaved.lists[field] ?? list) === sent,
-      () => (unsaved.lists[field] = null),
+      (all) => {
+        if (all) {
+          unsaved.lists[field] = null;
+        } else {
+          unsaved.began[field] = JSON.stringify(stored(field));
+        }
+      },
     );
   }
 
@@ -352,7 +391,11 @@
       field,
       value,
       () => (unsaved.texts[field] ?? value) === value,
-      () => delete unsaved.texts[field],
+      (all) => {
+        if (all) {
+          delete unsaved.texts[field];
+        }
+      },
     );
   }
 
@@ -378,12 +421,21 @@
 {#snippet answer(field: string, opening = '')}
   {@const given = answers[field]}
   <div class="answer" id={'answer-' + field} role="status" aria-live="polite">
+    {#if field in unsaved.lists && moved(field as keyof Lists)}
+      <p class="mark">{t.moved}</p>
+    {/if}
     {#if given && 'findings' in given}
       <Refusal findings={given.findings} more={given.more} {field} {labels} {opening} />
     {:else if given}
       <p>{given.message}</p>
     {/if}
   </div>
+{/snippet}
+
+{#snippet newer(field: keyof Lists)}
+  {#if moved(field)}
+    <button class="text" type="button" onclick={() => showNewer(field)}>{t.showNewer}</button>
+  {/if}
 {/snippet}
 
 {#snippet refusedList(field: string)}
@@ -418,10 +470,14 @@
 
 {#if data}
   <div class="form">
-    <p class="note">{t.draftOnly}</p>
-    {#if message}
-      <p class="mark" role="status">{message}</p>
-    {/if}
+    <div class="answer">
+      <p class="note">{t.draftOnly}</p>
+      <div role="status" aria-live="polite">
+        {#if message}
+          <p class="mark">{message}</p>
+        {/if}
+      </div>
+    </div>
 
     <form class="card" aria-labelledby="markets-heading" onsubmit={(event) => (event.preventDefault(), saveList('markets'))}>
       <h2 id="markets-heading">{marketsLabels.markets}</h2>
@@ -456,7 +512,7 @@
             {@render codes(countries.filter((c) => !data?.covered.includes(c.code) && !servedNow.includes(c.code)))}
           </optgroup>
         </select>
-        <button class="text" type="button" onclick={addMarket}>{t.add}</button>
+        <button class="text" type="button" onclick={addMarket}>{t.addMarket}</button>
       </div>
       {#if data.lacking.length > 0}
         <h3>{t.lacking}</h3>
@@ -467,6 +523,7 @@
         </ul>
       {/if}
       {@render answer('markets')}
+      {@render newer('markets')}
       <button class="primary" type="submit" disabled={busy}>{t.save}</button>
     </form>
 
@@ -571,6 +628,7 @@
       {/each}
       <button id="add-resource" class="text" type="button" onclick={addCountry}>{t.addCountry}</button>
       {@render answer('crisis_resources')}
+      {@render newer('crisis_resources')}
       <button class="primary" type="submit" disabled={busy}>{t.save}</button>
     </form>
 
@@ -625,6 +683,7 @@
       {/each}
       <button id="add-statements" class="text" type="button" onclick={addLanguage}>{t.addLanguage}</button>
       {@render answer('crisis_statements')}
+      {@render newer('crisis_statements')}
       <button class="primary" type="submit" disabled={busy}>{t.save}</button>
     </form>
 
@@ -634,7 +693,7 @@
         <h3>{t.closuresPack}</h3>
         <p class="note">{fixed.pack_closures}</p>
         <ul class="plain">
-          {#each data.pack_closures as row (row.code)}
+          {#each data.pack_closures as row, i (i)}
             <li><span class="value">{place(row.code)}</span>{profilesOf(row)}. {row.citations.join('; ')}</li>
           {/each}
         </ul>
@@ -669,8 +728,9 @@
           {@render codes(named(regionsOf, region))}
         </select>
       {/if}
-      <button class="text" type="button" onclick={addClosure}>{t.add}</button>
+      <button class="text" type="button" onclick={addClosure}>{t.addClosure}</button>
       {@render answer('closures')}
+      {@render newer('closures')}
       <button class="primary" type="submit" disabled={busy}>{t.save}</button>
     </form>
 

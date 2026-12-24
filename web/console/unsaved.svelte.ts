@@ -33,7 +33,14 @@ export type Lists = {
   closures: string[];
 };
 
-export const unsavedMarkets = $state<{ lists: { [F in keyof Lists]: Lists[F] | null }; texts: Record<string, string> }>({
+// began is the draft's list, as text, that the operator started from: a draft that holds
+// another one by now was changed somewhere else, and the form says so before it is saved over.
+export const unsavedMarkets = $state<{
+  lists: { [F in keyof Lists]: Lists[F] | null };
+  began: Partial<Record<keyof Lists, string>>;
+  texts: Record<string, string>;
+}>({
   lists: { markets: null, crisis_resources: null, crisis_statements: null, closures: null },
+  began: {},
   texts: {},
 });

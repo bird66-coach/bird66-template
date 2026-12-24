@@ -103,8 +103,8 @@ func (s *Store) History(ctx context.Context, limit int) ([]Row, error) {
 }
 
 // EachRevision calls each with every revision, oldest first, and the path and hash of each
-// of its files, from the three file tables. The rows are read as they are handed on, from one statement and so from one
-// moment. An error of each ends the reading and is returned as it is.
+// of its files, from the four file tables. The rows are read as they are handed on, from one
+// statement and so from one moment. An error of each ends the reading and is returned as it is.
 func (s *Store) EachRevision(ctx context.Context, each func(Row, []core.SnapshotFile) error) error {
 	rows, err := s.db.QueryContext(ctx,
 		`WITH RECURSIVE line AS (
@@ -150,7 +150,7 @@ func (s *Store) EachRevision(ctx context.Context, each func(Row, []core.Snapshot
 	return nil
 }
 
-// Snapshot returns one revision with the bytes of its files, from the three file tables, as
+// Snapshot returns one revision with the bytes of its files, from the four file tables, as
 // they are stored: the caller verifies them. A path met in two tables is an error, as it is
 // in Head.
 func (s *Store) Snapshot(ctx context.Context, id string) (core.Snapshot, error) {
