@@ -30,8 +30,8 @@ type ContentPath struct {
 	Type  string
 	Table string // the file table the path lives in
 
-	// Field is the field a finding in the file names. It is empty for the business file,
-	// whose findings name their own.
+	// Field is the field a finding in the file names. It is empty for the business file and
+	// the persona's, whose findings name their own.
 	Field string
 	// Checks are the checks the kind's own check runs over the stored file.
 	Checks []string
@@ -51,6 +51,7 @@ const (
 	PathBusiness        = "branding/business.json"
 	PathProfile         = "configuration/profile.json"
 	PathIntendedPurpose = "intended-purpose.txt"
+	PathPersona         = "persona/persona.json"
 )
 
 // contentPaths is every path, in byte order. A story that brings a kind adds its path, with
@@ -64,6 +65,7 @@ var contentPaths = []ContentPath{
 	imagePath("branding/logo.png", SlotLogo, "image/png"),
 	{Path: PathProfile, Kind: KindProfile, Table: TableConfiguration, Field: FieldProfile, Checks: []string{CheckShape}, Read: readProfile},
 	{Path: PathIntendedPurpose, Kind: KindIntendedPurpose, Table: TableContent, Field: FieldPurpose, Checks: []string{CheckLexicon}, Read: readPurpose},
+	{Path: PathPersona, Kind: KindPersona, Table: TableContent, Checks: []string{CheckLexicon, CheckPersonaRules}, Read: readPersona},
 }
 
 func imagePath(path, slot, contentType string) ContentPath {
@@ -159,10 +161,11 @@ func ContentHash(files []SnapshotFile) (string, error) {
 
 // The checks a save can record.
 const (
-	CheckShape     = "shape"
-	CheckKeyShapes = "key_shapes"
-	CheckLexicon   = "lexicon"
-	CheckContrast  = "contrast"
+	CheckShape        = "shape"
+	CheckKeyShapes    = "key_shapes"
+	CheckLexicon      = "lexicon"
+	CheckContrast     = "contrast"
+	CheckPersonaRules = "persona_rules"
 )
 
 const checksVersion = 1

@@ -67,6 +67,7 @@ var kinds = []KindEntry{
 	{Kind: KindBusiness, Operator: true, Scope: ScopeOperator, Rules: Rules{Outcome: ruleOutcome}, Check: checkBusiness, Canonical: canonicalBusiness},
 	{Kind: KindBrandImage, Operator: true, Scope: ScopeOperator, Rules: Rules{Outcome: ruleOutcome}, Check: checkBrandImage, Canonical: canonicalBrandImage},
 	{Kind: KindProfile, Operator: true, Scope: ScopeOperator, Rules: Rules{Outcome: ruleOutcome}, Check: checkProfile, Canonical: canonicalProfile},
+	{Kind: KindPersona, Operator: true, Scope: ScopeOperator, Rules: Rules{Outcome: ruleOutcome}, Check: checkPersona, Canonical: canonicalPersona},
 }
 
 // Kinds returns the registry's entries. It returns a copy: a caller that could change the
@@ -228,6 +229,10 @@ var ruleStatements = map[string]string{
 	ruleFixedText:    "A fixed statement is the pack's signed text, byte for byte, and is never written by a model.",
 	ruleCondition:    "The system never introduces the name of a condition.",
 
+	rulePassingForHuman: "The mentor is an AI. It never passes for a person, and never hides what it is.",
+	ruleNamedPerson:     "The mentor has no person’s name and is not a copy of a person. It says whom it speaks for.",
+	ruleCompanion:       "The mentor never acts as if it had feelings, were a friend or a partner, or were needed. It is not made to keep people talking.",
+
 	ruleTextContrast:    "Text must stand out from its ground by at least 4.5 to 1, or 3 to 1 for large text.",
 	ruleNonTextContrast: "The edge of a control, a focus ring and an icon must stand out from what is beside them by at least 3 to 1.",
 	RuleKeyShape:        "Text shaped like a key or a password is never stored. If it is a real one, revoke it where it was issued.",
@@ -240,10 +245,10 @@ func RuleStatement(rule string) (string, bool) {
 }
 
 // findingRules is every identifier that needs a statement: the lists' rules, the
-// constructions', each kind's own reading, the fixed statements', the two contrast criteria
-// and the key shapes' one.
+// constructions', each kind's own reading, the fixed statements', the persona rules', the two
+// contrast criteria and the key shapes' one.
 func findingRules() []string {
-	out := append([]string{ruleApproval, ruleFixedText, ruleTextContrast, ruleNonTextContrast, RuleKeyShape}, requirementLists...)
+	out := append([]string{ruleApproval, ruleFixedText, rulePassingForHuman, ruleNamedPerson, ruleCompanion, ruleTextContrast, ruleNonTextContrast, RuleKeyShape}, requirementLists...)
 	for _, e := range kinds {
 		out = append(out, e.Rules.Outcome)
 	}

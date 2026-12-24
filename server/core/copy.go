@@ -113,7 +113,7 @@ type Finding struct {
 	Term    string // the list's term as the pack writes it, or the construction's name
 	Passage string // the sentence holding the hit
 	Line    int    // 1-based, in the text that was checked
-	Field   string // a copy table's key, a transcript's turn or a business's field; "" for a kind that is one text
+	Field   string // a copy table's key, a transcript's turn, or a business's or a persona's field; "" for a kind that is one text
 }
 
 var (
@@ -135,6 +135,11 @@ const (
 	ruleApproval     = "CCR-12"
 	ruleFixedText    = "CCR-18"
 	ruleCondition    = "CCR-24"
+
+	// The persona's own (personarules.go).
+	rulePassingForHuman = "CCR-03"
+	ruleNamedPerson     = "CCR-13"
+	ruleCompanion       = "CCR-30"
 
 	ruleTextContrast    = "WCAG 2.2 SC 1.4.3"
 	ruleNonTextContrast = "WCAG 2.2 SC 1.4.11"
@@ -395,6 +400,21 @@ func (a span) overlaps(b span) bool { return a.start < b.end && b.start < a.end 
 func (l *CompiledLexicon) read(r reading, text string) []Finding {
 	text = normalise(text)
 	var out []Finding
+	eachSentence(text, func(s string, offset int, locs [][]int, toks []string) {
+		for _, h := range l.spans(r, s, locs, toks) {
+			out = append(out, Finding{
+				Rule: h.rule, List: h.list, Term: h.term, Passage: s,
+				Line: lineAt(text, offset+locs[h.start][0]),
+			})
+		}
+	})
+	return out
+}
+
+// eachSentence hands visit each sentence of a normalised text, in order: the sentence, its
+// offset in the text, and its tokens, as they stand and folded. A line feed inside the
+// sentence is a space in s, and stands at the same offset in the text.
+func eachSentence(text string, visit func(s string, offset int, locs [][]int, toks []string)) {
 	for _, p := range paragraphs(text) {
 		cursor := 0
 		for _, s := range Sentences(p.text) {
@@ -410,17 +430,13 @@ func (l *CompiledLexicon) read(r reading, text string) []Finding {
 			for i, loc := range locs {
 				toks[i] = fold(s[loc[0]:loc[1]])
 			}
-			for _, h := range l.spans(r, s, locs, toks) {
-				offset := p.start + at + locs[h.start][0]
-				out = append(out, Finding{
-					Rule: h.rule, List: h.list, Term: h.term, Passage: s,
-					Line: 1 + strings.Count(text[:offset], "\n"),
-				})
-			}
+			visit(s, p.start+at, locs, toks)
 		}
 	}
-	return out
 }
+
+// lineAt is the line an offset of a text stands on, counted from one.
+func lineAt(text string, offset int) int { return 1 + strings.Count(text[:offset], "\n") }
 
 // normalise prepares a text for reading, keeping every line break it had, so a finding's
 // line is counted in the result. CRLF and a lone CR become LF. Bytes that are not UTF-8 are

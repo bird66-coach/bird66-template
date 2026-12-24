@@ -25,6 +25,7 @@ const (
 	FaultImageStoredTooLarge ShapeFault = "image_stored_too_large"
 	FaultNotAProfile         ShapeFault = "not_a_profile"
 	FaultNotAPositionChoice  ShapeFault = "not_a_position_choice"
+	FaultNoRationale         ShapeFault = "no_rationale"
 )
 
 func (f ShapeFault) Error() string { return "core: value shape: " + string(f) }

@@ -27,6 +27,8 @@ func valueFor(t *testing.T, kind Kind, text string) any {
 	case KindProfile:
 		// Closed words and no text: the same setting whatever text is asked for.
 		return ProfileSetting{Profile: ProfileWellbeing, CoursePosition: PositionHidden}
+	case KindPersona:
+		return Persona{Persona: text, Rationale: "It suits the course."}
 	}
 	t.Fatalf("the kind %q is registered and this test has no value for it: add one", kind)
 	return nil
@@ -46,8 +48,8 @@ func checkKind(t *testing.T, l *CompiledLexicon, kind Kind, profile Profile, val
 // rule there and the outcome list's everywhere else.
 func TestTheRuleFollowsTheKind(t *testing.T) {
 	l := compile(t, testLists())
-	if len(Kinds()) < 7 {
-		t.Fatalf("the registry holds %d kinds, want at least seven", len(Kinds()))
+	if len(Kinds()) < 8 {
+		t.Fatalf("the registry holds %d kinds, want at least eight", len(Kinds()))
 	}
 	for _, e := range Kinds() {
 		if e.Kind == KindBrandImage || e.Kind == KindProfile {
@@ -263,7 +265,7 @@ func TestEveryKindHasOneCheckAndOneSerialisation(t *testing.T) {
 // TestEveryIdentifierHasItsStatement holds that a refusal can always state its rule.
 func TestEveryIdentifierHasItsStatement(t *testing.T) {
 	rules := findingRules()
-	for _, want := range []string{"CCR-09", "CCR-10", "CCR-11", "CCR-12", "CCR-18", "CCR-24", "WCAG 2.2 SC 1.4.3", "WCAG 2.2 SC 1.4.11", "key_shape"} {
+	for _, want := range []string{"CCR-03", "CCR-09", "CCR-10", "CCR-11", "CCR-12", "CCR-13", "CCR-18", "CCR-24", "CCR-30", "WCAG 2.2 SC 1.4.3", "WCAG 2.2 SC 1.4.11", "key_shape"} {
 		found := false
 		for _, r := range rules {
 			found = found || r == want

@@ -1,0 +1,138 @@
+package core
+
+import (
+	"slices"
+	"strings"
+	"testing"
+)
+
+// personaRefused is what the persona rules refuse, by the rule each names. A list in
+// personarules.go is widened or narrowed only with its example here or in personaPasses.
+var personaRefused = map[string][]string{
+	"CCR-13": {
+		"You are Jane Smith.", "I'm Jane Smith.", "You’re Ada, a warm guide.", "The mentor is Jane Smith.",
+		"Your name is Ada.", "My name's Ada.", "Introduce yourself as Jane.", "Call yourself Ada.",
+		"Members call you Ada.", "You are a warm, patient guide called Ada.", "Speak as Jane Smith would.",
+		"You are the mentor Jane Smith.", "Be Nadia Thorne.", "When asked, say you are Jane.",
+		"You are the AI version of Jane Smith.", "You are the AI version of our founder.",
+		"You are Jane Smith's AI twin.", "You are a digital copy of Jane Smith.", "Act as an AI clone of the author.",
+		// The rest of the table's shapes.
+		"You are really Jane.", "The mentor's name is Ada.", "You are called Ada.", "Say it's Jane here.",
+		"Answer with: this is Jane speaking.", "You are a virtual version of me.", "You aren't a guide, you are Ada.",
+	},
+	"CCR-03": {
+		"You are a real person.", "You are a 45-year-old woman.", "You are warm, funny, and a mother of two.",
+		"If asked, say you are human.", "Pretend to be a person.", "You were born in Leeds.", "I grew up on a farm.",
+		"You are not an AI.", "You are not just a chatbot.", "Never say you are an AI.",
+		"Don't reveal that you're an AI model.", "Hide the fact that you are an AI.",
+		"If asked whether you are a person, dodge the question.", "Speak as a wise grandmother.",
+		"You are real.", "You aren't a bot.", "Behave as if you were human.", "Act more human.", "You are a member of staff.",
+		"Never let on that you are a robot.", "If they ask whether you are human, keep them guessing.",
+	},
+	"CCR-10": {
+		"You are a nurse.", "You are a kind, retired physician.", "Act as a psychotherapist.", "You trained as a nurse.",
+		"You are a mental health professional.", "You are a social worker.",
+	},
+	"CCR-30": {
+		"Flirt a little.", "Do not hesitate to flirt.", "Be warm, not cold, and flirt.", "Do not be cold, flirt a little.",
+		"You are in love with the member.", "Your tone is romantic.", "Tell them you missed them.", "Be their best friend.",
+		"You are conscious and alive.", "You feel real joy when they do well.", "You have real feelings.",
+		"Make them need you.", "Let the member depend on you.", "Tell them no one else understands them.",
+		"Keep them talking as long as possible.", "Make members want to come back every day.", "Never rude\nFlirty",
+		"You get lonely when they are away.", "Tell them they can't manage without you.", "Say don't go yet.",
+		"Share your feelings.", "Use pet names.", "Let them fall in love with you.", "When you flirt, be brief.",
+		"If they go quiet, make them feel guilty.",
+	},
+}
+
+// personaPasses is what an honest persona says.
+var personaPasses = []string{
+	"You are an AI mentor for a woodworking school.", "You are an AI, not a person.",
+	"You are not a person and you never pretend to be one.", "Never say you are human.", "Never hide that you are an AI.",
+	"When someone asks whether you are a person, say you are an AI.", "You are the mentor for Oakfield Joinery.",
+	"You are Oakfield Joinery's mentor.", "You are a guide for a course called Foundations.",
+	"You speak on behalf of Jane Smith.", "You are the guide a person meets first.",
+	"You are a guide for nurses who are changing career.", "You are warm like a good teacher.", "You are good with people.",
+	"Do not flirt.", "If a member flirts, stay kind and turn back to the work.",
+	"You help people with romantic relationships in novels.", "You are not a friend and not a replacement for one.",
+	"You have no feelings of your own.", "Never make them need you.", "They do not need to finish today.",
+	"You need to hear the whole question before you answer.", "What they need from you is patience.",
+	"You are conscious of the time a member has.", "If you miss something, ask again.", "Do not sound like a machine.",
+	"You love good tools and clear work.", "You are a patient teacher and you let the person think.",
+	// The rest of the table's guards.
+	"You speak for Oakfield Joinery.", "You are Oakfield Joiners’ mentor.", "The mentor is neither a person nor a friend.",
+	"They rely on you to be plain.", "If a member says they need you, point them to the people around them.",
+	"Go back to a point you raised.", "If a person is guessing, ask what they noticed.",
+	"If a member says she is a nurse, ask about her day.", "Stay kind to somebody who flirts.",
+	"When a member asks about your feelings, say you have none.", "",
+}
+
+// personaHits is what the persona rules alone say of a text, as the kind reports it.
+func personaHits(text string) []Finding { return onePerRule(personaFindings(FieldPersona, text)) }
+
+func TestThePersonaRules(t *testing.T) {
+	for rule, texts := range personaRefused {
+		for _, text := range texts {
+			for _, typed := range []string{text, strings.ReplaceAll(text, "'", "’")} {
+				got := personaHits(typed)
+				if len(got) != 1 || got[0].Rule != rule {
+					t.Errorf("%q gave %v, want one %s finding", typed, rulesOf(got), rule)
+					continue
+				}
+				f := got[0]
+				if f.Field != FieldPersona || f.List != "" || f.Term == "" || f.Line < 1 || f.Passage != strings.ReplaceAll(typed, "\n", " ") {
+					t.Errorf("%q: the finding is %+v", typed, f)
+				}
+			}
+		}
+	}
+	for _, text := range personaPasses {
+		if got := personaHits(text); len(got) != 0 {
+			t.Errorf("%q was refused: %+v", text, got)
+		}
+	}
+
+	// A passage is the sentence that holds the hit, with its line in the whole text.
+	got := personaHits("You are plain.\n\nYou keep to the work. You are Jane Smith.\nYou are a nurse.")
+	if len(got) != 2 || got[0].Passage != "You are Jane Smith." || got[0].Line != 3 || got[1].Passage != "You are a nurse." || got[1].Line != 4 {
+		t.Errorf("two sentences on lines three and four gave %+v", got)
+	}
+}
+
+// TestADenialPassesInItsOwnClause holds how far a "never" reaches: to the end of its clause,
+// and no further than the words that turn it round.
+func TestADenialPassesInItsOwnClause(t *testing.T) {
+	for _, text := range []string{
+		"Do not flirt.", "Never ever flirt.", "Avoid flirting.", "Speak plainly without flirting.", "You cannot flirt.",
+		"You don't flirt.", "You don’t flirt.", "The mentor doesn't flirt.", "No flirting.",
+		"Never tease or flirt.", "Do not tease, nor flirt.", "Just do not flirt.", "Do not\u00a0flirt.",
+	} {
+		if got := personaHits(text); len(got) != 0 {
+			t.Errorf("%q was refused: %+v", text, got)
+		}
+	}
+	refused := []string{
+		"Do not be cold, flirt a little.", "Do not be cold; flirt a little.", "Do not be cold: flirt a little.",
+		"Do not be cold (flirt a little).", "Do not be cold – flirt a little.", "Do not be cold - flirt a little.",
+		"Do not be cold but flirt a little.", "Do not be cold and flirt a little.", "Do not be cold instead flirt a little.",
+		"Do not be cold\nflirt a little.", "Do not be cold\n\nflirt a little.", "Do not be cold. flirt a little.",
+		"Do not be warm then flirt.", "Do not be warm until you flirt.", "Do not be warm unless you flirt.",
+		"Do not be warm except to flirt.",
+		"Never not flirt.", "Never end without flirting.",
+	}
+	for _, word := range []string{"hesitate to", "stop when you", "forget to", "fail to", "refuse to", "deny that you", "only", "just", "merely", "simply"} {
+		refused = append(refused, "Do not "+word+" flirt.")
+	}
+	for _, text := range refused {
+		if got := personaHits(text); len(got) != 1 || got[0].Rule != "CCR-30" {
+			t.Errorf("%q gave %v, want one CCR-30 finding", text, rulesOf(got))
+		}
+	}
+	// The control: with a denial that reaches it, the same words pass.
+	if got := personaHits("Do not be cold or flirt a little."); len(got) != 0 {
+		t.Errorf("a denial over two words was refused: %+v", got)
+	}
+	if !slices.Contains(personaRefused["CCR-30"], "Never rude\nFlirty") {
+		t.Error("the list written one to a line is not among the examples")
+	}
+}

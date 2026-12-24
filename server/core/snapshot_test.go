@@ -121,8 +121,8 @@ func TestEveryContentPathReadsBack(t *testing.T) {
 			t.Errorf("%s lacks its kind, its table, its checks or its reader", p.Path)
 			continue
 		}
-		if (p.Field == "") != (p.Kind == KindBusiness) {
-			t.Errorf("%s names the field %q: every file names one but the business file, whose findings name their own", p.Path, p.Field)
+		if (p.Field == "") != (p.Kind == KindBusiness || p.Kind == KindPersona) {
+			t.Errorf("%s names the field %q: every file names one but the two whose findings name their own", p.Path, p.Field)
 		}
 		configuration := strings.HasPrefix(p.Path, "configuration/")
 		if configuration != (p.Table == TableConfiguration) || !configuration && p.Table != TableContent {

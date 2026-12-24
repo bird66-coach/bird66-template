@@ -19,6 +19,7 @@ import (
 // went unseen — the bump re-keyed its own pin (story 1.11's mutation table, M19). A pin
 // that follows the thing it pins is not a pin.
 var pinnedBlockDigests = map[string]string{
+	"persona-frame-2026-12-25": "08f3c895a512013ee0ac17fa411178322aaf540aba4e82f03485067e377d3605",
 	"dial-posture-2026-09-03":  "a4f4878ae67e382ba9b61111b34c65ca19820ac94122db33281b3f784f271694",
 	"practice-limb-2026-09-28": "8072449dd486749bfbfb553451beba8330e590456b5fb854f144dfec6df9f65e",
 	"briefing-form-2026-09-01": "31feebffb8dbb149f6081d34db4f72ee83a2d0463c2d83afde3bbcd426fa408f",
@@ -45,7 +46,7 @@ func TestPromptBlockVersionsPinTheirText(t *testing.T) {
 // their neighbours use and keeps them from colliding.
 func TestPromptBlockIdentifiersAreDatedAndDistinct(t *testing.T) {
 	seen := map[string]bool{}
-	for _, id := range []string{DialPostureVersion, PracticeLimbVersion, BriefingFormVersion} {
+	for _, id := range []string{PersonaFrameVersion, DialPostureVersion, PracticeLimbVersion, BriefingFormVersion} {
 		if seen[id] {
 			t.Errorf("%s is used for two blocks", id)
 		}
@@ -58,7 +59,7 @@ func TestPromptBlockIdentifiersAreDatedAndDistinct(t *testing.T) {
 	line := PromptBlockVersions()
 	for id := range seen {
 		if !strings.Contains(line, id) {
-			t.Errorf("PromptBlockVersions omits %s; it carries all three identifiers", id)
+			t.Errorf("PromptBlockVersions omits %s; it carries all four identifiers", id)
 		}
 	}
 }
