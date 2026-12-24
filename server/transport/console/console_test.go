@@ -61,6 +61,7 @@ type fakeWriter struct {
 	reached *int
 	err     error
 	read    app.Business
+	persona app.Persona
 	author  app.Author
 	parent  string
 	change  app.Change
@@ -77,6 +78,10 @@ func (f *fakeWriter) Save(_ context.Context, author app.Author, parent string, c
 func (f *fakeWriter) Business(context.Context) (app.Business, error) {
 	*f.reached++
 	return f.read, f.err
+}
+func (f *fakeWriter) Persona(context.Context) (app.Persona, error) {
+	*f.reached++
+	return f.persona, f.err
 }
 func (f *fakeWriter) Image(_ context.Context, slot string) (string, []byte, error) {
 	*f.reached++
@@ -133,7 +138,7 @@ func request(pattern string) *http.Request {
 	var body io.Reader
 	if method == http.MethodPost {
 		// Every POST's handler can parse it: each reads its own members.
-		body = strings.NewReader(`{"code":"123456","parent":"","field":"name","value":"x","data":"","revision_id":"r1","organisation":false,"state":"s"}`)
+		body = strings.NewReader(`{"code":"123456","parent":"","field":"name","value":"x","data":"","persona":"x","manner":"x","rationale":"x","revision_id":"r1","organisation":false,"state":"s"}`)
 	}
 	r := httptest.NewRequest(method, "https://"+host+p, body)
 	if method == http.MethodPost {
@@ -390,8 +395,8 @@ func unguarded(src string) []string {
 }
 
 func TestEveryRouteIsGuarded(t *testing.T) {
-	if len(Routes) != 23 {
-		t.Fatalf("%d routes, want twenty-three", len(Routes))
+	if len(Routes) != 25 {
+		t.Fatalf("%d routes, want twenty-five", len(Routes))
 	}
 	// Every registration in the source passes through guard; a plant without it is found.
 	if got := unguarded("\tmux.Handle(StatePath, http.HandlerFunc(g.state))\n\tmux.HandleFunc(\"GET /x\", g.state)\n"); len(got) != 2 {

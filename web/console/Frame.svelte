@@ -5,6 +5,7 @@
   import { tabs } from './tabs';
   import Business from './Business.svelte';
   import Overview from './Overview.svelte';
+  import PersonaAndVoice from './PersonaAndVoice.svelte';
   import Revisions from './Revisions.svelte';
   import copy from './copy.json';
 
@@ -103,6 +104,8 @@
     <Overview onSignedOut={onSignedOut} />
   {:else if tab.id === 'business'}
     <Business {draft} {unavailable} {read} {onSignedOut} />
+  {:else if tab.id === 'persona-and-voice'}
+    <PersonaAndVoice {read} {onSignedOut} />
   {:else if tab.id === 'revisions'}
     <Revisions {onSignedOut} />
   {:else}

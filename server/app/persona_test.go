@@ -16,7 +16,7 @@ const why = "Our members asked for plain words."
 
 // says is a save of the three texts.
 func says(persona, manner, rationale string) Change {
-	return Change{Field: "persona", Persona: &core.Persona{Persona: persona, Manner: manner, Rationale: rationale}}
+	return Change{Field: "persona", Persona: &PersonaTexts{Persona: persona, Manner: manner, Rationale: rationale}}
 }
 
 func (b *bench) persona() Persona {
@@ -98,7 +98,7 @@ func TestAPersonaNeedsItsReason(t *testing.T) {
 	// Withdrawing both needs one too, and the file stays to hold it.
 	refused[*Invalid](b, "withdrawn with no reason", says("", "", ""))
 	b.save(says("", "", "We start again."))
-	if got := b.persona().Persona; got != (core.Persona{Rationale: "We start again."}) || !slices.Contains(b.paths(), core.PathPersona) {
+	if got := b.persona().PersonaTexts; got != (PersonaTexts{Rationale: "We start again."}) || !slices.Contains(b.paths(), core.PathPersona) {
 		t.Errorf("withdrawn, the head holds %+v in %v", got, b.paths())
 	}
 }
@@ -206,7 +206,7 @@ func TestThePersonaRead(t *testing.T) {
 		t.Errorf("with no persona stored the read is %+v", got)
 	}
 	saved := b.save(says("You are plain.", "Short words.", why)).RevisionID
-	want := Persona{RevisionID: saved, Persona: core.Persona{Persona: "You are plain.", Manner: "Short words.", Rationale: why}, Limits: limits}
+	want := Persona{RevisionID: saved, PersonaTexts: PersonaTexts{Persona: "You are plain.", Manner: "Short words.", Rationale: why}, Limits: limits}
 	if got := b.persona(); got != want {
 		t.Errorf("the read is %+v, want %+v", got, want)
 	}

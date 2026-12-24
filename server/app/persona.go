@@ -11,9 +11,12 @@ import (
 // empty while no persona is.
 type Persona struct {
 	RevisionID string
-	core.Persona
+	PersonaTexts
 	Limits PersonaLimits
 }
+
+// PersonaTexts is a persona, a manner and the reason for them.
+type PersonaTexts struct{ Persona, Manner, Rationale string }
 
 // PersonaLimits is the most characters each of the three texts may hold.
 type PersonaLimits struct{ Persona, Manner, Rationale int }
@@ -25,7 +28,7 @@ func (w *Writer) Persona(ctx context.Context) (Persona, error) {
 		return Persona{}, err
 	}
 	return Persona{
-		RevisionID: head.RevisionID, Persona: v.persona,
+		RevisionID: head.RevisionID, PersonaTexts: PersonaTexts(v.persona),
 		Limits: PersonaLimits{Persona: core.MaxPersona, Manner: core.MaxManner, Rationale: core.MaxRationale},
 	}, nil
 }

@@ -32,11 +32,18 @@ export type Business = {
 export type Finding = { field: string; passage: string; rule: string; statement: string; withheld: boolean };
 
 // What a save comes to when the instance read the value: stored, refused by the checks with
-// what they found, or not of the field's shape, with the reason word.
+// what they found, or not of the field's shape, with the field and the reason word. A save
+// that is unchanged stored nothing, since the draft holds the same already.
 export type Saved =
-  | { kind: 'saved' }
+  | { kind: 'saved'; unchanged: boolean }
   | { kind: 'refused'; findings: Finding[]; more: number }
-  | { kind: 'invalid'; reason: string };
+  | { kind: 'invalid'; field: string; reason: string };
+
+export type PersonaTexts = { persona: string; manner: string; rationale: string };
+export type Persona = PersonaTexts & {
+  revision_id: string;
+  limits: { persona: number; manner: number; rationale: number };
+};
 
 export type Revision = {
   revision_id: string;
@@ -101,8 +108,8 @@ export const business = () => call<Business>('GET', '/v1/console/business');
 
 async function save(path: string, body: unknown): Promise<Saved> {
   try {
-    await call('POST', path, body);
-    return { kind: 'saved' };
+    const { unchanged } = await call<{ unchanged: boolean }>('POST', path, body);
+    return { kind: 'saved', unchanged };
   } catch (err) {
     if (err instanceof Refused && (err.code === 'refused' || err.code === 'invalid')) {
       return { ...(err.body as object), kind: err.code } as Saved;
@@ -126,6 +133,12 @@ export async function saveImage(parent: string, field: Image, file: File | null)
   }
   return save('/v1/console/business/image', { parent, field, data: btoa(bin) });
 }
+
+export const persona = () => call<Persona>('GET', '/v1/console/persona');
+
+// savePersona saves the persona, the manner and the reason for them, together.
+export const savePersona = (parent: string, texts: PersonaTexts) =>
+  save('/v1/console/persona', { parent, ...texts });
 
 export const standing = () => call<Standing>('GET', '/v1/console/publish');
 export const revisions = () => call<{ revisions: Revision[]; older: number }>('GET', '/v1/console/revisions');

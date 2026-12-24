@@ -41,13 +41,13 @@ type Change struct {
 	Text    string
 	Colours map[string]string
 	Image   []byte
-	Persona *core.Persona
+	Persona *PersonaTexts
 }
 
 // texts is what the change says in words, each text with the field a finding in it names.
 func (c Change) texts() []core.PersonaText {
 	if c.Persona != nil {
-		return c.Persona.Texts()
+		return core.Persona(*c.Persona).Texts()
 	}
 	return []core.PersonaText{{Field: c.Field, Text: c.Text}}
 }
@@ -227,11 +227,11 @@ var fields = []field{
 		checks: append(slices.Clone(textChecks), core.CheckPersonaRules),
 		shape: func(c Change) (func(*values), error) {
 			var fault core.ShapeFault
-			field, err := core.PersonaShape(*c.Persona)
+			field, err := core.PersonaShape(core.Persona(*c.Persona))
 			if errors.As(err, &fault) {
 				err = &Invalid{Field: field, Reason: string(fault)}
 			}
-			return func(v *values) { v.persona = *c.Persona }, err
+			return func(v *values) { v.persona = core.Persona(*c.Persona) }, err
 		},
 		value: func(v values) any { return v.persona },
 		// A reason written later, for texts that stand as they were, is not the reason they

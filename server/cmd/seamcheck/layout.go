@@ -904,6 +904,8 @@ var routes = []string{
 	"POST /v1/console/business/image",
 	"GET /v1/console/business/image/{file}",
 	"GET /v1/console/theme.css",
+	"GET /v1/console/persona",
+	"POST /v1/console/persona",
 	"GET /v1/console/revisions",
 	"GET /v1/console/revisions/export",
 	"GET /v1/console/publish",

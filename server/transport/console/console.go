@@ -43,6 +43,8 @@ const (
 	ImageSavePath           = "POST /v1/console/business/image"
 	ImagePath               = "GET /v1/console/business/image/{file}"
 	DraftThemePath          = "GET /v1/console/theme.css"
+	PersonaPath             = "GET /v1/console/persona"
+	PersonaSavePath         = "POST /v1/console/persona"
 	RevisionsPath           = "GET /v1/console/revisions"
 	ExportPath              = "GET /v1/console/revisions/export"
 	PublishStatePath        = "GET /v1/console/publish"
@@ -77,7 +79,7 @@ var Routes = []struct {
 	{SignInBeginPath, Door}, {SignInFinishPath, Door},
 	{SignOutPath, Operator}, {OverviewPath, Operator},
 	{BusinessPath, Operator}, {BusinessSavePath, Operator}, {ImageSavePath, Operator},
-	{ImagePath, Operator}, {DraftThemePath, Operator},
+	{ImagePath, Operator}, {DraftThemePath, Operator}, {PersonaPath, Operator}, {PersonaSavePath, Operator},
 	{RevisionsPath, Operator}, {ExportPath, Operator}, {PublishStatePath, Operator}, {PublishPath, Operator},
 	{GitHubBeginPath, Operator}, {GitHubFinishPath, Operator},
 }
@@ -147,13 +149,14 @@ type door interface {
 	SignOut(id string)
 }
 
-// writePath is the checked write path and what the Business tab reads of it, as app's
-// Writer provides them.
+// writePath is the checked write path and what the Business tab and the Persona and voice tab
+// read of it, as app's Writer provides them.
 type writePath interface {
 	Save(ctx context.Context, author app.Author, parent string, change app.Change) (app.Saved, error)
 	Business(ctx context.Context) (app.Business, error)
 	Image(ctx context.Context, slot string) (contentType string, body []byte, err error)
 	DraftStylesheet(ctx context.Context) (string, error)
+	Persona(ctx context.Context) (app.Persona, error)
 }
 
 type group struct{ Settings }
@@ -181,6 +184,8 @@ func Register(mux *http.ServeMux, s Settings) {
 	mux.Handle(ImageSavePath, g.guard(Operator, http.HandlerFunc(g.saveImage)))
 	mux.Handle(ImagePath, g.guard(Operator, http.HandlerFunc(g.image)))
 	mux.Handle(DraftThemePath, g.guard(Operator, http.HandlerFunc(g.draftTheme)))
+	mux.Handle(PersonaPath, g.guard(Operator, http.HandlerFunc(g.persona)))
+	mux.Handle(PersonaSavePath, g.guard(Operator, http.HandlerFunc(g.savePersona)))
 	mux.Handle(RevisionsPath, g.guard(Operator, http.HandlerFunc(g.revisions)))
 	mux.Handle(ExportPath, g.guard(Operator, http.HandlerFunc(g.export)))
 	mux.Handle(PublishStatePath, g.guard(Operator, http.HandlerFunc(g.publishState)))
