@@ -20,16 +20,16 @@ import (
 const readmePath = "../../../README.md"
 
 // railwayLink is any http or https link whose host is railway.com or railway.app, or a
-// subdomain of either, in any case and with or without a userinfo part, so a spelling
-// is not a way past the test. It stops at whitespace and at the characters Markdown
-// puts after a link.
+// subdomain of either, in any case and with or without a userinfo part. It stops at
+// whitespace and at the characters Markdown puts after a link.
 var railwayLink = regexp.MustCompile(`(?i)https?://(?:[^\s/@)\]>"'` + "`" + `]+@)?(?:[A-Za-z0-9-]+\.)*railway\.(?:com|app)\b[^\s)\]>"'` + "`" + `]*`)
 
 // railwayAddress is railway.com or railway.app, or a subdomain of either, wherever it is
-// written: linked or in prose, with or without a scheme or a port, in any case. It takes
-// what follows the host up to whitespace or the characters Markdown puts after a link.
-// The path is captured, so it can be read as a browser reads it.
-var railwayAddress = regexp.MustCompile(`(?i)(?:[A-Za-z0-9-]+\.)*railway\.(?:com|app)\b(?::[0-9]+)?(/[^\s)\]>"'` + "`" + `]*)?`)
+// written: linked or in prose, with or without a scheme or a port, in any case. The host
+// opens the text or follows a character no host name holds, so another site whose name
+// ends in "railway" is not read as Railway's. The first group is the address, up to
+// whitespace or the characters Markdown puts after a link; the second is its path.
+var railwayAddress = regexp.MustCompile(`(?i)(?:^|[^A-Za-z0-9-])((?:[A-Za-z0-9-]+\.)*railway\.(?:com|app)\b(?::[0-9]+)?(/[^\s)\]>"'` + "`" + `]*)?)`)
 
 // The two refusals of Story 2.11's decision 6, as it gives them: the image of Railway's
 // deploy button, and the address of a template in any of Railway's forms. /deployments and
@@ -39,11 +39,18 @@ var (
 	templateAddress = regexp.MustCompile(`(?i)railway\.(?:com|app)/(?:deploy|new/template|template)(?:[^A-Za-z0-9_-]|$)`)
 )
 
-// pathSegments returns an address's path as a browser sends it and a router reads it:
-// without its query and fragment, percent-decoded once, with empty and dot segments
-// resolved, in lower case. The two patterns above read the text as written, and a port
-// after the host, a doubled slash, a dot segment or a percent-encoded letter is a way past
-// them; none is a way past this reading.
+// pathSegments returns an address's path as a lenient server would read it: without its
+// query and fragment, percent-decoded once, with empty and dot segments resolved, in lower
+// case. The two patterns above read the text as written, and a numbered port after the
+// host, a doubled slash, a dot segment or a percent-encoded letter is a way past them;
+// none of those four is a way past this reading.
+//
+// What is left, and passes: a backslash escape or a character reference inside a Markdown
+// address; a dot after the host, or a colon with no port; a line break or a tab inside an
+// HTML attribute; a backslash written for a slash in the path; and, for the query rule, a
+// link written with no scheme. GitHub renders the first four as the live address. None is
+// written by accident, and a reader of the rendered page would see the button, so they are
+// named here and not chased (Story 2.11, decision 6).
 func pathSegments(rawPath string) []string {
 	if i := strings.IndexAny(rawPath, "?#"); i >= 0 {
 		rawPath = rawPath[:i]
@@ -63,6 +70,7 @@ func pathSegments(rawPath string) []string {
 // The kinds of problem a Railway link can have.
 const (
 	queryProblem    = "a query string"
+	unreadProblem   = "an unreadable link"
 	buttonProblem   = "a deploy button"
 	templateProblem = "a template address"
 )
@@ -73,6 +81,8 @@ func (p linkProblem) String() string {
 	switch p.kind {
 	case queryProblem:
 		return fmt.Sprintf("the Railway link %q carries a query string", p.text)
+	case unreadProblem:
+		return fmt.Sprintf("the Railway link %q cannot be read as an address, so nothing shows it carries no query string", p.text)
 	case buttonProblem:
 		return fmt.Sprintf("a deploy button is present: %q is the button's image", p.text)
 	default:
@@ -80,29 +90,38 @@ func (p linkProblem) String() string {
 	}
 }
 
-// railwayLinks returns every Railway link in body, and the links among them that carry a
-// query string.
-func railwayLinks(body string) (links, queried []string) {
+// railwayLinks returns every Railway link in body, the links among them that carry a
+// query string, and the ones that cannot be read as an address at all.
+func railwayLinks(body string) (links, queried, unread []string) {
 	for _, l := range railwayLink.FindAllString(body, -1) {
 		links = append(links, l)
-		if u, err := url.Parse(l); err != nil || u.RawQuery != "" || u.ForceQuery || strings.Contains(l, "?") {
+		u, err := url.Parse(l)
+		switch {
+		case err != nil:
+			unread = append(unread, l)
+		case u.RawQuery != "" || u.ForceQuery || strings.Contains(l, "?"):
 			queried = append(queried, l)
 		}
 	}
-	return links, queried
+	return links, queried, unread
 }
 
 // linkProblems reads body for Railway links and addresses. It returns how many links it
-// read, and a problem for each link with a query string, each deploy button's image and
-// each template address, linked or not.
+// read, and a problem for each link with a query string, each link that cannot be read,
+// each deploy button's image and each template address, linked or not. The button's image
+// is Railway's own file, the first thing in the path: a file of that name lower down, as
+// an operator's own domain might serve one, is not it.
 func linkProblems(body string) (read int, problems []linkProblem) {
-	links, queried := railwayLinks(body)
+	links, queried, unread := railwayLinks(body)
 	for _, l := range queried {
 		problems = append(problems, linkProblem{queryProblem, l})
 	}
+	for _, l := range unread {
+		problems = append(problems, linkProblem{unreadProblem, l})
+	}
 	for _, m := range railwayAddress.FindAllStringSubmatch(body, -1) {
-		address, segments := m[0], pathSegments(m[1])
-		if buttonImage.MatchString(address) || slices.Contains(segments, "button.svg") {
+		address, segments := m[1], pathSegments(m[2])
+		if buttonImage.MatchString(address) || len(segments) > 0 && segments[0] == "button.svg" {
 			problems = append(problems, linkProblem{buttonProblem, address})
 		}
 		template := len(segments) > 0 && (segments[0] == "deploy" || segments[0] == "template") ||
@@ -171,6 +190,10 @@ func TestTheRailwayLinksCarryNoQuery(t *testing.T) {
 		{"https://railway.com:443/button.svg", buttonProblem},
 		{"https://railway.com//button.svg", buttonProblem},
 		{"https://railway.com/%62utton.svg", buttonProblem},
+		{"https://railway.com/x/../button.svg", buttonProblem},
+		{"https://railway.com:443/button.svg#x", buttonProblem},
+		// The image with a full stop after it, which only decision 6's own pattern reads.
+		{"The image is https://railway.com/button.svg.", buttonProblem},
 		// A template address on the other host, on a subdomain, without a scheme, with
 		// nothing after it, and in spellings the pattern does not reach.
 		{"https://railway.app/template/abc", templateProblem},
@@ -184,6 +207,13 @@ func TestTheRailwayLinksCarryNoQuery(t *testing.T) {
 		{"https://railway.com/x/../deploy/abc", templateProblem},
 		{"https://railway.com/%64eploy/abc", templateProblem},
 		{"https://railway.com/new//%74emplate/abc", templateProblem},
+		{"https://railway.com//template/abc", templateProblem},
+		{"https://railway.com//Deploy/abc", templateProblem},
+		{"https://railway.com//deploy#x", templateProblem},
+		// The address with a comma after it, which only decision 6's own pattern reads.
+		{"see railway.com/deploy, which lists them", templateProblem},
+		// A link no address parser reads is refused as unread, not as carrying a query.
+		{`<img src="https://railway.com\button.svg">`, unreadProblem},
 	} {
 		if _, problems := linkProblems(c.text); !slices.Contains(kinds(problems), c.kind) {
 			t.Fatalf("the control was not refused as %s: %q -> %v", c.kind, c.text, problems)
@@ -195,16 +225,21 @@ func TestTheRailwayLinksCarryNoQuery(t *testing.T) {
 		t.Fatalf("a button that points at the front page was read as %v, want the button's image alone", problems)
 	}
 
-	// The controls that stay allowed, each read as a link: Railway's front page, its
-	// documentation, and the pages whose paths only open like a template's.
+	// The controls that stay allowed, and each that is a link is read as one: Railway's
+	// front page, its documentation, the pages whose paths only open like a template's or
+	// hold "deploy" lower down, a file named like the button's that an operator's own
+	// domain serves, and another site whose name ends in "railway".
 	for _, allowed := range []string{
 		"https://railway.com/",
 		"https://docs.railway.com/",
 		"https://docs.railway.com/deployments/github-autodeploys",
 		"https://docs.railway.com/templates/create",
+		"https://docs.railway.com/cli/deploy",
 		"https://railway.com/deployments",
 		"https://railway.com/new",
 		"the generated domain, `<name>.up.railway.app`",
+		"`<name>.up.railway.app/static/button.svg`",
+		"See www.heritagerailway.com/deploy/timetable for trains.",
 	} {
 		n, problems := linkProblems(allowed)
 		if len(problems) != 0 {
@@ -222,7 +257,7 @@ func TestTheRailwayLinksCarryNoQuery(t *testing.T) {
 		"[Deploy](https://Railway.app/deploy/abc?referralCode=x)",
 		"[Deploy](https://user@railway.com/deploy/abc?ref=x)",
 	} {
-		if _, queried := railwayLinks(planted); len(queried) != 1 {
+		if _, queried, _ := railwayLinks(planted); len(queried) != 1 {
 			t.Fatalf("the control was not refused: %q", planted)
 		}
 	}

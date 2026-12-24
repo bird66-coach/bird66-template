@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode"
 
 	"mentor.example/server/config"
 )
@@ -49,9 +50,11 @@ func credentialed(value string, allowed []string) bool {
 	return userInfo.MatchString(value) || credentialKey.MatchString(value)
 }
 
-// templateFunction is a value only a Railway template fills: the secret function however
-// it is spaced, or any other function call inside a reference's braces.
-var templateFunction = regexp.MustCompile(`(?i)secret\s*\(|\$\{\{\s*[A-Za-z_][A-Za-z0-9_]*\s*\(`)
+// templateFunction is a value only a Railway template fills: the secret function as
+// Railway writes it, with its bracket straight after its name, or any function call inside
+// a reference's braces however it is spaced. A value that says "a new secret (the output
+// of ...)" holds no function and is not refused.
+var templateFunction = regexp.MustCompile(`(?i)secret\(|\$\{\{\s*[A-Za-z_][A-Za-z0-9_]*\s*\(`)
 
 // leftToATemplate says why a value is one only a template would fill, or returns "". No
 // Railway template exists (Story 2.11): nothing prompts an operator for a value, and
@@ -213,6 +216,16 @@ func TestTheGuideMatchesConfig(t *testing.T) {
 	if problems := guideProblems(instance, migrator, names); len(problems) != 0 {
 		t.Fatalf("the clean tables the plants start from have problems: %q", problems)
 	}
+	// Honest values that speak of a secret, with a bracketed remark after the word, hold no
+	// template function.
+	for _, honest := range []string{
+		"yours: a new secret (the output of `openssl rand -hex 32`)",
+		"yours: your relay's secret (its API key)",
+	} {
+		if why := leftToATemplate(honest); why != "" {
+			t.Fatalf("the honest value %q was refused: it %s", honest, why)
+		}
+	}
 	clone := func(m map[string]string) map[string]string {
 		out := map[string]string{}
 		for k, v := range m {
@@ -242,6 +255,7 @@ func TestTheGuideMatchesConfig(t *testing.T) {
 		{"an instance value left as Prompted, with a space", func(m map[string]string) { m["INSTANCE_VENDOR_API_KEY"] = " Prompted" }, nil, "rule 5"},
 		{"the migrator's secret as the template function", nil, func(m map[string]string) { m["INSTANCE_SECRET"] = "${{secret(64, \"abcdef0123456789\")}}" }, "rule 5"},
 		{"the migrator's secret as the template function, spaced", nil, func(m map[string]string) { m["INSTANCE_SECRET"] = "${{ Secret (32) }}" }, "rule 5"},
+		{"the migrator's secret as the function with no braces", nil, func(m map[string]string) { m["INSTANCE_SECRET"] = "secret(32)" }, "rule 5"},
 		{"another template function on the instance", func(m map[string]string) { m["PORT"] = "${{randomInt(1024, 65535)}}" }, nil, "rule 5"},
 	} {
 		i, m := clone(instance), clone(migrator)
@@ -281,11 +295,12 @@ var walkHeadings = []string{
 const supplierSentence = "The supplier receives nothing from Railway about you, your project or your deploys."
 
 // refusedPhrases are what the guide no longer describes: eject, a marketplace and a
-// template's author. The first needs a word to open with it, so "rejected" and "project"
-// are not refused. The third is Story 2.11's decision 6 widened by one character: the
-// apostrophe may be the typeset one.
+// template's author. Two are Story 2.11's decision 6 widened. The first needs "eject" to
+// open the line or to follow anything but a letter, so "rejected" is not refused, and
+// Markdown's underscore emphasis, which a word boundary reads as part of the word, does
+// not hide it. In the third the apostrophe may be the typeset one.
 var refusedPhrases = []*regexp.Regexp{
-	regexp.MustCompile(`(?i)\beject`),
+	regexp.MustCompile(`(?i)(?:^|[^a-z])eject`),
 	regexp.MustCompile(`(?i)marketplace`),
 	regexp.MustCompile(`(?i)template(['’]s)?[ -]author`),
 }
@@ -307,7 +322,7 @@ func walkProblems(guide string) []string {
 		}
 		switch {
 		case len(at) == 0:
-			problems = append(problems, fmt.Sprintf("heading missing: no line of the guide is %q", h))
+			problems = append(problems, fmt.Sprintf("heading missing: no line of the guide is exactly %q", h))
 		case len(at) > 1:
 			problems = append(problems, fmt.Sprintf("heading twice: %q is on %d lines", h, len(at)))
 		case at[0] < last:
@@ -322,6 +337,8 @@ func walkProblems(guide string) []string {
 	for i, l := range lines {
 		for _, r := range refusedPhrases {
 			if m := r.FindString(l); m != "" {
+				// The first pattern may take the character before the word with it.
+				m = strings.TrimLeftFunc(m, func(c rune) bool { return !unicode.IsLetter(c) })
 				problems = append(problems, fmt.Sprintf("refused phrase: line %d holds %q", i+1, m))
 			}
 		}
@@ -335,8 +352,8 @@ func TestTheGuideWalksTheOperatorsOwnCopy(t *testing.T) {
 	}
 
 	// The plants start from a fixed clean text, asserted clean, not from the guide, so a
-	// fault in the guide cannot leak into every plant. It holds words a careless pattern
-	// would refuse: "rejected", "project", and a template's author named another way.
+	// fault in the guide cannot leak into every plant. It holds what a careless pattern
+	// would refuse: the word "rejected", and a template's author named another way.
 	clean := strings.Join([]string{
 		"# Setup guide",
 		"",
@@ -396,6 +413,10 @@ func TestTheGuideWalksTheOperatorsOwnCopy(t *testing.T) {
 		{"a heading with more on its line", replace("## Wait for CI", "## Wait for CI on both services"), "heading missing"},
 		{"the sentence deleted", replace(supplierSentence, ""), "sentence missing"},
 		{"the sentence reworded", replace("receives nothing from Railway", "receives no report from Railway"), "sentence missing"},
+		{"the sentence in capitals", replace(supplierSentence, strings.ToUpper(supplierSentence)), "sentence missing"},
+		{"eject as a step, in underscore emphasis", add("1. __Eject both services to your own GitHub.__"), "refused phrase"},
+		{"eject as a button's name, in underscore emphasis", add("In each service's settings click _Eject_."), "refused phrase"},
+		{"a Template Author, in capitals", add("What a Template Author sees is not described."), "refused phrase"},
 		{"eject as a step", add("1. **Eject both services to your own GitHub.**"), "refused phrase"},
 		{"a service that is not ejected", add("A service that is not ejected never deploys a new commit."), "refused phrase"},
 		{"the marketplace", add("The template is published on Railway's marketplace."), "refused phrase"},

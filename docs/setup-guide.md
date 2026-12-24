@@ -2,7 +2,7 @@
 
 This guide walks an operator the supplier has accepted from the template repository to a running instance, in this order: your own private repository, generated from the template; a Railway project you build from that repository by hand, with Postgres 18, the one-shot migrator and the instance; Wait for CI; and the protection of your default branch. It then says what a deploy does, how the secret is rotated, what the supplier receives, and how updates reach you.
 
-Railway reads nothing in this repository that describes the project: its pages say that new services cannot opt into a repository configuration file, and that existing files stop being read on 1 January 2027 (config-as-code). So this guide is the project's record. Tests in `server/cmd/deploysmoke` hold it: one holds the two variable tables below to the instance's and the migrator's own configuration tables, one holds the walk to its order, and one reads every Railway link.
+This repository carries no file that describes the project to Railway. Railway's `railway.json` and `railway.toml` are deprecated: its pages say that new services cannot opt into them, and that existing files stop being read on 1 January 2027 (config-as-code; infrastructure-as-code). Their replacement, a file under `.railway/`, is applied from Railway's command line, which this guide does not use. So this guide is the project's record. Tests in `server/cmd/deploysmoke` hold it: one holds the two variable tables below to the instance's and the migrator's own configuration tables, one holds the walk to its order, and one reads every Railway link.
 
 Railway's documentation is cited by page under https://docs.railway.com/, and GitHub's by the page's title under https://docs.github.com/, each as read on 24 December 2026. Both change their screens. Each step therefore says what the setting is, and then where the documentation put it on that day.
 
@@ -27,7 +27,7 @@ You deploy from a repository of your own, generated from the template the suppli
 5. Leave **Include all branches** unselected: you need the default branch only.
 6. Choose **Create repository from template**.
 
-GitHub's command line does the same: `gh repo create <name> --template <the template> --private`. Give `--private` every time, and read the new repository's visibility back before anything else.
+GitHub's command line does the same: `gh repo create <name> --template <the template> --private`, with the name written `<owner>/<name>` when the owner is an organisation. Give `--private` every time, and read the new repository's visibility back before anything else.
 
 **Read the first CI run before you deploy anything.** Creating a repository from a template starts the workflow as a push does (GitHub: "Events that trigger workflows"). Open the repository's Actions tab, wait for the run of `.github/workflows/ci.yml`, and see that every job ends green, the build gate's last. The workflow needs no secret and no variable: add none. If no run appears, see that Actions is allowed for the repository (GitHub: "Managing GitHub Actions settings for a repository") and that your allowance is not spent, then push an empty commit to start one. Do not go on while that run is red or missing.
 
@@ -41,7 +41,7 @@ Railway had two dashboards on the day its pages were read: the classic one, whic
 
 Railway reaches a private repository through its GitHub app, and a service deploys a push on its own only when a member of the Railway project has a connected GitHub account with contributor access to the repository (services; deployments/github-autodeploys).
 
-1. Link your Railway account to the GitHub account that owns your repository, or that can write to it. Railway asks for this when you first choose a GitHub repository (quick-start).
+1. Link your Railway account to the GitHub account that owns your repository, or that can write to it. Railway asks for this when you first choose a GitHub repository (quick-start), which in this walk is the last step of the order below. Its pages name a place to do it beforehand only where they speak of a private repository in a template: the `GitHub` panel under `Account Integrations` in your account's General Settings, with its `Edit Scope` option (templates/create).
 2. Install Railway's GitHub app on the account that owns the repository, at https://github.com/apps/railway-app/installations/new, which Railway's "services" page links to. Give it access to that one repository and no other.
 
 ### The order
@@ -50,10 +50,10 @@ The order matters. A service created straight from a repository can build at onc
 
 1. **Create an empty project.** In the dashboard, **New Project**, then **Empty project** (quick-start; deployments/monorepo).
 2. **Add Postgres and settle its version,** as "Postgres" below says, before anything else exists.
-3. **Add two empty services** with the **Empty Service** option, and name them `migrate` and `instance` (services). Creating and renaming a service is a staged change: Railway collects such changes, shows their number in a banner on the canvas, and applies them when you choose **Deploy** there; **Details** shows them first (deployments/staged-changes). Apply these now. Railway's walk applies at the same point, before any source is connected (deployments/monorepo).
+3. **Add two empty services** with the **Empty Service** option, and rename them `migrate` and `instance`, as Railway's walk renames its own two (deployments/monorepo). Creating and renaming a service is a staged change: Railway collects such changes, shows their number in a banner on the canvas, and applies them when you choose **Deploy** there; **Details** shows them first (deployments/staged-changes). Apply these now. Railway's walk applies at the same point, before any source is connected (deployments/monorepo).
 4. **Set each service's settings and variables,** as its section below gives them, all but the source. They are staged changes too. Leave them staged.
 5. **Add the instance's volume,** mounted at `/data` (volumes).
-6. **Generate the instance's public domain** (networking/domains/working-with-domains). Networking changes are not staged: the domain exists at once (deployments/staged-changes). If Railway asks which port the domain serves, give `8080`.
+6. **Generate the instance's public domain** (networking/domains/working-with-domains). Networking changes are not staged: the domain exists at once (deployments/staged-changes). If Railway asks which port the domain serves, give `8080`. If Railway will not generate a domain for a service that has never deployed, go on to step 7: the instance's first deployment then fails, because its origin has no host. Generate the domain then, and redeploy the instance. Railway's own walk generates its domains after the services have deployed (deployments/monorepo).
 7. **Only then connect your repository to both services and apply,** as "Connect the repository and deploy" below says.
 
 Where Railway's pages put each setting:
@@ -61,7 +61,7 @@ Where Railway's pages put each setting:
 | Setting | Where, on 24 December 2026 | Page |
 | --- | --- | --- |
 | A service's settings | click the service's tile on the canvas, then the Settings tab | services |
-| Name | given when the service is created, or by renaming it; 32 characters at most | services |
+| Name | by renaming the service once it is created; 32 characters at most. Railway's pages do not say where on the screen a service is renamed. | deployments/monorepo; services |
 | Source and branch | Settings, under Source (also called Service Source): **Connect Repo**. The branch that triggers a deploy is chosen in the same settings. | services; deployments/github-autodeploys |
 | Root directory | Settings. It defaults to `/`, which is what both services need. | builds/build-configuration |
 | Builder | nothing to set: Railway builds with a file named `Dockerfile` at the root of the source when it finds one, and the build log then reads "Using detected Dockerfile!" | builds/dockerfiles |
@@ -81,20 +81,29 @@ Railway's own PostgreSQL database service, added from the project canvas (databa
 | Setting | Value |
 | --- | --- |
 | Name | `Postgres`: the other two services refer to it by this name |
-| Image | `ghcr.io/railwayapp-templates/postgres-ssl:18.6@sha256:359787d899063c1e3bdae85e8999230d251ffbb937e8256195cd81f482cdfc95` |
+| Image | PostgreSQL 18: the image "Settle the version first" below leaves the database on |
 | Public networking | none: no domain, no TCP proxy and no public access |
 | Volume | Railway's own, as it comes |
 
-**Settle the version first.** This project runs PostgreSQL 18, the only version CI tests the instance on. Railway's pages do not say which version a new database starts on, and the `latest` tag of Railway's image was PostgreSQL 16 on the day read (the image's package page and README on GitHub; databases/postgresql links to the image). So open the database's settings and read its image before you create anything else. Railway's pages put a service's image under Source (deployments/image-auto-updates).
+**Settle the version first.** This project runs PostgreSQL 18, the only version CI tests the instance on. Railway's pages do not say which version a new database starts on, and the `latest` tag of Railway's image was PostgreSQL 16 on the day read (the image's package page and README on GitHub; databases/postgresql links to the image). So open the database's settings and read its image before you create anything else. Railway's pages put a service's source, a repository or an image, in its settings under Source (platform/the-basics; services).
 
-- **If it is already on 18,** set the image to the one above. If it already runs a newer 18 than this pin, leave its image as it is: do not step a database back.
-- **If it is on an earlier version,** do not edit the tag to reach 18. Railway's page says that changing the tag across a major version "does **not** run `pg_upgrade`", and that the database "will very likely refuse to start, or start against data it can't safely read" (databases/postgresql-major-upgrade). Use the route that page gives: in the database service, **Database**, then **Config**, then **Major Version Upgrade**. It takes versions 14 to 17 to a newer one, and needs the image on a tag that names its major version. When the database is on 18, set the image as the line above says.
+What you want at the end is a database on PostgreSQL 18, on this image or on a newer 18:
 
-Three things to know before you pin the image:
+`ghcr.io/railwayapp-templates/postgres-ssl:18.6@sha256:359787d899063c1e3bdae85e8999230d251ffbb937e8256195cd81f482cdfc95`
+
+It is the image the deploy of 7 October 2026 ran ("As seen on a test deploy").
+
+- **If the database is on a newer 18 than that image, leave its image as it is:** do not step a database back. On the day read Railway's newest 18 tag was `18.7`, so a new database that starts on 18 is likely to be here, and the image above is then the record of what was last seen working and not something you set.
+- **If it is on 18.6 or an older 18,** set the image to the one above.
+- **If it is on an earlier version,** do not edit the tag to reach 18. Railway's page says that changing the tag across a major version "does **not** run `pg_upgrade`", and that the database "will very likely refuse to start, or start against data it can't safely read" (databases/postgresql-major-upgrade). Use the route that page gives: in the database service, **Database**, then **Config**, then **Major Version Upgrade**. It takes versions 14 to 17 to a newer one, and needs the image on a tag that names its major version: "The `:latest` tag isn't supported". The page does not say how a database on `latest` gets there; setting its tag to the major version it already runs crosses no major version. When the upgrade has ended on 18, leave the image where the upgrade put it.
+
+A change to the database's image is a staged change like any other (services): apply it with **Deploy**, and see the database running again, before you go on.
+
+If you set the image above, three things to know:
 
 - Changing a database's image, start command or variables "makes the database yours to manage" (databases/postgresql). Railway's support still helps with the platform (databases).
 - Point-in-time recovery does not support a pin to a minor version: "Keep the image on a major tag" (volumes/point-in-time-recovery). It is off unless you switch it on. If you want it, use the tag `18` in place of the image above.
-- The pin is an older build. On the day read the tag `18.6` had been rebuilt since the pin was taken and no longer pointed at this digest, and the newest 18 tag was `18.7`. The pinned digest itself still answered in the registry that day.
+- The pin is an older build. On the day read the tag `18.6` had been rebuilt since the pin was taken and no longer pointed at this digest. The pinned digest itself still answered in the registry that day.
 
 Leave the database's volume as Railway made it. Moving, detaching or swapping it is on Railway's list of changes that take a database out of its support (databases), and the image's start script refuses to run with the volume mounted anywhere else.
 
@@ -122,7 +131,7 @@ Its variables:
 
 Railway runs a start command without a shell (deployments/start-command), so it is the one word `/migrate`. On the deploy of 7 October 2026 it replaced the image's own command whole ("As seen on a test deploy").
 
-The migrator does not retry its first connection. If Postgres is not yet answering when it runs, On Failure restarts the failed run, up to Railway's limit of ten restarts (deployments/restart-policy), and the migrator exits 0 once it has migrated, which On Failure does not restart. If the limit is reached, the migrator stops and the instance stays not ready with the reason `schema_behind`: redeploy the `migrate` service once Postgres is up. Every failed run can be repeated: the migrator takes its lock and applies the chain in order.
+The migrator does not retry its first connection. If Postgres is not yet answering when it runs, On Failure restarts the failed run, up to ten times, which is Railway's default for On Failure (deployments/restart-policy), and the migrator exits 0 once it has migrated, which On Failure does not restart. If the restarts run out, the migrator stops and the instance is not ready, with the reason `schema_behind`: redeploy the `migrate` service once Postgres is up. An instance that has not become ready within its health check's timeout, 300 seconds by default, has its deployment marked failed (deployments/healthchecks): redeploy the instance too, once the migrator's log ends `migrated`. Every failed run can be repeated: the migrator takes its lock and applies the chain in order.
 
 ### The instance
 
@@ -161,15 +170,15 @@ When both services hold every setting and variable above, the instance has its v
 2. Read the staged changes under **Details**, then choose **Deploy** (deployments/staged-changes).
 3. Watch the two builds. Each build log should say that Railway is using the detected `Dockerfile`.
 4. See that the migrator's log ends `migrated` and its deployment ends as completed, and that the instance becomes active.
-5. Open the instance's domain. It serves the console's sign-in, and `/readyz` on it answers `{"status":"ready"}`.
-6. Open the domain's settings and see that it serves port 8080. Railway's walk generates a domain after the service has deployed, when it detects the port by itself (deployments/monorepo); here the domain came first, so look, and set the port if it differs.
+5. Open the domain's settings and see that it serves port 8080. Railway's walk generates a domain after the service has deployed, when it detects the port by itself (deployments/monorepo); here the domain came first, so look, and set the port if it differs.
+6. Open the instance's domain. It serves the console's sign-in, and `/readyz` on it answers `{"status":"ready"}`.
 7. See that Postgres still has no domain and no TCP proxy.
 
 From then on a push to your default branch deploys both services. Do the next two sections before you push anything.
 
 ## Wait for CI
 
-In each of `migrate` and `instance`, open the service's settings and switch on **Wait for CI** (deployments/github-autodeploys). Railway shows the switch when the connected repository has a workflow that runs on `push`, which `.github/workflows/ci.yml` does, and its page asks first that you have accepted the updated permissions of Railway's GitHub app.
+In each of `migrate` and `instance`, open the service's settings and switch on **Wait for CI** (deployments/github-autodeploys). Railway shows the switch when the connected repository has a workflow that runs on `push`, which `.github/workflows/ci.yml` does, and its page asks first that you have accepted the updated permissions of Railway's GitHub app. Railway collects changes to a service as staged changes (services), and its pages do not say whether this switch is one: if the banner on the canvas shows a change waiting, apply it with **Deploy**, or the switch is not in force. Applying redeploys the services a change touches; holding the Alt key while choosing **Deploy** commits the changes without a redeploy (deployments/staged-changes).
 
 With it on, a new deployment waits, in a state Railway calls `WAITING`, until every GitHub Actions check suite on its commit has finished. Railway reads each workflow run's conclusion and ignores checks from other GitHub apps:
 
@@ -188,6 +197,7 @@ This is a requirement, and it needs the paid plan "What you need" names. In your
 
 | Setting | Value |
 | --- | --- |
+| Ruleset name | any name of your own |
 | Enforcement status | Active |
 | Bypass list | empty: no role, no team and no app |
 | Target branches | the default branch |
@@ -195,20 +205,22 @@ This is a requirement, and it needs the paid plan "What you need" names. In your
 | Require status checks to pass before merging | on, with the check `build gate` added |
 | Require branches to be up to date before merging | on |
 
-Add the check by typing its name, `build gate`, exactly. It is the name the workflow gives the verdict of a pull request's run; a push's run reports as `build gate (push)`, so GitHub may not offer the name in a list before your repository has had its first pull request. Leave the rules GitHub selects by default as they are, and do not switch on a merge queue.
+Add the check by typing its name, `build gate`, exactly. It is the name the workflow gives the verdict of a pull request's run; a push's run reports as `build gate (push)`, so GitHub may not offer the name in a list before your repository has had its first pull request. GitHub also says that a required status check "must have completed successfully in the chosen repository during the past seven days" (GitHub: "Troubleshooting required status checks"), and on a new repository `build gate` has never reported. If GitHub will not take the name, open a pull request with any small change, let its run end green, and add the check then.
+
+The pull-request rule has settings of its own. Leave its number of required approvals at zero unless a second person reviews your pull requests: above zero, every pull request needs that many approving reviews from reviewers with write access (GitHub: "Available rules for rulesets"), and an operator who works alone has no such reviewer and no bypass. Leave the rules GitHub selects by default as they are, and do not switch on a merge queue. Then choose **Create**: an active ruleset takes effect at once.
 
 With your own repository, Wait for CI and this ruleset, every commit on the default branch has a tree CI passed on its pull request. A commit that carries a skip directive gets no run of its own, and the ruleset is what makes its tree one CI already ran: it arrived by a pull request whose `build gate` check passed on a branch that was up to date.
 
-Nothing in CI can read your repository's settings without a token, so these two sections rest on you.
+No job in CI reads your repository's rulesets or your Railway services' settings, so these two sections rest on you.
 
 ## What a deploy does
 
-1. When you apply the first staged changes, Railway builds the migrator and the instance from your repository. Applying staged changes is one of the batch deploys in which a service that references another waits for it (deployments/deployment-actions): the migrator references Postgres, and the instance references both.
+1. When you apply the staged changes that connect your repository, Railway builds the migrator and the instance from it. Applying staged changes is one of the batch deploys in which a service that references another waits for it (deployments/deployment-actions): the migrator references Postgres, and the instance references both.
 2. The migrator applies the schema, sets up the database roles, logs `migrated` and exits 0.
 3. The instance starts and answers its health check once it holds its lock, the schema is the version it expects, and the pack it carries has verified. Until the migrator has recorded the schema version, the instance stays not ready with the reason `schema_behind`; Railway's health check waits up to 300 seconds by default (deployments/healthchecks).
 4. The generated domain serves the console's sign-in. Signing in sends a code to `INSTANCE_OPERATOR_EMAIL` through your relay.
 
-On a later push the services deploy independently (deployments/deployment-actions). Readiness, not Railway, orders them: an instance whose schema is behind stays not ready until the migrator has run. Because the instance has a volume, Railway stops the old deployment before it starts the new one (volumes/reference), so every redeploy has a short gap, and a deploy that carries a migration is down for the migration's length. A migration that fails leaves the instance not ready until a fixed migrator runs. Railway goes on asking the health check after a deployment is live, and restarts an instance that stops answering, as the restart policy says (deployments/healthchecks).
+On a later push the services deploy independently (deployments/deployment-actions). Readiness, not Railway, orders them: an instance whose schema is behind stays not ready until the migrator has run. Because the instance has a volume, Railway stops the old deployment before it starts the new one (volumes/reference), so every redeploy has a short gap, and a deploy that carries a migration is down for the migration's length. A migration that fails, or one that takes longer than the health check's timeout, leaves the new deployment of the instance not ready, and Railway marks a deployment failed when it has not answered within that timeout: once a fixed migrator has run, redeploy the instance. The timeout is 300 seconds by default, and is a number on the service's settings page or the service variable `RAILWAY_HEALTHCHECK_TIMEOUT_SEC` (deployments/healthchecks). Railway goes on asking the health check after a deployment is live, and restarts an instance that stops answering, as the restart policy says (deployments/healthchecks).
 
 A push made by a member of your repository who has no linked Railway account is not deployed by default. Railway holds it as a deployment approval on the service, and you choose **Approve** or reject it (services).
 
@@ -216,7 +228,7 @@ A push made by a member of your repository who has no linked Railway account is 
 
 **The volume.** The instance has one replica, which the volume enforces: Railway does not run replicas of a service with a volume, nor two deployments mounted to it at once (volumes/reference). Nothing writes to the volume yet.
 
-**The console's origin.** On a fresh deploy the console is served on the instance's generated domain, `<name>.up.railway.app`, which is a site of its own for cookies and passkeys because `up.railway.app` is on the Public Suffix List. When you set your own domain, set `INSTANCE_CONSOLE_ORIGIN` to `https://console.<your domain>`. A passkey belongs to the exact host it was made on, so the one you registered on the generated domain does not work there: sign in on the new host with an emailed code and register a new passkey.
+**The console's origin.** On a fresh deploy the console is served on the instance's generated domain, `<name>.up.railway.app`, which is a site of its own for cookies and passkeys because `up.railway.app` is on the Public Suffix List (https://publicsuffix.org/, read on 24 December 2026). When you set your own domain, set `INSTANCE_CONSOLE_ORIGIN` to `https://console.<your domain>`. A passkey belongs to the exact host it was made on, so the one you registered on the generated domain does not work there: sign in on the new host with an emailed code and register a new passkey.
 
 ## Rotating the secret
 
@@ -237,14 +249,17 @@ Nothing that changes in the template reaches your repository or your project unl
 The walk above has not yet been made on a repository generated from the template. Each GitHub and Railway step is placed where their documentation of 24 December 2026 places it, and nobody has yet followed these steps on the screens. This section will be rewritten from the first such walk. Until then these in particular are unseen:
 
 - whether an invited account that can only read the template can generate a repository from it;
+- whether the first CI run of a repository generated from the template starts by itself and ends green;
 - which version a new Railway database starts on, and whether its image can be set before it first starts;
 - whether Railway generates the instance's domain before the instance has deployed, and with which port;
-- whether Railway shows the Wait for CI switch for this workflow, whose `push` trigger names every branch where Railway's example names one;
+- whether Railway shows the Wait for CI switch for this workflow, whose `push` trigger names every branch where Railway's example names one, and whether the switch is a staged change;
+- the ruleset, whole: which settings its pull-request rule shows, and whether GitHub takes the name of a check that has never reported;
 - whether a sign-in code leaves Railway, on any plan;
 - whether applying the staged changes holds the instance back until the migrator has finished;
+- where a service is renamed, and whether an empty service takes its start command and health check before a source is connected;
 - where each setting sits on the screens.
 
-What has been seen is an earlier deploy of the same three services, with the same image, settings and variables, made once from a Railway template into a new project on 7 October 2026, with placeholder values for the six values that are yours. Of what Railway showed then, this still bears on a project built by hand:
+What has been seen is an earlier deploy of the same three services, with the same image, settings and variables, made once from a Railway template into a new project on 7 October 2026. The six values on the instance that are yours held placeholders, and the migrator's secret, which you now make yourself, was generated by Railway. Of what Railway showed then, this still bears on a project built by hand:
 
 - **The image digest.** The Postgres service's image field takes a digest: the image above, pinned by `@sha256:`, deployed as given.
 - **The console's origin on the first deploy.** `RAILWAY_PUBLIC_DOMAIN` was set on the first deploy. The instance's generated domain served the console's sign-in page with `frame-ancestors 'none'`, `/readyz` answered `{"status":"ready"}`, and the console's state read no operator enrolled.
