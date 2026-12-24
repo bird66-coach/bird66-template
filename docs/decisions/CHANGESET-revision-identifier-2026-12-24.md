@@ -2,7 +2,8 @@
 
 **Date:** 24 December 2026
 **Prepared by:** the agent, in Story 3.2's create step (`_bmad-output/implementation-artifacts/3-2-the-checked-write-path-draft-revisions-and-the-business-page.md`, delegated ruling 9)
-**Status:** APPROVED UNDER DELEGATION (owner's instruction of 24 December 2026), awaiting the owner's ratification. Not yet applied: Story 3.2's development applies it at task A0, with its checks.
+**Status:** APPLIED 25 December 2026, under delegation (owner's instruction of 24 December 2026), awaiting the owner's ratification. Applied by Story 3.2's development at task A0, its one edit as written; the checks below printed their counts.
+**Original status:** APPROVED UNDER DELEGATION (owner's instruction of 24 December 2026), awaiting the owner's ratification. Not yet applied: Story 3.2's development applies it at task A0, with its checks.
 **Authority:** the owner's standing instructions of 24 December 2026 to every unattended session: a changeset a story needs is written by its create step with this status and applied by its development, and the owner ratifies or overturns it afterwards. "Changes to governing documents are prepared as changesets for the owner, never edited by an agent" (FR-91). The one edit is to the architecture spine in this tree. Nothing else changes a governing document.
 
 This file names no other business and not the owner (D-15; CCR-59).

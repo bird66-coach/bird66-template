@@ -4,7 +4,7 @@ baseline_commit: 5235d84
 
 # Story 3.2: The checked write path, draft revisions and the Business page
 
-Status: ready-for-dev
+Status: in-progress
 
 <!-- Created 24 December 2026 by bmad-create-story. It was drafted against 6ad9877 and, when `main` moved during validation, re-based twice: on dad89e1, which is main after Story 3.1's create step (#4) and Story 2.11's first development pull request (#8), and after the last validation round on 5235d84, which adds the build-order changeset (#9) and Story 2.11's code review (#10). Every cite below is against 5235d84 unless it names the archive, a changeset or a URL; the archive is read at its own `main`, 0fe4d38. The second re-base moved six cites, into the sprint file and Story 2.11's file, each read again at its new line.
 
@@ -485,9 +485,9 @@ Not put to the owner again.
 
 ### Group A0: the changeset (delegated ruling 9)
 
-- [ ] **A0.1.** Run the changeset's "before" checks; each prints its stated count.
-- [ ] **A0.2.** Apply its one edit to the spine by text match, never by line number. Run its "after" checks.
-- [ ] **A0.3.** Change the changeset's status line as it says. Append the spine's memlog line in the archive: the last line of the hidden file `.memlog.md` at the spine folder's same relative path under `$ARCH`, in the form of the `- (change)` line that ends it, saying that the approval was delegated and awaits the owner's ratification; the file's frontmatter is left as it is (2-11:338). Check it with `/usr/bin/grep -c -e '^- (change).*CHANGESET-revision-identifier-2026-12-24'` on that file, which prints 0 before and 1 after (without `-E`, so the brackets are literal). Commit it there on the archive's `main`, staged by name, as Story 2.11's task A3 did: an unattended session gives that one `git -C "$ARCH" commit` the name and email that `git config` prints in `$WT`, each with `-c` placed before the word `commit`, and leaves the archive's configuration as it is (2-11:524). Other stories' unpushed commits may already sit on the archive's `main`, as Story 2.11's and Story 3.1's do: leave them, and commit on top. Do not push: pushing the archive is the owner's, and one push sends every commit that waits. Record the commit's identifier here and in the owner-queue file beside the push that waits. If the archive cannot be written, record that and put the line itself in the owner-queue file.
+- [x] **A0.1.** Run the changeset's "before" checks; each prints its stated count.
+- [x] **A0.2.** Apply its one edit to the spine by text match, never by line number. Run its "after" checks.
+- [x] **A0.3.** Change the changeset's status line as it says. Append the spine's memlog line in the archive: the last line of the hidden file `.memlog.md` at the spine folder's same relative path under `$ARCH`, in the form of the `- (change)` line that ends it, saying that the approval was delegated and awaits the owner's ratification; the file's frontmatter is left as it is (2-11:338). Check it with `/usr/bin/grep -c -e '^- (change).*CHANGESET-revision-identifier-2026-12-24'` on that file, which prints 0 before and 1 after (without `-E`, so the brackets are literal). Commit it there on the archive's `main`, staged by name, as Story 2.11's task A3 did: an unattended session gives that one `git -C "$ARCH" commit` the name and email that `git config` prints in `$WT`, each with `-c` placed before the word `commit`, and leaves the archive's configuration as it is (2-11:524). Other stories' unpushed commits may already sit on the archive's `main`, as Story 2.11's and Story 3.1's do: leave them, and commit on top. Do not push: pushing the archive is the owner's, and one push sends every commit that waits. Record the commit's identifier here and in the owner-queue file beside the push that waits. If the archive cannot be written, record that and put the line itself in the owner-queue file.
 
 ### Group A: `core` (AC 1, 3, 6, 7)
 
