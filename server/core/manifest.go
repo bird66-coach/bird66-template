@@ -19,11 +19,15 @@ import (
 // manifest is not stored: it is a function of the revision's rows, and anyone who reads the
 // rows can make it again and compare.
 
-// ContentPath is one file a snapshot may hold: its path under content/, the kind whose
+// ContentPath is one file a snapshot may hold, or one form of path that any number of its
+// files may stand at: its path under content/, the kind whose
 // canonical form it is, and for an image its slot and the type it is served with. The rest is
 // what a stored file is read back and checked by (snapshot.go).
 type ContentPath struct {
-	Path  string
+	Path string
+	// Holds is set for a form of path and reports whether a path is of it. Path is then the
+	// form as it is written down, and no file's.
+	Holds func(path string) bool
 	Kind  Kind
 	Slot  string
 	Type  string
@@ -63,6 +67,10 @@ var contentPaths = []ContentPath{
 	imagePath("branding/logo.png", SlotLogo, "image/png"),
 	{Path: PathProfile, Kind: KindProfile, Table: TableConfiguration, Field: FieldProfile, Checks: []string{CheckShape}, Read: readProfile},
 	{Path: PathIntendedPurpose, Kind: KindIntendedPurpose, Table: TableContent, Field: FieldPurpose, Checks: []string{CheckLexicon}, Read: readPurpose},
+	{
+		Path: documentDir + "<id>" + documentExt, Holds: func(path string) bool { _, ok := DocumentAt(path); return ok },
+		Kind: KindKnowledgeDocument, Table: TableContent, Field: FieldDocument, Checks: []string{CheckLexicon}, Read: readDocument,
+	},
 }
 
 func imagePath(path, slot, contentType string) ContentPath {
@@ -72,7 +80,7 @@ func imagePath(path, slot, contentType string) ContentPath {
 	}
 }
 
-// ContentPaths returns every path a snapshot may hold.
+// ContentPaths returns every path a snapshot may hold, and every form of one.
 func ContentPaths() []ContentPath { return slices.Clone(contentPaths) }
 
 // ImagePaths returns a slot's paths, one for each format.

@@ -16,7 +16,7 @@ var ErrUnknownPath = errors.New("core: unknown content path")
 
 func contentPath(path string) (ContentPath, error) {
 	for _, p := range contentPaths {
-		if p.Path == path {
+		if p.Holds == nil && p.Path == path || p.Holds != nil && p.Holds(path) {
 			return p, nil
 		}
 	}

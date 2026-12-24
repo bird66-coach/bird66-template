@@ -27,6 +27,8 @@ func valueFor(t *testing.T, kind Kind, text string) any {
 	case KindProfile:
 		// Closed words and no text: the same setting whatever text is asked for.
 		return ProfileSetting{Profile: ProfileWellbeing, CoursePosition: PositionHidden}
+	case KindKnowledgeDocument:
+		return Document{Name: "Notes", Text: CleanDocument(text)}
 	}
 	t.Fatalf("the kind %q is registered and this test has no value for it: add one", kind)
 	return nil
@@ -46,8 +48,8 @@ func checkKind(t *testing.T, l *CompiledLexicon, kind Kind, profile Profile, val
 // rule there and the outcome list's everywhere else.
 func TestTheRuleFollowsTheKind(t *testing.T) {
 	l := compile(t, testLists())
-	if len(Kinds()) < 7 {
-		t.Fatalf("the registry holds %d kinds, want at least seven", len(Kinds()))
+	if len(Kinds()) < 8 {
+		t.Fatalf("the registry holds %d kinds, want at least eight", len(Kinds()))
 	}
 	for _, e := range Kinds() {
 		if e.Kind == KindBrandImage || e.Kind == KindProfile {

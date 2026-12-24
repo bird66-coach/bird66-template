@@ -113,7 +113,9 @@ type Finding struct {
 	Term    string // the list's term as the pack writes it, or the construction's name
 	Passage string // the sentence holding the hit
 	Line    int    // 1-based, in the text that was checked
+	At      int    // where in the passage the hit begins, in bytes
 	Field   string // a copy table's key, a transcript's turn or a business's field; "" for a kind that is one text
+	Label   string // the operator's own name for what the text belongs to: a document's; "" for every other kind
 }
 
 var (
@@ -414,7 +416,7 @@ func (l *CompiledLexicon) read(r reading, text string) []Finding {
 				offset := p.start + at + locs[h.start][0]
 				out = append(out, Finding{
 					Rule: h.rule, List: h.list, Term: h.term, Passage: s,
-					Line: 1 + strings.Count(text[:offset], "\n"),
+					Line: 1 + strings.Count(text[:offset], "\n"), At: locs[h.start][0],
 				})
 			}
 		}

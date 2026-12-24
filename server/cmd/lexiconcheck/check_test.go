@@ -262,6 +262,31 @@ func TestTheSelfTestFiresFirst(t *testing.T) {
 	}
 }
 
+// labelled refuses the self-test's plant as the real lists do, and every other value with a
+// finding in a document.
+type labelled struct{ lexicon }
+
+func (l labelled) CheckKind(kind core.Kind, profile core.Profile, value any, opts ...core.CheckOption) ([]core.Finding, error) {
+	if found, err := l.lexicon.CheckKind(kind, profile, value, opts...); err != nil || len(found) > 0 {
+		return found, err
+	}
+	return []core.Finding{{Rule: "CCR-24", Term: "x", Field: core.FieldDocument, Label: "Course notes", Passage: "A passage."}}, nil
+}
+
+// TestAFindingsLabelIsPrinted holds that a hit names the document it is in. No source this
+// command reads holds a document yet: the published snapshot will (Story 3.4).
+func TestAFindingsLabelIsPrinted(t *testing.T) {
+	code, out, errOut := runOver(check{
+		root:    writeTree(t, cleanTree()),
+		loader:  testPack(t),
+		compile: func([]core.LexiconList) (lexicon, error) { return labelled{testLexicon(t)}, nil },
+		prompts: cleanPrompts,
+	})
+	if want := `HIT the coach prompt: text 1: document "Course notes": CCR-24 "x" in: A passage.`; code != 1 || !hasLine(out, want) {
+		t.Errorf("the run exits %d and prints\n%s%s\nwant the line %s", code, out, errOut, want)
+	}
+}
+
 // TestAMissingTableIsNotClean holds a missing or unreadable source to exit 2, naming the
 // file: never to a count of nothing.
 func TestAMissingTableIsNotClean(t *testing.T) {
