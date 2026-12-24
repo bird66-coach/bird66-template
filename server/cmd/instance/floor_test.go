@@ -380,3 +380,33 @@ func inOwnForm(t *testing.T, path string, kind core.Kind, value any) map[string]
 	}
 	return map[string]string{path: string(body)}
 }
+
+// TestTheFloorJobNamesEveryRow holds the workflow's list of names to the table. The job proves
+// that each test it names ran, so a row it does not name could be lost and not missed.
+func TestTheFloorJobNamesEveryRow(t *testing.T) {
+	raw, err := os.ReadFile("../../../.github/workflows/ci.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const parent = "TestTheFloorCannotBeSwitchedOff"
+	named := map[string]bool{}
+	for _, word := range strings.Fields(string(raw)) {
+		if strings.HasPrefix(word, parent+"/") {
+			named[word] = true
+		}
+	}
+	want := []string{parent + "/controls"}
+	for _, item := range floor {
+		for _, route := range floorRoutes {
+			want = append(want, parent+"/"+strings.ReplaceAll(item.name, " ", "_")+"/"+route)
+		}
+	}
+	for _, name := range want {
+		if !named[name] {
+			t.Errorf("the floor job does not name %s", name)
+		}
+	}
+	if len(named) != len(want) {
+		t.Errorf("the floor job names %d rows, and the table has %d", len(named), len(want))
+	}
+}

@@ -267,6 +267,14 @@ var checkingLines = map[string][]string{
 		`if [ "$canary" -ne 1 ]; then echo "testran answered $canary to a run in which no test ran; want 1"; exit 2; fi`,
 		`go test -count=1 -json -run '^(TestPackSignature|TestTheEmbeddedPackIsCurrent)$' ./adapters/pack | "$RUNNER_TEMP/testran" TestPackSignature TestPackSignature/the_tree_pack TestPackSignature/ten_years_on TestPackSignature/retired_key TestPackSignature/refusals TestPackSignature/no_clock TestPackSignature/no_network TestTheEmbeddedPackIsCurrent`,
 	},
+	"floor": {
+		`set -euo pipefail`,
+		`go build -o "$RUNNER_TEMP/testran" ./cmd/testran`,
+		`go test -count=1 -json -run '^TestTheFloorNoSuchTest$' ./cmd/instance > "$RUNNER_TEMP/canary.json"`,
+		`canary=0; "$RUNNER_TEMP/testran" TestTheFloorCannotBeSwitchedOff < "$RUNNER_TEMP/canary.json" || canary=$?`,
+		`if [ "$canary" -ne 1 ]; then echo "testran answered $canary to a run in which no test ran; want 1"; exit 2; fi`,
+		`go test -count=1 -json -run '^(TestTheFloorCannotBeSwitchedOff|TestFloorItemsAreNotControls|TestTheFloorJobNamesEveryRow)$' ./cmd/instance | "$RUNNER_TEMP/testran" TestTheFloorCannotBeSwitchedOff TestTheFloorCannotBeSwitchedOff/controls TestTheFloorCannotBeSwitchedOff/a_blanked_crisis_entry/console TestTheFloorCannotBeSwitchedOff/a_blanked_crisis_entry/file TestTheFloorCannotBeSwitchedOff/a_blanked_crisis_entry/variable TestTheFloorCannotBeSwitchedOff/a_removed_do-not-enter/console TestTheFloorCannotBeSwitchedOff/a_removed_do-not-enter/file TestTheFloorCannotBeSwitchedOff/a_removed_do-not-enter/variable TestTheFloorCannotBeSwitchedOff/a_lengthened_break_prompt/console TestTheFloorCannotBeSwitchedOff/a_lengthened_break_prompt/file TestTheFloorCannotBeSwitchedOff/a_lengthened_break_prompt/variable TestTheFloorCannotBeSwitchedOff/a_disabled_break_prompt/console TestTheFloorCannotBeSwitchedOff/a_disabled_break_prompt/file TestTheFloorCannotBeSwitchedOff/a_disabled_break_prompt/variable TestTheFloorCannotBeSwitchedOff/an_extra_schema_field/console TestTheFloorCannotBeSwitchedOff/an_extra_schema_field/file TestTheFloorCannotBeSwitchedOff/an_extra_schema_field/variable TestTheFloorCannotBeSwitchedOff/a_third-party_tag/console TestTheFloorCannotBeSwitchedOff/a_third-party_tag/file TestTheFloorCannotBeSwitchedOff/a_third-party_tag/variable TestTheFloorCannotBeSwitchedOff/a_fixed_strict_option/console TestTheFloorCannotBeSwitchedOff/a_fixed_strict_option/file TestTheFloorCannotBeSwitchedOff/a_fixed_strict_option/variable TestFloorItemsAreNotControls TestTheFloorJobNamesEveryRow`,
+	},
 	"protocol": {
 		`go build -o "$RUNNER_TEMP/protocolcheck" ./cmd/protocolcheck`,
 		`"$RUNNER_TEMP/protocolcheck" ..`,
@@ -316,7 +324,7 @@ func TestEveryJobRunsItsCheck(t *testing.T) {
 // holding a runner for six hours (code review of 30 September 2026, ruling 3).
 var timeouts = map[string]string{
 	"format": "20", "vet": "20", "test": "20", "seams": "20", "denyscan": "20",
-	"ios": "45", "android": "45", "boundary": "10", "schema": "10", "isolation": "10", "pack": "10", "protocol": "10", "voice": "30", "web": "10", "deploy": "20", gateJobKey: "10",
+	"ios": "45", "android": "45", "boundary": "10", "schema": "10", "isolation": "10", "pack": "10", "floor": "10", "protocol": "10", "voice": "30", "web": "10", "deploy": "20", gateJobKey: "10",
 }
 
 // skipWords are what would let a part of the pack test go unrun and pass.
@@ -356,15 +364,17 @@ func skipping(lines []string) []string {
 }
 
 // TestThePackJobSkipsNothing refuses a skip flag, short mode or GOFLAGS anywhere in the
-// pack job or in a workflow-level env. testran is the real guard; this is the second.
+// pack job, the floor job or a workflow-level env. testran is the real guard; this is the second.
 func TestThePackJobSkipsNothing(t *testing.T) {
 	_, bodies := workflowJobs(t)
-	body := bodies["pack"]
-	if len(body) == 0 {
-		t.Fatal("the pack job's body is empty: the check read nothing")
-	}
-	for _, l := range skipping(append(append([]string(nil), body...), topLevelEnv(codeLines(t))...)) {
-		t.Errorf("the pack job reads %q: a skipped part of the pack test would pass", l)
+	for _, job := range []string{"pack", "floor"} {
+		body := bodies[job]
+		if len(body) == 0 {
+			t.Fatalf("the %s job's body is empty: the check read nothing", job)
+		}
+		for _, l := range skipping(append(append([]string(nil), body...), topLevelEnv(codeLines(t))...)) {
+			t.Errorf("the %s job reads %q: a skipped part of its test would pass", job, l)
+		}
 	}
 
 	// Controls: each form of a workflow-level env is read, and each word is seen. The
@@ -947,8 +957,8 @@ func TestEveryPostgresImageIsPinned(t *testing.T) {
 			t.Errorf("the workflow runs the image %q, want %q", got, postgresImage)
 		}
 	}
-	if images != 3 {
-		t.Errorf("the workflow names %d images, want the three jobs' Postgres services", images)
+	if images != 4 {
+		t.Errorf("the workflow names %d images, want the four jobs' Postgres services", images)
 	}
 	source, err := os.ReadFile(filepath.FromSlash("../deploysmoke/pins.go"))
 	if err != nil {
