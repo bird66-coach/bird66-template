@@ -345,6 +345,19 @@ func TestTheBuildIdentity(t *testing.T) {
 		{"a carriage return in a path", []string{"git", "walk"}, func(s scratch) { s.write("a\rb", "x\n") }, "a path holds a newline"},
 		{"a backslash in a path", []string{"git", "walk"}, func(s scratch) { s.write(`a\b`, "x\n") }, "a path holds a newline"},
 		{"no file", []string{"git"}, func(s scratch) { s.git("rm", "--quiet", "--cached", "-r", ".") }, "no file to hash"},
+		{"an unmerged index", []string{"git"}, func(s scratch) {
+			s.commit("first")
+			s.git("checkout", "--quiet", "-b", "side")
+			s.write("README.md", "the side's\n")
+			s.commit("side")
+			s.git("checkout", "--quiet", "main")
+			s.write("README.md", "the main line's\n")
+			s.commit("main")
+			// The merge conflicts and leaves README.md in three stages.
+			if r := runIn(s.t, s.dir, scratchEnv(), "git", "merge", "--quiet", "side"); r.code != 1 {
+				s.t.Fatalf("the planted merge ended %d, want a conflict: %s", r.code, r.stderr)
+			}
+		}, "the index holds an unmerged path"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

@@ -14,8 +14,9 @@
 # The caller names the mode and nothing guesses it. The mode and the file count go to
 # standard error. It refuses, with exit 1, what the list could not name without doubt: a
 # path that is not a regular file (a symbolic link, a submodule, a tracked file that is
-# missing), a path that holds a newline, a carriage return or a backslash, and an empty
-# list. Exit 2 is a usage error. A file's mode is not part of the identity.
+# missing), a path that holds a newline, a carriage return or a backslash, an index that
+# holds an unmerged path, and an empty list. Exit 2 is a usage error. A file's mode is not
+# part of the identity.
 #
 # It runs under bash 3.2 with BSD tools and bash 5 with GNU tools.
 set -euo pipefail
@@ -38,6 +39,11 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
 if [ "$mode" = git ]; then
+	# A conflicted path is listed once per stage, and no one of them is the file.
+	if [ -n "$(git ls-files -u)" ]; then
+		echo "build-identity: the index holds an unmerged path" >&2
+		exit 1
+	fi
 	git ls-files -z >"$tmp/found"
 else
 	find . -path ./.git -prune -o -type d -path ./content -prune -o ! -type d -print0 >"$tmp/found"

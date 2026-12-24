@@ -236,7 +236,7 @@ The page shows the field alone and does not say which part of the settings holds
 
 A commit whose every file the last two lines leave out makes no deployment: Railway lists it under **Show Skipped**. The same page says: "If watch paths are configured, empty commits do not trigger a redeploy" (deployments/github-autodeploys). To deploy again without a change, redeploy the service.
 
-**The branch `conformance-reports`.** After its checks on each push to your default branch, passed or failed, CI commits a small report to this branch, at `<commit>/report.json`: the commit, its build identity, and every required check with its result. The first run makes the branch. It holds reports and nothing else.
+**The branch `conformance-reports`.** After its checks on each push to your default branch, passed or failed, CI commits a small report to this branch, at `<commit>/report.json`: the commit, its build identity, and every required check with its result. A push the content-only guard refused reaches no verdict and gets no report. The first run makes the branch. It holds reports and nothing else.
 
 - Connect no service to it. Each service deploys from your default branch alone.
 - Do not delete it. It is the record of what CI checked.
