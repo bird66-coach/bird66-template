@@ -1,5 +1,5 @@
 # generated: 2026-09-27T20:20+1000
-# last_updated: 2026-12-25T06:19+1100
+# last_updated: 2026-12-25T07:01+1100
 # project: mentor-scaffold
 # project_key: NOKEY
 # tracking_system: file-system
@@ -50,7 +50,7 @@
 # - Size-flagged stories (2.6, 3.4, 3.8, 4.5, 5.6, 9.6, 12.1) may be split at create-story time.
 
 generated: 2026-09-27T20:20+1000
-last_updated: 2026-12-25T06:19+1100
+last_updated: 2026-12-25T07:01+1100
 project: mentor-scaffold
 project_key: NOKEY
 tracking_system: file-system
@@ -118,7 +118,7 @@ development_status:
   5-4-the-openai-model-adapter-and-choosing-a-model: backlog
   5-5-a-free-ranging-turn-over-the-knowledge-base: backlog
   5-6-the-voice-service-listen-and-speak-without-keeping-anything: done  # developed 25 Dec 2026 by an unattended session on story/5-6-develop (Opus 5.6); reviewed 25 Dec 2026 by an unattended session (Fable 5.1): 27 findings, 13 patched in code with guards, 7 in the record, 3 deferred, 4 dismissed; 46 of 55 mutation rows run by the review, all red; PR #31
-  5-7-deploy-the-voice-service-to-the-operators-gpu: backlog
+  5-7-deploy-the-voice-service-to-the-operators-gpu: ready-for-dev  # created 25 Dec 2026 by an unattended session under the owner's standing instructions of 24 Dec 2026, against 1621d90; five rulings taken under delegation, one to be read first (the service runs as a Modal Server, because Modal keeps a web Function's payloads for up to seven days); one changeset, not applied (docs/decisions/CHANGESET-voice-host-2026-12-25.md); nothing was deployed and Modal was not called; development starts once Stories 4.1 and 5.2 are on main; what waits for the owner is in owner-queue/5-7-deploy-the-voice-service-to-the-operators-gpu.md
   5-8-a-voice-turn-end-to-end-with-audio-reaching-only-the-instance: backlog
   5-9-the-web-app-session-screens: backlog
   5-10-the-disclosure-in-text-and-voice-before-the-first-model-turn: backlog
