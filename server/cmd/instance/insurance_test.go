@@ -108,7 +108,7 @@ const schedulePath = "server/storage/schema/sql/schedule.json"
 // nameGroups are the places a name can stand that something reads a value by.
 var nameGroups = []string{
 	"the server's Go", "the schedule", "the migrations", "the copy tables", "the pack", "the protocols",
-	"the build and the workflow", "web/", "ios/", "android/", "tts/",
+	"the build and the workflow", "web/", "ios/", "android/", "voice/",
 }
 
 // namesIn returns the group a tracked file belongs to and the names in it: single names
@@ -141,7 +141,7 @@ func namesIn(p string, body []byte) (group string, names []string, err error) {
 		return "the protocols", names, err
 	case p == "Dockerfile" || top == "ci" || strings.HasPrefix(p, ".github/workflows/"):
 		return "the build and the workflow", lines(body, "#"), nil
-	case top == "web" || top == "ios" || top == "android" || top == "tts":
+	case top == "web" || top == "ios" || top == "android" || top == "voice":
 		if ext == ".md" || strings.HasPrefix(path.Base(p), "LICENSE") || bytes.IndexByte(body, 0) >= 0 {
 			return "", nil, nil // a note, a licence's text, a font or a sound
 		}
