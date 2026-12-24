@@ -1,5 +1,6 @@
-// Package console is the console role's typed store. It writes through the definer
-// functions the console role holds EXECUTE on, and never touches a table directly.
+// Package console is the console role's typed store. It appends to a log only through the
+// definer function the console role holds EXECUTE on, and it reads and adds revisions and
+// their files (revision.go). It changes and removes nothing: the role holds no privilege to.
 package console
 
 import (

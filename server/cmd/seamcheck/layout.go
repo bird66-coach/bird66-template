@@ -245,9 +245,9 @@ func checkStandardLibraryOnly(t *sourceTree) []failure {
 // coreImports are the standard packages core may import: they read and write nothing.
 var coreImports = map[string]bool{
 	"bytes": true, "cmp": true, "context": true, "crypto/sha256": true, "embed": true,
-	"encoding/hex": true, "encoding/json": true, "errors": true, "fmt": true, "maps": true,
-	"math": true, "regexp": true, "slices": true, "sort": true, "strconv": true,
-	"strings": true, "sync": true, "time": true, "unicode": true, "unicode/utf8": true,
+	"encoding/hex": true, "encoding/json": true, "errors": true, "fmt": true,
+	"image": true, "image/jpeg": true, "image/png": true, "maps": true, "math": true,
+	"regexp": true, "slices": true, "sort": true, "strconv": true, "strings": true, "sync": true, "time": true, "unicode": true, "unicode/utf8": true,
 }
 
 // clockNames are the names core may not use: the clock, sleeping, timers, the host's zone,
@@ -899,6 +899,13 @@ var routes = []string{
 	"POST /v1/console/sign-in/finish",
 	"POST /v1/console/sign-out",
 	"GET /v1/console/overview",
+	"GET /v1/console/business",
+	"POST /v1/console/business",
+	"POST /v1/console/business/image",
+	"GET /v1/console/business/image/{file}",
+	"GET /v1/console/theme.css",
+	// The served theme's stylesheet, which the member surfaces link.
+	"GET /v1/theme.css",
 }
 
 func checkRoutes(t *sourceTree) []failure {

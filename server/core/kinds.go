@@ -64,6 +64,8 @@ var kinds = []KindEntry{
 	{Kind: KindPrompt, Scope: ScopePrompt, Rules: Rules{Outcome: ruleOutcome}, Check: checkOneText, Canonical: canonicalText},
 	{Kind: KindTranscript, Scope: ScopeSession, Rules: Rules{Outcome: ruleOutcome}, Check: checkTranscript, Canonical: canonicalTranscript},
 	{Kind: KindIntendedPurpose, Operator: true, Scope: ScopeOperator, Rules: Rules{Outcome: rulePurpose}, Check: checkOneText, Canonical: canonicalText},
+	{Kind: KindBusiness, Operator: true, Scope: ScopeOperator, Rules: Rules{Outcome: ruleOutcome}, Check: checkBusiness, Canonical: canonicalBusiness},
+	{Kind: KindBrandImage, Operator: true, Scope: ScopeOperator, Rules: Rules{Outcome: ruleOutcome}, Check: checkBrandImage, Canonical: canonicalBrandImage},
 }
 
 // Kinds returns the registry's entries. It returns a copy: a caller that could change the
@@ -143,11 +145,12 @@ func Canonical(kind Kind, value any) ([]byte, error) {
 	return e.Canonical(value)
 }
 
-// The two canonical forms. A kind that is one text is the text with its trailing
+// The canonical forms. A kind that is one text is the text with its trailing
 // whitespace trimmed and one newline added. A structured kind is the pack's form: fields in
 // declared order and a map's keys sorted, two-space indent, no HTML escaping, one trailing
 // newline. A kind that carries a date writes it as the pack does, through its own field
-// type, never as a bare time.
+// type, never as a bare time. An image is neither: its form is the bytes that are stored,
+// which are never made again (brandimage.go).
 
 func canonicalText(value any) ([]byte, error) {
 	text, ok := value.(string)
@@ -223,6 +226,10 @@ var ruleStatements = map[string]string{
 	ruleApproval:     "No outcome guarantee, and no representation of approval, safety, certification or endorsement.",
 	ruleFixedText:    "A fixed statement is the pack's signed text, byte for byte, and is never written by a model.",
 	ruleCondition:    "The system never introduces the name of a condition.",
+
+	ruleTextContrast:    "Text must stand out from its ground by at least 4.5 to 1, or 3 to 1 for large text.",
+	ruleNonTextContrast: "The edge of a control, a focus ring and an icon must stand out from what is beside them by at least 3 to 1.",
+	RuleKeyShape:        "Text shaped like a key or a password is never stored. If it is a real one, revoke it where it was issued.",
 }
 
 // RuleStatement returns the plain statement of a rule a finding names.
@@ -231,10 +238,11 @@ func RuleStatement(rule string) (string, bool) {
 	return s, ok
 }
 
-// findingRules is every identifier a finding can carry: the lists' rules, the
-// constructions', each kind's own reading, and the fixed statements'.
+// findingRules is every identifier that needs a statement: the lists' rules, the
+// constructions', each kind's own reading, the fixed statements', the two contrast criteria
+// and the key shapes' one.
 func findingRules() []string {
-	out := append([]string{ruleApproval, ruleFixedText}, requirementLists...)
+	out := append([]string{ruleApproval, ruleFixedText, ruleTextContrast, ruleNonTextContrast, RuleKeyShape}, requirementLists...)
 	for _, e := range kinds {
 		out = append(out, e.Rules.Outcome)
 	}

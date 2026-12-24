@@ -1,6 +1,7 @@
 package isolationgate
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -43,6 +44,17 @@ func cleanCatalogue(t *testing.T, want Matrix) Catalogue {
 			TriggerRow{Table: log, Name: "chain", Function: "log_chain", Enabled: "A", Type: 7, Args: []string{strconv.FormatInt(key, 10)}, OwnFunction: true},
 			TriggerRow{Table: log, Name: "refuse_row", Function: "log_refuse", Enabled: "A", Type: 27, OwnFunction: true},
 			TriggerRow{Table: log, Name: "refuse_statement", Function: "log_refuse", Enabled: "A", Type: 58, OwnFunction: true},
+		)
+	}
+	c.Triggers = append(c.Triggers,
+		TriggerRow{Table: "revision", Name: "guard", Function: "revision_guard", Enabled: "A", Type: 23, OwnFunction: true},
+		TriggerRow{Table: "revision", Name: "refuse_row", Function: "log_refuse", Enabled: "A", Type: 11, OwnFunction: true},
+		TriggerRow{Table: "revision", Name: "refuse_statement", Function: "log_refuse", Enabled: "A", Type: 34, OwnFunction: true},
+	)
+	for _, table := range []string{"content_file", "configuration_file", "processor_terms_file", "overlay_file"} {
+		c.Triggers = append(c.Triggers,
+			TriggerRow{Table: table, Name: "refuse_row", Function: "log_refuse", Enabled: "A", Type: 27, OwnFunction: true},
+			TriggerRow{Table: table, Name: "refuse_statement", Function: "log_refuse", Enabled: "A", Type: 58, OwnFunction: true},
 		)
 	}
 	for name, f := range functions {
@@ -100,6 +112,23 @@ func TestACleanCatalogueReadsClean(t *testing.T) {
 	}
 }
 
+// onTrigger changes one trigger of the catalogue, and dropTrigger removes one.
+func onTrigger(table, name string, change func(*TriggerRow)) func(*Catalogue, Matrix) {
+	return func(c *Catalogue, _ Matrix) {
+		for i := range c.Triggers {
+			if c.Triggers[i].Table == table && c.Triggers[i].Name == name {
+				change(&c.Triggers[i])
+			}
+		}
+	}
+}
+
+func dropTrigger(table, name string) func(*Catalogue, Matrix) {
+	return func(c *Catalogue, _ Matrix) {
+		c.Triggers = slices.DeleteFunc(c.Triggers, func(tr TriggerRow) bool { return tr.Table == table && tr.Name == name })
+	}
+}
+
 func TestCompareReportsEachKind(t *testing.T) {
 	conv, export := roles.Name(testPrefix, roles.Conversation), roles.Name(testPrefix, roles.Export)
 	for _, c := range []struct {
@@ -147,7 +176,7 @@ func TestCompareReportsEachKind(t *testing.T) {
 				}
 			}
 		}, Trigger, "event_log.refuse_row"},
-		{"a function outside the eight", func(c *Catalogue, want Matrix) {
+		{"a function outside the nine", func(c *Catalogue, want Matrix) {
 			c.Functions = append(c.Functions, FunctionRow{Name: "gate_read", Arguments: "", Result: "SETOF safety_log", Kind: "f", Owner: want.Owner, Definer: true})
 		}, Function, "gate_read"},
 		{"a loosened bound", func(c *Catalogue, _ Matrix) {
@@ -195,6 +224,28 @@ func TestCompareReportsEachKind(t *testing.T) {
 				}
 			}
 		}, Function, "log_chain"},
+		{"the revision guard missing", dropTrigger("revision", "guard"), Trigger, "revision.guard"},
+		{"the revision guard disabled", onTrigger("revision", "guard", func(tr *TriggerRow) { tr.Enabled = "D" }), Trigger, "revision.guard"},
+		{"the revision guard on origin only", onTrigger("revision", "guard", func(tr *TriggerRow) { tr.Enabled = "O" }), Trigger, "revision.guard"},
+		{"the revision guard with a WHEN clause", onTrigger("revision", "guard", func(tr *TriggerRow) { tr.When = true }), Trigger, "revision.guard"},
+		{"the revision guard for one column", onTrigger("revision", "guard", func(tr *TriggerRow) { tr.Columns = "8" }), Trigger, "revision.guard"},
+		{"the revision guard on UPDATE alone", onTrigger("revision", "guard", func(tr *TriggerRow) { tr.Type = 19 }), Trigger, "revision.guard"},
+		{"the revision guard calling another function", onTrigger("revision", "guard", func(tr *TriggerRow) { tr.Function = "log_refuse" }), Trigger, "revision.guard"},
+		{"a revision's TRUNCATE refusal missing", dropTrigger("revision", "refuse_statement"), Trigger, "revision.refuse_statement"},
+		{"a file table's refusal missing", dropTrigger("overlay_file", "refuse_row"), Trigger, "overlay_file.refuse_row"},
+		{"a trigger beside a file table's own", func(c *Catalogue, _ Matrix) {
+			c.Triggers = append(c.Triggers, TriggerRow{Table: "content_file", Name: "chain", Function: "log_chain", Enabled: "A", Type: 7, OwnFunction: true})
+		}, Trigger, "content_file.chain"},
+		{"a trigger on a table with none", func(c *Catalogue, _ Matrix) {
+			c.Triggers = append(c.Triggers, TriggerRow{Table: "schema_applied", Name: "guard", Function: "revision_guard", Enabled: "A", Type: 23, OwnFunction: true})
+		}, Trigger, "schema_applied.guard"},
+		{"the guard function a definer", func(c *Catalogue, _ Matrix) {
+			for i := range c.Functions {
+				if c.Functions[i].Name == "revision_guard" {
+					c.Functions[i].Definer = true
+				}
+			}
+		}, Function, "revision_guard"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			want := expected(t)

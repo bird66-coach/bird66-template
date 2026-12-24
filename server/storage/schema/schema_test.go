@@ -187,12 +187,14 @@ func TestTheFirstMigrationIsTheTrackingTable(t *testing.T) {
 
 // TestTheChainHoldsOnlyTablesAndKeys holds what the schema gate does not read: the
 // migrated chain carries tables, their primary and unique keys, the tracking table's one
-// default, and the four logs' protections from 0003 and 0004 (their bounds, their three triggers
-// each and the eight functions), and nothing else. So no CHECK, default, function, trigger
-// or type of the chain that stood here before comes back (FR-3), and no index stands
-// beside the keys' own. The gate holds the tables and their columns to the schedule, and
-// the isolation gate the logs' functions, triggers and bounds. It reads only the migrated
-// schema, because other tests create schemas in the same database at the same time.
+// default, the four logs' protections from 0003 and 0004 (their bounds, their three triggers
+// each and the eight functions), and the revision tables' from 0005 (the five foreign keys,
+// the eight CHECKs, the eleven triggers and the guard's one function), and nothing else. So
+// no CHECK, default, function, trigger or type of the chain that stood here before comes
+// back (FR-3), and no index stands beside the keys' own. The gate holds the tables and
+// their columns to the schedule, and the isolation gate the functions, the triggers and the
+// logs' bounds. It reads only the migrated schema, because other tests create schemas in
+// the same database at the same time.
 func TestTheChainHoldsOnlyTablesAndKeys(t *testing.T) {
 	db := dbtest.Open(t)
 	ctx := context.Background()
@@ -230,7 +232,7 @@ func TestTheChainHoldsOnlyTablesAndKeys(t *testing.T) {
 
 	same("functions", strs(`SELECT proname FROM pg_proc WHERE pronamespace = {ns} ORDER BY proname COLLATE "C"`), []string{
 		"append_consent_record", "append_event_log", "append_safety_log", "append_suppression_log",
-		"log_chain", "log_refuse", "log_row_hash", "verify_chain",
+		"log_chain", "log_refuse", "log_row_hash", "revision_guard", "verify_chain",
 	})
 	var triggers []string
 	for _, log := range []string{"consent_record", "event_log", "safety_log", "suppression_log"} {
@@ -238,14 +240,22 @@ func TestTheChainHoldsOnlyTablesAndKeys(t *testing.T) {
 			triggers = append(triggers, log+"."+tg)
 		}
 	}
-	same("triggers", strs(`SELECT c.relname || '.' || t.tgname FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid WHERE c.relnamespace = {ns} ORDER BY c.relname || '.' || t.tgname COLLATE "C"`), triggers)
+	triggers = append(triggers, "revision.guard", "revision.refuse_row", "revision.refuse_statement")
+	for _, table := range []string{"configuration_file", "content_file", "overlay_file", "processor_terms_file"} {
+		triggers = append(triggers, table+".refuse_row", table+".refuse_statement")
+	}
+	sort.Strings(triggers)
+	// A foreign key makes triggers of its own, with generated names: they are not the chain's.
+	same("triggers", strs(`SELECT c.relname || '.' || t.tgname FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid WHERE c.relnamespace = {ns} AND NOT t.tgisinternal ORDER BY c.relname || '.' || t.tgname COLLATE "C"`), triggers)
 	// A table's own row type, and that type's array, go with the table.
 	same("types", strs(`SELECT t.typname FROM pg_type t WHERE t.typnamespace = {ns}
 		AND NOT EXISTS (SELECT 1 FROM pg_class c WHERE c.reltype = t.oid AND c.relkind IN ('r', 'p'))
 		AND NOT EXISTS (SELECT 1 FROM pg_type e JOIN pg_class c ON c.reltype = e.oid AND c.relkind IN ('r', 'p') WHERE e.typarray = t.oid)
 		ORDER BY 1`), nil)
 	// contype 'n' keeps this true on Postgres 18, which records NOT NULL as constraints.
-	// Every text column of a log carries one bound, and nothing else carries a CHECK.
+	// Every text column of a log carries one bound; revision and content_file carry the
+	// vocabulary of their first writer; nothing else carries a CHECK. The foreign keys are
+	// the five that tie a revision to its parent and each file to its revision.
 	var bounds []string
 	for _, b := range []string{
 		"consent_record_chain_hash", "consent_record_consent_kind", "consent_record_consent_pseudonym",
@@ -261,6 +271,20 @@ func TestTheChainHoldsOnlyTablesAndKeys(t *testing.T) {
 	} {
 		bounds = append(bounds, b+"_bound c")
 	}
+	for _, b := range []string{
+		"content_file_path", "content_file_sha256",
+		"revision_author", "revision_change_kind", "revision_content_hash", "revision_parent_id",
+		"revision_revision_id", "revision_status",
+	} {
+		bounds = append(bounds, b+"_bound c")
+	}
+	for _, k := range []string{
+		"configuration_file_revision_id", "content_file_revision_id", "overlay_file_revision_id",
+		"processor_terms_file_revision_id", "revision_parent_id",
+	} {
+		bounds = append(bounds, k+"_fkey f")
+	}
+	sort.Strings(bounds)
 	same("constraints other than keys", strs(`SELECT conname || ' ' || contype::text FROM pg_constraint WHERE connamespace = {ns} AND contype NOT IN ('p', 'u', 'n') ORDER BY conname COLLATE "C"`), bounds)
 	same("indexes other than the keys' own", strs(`SELECT i.relname FROM pg_class i WHERE i.relnamespace = {ns} AND i.relkind IN ('i', 'I')
 		AND NOT EXISTS (SELECT 1 FROM pg_constraint k WHERE k.conindid = i.oid AND k.contype IN ('p', 'u')) ORDER BY 1`), nil)

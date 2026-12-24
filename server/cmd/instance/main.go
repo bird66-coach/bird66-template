@@ -25,7 +25,6 @@ import (
 	"mentor.example/server/storage/lifetime"
 	"mentor.example/server/storage/roles"
 	"mentor.example/server/storage/secret"
-	"mentor.example/server/transport"
 )
 
 func main() {
@@ -87,12 +86,37 @@ func embeddedPack() packLoader {
 }
 
 // packState is the pack this process loaded, or why it was refused, and whether its
-// pack_loaded event is written. The console's overview reads it.
+// pack_loaded event is written. The console's overview and its write path read it.
 type packState struct {
 	pack    core.Pack
 	err     error
 	written atomic.Bool
 }
+
+// loadPack loads the pack and makes this process's state of it. Whatever is compiled when
+// the pack loads is compiled in here, so that a test which calls it holds what run holds.
+//
+// A refused pack is not a configuration error: the instance runs and reports not ready. The
+// log carries only the reason word; packsign verify gives a refusal's detail.
+func loadPack(loader packLoader, log *slog.Logger) *packState {
+	ps := &packState{}
+	ps.pack, ps.err = loader.Load()
+	if ps.err != nil {
+		log.Error("pack refused", "reason", reasonOf(ps.err))
+	} else {
+		log.Info("pack loaded", "version", ps.pack.Version, "pack_hash", ps.pack.Hash, "draft", ps.pack.Draft)
+	}
+	return ps
+}
+
+// lexicon is the lists compiled from the loaded pack, which every save is checked with, or
+// nil while this process holds none: a save is then refused. No list is compiled when the
+// pack loads until Story 3.1's Group S, so it is nil for every pack, and at Group S it
+// returns what loadPack compiled.
+func (ps *packState) lexicon() *core.CompiledLexicon { return nil }
+
+// identity is the loaded pack's version and hash, as a revision's checks record them.
+func (ps *packState) identity() (version, hash string) { return ps.pack.Version, ps.pack.Hash }
 
 // plantHooks are three points where a build can add an outbound call: at start, on every
 // request, and on the maintenance loop's tick. A release's hooks do nothing (plant.go); the
@@ -137,20 +161,12 @@ func run(ctx context.Context, cfg config.Config, log *slog.Logger, ln net.Listen
 		return err
 	}
 
-	// A refused pack is not a configuration error: the instance runs and reports not ready.
 	// No loader is a wiring mistake, never a default: a caller that forgot one would
-	// otherwise run on the tree's pack and the compiled keys without saying so. The log
-	// carries only the reason word; packsign verify gives a refusal's detail.
+	// otherwise run on the tree's pack and the compiled keys without saying so.
 	if opts.pack == nil {
 		panic("instance: run was given no pack loader")
 	}
-	ps := &packState{}
-	ps.pack, ps.err = opts.pack.Load()
-	if ps.err != nil {
-		log.Error("pack refused", "reason", reasonOf(ps.err))
-	} else {
-		log.Info("pack loaded", "version", ps.pack.Version, "pack_hash", ps.pack.Hash, "draft", ps.pack.Draft)
-	}
+	ps := loadPack(opts.pack, log)
 
 	secrets := secret.Secrets{Current: []byte(cfg.Secret.Current)}
 	if cfg.Secret.Previous != "" {
@@ -204,9 +220,7 @@ func run(ctx context.Context, cfg config.Config, log *slog.Logger, ln net.Listen
 		ps.written.Store(true)
 	}
 
-	mux := http.NewServeMux()
-	transport.Health(mux, ready)
-	root, err := mountConsole(cfg, pools, ps, built.voice != nil, mux, ready, log)
+	door, err := newDoor(cfg, pools)
 	if err != nil {
 		ln.Close()
 		_ = holder.Close()
@@ -214,6 +228,7 @@ func run(ctx context.Context, cfg config.Config, log *slog.Logger, ln net.Listen
 		log.Error("adapters refused", "error", err)
 		return err
 	}
+	root := routes(cfg, door, store, ps, ps.lexicon, built.voice != nil, ready, time.Now, log)
 	hooks := plants()
 	srv := newServer(hooks.Request(root), log)
 

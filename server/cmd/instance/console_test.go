@@ -44,7 +44,7 @@ func consoleMux(t *testing.T, log *slog.Logger) (*http.ServeMux, *[]string) {
 	transport.Health(mux, func() error { return nil })
 	consolehttp.Register(mux, consolehttp.Settings{
 		Host: consoleHost, Origin: consoleOrigin, Door: door, Log: log,
-		Overview: overviewOf(&packState{}, false),
+		Overview: overviewOf(&packState{}, false), Write: plantedWriter{},
 	})
 	return mux, &sent
 }
@@ -138,7 +138,7 @@ func TestLogScanPath6TheSuccessLines(t *testing.T) {
 	mux := http.NewServeMux()
 	consolehttp.Register(mux, consolehttp.Settings{
 		Host: consoleHost, Origin: consoleOrigin, Door: plantedDoor{}, Log: newLogger(&out, slog.LevelDebug),
-		Overview: overviewOf(&packState{}, false),
+		Overview: overviewOf(&packState{}, false), Write: plantedWriter{},
 	})
 	post := func(path, body string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(http.MethodPost, "https://"+consoleHost+path, strings.NewReader(body))
