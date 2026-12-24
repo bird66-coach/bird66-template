@@ -3,8 +3,8 @@ package main
 // The history scan (Story 2.10, decision 4).
 //
 // The tip scan reads the files the index holds. A seed added in one commit and removed
-// in the next is gone from the tip, but a push has sent it to the host, and once the
-// template is public it stays readable there by its commit's identifier. So, with
+// in the next is gone from the tip, but a push has sent it to the host, where it stays
+// readable by its commit's identifier to every account that can read the repository. So, with
 // -history, the gate reads every commit a push or pull request brings, as denyscan's
 // history scan does: the same exclusion, the same refusals, and merges read against
 // their first parent.

@@ -204,8 +204,8 @@ func (c *check) byteCheck(ctx context.Context, image string, wantPlant bool) err
 	return nil
 }
 
-// deploy runs one image the way the template runs it, on a fresh internal network with a
-// fresh Postgres: the migrator to completion, then the instance, then the probe, which ends
+// deploy runs one image the way the setup guide's deploy runs it, on a fresh internal
+// network with a fresh Postgres: the migrator to completion, then the instance, then the probe, which ends
 // by showing the recorder recording. It returns the recorder's log and the instance's count
 // of packets sent with no route. On a failure it prints the end of every container's log.
 func (c *check) deploy(ctx context.Context, image string) (log string, noRoute uint64, err error) {
@@ -432,7 +432,7 @@ func randomHex(n int) string {
 
 // writeCertificate writes a self-signed certificate and its key for Postgres under
 // dir/tls. The clients use sslmode=require, which encrypts and does not verify, as the
-// template's do.
+// setup guide's deploy has them do.
 func writeCertificate(dir string) error {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
