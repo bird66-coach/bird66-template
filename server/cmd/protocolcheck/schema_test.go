@@ -230,7 +230,7 @@ func TestTheSubsetIsStrict(t *testing.T) {
 		{"null", `"minimum": 1`, `"minimum": null`, `null has no meaning`},
 		{"an optional boolean", `["type", "count", "again"]`, `["type", "count"]`, `open_down.again: an optional boolean or integer`},
 		{"an optional integer", `["type", "count", "again"]`, `["type", "again"]`, `open_down.count: an optional boolean or integer`},
-		{"a length below nothing", `"maxLength": 9`, `"maxLength": -9`, `open_up.a_name: maxLength is -9, want 0 or more`},
+		{"a length below nothing", `"minLength": 1`, `"minLength": -1`, `open_up.a_name: minLength is -1, want 0 or more`},
 		{"a shortest longer than the longest", `"minLength": 1`, `"minLength": 10`, `open_up.a_name: minLength 10 is more than maxLength 9`},
 		{"a limit that is not a whole number", `"maxLength": 9`, `"maxLength": 9.5`, `want a whole number`},
 		{"a property named by a Python keyword", `"a_name"`, `"from"`, `open_up.from: the name is a Python keyword`},
