@@ -270,6 +270,29 @@ func TestASilentSelfTestFails(t *testing.T) {
 	}
 }
 
+// TestTheSelfTestReadsEverySource blinds the comparison to one file at a time: the self-test
+// must miss its plant there, and name the file, for every source and every file of the copy.
+func TestTheSelfTestReadsEverySource(t *testing.T) {
+	var files []string
+	for _, r := range table {
+		files = append(files, copyDir+"/"+r.file())
+		for _, o := range r.outputs {
+			files = append(files, o.path)
+		}
+	}
+	if len(files) != 6 {
+		t.Fatalf("the table names %q, want four sources and two files of the copy", files)
+	}
+	for _, blind := range files {
+		code, out := check(repoRoot(t), func(want, got map[string][]byte) []difference {
+			return slices.DeleteFunc(differences(want, got), func(d difference) bool { return d.path == blind })
+		})
+		if code != 2 || !strings.Contains(out, "the plant did not fire") || !strings.Contains(out, blind) {
+			t.Errorf("blind to %s: exit %d, and it printed\n%s\nwant exit 2 naming the file", blind, code, out)
+		}
+	}
+}
+
 // TestWriteRepairsTheSources holds -write to the check: what it writes, the check passes.
 func TestWriteRepairsTheSources(t *testing.T) {
 	root := scratchTree(t)

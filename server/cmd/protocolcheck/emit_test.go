@@ -30,6 +30,10 @@ const (
 	DoneWhyStopped = "stopped"
 )
 
+// Sent by the client. OpenUp.
+
+// Sent by the instance. OpenDown, Done.
+
 // OpenUp is the open message from the client. Opens.
 type OpenUp struct {
 	// Always open.

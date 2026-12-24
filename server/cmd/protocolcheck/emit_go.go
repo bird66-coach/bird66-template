@@ -53,7 +53,8 @@ func camel(snake string) string {
 }
 
 // emitGo writes a package: the major, a constant per type, the enum values, the audio
-// figures and a struct per message. An optional field is omitempty, so an optional boolean
+// figures, each direction's messages in a comment, since Go has no union to hold them, and
+// a struct per message. An optional field is omitempty, so an optional boolean
 // could not say false apart from being left out; no schema holds one.
 func emitGo(s *schema, pkg string) ([]byte, error) {
 	var b strings.Builder
@@ -87,6 +88,14 @@ func emitGo(s *schema, pkg string) ([]byte, error) {
 				fmt.Fprintf(&b, "\t%sSampleRate = %d\n\t%sMaxBytes = %d\n)\n\n", name, f.audio.rate, name, f.audio.maxBytes())
 			}
 		}
+	}
+
+	for _, d := range s.directions {
+		names := make([]string, len(d.messages))
+		for i, key := range d.messages {
+			names[i] = camel(key)
+		}
+		b.WriteString(comment("", "//", d.description+" "+strings.Join(names, ", ")+".") + "\n")
 	}
 
 	for _, m := range s.messages {

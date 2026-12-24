@@ -6,9 +6,10 @@
 // a disclosure is sent before the speech_chunk messages that speak it, which carry the same
 // utterance number, and the last of them says so. Within a major a schema may gain an optional
 // field, a new message or a new enum value, and nothing else; anything else is a new major, in
-// a new file. A receiver ignores a field it does not know. A client also ignores a message type
-// it does not know, and treats an unknown reason as session_ended and an unknown code as
-// internal_error. The instance answers a type it does not know with an error of
+// a new file. Until the first shell ships, major 1 may still change in place, in one commit
+// with its sources. A receiver ignores a field it does not know. A client also ignores a
+// message type it does not know, and treats an unknown reason as session_ended and an unknown
+// code as internal_error. The instance answers a type it does not know with an error of
 // message_invalid. Closed objects here say what a sender may send; they do not tell a receiver
 // to refuse. Three things are the same in every major, so an old client can be told it is old:
 // session_auth with its ticket, hello with its protocol, and error with its code and the value

@@ -219,6 +219,14 @@ func TestTheSubsetIsStrict(t *testing.T) {
 		{"base64 that is not described", smallAudio, ``, `base64 with no x-audio`},
 		{"a rate that is not a whole number", `"sample_rate": 8000`, `"sample_rate": 8000.5`, `want a whole number`},
 		{"a type this command does not read", `"type": "boolean"`, `"type": "number"`, `the type "number" is not one`},
+		{"a message that is no object", "\"description\": \"Done.\",\n      \"type\": \"object\"", "\"description\": \"Done.\",\n      \"type\": \"string\"", `the message's type is "string"`},
+		{"another encoding", `"contentEncoding": "base64"`, `"contentEncoding": "base32"`, `contentEncoding is "base32"`},
+		{"a rate of nothing", `"sample_rate": 8000`, `"sample_rate": 0`, `must be at least 1`},
+		{"an enum of nothing", `["no_more", "stopped"]`, `[]`, `no list at enum`},
+		{"an enum value twice", `["no_more", "stopped"]`, `["stopped", "stopped"]`, `none of them twice`},
+		{"a reference elsewhere", `"#/$defs/done"`, `"done"`, `$ref is "done"`},
+		{"a direction list that is missing", `"from_client": { "description": "Sent by the client.", "oneOf": [{ "$ref": "#/$defs/open_up" }] },`, ``, `the direction list is missing`},
+		{"a digit after an underscore", `"no_more"`, `"no_1"`, `is not snake_case`},
 		{"null", `"minimum": 1`, `"minimum": null`, `null has no meaning`},
 	} {
 		if n := strings.Count(small, c.old); n == 0 {
@@ -231,6 +239,13 @@ func TestTheSubsetIsStrict(t *testing.T) {
 			t.Errorf("%s: the reader answered %v, want a refusal holding %q", c.name, err, c.want)
 		}
 	}
+
+	t.Run("two types the sources would name alike", func(t *testing.T) {
+		_, err := parse(smallRow, []byte(strings.ReplaceAll(small, "open_down", "done_why")))
+		if err == nil || !strings.Contains(err.Error(), "the sources would name it DoneWhy") {
+			t.Errorf("the reader answered %v, want a refusal naming DoneWhy", err)
+		}
+	})
 
 	t.Run("a file the table does not name", func(t *testing.T) {
 		root := t.TempDir()

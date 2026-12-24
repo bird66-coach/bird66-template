@@ -6,7 +6,8 @@
 # an end-of-turn verdict, a confidence, a level or any other reading of the voice: a finished
 # turn is known by its transcript arriving. Within a major a schema may gain an optional field,
 # a new message or a new enum value, and nothing else; anything else is a new major, in a new
-# file. A receiver ignores a field it does not know. The voice service answers a type it does
+# file. Until the first shell ships, major 1 may still change in place, in one commit with its
+# sources. A receiver ignores a field it does not know. The voice service answers a type it does
 # not know with an error of message_invalid. The instance has no error to send on this socket:
 # it ignores a type it does not know, and treats an unknown code as internal_error. Closed
 # objects here say what a sender may send; they do not tell a receiver to refuse.

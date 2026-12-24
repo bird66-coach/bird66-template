@@ -151,7 +151,8 @@ const (
 	refPrefix = "#/$defs/"
 )
 
-var snakeCase = regexp.MustCompile(`^[a-z][a-z0-9]*(_[a-z0-9]+)*$`)
+// snakeCase wants a letter after each underscore, so no two names become one in camel case.
+var snakeCase = regexp.MustCompile(`^[a-z][a-z0-9]*(_[a-z][a-z0-9]*)*$`)
 
 func parse(r row, raw []byte) (*schema, error) {
 	top, err := readJSON(raw)
@@ -200,7 +201,42 @@ func parse(r row, raw []byte) (*schema, error) {
 		}
 		s.messages = append(s.messages, msg)
 	}
-	return s, s.sort()
+	if err := s.sort(); err != nil {
+		return nil, err
+	}
+	return s, s.distinct()
+}
+
+// distinct refuses two types the sources would write under one name: a message, a
+// property's enum (error's code is ErrorCode) or a direction. Go and TypeScript would not
+// compile, but Python would let the second replace the first.
+func (s *schema) distinct() error {
+	seen := map[string]string{}
+	add := func(name, at string) error {
+		if other, ok := seen[name]; ok {
+			return fmt.Errorf("%s: the sources would name it %s, as they name %s", at, name, other)
+		}
+		seen[name] = at
+		return nil
+	}
+	for _, d := range s.directions {
+		if err := add(camel(d.key), d.key); err != nil {
+			return err
+		}
+	}
+	for _, m := range s.messages {
+		if err := add(camel(m.key), m.key); err != nil {
+			return err
+		}
+		for _, f := range m.fields {
+			if f.kind == kindEnum {
+				if err := add(camel(m.key)+camel(f.name), m.key+"."+f.name); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
 }
 
 // sort puts each message in its one direction, and refuses a list or a message that does

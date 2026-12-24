@@ -6,13 +6,14 @@
 // a sentence goes first: a transcript of the mentor or a disclosure is sent before the
 // speech_chunk messages that speak it, which carry the same utterance number, and the last of
 // them says so. Within a major a schema may gain an optional field, a new message or a new enum
-// value, and nothing else; anything else is a new major, in a new file. A receiver ignores a
-// field it does not know. A client also ignores a message type it does not know, and treats an
-// unknown reason as session_ended and an unknown code as internal_error. The instance answers a
-// type it does not know with an error of message_invalid. Closed objects here say what a sender
-// may send; they do not tell a receiver to refuse. Three things are the same in every major, so
-// an old client can be told it is old: session_auth with its ticket, hello with its protocol,
-// and error with its code and the value protocol_unsupported.
+// value, and nothing else; anything else is a new major, in a new file. Until the first shell
+// ships, major 1 may still change in place, in one commit with its sources. A receiver ignores
+// a field it does not know. A client also ignores a message type it does not know, and treats
+// an unknown reason as session_ended and an unknown code as internal_error. The instance
+// answers a type it does not know with an error of message_invalid. Closed objects here say
+// what a sender may send; they do not tell a receiver to refuse. Three things are the same in
+// every major, so an old client can be told it is old: session_auth with its ticket, hello with
+// its protocol, and error with its code and the value protocol_unsupported.
 package sessionv1
 
 // Major is the protocol major these messages are.
@@ -63,6 +64,11 @@ const (
 	ErrorCodeVoiceUnavailable    = "voice_unavailable"
 	ErrorCodeInternalError       = "internal_error"
 )
+
+// Every message a client may send. SessionAuth, Hello, SpeechChunkUp, ClosingUp.
+
+// Every message the instance may send. Starting, Ready, Transcript, Disclosure,
+// SpeechChunkDown, ClosingDown, Error.
 
 // SessionAuth is the session_auth message from the client. The first message of every
 // connection, a reconnection included. No other message is accepted before it.
