@@ -125,6 +125,7 @@ func TestWordTextIsWhatAReaderSees(t *testing.T) {
 	body := p(`<w:pPr><w:tabs><w:tab w:val="left" w:pos="720"/></w:tabs></w:pPr>`+run("Kept,")+`<w:ins>`+run(" and put in.")+`</w:ins>`+
 		`<w:del><w:r><w:delText>Deleted.</w:delText></w:r></w:del><w:moveFrom>`+run("Moved away.")+`</w:moveFrom>`) +
 		p(`<w:r><w:instrText>HYPERLINK</w:instrText></w:r>`+run("One")+`<w:r><w:tab/><w:t>two</w:t><w:br/><w:t>three</w:t></w:r>`) +
+		p(`<w:pPr><w:rPr><w:vanish/></w:rPr></w:pPr>`+run("tr")+`<w:r><w:rPr><w:b/><w:vanish/></w:rPr><w:t>x</w:t><w:tab/></w:r><w:r><w:rPr><w:vanish w:val="0"/></w:rPr><w:t>ue</w:t><w:sym w:font="Wingdings" w:char="F0E0"/><w:t>so</w:t></w:r>`) +
 		p(run("well")+`<w:r><w:noBreakHyphen/><w:t>made, anx</w:t><w:softHyphen/><w:t>ious</w:t></w:r>`) +
 		p(run("Before the box")+`<w:r><mc:AlternateContent><mc:Choice><wps:txbx><w:txbxContent>`+p(run("In the box."))+
 			`</w:txbxContent></wps:txbx></mc:Choice><mc:Fallback>`+p(run("In the box, again."))+`</mc:Fallback></mc:AlternateContent></w:r>`+run(" and after it.")) +
@@ -136,7 +137,7 @@ func TestWordTextIsWhatAReaderSees(t *testing.T) {
 		"word/header1.xml":   extracttest.WordPart(p(run("A header."))),
 		"word/comments.xml":  extracttest.WordPart(p(run("A comment."))),
 	})
-	const want = "Kept, and put in.\n\nOne\ttwo\nthree\n\nwell-made, anxious\n\nBefore the box and after it.\n\nIn the box.\n\n" +
+	const want = "Kept, and put in.\n\nOne\ttwo\nthree\n\ntrue so\n\nwell-made, anxious\n\nBefore the box and after it.\n\nIn the box.\n\n" +
 		"A cell.\n\nAnother.\n\nA footnote.\n\nAn endnote.\n\n"
 	got, err := Text(context.Background(), data, plenty)
 	if err != nil || got.Text != want {
@@ -149,6 +150,14 @@ func TestTheReaderIsBounded(t *testing.T) {
 	defer cancel()
 	if got, err := Text(near, extracttest.PDF("Rowing."), plenty); !errors.Is(err, ErrTooSlow) || got != (Result{}) {
 		t.Errorf("a PDF at its deadline: %+v, %v", got, err)
+	}
+	past, end := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	defer end()
+	if _, err := Text(past, extracttest.Word("Rowing."), plenty); !errors.Is(err, ErrTooSlow) {
+		t.Errorf("a Word file past its deadline: %v", err)
+	}
+	if got, err := Text(past, []byte("Rowing."), plenty); err != nil || got.Text != "Rowing." {
+		t.Errorf("text that was read as the time ran out: %+v, %v", got, err)
 	}
 	gone, stop := context.WithCancel(context.Background())
 	stop()
@@ -168,10 +177,22 @@ func TestTheReaderIsBounded(t *testing.T) {
 		t.Errorf("a line ending counts for more than one: %v", err)
 	}
 
+	// bulk is a Word file with n bytes of comments, none longer than a mebibyte.
+	const rowing = "<w:p><w:r><w:t>Rowing.</w:t></w:r></w:p>"
+	comments := func(n int) string {
+		var out strings.Builder
+		for left := n; left > 0; {
+			one := min(left, 1<<20)
+			if rest := left - one; rest > 0 && rest < len("<!---->") {
+				one -= len("<!---->")
+			}
+			out.WriteString("<!--" + strings.Repeat("x", one-len("<!---->")) + "-->")
+			left -= one
+		}
+		return out.String()
+	}
 	bulk := func(n int) []byte {
-		return extracttest.WordParts(map[string]string{
-			mainPart: extracttest.WordPart("<!--" + strings.Repeat("x", n) + "--><w:p><w:r><w:t>Rowing.</w:t></w:r></w:p>"),
-		})
+		return extracttest.WordParts(map[string]string{mainPart: extracttest.WordPart(comments(n) + rowing)})
 	}
 	if got, err := Text(context.Background(), bulk(maxUnpacked), plenty); !errors.Is(err, ErrUnreadable) || got != (Result{}) {
 		t.Errorf("a part past the limit: %+v, %v", got, err)
@@ -179,12 +200,35 @@ func TestTheReaderIsBounded(t *testing.T) {
 	// The two sides of the limit, at a small one: 64 MiB of XML is some twenty seconds under
 	// the race detector, so it is read once.
 	const small = 1 << 20
-	outside := len(extracttest.WordPart("<!----><w:p><w:r><w:t>Rowing.</w:t></w:r></w:p>"))
+	outside := len(extracttest.WordPart(rowing))
 	if got, err := docx(context.Background(), bulk(small-outside), plenty, small); err != nil || got != "Rowing.\n\n" {
 		t.Errorf("a part of the limit's size: %q, %v", got, err)
 	}
 	if got, err := docx(context.Background(), bulk(small-outside+1), plenty, small); !errors.Is(err, ErrUnreadable) || got != "" {
 		t.Errorf("a part one byte past it: %q, %v", got, err)
+	}
+	two := extracttest.WordParts(map[string]string{
+		mainPart: extracttest.WordPart(comments(small/2) + rowing), "word/footnotes.xml": extracttest.WordPart(comments(small / 2)),
+	})
+	if got, err := docx(context.Background(), two, plenty, small); !errors.Is(err, ErrUnreadable) || got != "" {
+		t.Errorf("two parts past it together: %q, %v", got, err)
+	}
+
+	// A small file that would be gigabytes in memory: one tag without end, and tags in tags.
+	deep := func(n int) string { return strings.Repeat("<w:x>", n) + strings.Repeat("</w:x>", n) }
+	for name, c := range map[string]struct {
+		body string
+		want error
+	}{
+		"one long tag":              {"<w:x " + strings.Repeat(`b="" `, maxToken/4) + "/>" + rowing, ErrUnreadable},
+		"tags too deep":             {deep(maxDepth) + rowing, ErrUnreadable},
+		"tags too deep, not read":   {"<w:del>" + deep(maxDepth) + "</w:del>" + rowing, ErrUnreadable},
+		"tags as deep as they come": {deep(maxDepth-2) + rowing, nil},
+	} {
+		got, err := docx(context.Background(), extracttest.WordParts(map[string]string{mainPart: extracttest.WordPart(c.body)}), plenty, maxUnpacked)
+		if !errors.Is(err, c.want) || (err == nil) != (got == "Rowing.\n\n") {
+			t.Errorf("%s: %q, %v", name, got, err)
+		}
 	}
 }
 

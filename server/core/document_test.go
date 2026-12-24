@@ -13,6 +13,7 @@ func TestCleanDocument(t *testing.T) {
 		{"every line ending is a line feed", "a\r\nb\rc\fd\ve\u0085f\u2028g\u2029h", "a\nb\nc\nd\ne\nf\ng\nh"},
 		{"control characters go, but the tab stays", "a\x00\x07b\u009fc\td", "abc\td"},
 		{"marks that show nothing go", "a\u200bb\ufeffc\u061cd\u200e\u200fe\u202a\u202ef\u2060\u2064g\u2066\u2069h\u180ei\ufff9j", "abcdefghij"},
+		{"nor do blank letters and variation selectors stay", "a\u034fb\u115fc\u1160d\u3164e\uffa0f\ufe0fg\U000e0100h\U000e01efi\u180bj\u17b5k", "abcdefghijk"},
 		{"a sentence in tag characters goes", "a\U000e0041\U000e0062\U000e007fb", "ab"},
 		{"every other space is a space", "a\u00a0b\u2003c\u202fd\u3000e", "a b c d e"},
 		{"a soft hyphen at a line's end is a hyphen", "anx\u00ad\niety", "anx-\niety"},
@@ -36,7 +37,7 @@ func TestCleanDocument(t *testing.T) {
 	}
 
 	// Cleaning twice is cleaning once: the strict reader refuses a stored document otherwise.
-	pieces := []rune("ab-  \t\n\n\r\f\v.\x00\x02\u0085\u00a0\u00ad\u00ad\u2010\u2011\u2028\u2029\u200b\u200c\u200d\u200c\u200d\u200e\u202a\u2060\ufeff\ufffe\ufb01\ufb06\u0645\u062e\u0301\ufffd\U000e0041")
+	pieces := []rune("ab-  \t\n\n\r\f\v.\x00\x02\u0085\u00a0\u00ad\u00ad\u2010\u2011\u2028\u2029\u200b\u200c\u200d\u200c\u200d\u200e\u202a\u2060\ufeff\ufffe\ufb01\ufb06\u0645\u062e\u0301\ufffd\U000e0041\u034f\ufe0f\u3164")
 	random := rand.New(rand.NewSource(36))
 	for range 300_000 {
 		runes := make([]rune, 1+random.Intn(9))
@@ -204,6 +205,18 @@ func TestAFindingNamesItsDocument(t *testing.T) {
 	for i, label := range []string{"One", "Two"} {
 		if f := found[i]; f.Label != label || f.Field != "document" || f.Passage != sentence || f.Rule != "CCR-24" || f.Passage[f.At:f.At+4] != "trau" {
 			t.Errorf("finding %d is %+v, want it in the document called %s", i, f, label)
+		}
+	}
+
+	// Where no space is near, it is cut in a word: never back into the hit.
+	const phrase = "a phrase of five words"
+	far := strings.Repeat("\u8bfb", 500)
+	for name, c := range map[string]struct {
+		text string
+		at   int
+	}{"after": {phrase + far, 0}, "before": {far + phrase, len(far)}, "both": {far + phrase + far, len(far)}} {
+		if cut, at := around(c.text, c.at); !strings.HasPrefix(cut[at:], phrase) || utf8.RuneCountInString(cut) != 400 && name == "both" {
+			t.Errorf("no space %s the hit: %q, the hit at %d", name, cut, at)
 		}
 	}
 

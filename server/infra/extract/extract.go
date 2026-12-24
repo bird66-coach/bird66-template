@@ -46,14 +46,14 @@ func Text(ctx context.Context, data []byte, maxText int) (Result, error) {
 	defer cancel()
 	r, err := read(ctx, data, maxText)
 	switch {
-	case errors.Is(ctx.Err(), context.DeadlineExceeded) && err != nil:
+	case err == nil:
+		return r, nil // it was read, though the time may just have run out
+	case errors.Is(ctx.Err(), context.DeadlineExceeded):
 		return Result{}, ErrTooSlow // whatever the reader made of being stopped
 	case ctx.Err() != nil:
 		return Result{}, ctx.Err()
-	case err != nil:
-		return Result{}, err
 	}
-	return r, nil
+	return Result{}, err
 }
 
 var (

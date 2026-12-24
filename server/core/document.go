@@ -107,11 +107,16 @@ func CleanDocument(text string) string {
 
 // invisible reports a character that shows nothing where it stands, whatever the script:
 // the zero-width space and the byte-order mark, the marks and overrides of direction, the
-// invisible operators, the interlinear marks, and the tag characters, in which a sentence
-// can be written that no reader sees and a model reads.
+// invisible operators, the letters that are blank, the interlinear marks, and the variation
+// selectors and tag characters, in which a sentence can be written that no reader sees and a
+// model reads. An emoji loses its choice of colour with them.
 func invisible(r rune) bool {
 	switch {
-	case r == '\u200b' || r == '\ufeff' || r == '\u061c' || r == '\u200e' || r == '\u200f' || r == '\u180e':
+	case r == '\u200b' || r == '\ufeff' || r == '\u061c' || r == '\u200e' || r == '\u200f':
+	case r == '\u034f' || r == '\u115f' || r == '\u1160' || r == '\u17b4' || r == '\u17b5' || r == '\u3164' || r == '\uffa0':
+	case r >= '\u180b' && r <= '\u180f':
+	case r >= '\ufe00' && r <= '\ufe0f':
+	case r >= '\U000e0100' && r <= '\U000e01ef':
 	case r >= '\u202a' && r <= '\u202e':
 	case r >= '\u2060' && r <= '\u2064':
 	case r >= '\u2066' && r <= '\u2069':
@@ -324,9 +329,11 @@ func unbroken() func(passage string) string {
 }
 
 // around is a passage cut to maxPassage characters about the hit at byte offset at, at
-// spaces, with an ellipsis for each end that was cut; and the hit's offset in what is left.
+// spaces where one is near, with an ellipsis for each end that was cut; and the hit's offset
+// in what is left.
 func around(passage string, at int) (string, int) {
 	const room = maxPassage - 2 // the two ellipses
+	const near = 60             // text without spaces is cut in a word, and not back into the hit
 	// Only what could be kept is read: a passage can be a whole document, and hold a
 	// thousand hits.
 	before, after := lastRunes(passage[:at], maxPassage+1), firstRunes(passage[at:], maxPassage+1)
@@ -338,13 +345,13 @@ func around(passage string, at int) (string, int) {
 	opening, closing := "", ""
 	if len(left) < len(before) {
 		opening = "…"
-		if i := slices.Index(left, ' '); i >= 0 {
+		if i := slices.Index(left, ' '); i >= 0 && i < near {
 			left = left[i+1:]
 		}
 	}
 	if len(right) < len(after) {
 		closing = "…"
-		for i := len(right); i > 0; i-- {
+		for i := len(right); i > len(right)-near; i-- {
 			if after[i] == ' ' {
 				right = after[:i]
 				break

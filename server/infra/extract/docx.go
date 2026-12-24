@@ -23,6 +23,14 @@ var wordParts = []string{mainPart, "word/footnotes.xml", "word/endnotes.xml"}
 // archive says of itself is the file's own claim.
 const maxUnpacked = 64 << 20
 
+// Sixty-four megabytes of XML can be a small file and, held at once, gigabytes of memory. So
+// one tag, comment or stretch of text is no longer than maxToken, and no element is deeper
+// than maxDepth: a written document comes near neither.
+const (
+	maxToken = 4 << 20
+	maxDepth = 1000
+)
+
 func docx(ctx context.Context, data []byte, maxText int, left int64) (string, error) {
 	archive, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
@@ -57,11 +65,13 @@ func docx(ctx context.Context, data []byte, maxText int, left int64) (string, er
 	return w.out.String(), nil
 }
 
-// bounded stops a read at the limit left, and at the context's end.
+// bounded stops a read at the limit left, at the length of one token, and at the context's
+// end. What reads it sets token anew before each.
 type bounded struct {
-	ctx  context.Context
-	r    io.Reader
-	left *int64
+	ctx   context.Context
+	r     io.Reader
+	left  *int64
+	token int64
 }
 
 func (b *bounded) Read(p []byte) (int, error) {
@@ -69,7 +79,9 @@ func (b *bounded) Read(p []byte) (int, error) {
 		return 0, err
 	}
 	n, err := b.r.Read(p)
-	if *b.left -= int64(n); *b.left < 0 {
+	*b.left -= int64(n)
+	b.token -= int64(n)
+	if *b.left < 0 || b.token < 0 {
 		return 0, ErrUnreadable
 	}
 	return n, err
@@ -88,11 +100,21 @@ type wordText struct {
 // read reads one part. A paragraph's text is gathered until it ends and written with a blank
 // line after it. A text box stands inside another paragraph's run, so its paragraphs are
 // held back until that one ends: written where they stand, they would cut its sentence.
-func (w *wordText) read(part io.Reader) error {
+//
+// A run marked as hidden is not read: no reader sees it, and three hidden letters inside a
+// word would carry the word past the check. One hidden by a named style is read.
+func (w *wordText) read(part *bounded) error {
 	dec := xml.NewDecoder(part)
 	var open []string            // the elements open here, by local name
 	var texts []*strings.Builder // the paragraphs open here, the outermost first
 	var held []string            // the paragraphs of its text boxes
+	unseen := 0                  // how deep the element stands that is not read, or zero
+	parent := func(up int) string {
+		if len(open) < up {
+			return ""
+		}
+		return open[len(open)-up]
+	}
 	write := func(paragraph string) error {
 		if strings.TrimSpace(paragraph) == "" {
 			return nil
@@ -110,6 +132,7 @@ func (w *wordText) read(part io.Reader) error {
 		}
 	}
 	for {
+		part.token = maxToken
 		token, err := dec.Token()
 		if err == io.EOF {
 			return nil
@@ -120,16 +143,18 @@ func (w *wordText) read(part io.Reader) error {
 		switch t := token.(type) {
 		case xml.StartElement:
 			name := t.Name.Local
-			if slices.Contains(notRead, name) {
-				if err := dec.Skip(); err != nil {
-					return err
-				}
-				continue
+			if len(open) == maxDepth {
+				return ErrUnreadable
 			}
-			if name == "p" {
+			switch {
+			case unseen > 0:
+			case slices.Contains(notRead, name):
+				unseen = len(open) + 1
+			case name == "vanish" && parent(1) == "rPr" && parent(2) == "r" && on(t):
+				unseen = len(open) - 1 // the run
+			case name == "p":
 				texts = append(texts, new(strings.Builder))
-			}
-			if len(open) > 0 && open[len(open)-1] == "r" { // a tab in a paragraph's settings is a tab stop
+			case parent(1) == "r": // a tab in a paragraph's settings is a tab stop
 				switch name {
 				case "tab":
 					add("\t")
@@ -137,17 +162,27 @@ func (w *wordText) read(part io.Reader) error {
 					add("\n")
 				case "noBreakHyphen":
 					add("-")
+				case "sym": // a character of a symbol font, which has no letter of its own
+					add(" ")
 				}
 			}
 			open = append(open, name)
 		case xml.EndElement:
 			open = open[:len(open)-1]
+			if unseen > 0 {
+				if len(open) < unseen {
+					unseen = 0
+				}
+				continue
+			}
 			if t.Name.Local != "p" {
 				continue
 			}
 			last := texts[len(texts)-1].String()
 			if texts = texts[:len(texts)-1]; len(texts) > 0 {
-				held = append(held, last)
+				if strings.TrimSpace(last) != "" {
+					held = append(held, last)
+				}
 				continue
 			}
 			for _, paragraph := range append([]string{last}, held...) {
@@ -157,9 +192,19 @@ func (w *wordText) read(part io.Reader) error {
 			}
 			held = nil
 		case xml.CharData:
-			if len(open) > 0 && open[len(open)-1] == "t" {
+			if unseen == 0 && parent(1) == "t" {
 				add(string(t))
 			}
 		}
 	}
+}
+
+// on reports whether a setting that is there is on: it is, unless its value says not.
+func on(setting xml.StartElement) bool {
+	for _, a := range setting.Attr {
+		if a.Name.Local == "val" {
+			return a.Value != "0" && a.Value != "false" && a.Value != "off"
+		}
+	}
+	return true
 }

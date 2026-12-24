@@ -1,0 +1,1 @@
+import{b as e,g as t,v as n}from"./disclose-version-B3Miq89q.js";import"./legacy-ZVPUe4Ug.js";var r=e(`<div class="ground-dark"></div>`);function i(e){var t=r();n(e,t)}var a={"app.no_root":`the page has no root element`},o=document.getElementById(`root`);if(!o)throw Error(a[`app.no_root`]);t(i,{target:o});

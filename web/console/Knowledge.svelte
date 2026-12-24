@@ -79,6 +79,9 @@
   // asking is the document whose removal is being asked about.
   let asking = $state('');
   let list = $state<HTMLElement | null>(null);
+  // forms counts the uploads that emptied the form: the file control is made again for each,
+  // and only then, since that takes the focus from it.
+  let forms = $state(0);
 
   async function readTab() {
     try {
@@ -164,13 +167,14 @@
       if (shelf.file === file) {
         shelf.file = null;
         shelf.name = '';
+        forms++;
       }
       const left = (saved.kind === 'saved' && saved.empty_pages) || 0;
       return t.saved + (left ? '. ' + (left === 1 ? t.emptyPage : fill(t.emptyPages, { n: left })) : '');
     });
-    if (shelf.file === file || !shelf.file) {
-      shelf.uploaded = answer;
-    }
+    // Another file may have been chosen meanwhile: the answer then says whose it is.
+    const others = shelf.file !== null && shelf.file !== file;
+    shelf.uploaded = answer && 'message' in answer && others ? { message: name + ': ' + answer.message } : answer;
   }
 
   async function ask(id: string) {
@@ -215,6 +219,9 @@
 {#if shelf.tab}
   {@const tab = shelf.tab}
   <div class="page">
+    {#if shelf.unavailable}
+      <p class="size" role="status">{t.unavailable}</p>
+    {/if}
     <div class="about">
       {#each t.explain as line}
         <p class="note">{line}</p>
@@ -231,7 +238,7 @@
     <form class="card" aria-labelledby="upload-heading" onsubmit={(event) => (event.preventDefault(), void upload())}>
       <h2 id="upload-heading">{t.upload}</h2>
       <label for="document-file">{t.file}</label>
-      {#key shelf.file === null}
+      {#key forms}
         <input
           id="document-file"
           type="file"
