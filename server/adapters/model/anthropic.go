@@ -2,11 +2,13 @@ package model
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -46,6 +48,9 @@ var (
 // maxRetries is how often the SDK tries again before a reply has begun. It is set in words
 // so that a new version of the SDK does not move it.
 const maxRetries = 2
+
+// retryWait is the longest pause a vendor may ask for between two tries.
+const retryWait = 10 * time.Second
 
 // headerLimit is the longest wait for a reply to begin, for one try.
 const headerLimit = 60 * time.Second
@@ -87,6 +92,7 @@ func newAnthropicClient(cfg Config, hc *http.Client) (clientFunc, error) {
 		option.WithHTTPClient(hc),
 		option.WithAPIKey(cfg.APIKey),
 		option.WithMaxRetries(maxRetries),
+		option.WithMiddleware(noLongWait),
 	}
 	if endpoint := strings.TrimSpace(cfg.Endpoint); endpoint != "" {
 		// Empty means the vendor default. A configured endpoint is how the conformance
@@ -114,8 +120,8 @@ func newAnthropicClient(cfg Config, hc *http.Client) (clientFunc, error) {
 			err := stream.Err()
 			switch gone := ctx.Err(); {
 			case gone != nil:
-				err = describe(gone)
-			case err == nil, errors.Is(err, io.ErrUnexpectedEOF):
+				err = fmt.Errorf("model: vendor call: %w", gone)
+			case err == nil, errors.Is(err, io.ErrUnexpectedEOF), r.began && dropped(err):
 				err = ErrCutOff
 			default:
 				err = describe(err)
@@ -124,6 +130,40 @@ func newAnthropicClient(cfg Config, hc *http.Client) (clientFunc, error) {
 		}
 		return r.whole()
 	}, nil
+}
+
+// dropped reports whether a reply that had begun ended with its connection: whatever is not
+// an error the vendor sent, or an event that does not read. HTTP/2 has an error of its own
+// for it, of a type net/http does not export.
+func dropped(err error) bool {
+	var vendor *anthropic.Error
+	var syntax *json.SyntaxError
+	var kind *json.UnmarshalTypeError
+	return !errors.As(err, &vendor) && !errors.As(err, &syntax) && !errors.As(err, &kind)
+}
+
+// noLongWait keeps the SDK from waiting as long as a vendor asks before it tries again: it
+// sets no bound of its own, and a member would wait out the whole call to be told nothing.
+// Past retryWait the failure is returned at once, by its name.
+func noLongWait(r *http.Request, next option.MiddlewareNext) (*http.Response, error) {
+	res, err := next(r)
+	if err != nil || res == nil {
+		return res, err
+	}
+	var wait time.Duration
+	if ms, err := strconv.ParseFloat(res.Header.Get("Retry-After-Ms"), 64); err == nil {
+		wait = time.Duration(ms * float64(time.Millisecond))
+	} else if after := res.Header.Get("Retry-After"); after != "" {
+		if s, err := strconv.ParseFloat(after, 64); err == nil {
+			wait = time.Duration(s * float64(time.Second))
+		} else if at, err := http.ParseTime(after); err == nil {
+			wait = time.Until(at)
+		}
+	}
+	if wait > retryWait {
+		res.Header.Set("X-Should-Retry", "false")
+	}
+	return res, nil
 }
 
 // reply is one reply as it is read.
@@ -305,14 +345,10 @@ func messagesFor(conversation []core.Exchange) []anthropic.MessageParam {
 // The vendor's message may quote the request it rejected, and the request carries a
 // member's words; the SDK's own error prints that message, and the address. So nothing of
 // either is repeated: a vendor's error is its name, its status and the request's identifier,
-// which finds it in the vendor's console; a context's is wrapped; and any other gives its Go
-// type alone.
+// which finds it in the vendor's console; and any other gives its Go type alone. That the
+// caller has gone, or its time is up, is asked of the context and never of the error: a
+// vendor that is slow to answer makes an error that says it is a deadline's.
 func describe(err error) error {
-	for _, gone := range []error{context.Canceled, context.DeadlineExceeded} {
-		if errors.Is(err, gone) {
-			return fmt.Errorf("model: vendor call: %w", gone)
-		}
-	}
 	var vendor *anthropic.Error
 	if errors.As(err, &vendor) {
 		return fmt.Errorf("model: %s (%d, request %s)", failure(vendor), vendor.StatusCode, requestID(vendor.RequestID))

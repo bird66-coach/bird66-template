@@ -6,6 +6,7 @@ import (
 	"path"
 	"slices"
 	"strconv"
+	"strings"
 )
 
 // ---------------------------------------------------------------- assertion 20
@@ -27,8 +28,9 @@ var (
 
 // checkModelCalls asserts three things over the files that are not tests: core.ModelRequest
 // is named only in ports and the model adapter, and built in neither; ports.Model is named
-// only in the model adapter and app/membermodel.go; and nothing selects Batches, the
-// vendor's asynchronous interface, which keeps what it is sent.
+// only in the model adapter and app/membermodel.go, where alone a prompt is made into a
+// request; and nothing selects the vendor's batch interface, by its field or by a service
+// of its own.
 func checkModelCalls(t *sourceTree) []failure {
 	var out []failure
 	carried := false
@@ -59,12 +61,19 @@ func checkModelCalls(t *sourceTree) []failure {
 		carrier := slices.Contains(requestCarriers, dir)
 		handedOn := passedTypes(f.ast)
 		ast.Inspect(f.ast, func(n ast.Node) bool {
+			// Prompt.Request takes two: whoever holds an adapter could hand it what that
+			// returns and name no type at all.
+			if call, ok := n.(*ast.CallExpr); ok && len(call.Args) == 2 && f.rel != memberModelFile {
+				if sel, ok := call.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "Request" {
+					breach(sel, "%s makes a prompt into a request; only %s does", f.rel, memberModelFile)
+				}
+			}
 			sel, ok := n.(*ast.SelectorExpr)
 			if !ok {
 				return true
 			}
-			if sel.Sel.Name == "Batches" {
-				breach(sel, "%s selects Batches; a reply is waited for on its own connection, and no call goes to a batch", f.rel)
+			if sel.Sel.Name == "Batches" || strings.Contains(sel.Sel.Name, "MessageBatch") {
+				breach(sel, "%s selects the batch interface; a reply is waited for on its own connection, and no call goes to a batch", f.rel)
 			}
 			pkg, ok := sel.X.(*ast.Ident)
 			if !ok {

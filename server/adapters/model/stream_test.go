@@ -147,6 +147,42 @@ func TestAReplyThatWasCutOff(t *testing.T) {
 	}
 }
 
+// TestAResetIsACutOff has a vendor over HTTP/2, as the real one is, reset the stream in the
+// middle of a reply.
+func TestAResetIsACutOff(t *testing.T) {
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.ProtoMajor != 2 {
+			t.Errorf("control: the call came over %s", r.Proto)
+		}
+		writeEvents(w, streamOf(t, "cut-midway.sse"))
+		w.(http.Flusher).Flush()
+		panic(http.ErrAbortHandler)
+	}))
+	server.EnableHTTP2 = true
+	server.StartTLS()
+	defer server.Close()
+	a := adapter(t, Config{Vendor: "anthropic", Endpoint: server.URL, APIKey: "test-credential"})
+	a.http.Transport.(*http.Transport).TLSClientConfig = server.Client().Transport.(*http.Transport).TLSClientConfig.Clone()
+	got, err := a.Stream(context.Background(), asking(), nil)
+	if !errors.Is(err, ErrCutOff) || got.Usage != begun || got.CostMicros != begunMicros {
+		t.Errorf("a stream that was reset: %+v, %v", got, err)
+	}
+}
+
+// TestASlowVendorIsNotTheCallersDeadline: the error of a vendor that sends no header in time
+// says it is a deadline's, and the caller's own had not come.
+func TestASlowVendorIsNotTheCallersDeadline(t *testing.T) {
+	release := make(chan struct{})
+	v := newVendorFunc(t, func(http.ResponseWriter, map[string]any) { <-release })
+	defer close(release)
+	a := adapter(t, v.config())
+	a.http.Transport.(*http.Transport).ResponseHeaderTimeout = 20 * time.Millisecond
+	_, err := a.Stream(context.Background(), asking(), nil)
+	if err == nil || errors.Is(err, context.DeadlineExceeded) || !strings.HasPrefix(err.Error(), "model: vendor call failed (") {
+		t.Errorf("a vendor that is slow to answer: %v", err)
+	}
+}
+
 func TestHowAReplyEnds(t *testing.T) {
 	for _, c := range []struct {
 		reason string
@@ -393,6 +429,22 @@ func TestACallIsTriedThreeTimes(t *testing.T) {
 	})
 	if _, err := adapter(t, v.config()).Stream(context.Background(), asking(), nil); err == nil || v.calls() != 3 {
 		t.Errorf("a vendor that fails: %v after %d calls, want three", err, v.calls())
+	}
+
+	// One that asks for a longer pause than a member would wait is not tried again.
+	for header, wait := range map[string]string{
+		"Retry-After": "600", "Retry-After-Ms": "600000", "retry-after": time.Now().Add(time.Hour).UTC().Format(http.TimeFormat),
+	} {
+		v := newVendorFunc(t, func(w http.ResponseWriter, _ map[string]any) {
+			w.Header().Set(header, wait)
+			w.WriteHeader(http.StatusTooManyRequests)
+		})
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		_, err := adapter(t, v.config()).Stream(ctx, asking(), nil)
+		cancel()
+		if err == nil || !strings.HasPrefix(err.Error(), "model: vendor rate limit (") || v.calls() != 1 {
+			t.Errorf("%s: %s: %v after %d calls, want the rate limit after one", header, wait, err, v.calls())
+		}
 	}
 }
 

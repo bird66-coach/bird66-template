@@ -62,10 +62,17 @@ func TestModelCalls(t *testing.T) {
 	check("another port in app", 0, map[string]string{"app/planted.go": "package app\n\nimport \"example.test/scratch/ports\"\n\nvar v ports.Voice\n"})
 	check("the port in a test file", 0, map[string]string{"app/planted_test.go": "package app\n\n" + port})
 
+	// A holder of the adapter itself names no type, and still makes a request.
+	past := "\n\nfunc f(m caller, p prompt) { m.Stream(ctx, p.Request(\"x\", with), nil) }\n"
+	check("a request made in cmd", 1, map[string]string{"cmd/instance/planted.go": "package main" + past})
+	check("a request made in app", 1, map[string]string{"app/planted.go": "package app" + past})
+	check("another Request", 0, map[string]string{"cmd/instance/planted.go": "package main\n\nfunc f(h hooks) { h.Request(root) }\n"})
+
 	// The third: no batch, wherever it is asked for.
 	batch := "\n\nfunc f(client struct{ Messages struct{ Batches struct{ New func() } } }) { client.Messages.Batches.New() }\n"
 	check("a batch in the adapter", 1, map[string]string{"adapters/model/planted.go": "package model" + batch})
 	check("a batch in cmd", 1, map[string]string{"cmd/instance/planted.go": "package main" + batch})
+	check("a batch by its own service", 1, map[string]string{"adapters/model/planted.go": "package model\n\nfunc f() { anthropic.NewMessageBatchService() }\n"})
 	check("a batch in a test file", 0, map[string]string{"adapters/model/planted_test.go": "package model" + batch})
 
 	check("ports that take no request", 1, map[string]string{"ports/ports.go": "package ports\n"})

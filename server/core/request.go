@@ -43,8 +43,9 @@ const (
 
 var (
 	// emailAddress is a run of letters, digits and the marks a mailbox may hold, an @, and a
-	// host with a dot in it. A letter may be written with its accent apart.
-	emailAddress = regexp.MustCompile("[\\p{L}\\p{M}\\p{Nd}.!#$%&'*+/=?^_`{|}~-]+@" + hostLabelText + `(?:\.` + hostLabelText + `)+`)
+	// host with a dot in it. A letter may be written with its accent apart, and an apostrophe
+	// as a phone writes it.
+	emailAddress = regexp.MustCompile("[\\p{L}\\p{M}\\p{Nd}.!#$%&'\u2019*+/=?^_`{|}~-]+@" + hostLabelText + `(?:\.` + hostLabelText + `)+`)
 
 	// addressRun is what an IP address is looked for in, and zoneAfter the zone an address
 	// of the sixth version can carry behind it.
@@ -69,6 +70,13 @@ func withoutIPs(text string) string {
 			continue // inside a zone that went with the address before it
 		}
 		from, to := trimmed(text, at[0], at[1])
+		if after := strings.IndexByte(text[from:to], ':'); after >= 0 && touched(text, from, len(text)) {
+			// The last letters of a word before a colon can be hex digits: "IPv6:" and "Node:"
+			// run into the address behind them.
+			if f, t := trimmed(text, from+after+1, to); strings.Contains(text[f:t], ":") && !touched(text, f, t) && isIP(text[f:t]) {
+				from, to = f, t
+			}
+		}
 		run := text[from:to]
 		switch {
 		case !strings.ContainsAny(run, "0123456789"):
@@ -120,7 +128,18 @@ func touched(text string, from, to int) bool {
 	return word(before) || word(after)
 }
 
+// isIP reports whether a text is one whole address. One of the fourth version may have its
+// numbers filled out with zeros, as a router's page shows them.
 func isIP(text string) bool {
+	parts := strings.Split(text, ".")
+	if len(parts) == 4 && !strings.Contains(text, ":") {
+		for i, part := range parts {
+			if len(part) <= 3 {
+				parts[i] = strings.TrimLeft(part[:max(0, len(part)-1)], "0") + part[max(0, len(part)-1):]
+			}
+		}
+		text = strings.Join(parts, ".")
+	}
 	_, err := netip.ParseAddr(text)
 	return err == nil
 }
