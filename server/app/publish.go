@@ -484,10 +484,9 @@ func (p *Publisher) checked(snap core.Snapshot) error {
 	if len(found) > 0 {
 		var out []Finding
 		for _, f := range found {
-			statement, _ := core.RuleStatement(f.Rule)
-			out = append(out, Finding{Field: f.Field, Passage: f.Passage, Rule: f.Rule, Statement: statement})
+			out = append(out, finding(f))
 		}
-		return refusal(out)
+		return refusal(out, maxFindings)
 	}
 	if _, word, err := servable(snap, "", p.Pack(), p.compose); err != nil {
 		return &Blocked{Word: word}

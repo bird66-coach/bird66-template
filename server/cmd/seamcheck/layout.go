@@ -68,7 +68,7 @@ var layoutNodes = map[string]bool{
 // requiredPackages must each hold a non-test Go file, directly or in a package beneath.
 var requiredPackages = []string{
 	"core", "ports", "app", "config", "adapters/model", "adapters/voice", "adapters/pack",
-	"storage", "transport", "identity", "infra/mail", "infra/github", "infra/geo",
+	"storage", "transport", "identity", "infra/mail", "infra/github", "infra/geo", "infra/extract",
 }
 
 // graph is AD-1's diagram arrow for arrow. The dotted "implement" arrow is read as an
@@ -904,6 +904,10 @@ var routes = []string{
 	"POST /v1/console/business/image",
 	"GET /v1/console/business/image/{file}",
 	"GET /v1/console/theme.css",
+	"GET /v1/console/knowledge",
+	"POST /v1/console/knowledge",
+	"POST /v1/console/knowledge/remove",
+	"GET /v1/console/knowledge/{file}",
 	"GET /v1/console/processors",
 	"POST /v1/console/processors",
 	"GET /v1/console/revisions",

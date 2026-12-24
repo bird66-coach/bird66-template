@@ -1,4 +1,4 @@
-import type { ProcessorRecord } from './api';
+import type { Finding, Knowledge, ProcessorRecord } from './api';
 
 // What the operator has typed or chosen on a tab and not yet saved. It is held here, and not
 // in the form, because a session that ends puts the door in the form's place: after the
@@ -22,4 +22,27 @@ export const unsaved = $state<{
   colours: null,
   records: {},
   adding: {},
+});
+
+// The Knowledge base tab's own: the list as it was last read, the file chosen and its name,
+// and what the last upload came to. Reading a long file takes minutes, and an operator who
+// has looked at another tab meanwhile finds the answer here.
+export type Answer = { message: string } | { findings: Finding[]; more: number };
+
+export const shelf = $state<{
+  tab: Knowledge | null;
+  unavailable: boolean;
+  file: File | null;
+  name: string;
+  busy: '' | 'upload' | 'remove';
+  uploaded: Answer | null;
+  removed: Answer | null;
+}>({
+  tab: null,
+  unavailable: false,
+  file: null,
+  name: '',
+  busy: '',
+  uploaded: null,
+  removed: null,
 });

@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"context"
+	cryptorand "crypto/rand"
 	"database/sql"
 	"errors"
 	"image"
@@ -19,6 +20,7 @@ import (
 	"time"
 
 	"mentor.example/server/core"
+	"mentor.example/server/infra/extract"
 	"mentor.example/server/storage/console"
 	"mentor.example/server/storage/dbtest"
 	"mentor.example/server/storage/migrate"
@@ -93,7 +95,8 @@ func newBench(t *testing.T) *bench {
 	b.Writer = NewWriter(console.New(pools.DB(roles.Console)),
 		func() *core.CompiledLexicon { return b.lexicon },
 		func() (string, string) { return packVersion, packHash },
-		func() time.Time { return savedAt })
+		func() time.Time { return savedAt },
+		DocumentSettings{Extract: extract.Text, Window: 1_000_000, ModelKnown: true, Random: cryptorand.Reader})
 	return b
 }
 
@@ -719,5 +722,26 @@ func TestAStoredFileThatDoesNotParseIsAStoreFailure(t *testing.T) {
 		if !errors.Is(err, ErrStore) || err.Error() != ErrStore.Error()+": stored business file" {
 			t.Errorf("%v, want ErrStore and the step's word alone", err)
 		}
+	}
+}
+
+// TestNewWriterNeedsItsSettings holds that a write path with no extractor or no randomness
+// is refused where it is built, and not at the first upload.
+func TestNewWriterNeedsItsSettings(t *testing.T) {
+	whole := DocumentSettings{Extract: extract.Text, Random: cryptorand.Reader}
+	for name, s := range map[string]DocumentSettings{
+		"nothing": {}, "no extractor": {Random: whole.Random}, "no randomness": {Extract: whole.Extract},
+	} {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("%s: NewWriter returned a writer", name)
+				}
+			}()
+			NewWriter(nil, nil, nil, nil, s)
+		}()
+	}
+	if NewWriter(nil, nil, nil, nil, whole) == nil {
+		t.Error("whole settings give no writer")
 	}
 }

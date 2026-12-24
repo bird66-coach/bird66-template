@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -378,5 +379,37 @@ func TestAPathInBothTablesIsRefused(t *testing.T) {
 	// Another revision's rows are not read as this one's.
 	if files, err := store.Files(ctx, core.HashOf(nil)); err != nil || len(files) != 0 {
 		t.Errorf("a revision that is not there: %v, %v", files, err)
+	}
+}
+
+func TestTheHeadsDocuments(t *testing.T) {
+	_, store := setup(t)
+	ctx := context.Background()
+	if got, err := store.Documents(ctx, ""); err != nil || got != nil {
+		t.Errorf("with no revision: %+v, %v", got, err)
+	}
+	one, two := file("knowledge/bbbbbbbbbbbbbbbbbbbbbbbbbb.txt", "One\n\nRowing.\n"), file("knowledge/aaaaaaaaaaaaaaaaaaaaaaaaaa.txt", "Two\n\n"+strings.Repeat("é", 1000)+"\n")
+	purpose := file("intended-purpose.txt", "a purpose\n")
+	first := draftOn(t, "", []File{one, purpose}, []File{one, purpose}, nil)
+	second := draftOn(t, first.RevisionID, []File{one, two, purpose}, []File{two}, []string{two.Path})
+	third := draftOn(t, second.RevisionID, []File{two, purpose}, nil, []string{one.Path})
+	for _, d := range []Draft{first, second, third} {
+		if err := store.SaveDraft(ctx, d); err != nil {
+			t.Fatal(err)
+		}
+	}
+	listed := func(f File) Document {
+		return Document{Path: f.Path, Size: len(f.Body), Opening: f.Body[:min(len(f.Body), 512)]}
+	}
+	for name, c := range map[string]struct {
+		revision string
+		want     []Document
+	}{
+		"the first": {first.RevisionID, []Document{listed(one)}}, "both, by path": {second.RevisionID, []Document{listed(two), listed(one)}},
+		"the head": {third.RevisionID, []Document{listed(two)}}, "no such revision": {strings.Repeat("0", 64), nil},
+	} {
+		if got, err := store.Documents(ctx, c.revision); err != nil || !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: %+v, %v; want %+v", name, got, err, c.want)
+		}
 	}
 }

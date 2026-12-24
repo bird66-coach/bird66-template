@@ -52,6 +52,7 @@
     intended_purpose: copy['console.business.purpose.label'],
     colours: copy['console.business.colours.heading'],
     profile: copy['console.business.profile.heading'],
+    document: copy['console.knowledge.document'],
   };
   const authors: Record<string, string> = {
     operator: copy['console.revisions.author.operator'],

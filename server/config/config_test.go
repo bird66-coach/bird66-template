@@ -689,3 +689,14 @@ func TestVariablesNamesTheTables(t *testing.T) {
 		t.Error("Variables() shares its slices with the table")
 	}
 }
+
+func TestTheCoachModelsWindow(t *testing.T) {
+	if tokens, known := (ModelConfig{CoachModel: DefaultCoachModel}).CoachWindow(); tokens != 1_000_000 || !known {
+		t.Errorf("the default model's window is %d, known %v; want a million, known", tokens, known)
+	}
+	for _, model := range []string{"claude-next", "", DefaultCoachModel + "-x"} {
+		if tokens, known := (ModelConfig{CoachModel: model}).CoachWindow(); tokens != 200_000 || known {
+			t.Errorf("%q has a window of %d, known %v; want the smallest, not known", model, tokens, known)
+		}
+	}
+}

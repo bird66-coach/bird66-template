@@ -122,6 +122,38 @@ func (s *Store) Files(ctx context.Context, revisionID string) (map[string][]byte
 	return out, nil
 }
 
+// Document is one knowledge document's file as a list of them needs it: its path, how many
+// bytes it is, and its opening, which holds its name.
+type Document struct {
+	Path    string
+	Size    int
+	Opening []byte
+}
+
+// Documents returns a revision's knowledge documents, by path, without their texts: the
+// longest document name is 480 bytes.
+func (s *Store) Documents(ctx context.Context, revisionID string) ([]Document, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT path, octet_length(body), substring(body FROM 1 FOR 512) FROM content_file
+		 WHERE revision_id = $1 AND starts_with(path, 'knowledge/') ORDER BY path COLLATE "C"`, revisionID)
+	if err != nil {
+		return nil, revisionErr(err)
+	}
+	defer rows.Close()
+	var out []Document
+	for rows.Next() {
+		var d Document
+		if err := rows.Scan(&d.Path, &d.Size, &d.Opening); err != nil {
+			return nil, revisionErr(err)
+		}
+		out = append(out, d)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, revisionErr(err)
+	}
+	return out, nil
+}
+
 // HeadFile returns the head's content file at one of the named paths, with the path it is
 // at. No such file, or no revision, is an empty path and no error.
 func (s *Store) HeadFile(ctx context.Context, paths []string) (string, []byte, error) {
