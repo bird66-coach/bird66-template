@@ -32,17 +32,19 @@ var (
 // Author is who saves: a kind of author and its identifier.
 type Author struct{ Kind, ID string }
 
-// Change is one field and its new value. A field takes one of the four members: a text
-// field Text, "colours" Colours, an image slot Image, "document_add" Document. An empty value
-// clears the field, and for the middle two "empty" is a made, empty map or slice: nil is a
-// member not handed in. A document is taken out by its identifier, in the Text of
-// "document_remove".
+// Change is one field and its new value. A field takes one of the five members: a text
+// field Text, "colours" Colours, an image slot Image, "document_add" Document,
+// "processor_terms" Processor. An empty value clears the field, and for the colours and an
+// image "empty" is a made, empty map or slice: nil is a member not handed in. A document is
+// taken out by its identifier, in the Text of "document_remove". The processor terms are
+// many records, and a change is of one.
 type Change struct {
-	Field    string
-	Text     string
-	Colours  map[string]string
-	Image    []byte
-	Document *Document
+	Field     string
+	Text      string
+	Colours   map[string]string
+	Image     []byte
+	Document  *Document
+	Processor *ProcessorChange
 }
 
 // Saved is a save that passed. Unchanged is one that would have stored what is stored
@@ -87,24 +89,28 @@ type Invalid struct {
 
 func (i *Invalid) Error() string { return "app: invalid value: " + i.Reason }
 
-// The three reason words that are not a core.ShapeFault.
+// The reason words that are not a core.ShapeFault.
 const (
 	reasonUnknownField     = "unknown_field"
 	reasonWrongValue       = "wrong_value"
 	reasonNotInThisProfile = "not_in_this_profile"
+	reasonDayInFuture      = "day_in_future"
+	reasonTooManyRecords   = "too_many_records"
 )
 
 // maxFindings is how many findings a refusal carries.
 const maxFindings = 12
 
-// values is what a change is laid over: the head's texts and its profile, and the image a
-// save hands in; for a save of a document, the documents the head holds and the one that is
-// added or removed. setting is the zero value while no profile is chosen.
+// values is what a change is laid over: the head's texts, its profile and its processor
+// terms records, and the image a save hands in; for a save of a document, the documents the
+// head holds and the one that is added or removed. setting is the zero value while no
+// profile is chosen.
 type values struct {
 	business  core.Business
 	purpose   string
 	setting   core.ProfileSetting
 	image     core.BrandImage
+	records   []core.ProcessorTerms
 	documents []kept
 	upload    upload
 }
@@ -125,6 +131,7 @@ const (
 	takesColours
 	takesImage
 	takesDocument
+	takesProcessor
 )
 
 // field is one field an operator can save: the kind it is checked as, the slot it fills when
@@ -136,15 +143,19 @@ type field struct {
 	takes  member
 	checks []string
 
-	// shape holds the value to its field's shape and returns how it is laid over the head's.
-	// An uploaded document has none here: its shape is a file to read (Writer.open).
-	shape func(c Change) (func(v *values), error)
+	// shape holds the value to its field's shape, at the writer's time, and returns how it is
+	// laid over the head's. A fault is a core.ShapeFault of the field, an *Invalid that names
+	// a part of it, or one with its reason alone. An uploaded document has none here: its
+	// shape is a file to read (Writer.open).
+	shape func(c Change, now time.Time) (func(v *values), error)
+	// texts are the parts the key shapes read. Nil is the one text the change holds.
+	texts func(c Change) []part
 	// value is the kind's value once laid, or nil when nothing is left to store.
 	value func(v values) any
 
-	// bar is the reason the head's own values refuse the field whatever it is given, or
-	// empty. Nil is a field no head bars.
-	bar func(v values) string
+	// bar is the reason the head's own values refuse the change, or empty. Nil is a field no
+	// head bars.
+	bar func(v values, c Change) string
 	// fault is why the draft has no place for the value once laid, or nil. Nil is a field
 	// that always has one.
 	fault func(w *Writer, v values) *Invalid
@@ -153,6 +164,9 @@ type field struct {
 	rechecks bool
 }
 
+// part is one text of a change and the name a finding in it carries.
+type part struct{ name, text string }
+
 var textChecks = []string{core.CheckShape, core.CheckKeyShapes, core.CheckLexicon}
 
 // fields is every field. A story that brings one adds its line here and its kind's path to
@@ -160,19 +174,19 @@ var textChecks = []string{core.CheckShape, core.CheckKeyShapes, core.CheckLexico
 var fields = []field{
 	{
 		name: core.FieldName, kind: core.KindBusiness, checks: textChecks, value: businessValue,
-		shape: func(c Change) (func(*values), error) {
+		shape: func(c Change, _ time.Time) (func(*values), error) {
 			return func(v *values) { v.business.Name = c.Text }, core.NameShape(c.Text)
 		},
 	},
 	{
 		name: core.FieldTagline, kind: core.KindBusiness, checks: textChecks, value: businessValue,
-		shape: func(c Change) (func(*values), error) {
+		shape: func(c Change, _ time.Time) (func(*values), error) {
 			return func(v *values) { v.business.Tagline = c.Text }, core.TaglineShape(c.Text)
 		},
 	},
 	{
 		name: core.FieldDomain, kind: core.KindBusiness, checks: textChecks, value: businessValue,
-		shape: func(c Change) (func(*values), error) {
+		shape: func(c Change, _ time.Time) (func(*values), error) {
 			var host string
 			var err error
 			if c.Text != "" {
@@ -184,14 +198,14 @@ var fields = []field{
 	{
 		name: core.FieldColours, kind: core.KindBusiness, takes: takesColours, value: businessValue,
 		checks: []string{core.CheckShape, core.CheckContrast},
-		shape: func(c Change) (func(*values), error) {
+		shape: func(c Change, _ time.Time) (func(*values), error) {
 			colours, err := core.StoredColours(c.Colours)
 			return func(v *values) { v.business.Colours = colours }, err
 		},
 	},
 	{
 		name: core.FieldPurpose, kind: core.KindIntendedPurpose, checks: textChecks,
-		shape: func(c Change) (func(*values), error) {
+		shape: func(c Change, _ time.Time) (func(*values), error) {
 			return func(v *values) { v.purpose = core.PurposeText(c.Text) }, core.PurposeShape(c.Text)
 		},
 		value: func(v values) any {
@@ -205,7 +219,7 @@ var fields = []field{
 	imageField(core.SlotBackdrop),
 	{
 		name: core.FieldProfile, kind: core.KindProfile, checks: []string{core.CheckShape}, value: settingValue, rechecks: true,
-		shape: func(c Change) (func(*values), error) {
+		shape: func(c Change, _ time.Time) (func(*values), error) {
 			chosen, err := core.ChooseProfile(c.Text)
 			return func(v *values) {
 				if v.setting.Profile != chosen.Profile { // the same one again keeps its course position
@@ -216,15 +230,26 @@ var fields = []field{
 	},
 	{
 		name: core.FieldCoursePosition, kind: core.KindProfile, checks: []string{core.CheckShape}, value: settingValue,
-		shape: func(c Change) (func(*values), error) {
+		shape: func(c Change, _ time.Time) (func(*values), error) {
 			position, err := core.ChoosePosition(c.Text)
 			return func(v *values) { v.setting.CoursePosition = position }, err
 		},
-		bar: func(v values) string {
+		bar: func(v values, _ Change) string {
 			if v.setting.Profile != core.ProfileWellbeing {
 				return reasonNotInThisProfile
 			}
 			return ""
+		},
+	},
+	{
+		name: core.FieldProcessorTerms, kind: core.KindProcessorTerms, takes: takesProcessor,
+		checks: []string{core.CheckShape, core.CheckKeyShapes},
+		shape:  processorShape, texts: processorTexts, bar: tooManyRecords,
+		value: func(v values) any {
+			if len(v.records) == 0 {
+				return nil
+			}
+			return v.records
 		},
 	},
 	documentAdd,
@@ -243,7 +268,7 @@ func businessValue(v values) any {
 func imageField(slot string) field {
 	return field{
 		name: slot, kind: core.KindBrandImage, slot: slot, takes: takesImage, checks: []string{core.CheckShape},
-		shape: func(c Change) (func(*values), error) {
+		shape: func(c Change, _ time.Time) (func(*values), error) {
 			var stored core.BrandImage
 			var err error
 			if len(c.Image) > 0 {
@@ -264,14 +289,24 @@ func imageField(slot string) field {
 func (f field) fits(c Change) bool {
 	switch f.takes {
 	case takesColours:
-		return c.Colours != nil && c.Text == "" && c.Image == nil && c.Document == nil
+		return c.Colours != nil && c.Text == "" && c.Image == nil && c.Document == nil && c.Processor == nil
 	case takesImage:
-		return c.Image != nil && c.Text == "" && c.Colours == nil && c.Document == nil
+		return c.Image != nil && c.Text == "" && c.Colours == nil && c.Document == nil && c.Processor == nil
 	case takesDocument:
-		return c.Document != nil && c.Text == "" && c.Colours == nil && c.Image == nil
+		return c.Document != nil && c.Text == "" && c.Colours == nil && c.Image == nil && c.Processor == nil
+	case takesProcessor:
+		return c.Processor != nil && c.Text == "" && c.Colours == nil && c.Image == nil && c.Document == nil
 	default:
-		return c.Colours == nil && c.Image == nil && c.Document == nil
+		return c.Colours == nil && c.Image == nil && c.Document == nil && c.Processor == nil
 	}
+}
+
+// read is the texts of a change that the key shapes read.
+func (f field) read(c Change) []part {
+	if f.texts != nil {
+		return f.texts(c)
+	}
+	return []part{{f.name, c.Text}}
 }
 
 // paths is every path the field's value may be stored at, all in one file table: one path,
@@ -292,14 +327,15 @@ func (f field) paths(v values) (paths []string, table string) {
 // checked, and for a value cleared only those that read the empty value. Clearing a text
 // reads its shape and its key shapes; clearing the colours reads their shape; clearing an
 // image decodes nothing. The kind's check, the lexicon or the contrast, never runs over a
-// value that is no longer there, and the record says so (decision 7).
-func (f field) ran(checked bool) []string {
-	if checked {
-		return f.checks
-	}
+// value that is no longer there, and the record says so (decision 7). A record removed from
+// the processor terms holds no text, so the key shapes do not run whatever else is stored.
+func (f field) ran(change Change, checked bool) []string {
 	var out []string
 	for _, c := range f.checks {
 		switch {
+		case c == core.CheckKeyShapes && len(f.read(change)) == 0:
+		case checked:
+			out = append(out, c)
 		case c == core.CheckLexicon || c == core.CheckContrast:
 		case c == core.CheckShape && f.takes == takesImage:
 		default:
@@ -356,7 +392,9 @@ func (w *Writer) Save(ctx context.Context, author Author, parent string, change 
 		case errors.As(err, &fault):
 			return Saved{}, &Invalid{Field: f.name, Reason: string(fault)}
 		case errors.As(err, &invalid):
-			invalid.Field = f.name
+			if invalid.Field == "" { // a part of a value names itself; a reason alone is the field's
+				invalid.Field = f.name
+			}
 			return Saved{}, invalid
 		case errors.Is(err, ErrBusy):
 			return Saved{}, ErrBusy
@@ -367,7 +405,11 @@ func (w *Writer) Save(ctx context.Context, author Author, parent string, change 
 	}
 
 	if slices.Contains(f.checks, core.CheckKeyShapes) {
-		if found := keyShapes(f.name, given.text); len(found) > 0 {
+		var found []Finding
+		for _, p := range given.parts {
+			found = append(found, keyShapes(p.name, p.text)...)
+		}
+		if len(found) > 0 {
 			return Saved{}, refusal(found, maxFindings)
 		}
 	}
@@ -381,7 +423,7 @@ func (w *Writer) Save(ctx context.Context, author Author, parent string, change 
 	}
 
 	if f.bar != nil {
-		if reason := f.bar(held); reason != "" {
+		if reason := f.bar(held, change); reason != "" {
 			return Saved{}, &Invalid{Field: f.name, Reason: reason}
 		}
 	}
@@ -404,7 +446,7 @@ func (w *Writer) Save(ctx context.Context, author Author, parent string, change 
 	}
 	under := held.checkedUnder()
 	value := f.value(held)
-	ran := core.Passed(f.kind, f.ran(value != nil)...)
+	ran := core.Passed(f.kind, f.ran(change, value != nil)...)
 	if value != nil {
 		found, err := lexicon.CheckKind(f.kind, under, value)
 		if err != nil {
@@ -472,24 +514,25 @@ func (w *Writer) Save(ctx context.Context, author Author, parent string, change 
 	return Saved{RevisionID: draft.RevisionID, EmptyPages: given.emptyPages}, nil
 }
 
-// given is a change whose shape is right: how it is laid over the head's values, the text
-// that is read for keys, and the pages of an uploaded file that held nothing.
+// given is a change whose shape is right: how it is laid over the head's values, the texts
+// that are read for keys, and the pages of an uploaded file that held nothing.
 type given struct {
 	lay        func(v *values)
-	text       string
+	parts      []part
 	emptyPages int
 }
 
-// shape holds a change to its field's shape. An upload's is the file read to its text.
+// shape holds a change to its field's shape. An upload's is the file read to its text, which
+// is read for keys with its name, under the field's own.
 func (w *Writer) shape(ctx context.Context, f field, change Change) (given, error) {
 	if f.takes != takesDocument {
-		lay, err := f.shape(change)
-		return given{lay: lay, text: change.Text}, err
+		lay, err := f.shape(change, w.now())
+		return given{lay: lay, parts: f.read(change)}, err
 	}
 	doc, emptyPages, err := w.open(ctx, *change.Document)
 	return given{
-		lay:  func(v *values) { v.upload = doc },
-		text: doc.value.Name + "\n" + doc.value.Text, emptyPages: emptyPages,
+		lay:   func(v *values) { v.upload = doc },
+		parts: []part{{f.name, doc.value.Name + "\n" + doc.value.Text}}, emptyPages: emptyPages,
 	}, err
 }
 
@@ -530,8 +573,11 @@ func distinct(found []core.Finding) []Finding {
 
 // changeKind is the kind of change a revision records, by the table its save wrote to.
 func changeKind(table string) string {
-	if table == core.TableConfiguration {
+	switch table {
+	case core.TableConfiguration:
 		return "configuration"
+	case core.TableProcessorTerms:
+		return "processor_terms"
 	}
 	return "content"
 }
@@ -550,8 +596,9 @@ func (f field) file(value any, path, table string) (console.File, error) {
 	return console.File{SnapshotFile: core.SnapshotFile{Path: path, SHA256: core.HashOf(body)}, Table: table, Body: body}, nil
 }
 
-// head reads the newest revision, the text values it holds and its profile. A profile file
-// that is there and does not read is a failure: to go on would be to guess what to check.
+// head reads the newest revision, the text values it holds, its profile and its processor
+// terms records. A profile file that is there and does not read is a failure: to go on would
+// be to guess what to check. So is a file of records: to go on would be to drop them.
 func (w *Writer) head(ctx context.Context) (console.Head, values, error) {
 	var texts []string
 	for _, p := range core.ContentPaths() {
@@ -572,6 +619,9 @@ func (w *Writer) head(ctx context.Context) (console.Head, values, error) {
 	v.purpose = core.PurposeText(string(head.Bodies[core.PathIntendedPurpose]))
 	if v.setting, _, err = core.SnapshotProfile(head.Bodies); err != nil {
 		return console.Head{}, values{}, failed("stored profile file")
+	}
+	if v.records, err = core.SnapshotProcessorTerms(head.Bodies); err != nil {
+		return console.Head{}, values{}, failed("stored processor terms file")
 	}
 	return head, v, nil
 }

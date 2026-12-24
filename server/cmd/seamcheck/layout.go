@@ -908,6 +908,8 @@ var routes = []string{
 	"POST /v1/console/knowledge",
 	"POST /v1/console/knowledge/remove",
 	"GET /v1/console/knowledge/{file}",
+	"GET /v1/console/processors",
+	"POST /v1/console/processors",
 	"GET /v1/console/revisions",
 	"GET /v1/console/revisions/export",
 	"GET /v1/console/publish",

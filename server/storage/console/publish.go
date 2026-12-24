@@ -103,7 +103,7 @@ func (s *Store) History(ctx context.Context, limit int) ([]Row, error) {
 }
 
 // EachRevision calls each with every revision, oldest first, and the path and hash of each
-// of its files. The rows are read as they are handed on, from one statement and so from one
+// of its files, from the three file tables. The rows are read as they are handed on, from one statement and so from one
 // moment. An error of each ends the reading and is returned as it is.
 func (s *Store) EachRevision(ctx context.Context, each func(Row, []core.SnapshotFile) error) error {
 	rows, err := s.db.QueryContext(ctx,
@@ -114,8 +114,13 @@ func (s *Store) EachRevision(ctx context.Context, each func(Row, []core.Snapshot
 		)
 		SELECT line.n, r.revision_id, coalesce(r.parent_id, ''), r.author, r.change_kind, r.content_hash,
 			coalesce(r.checks, ''), coalesce(r.commit_sha, ''), r.status, r.created_at,
-			coalesce((SELECT json_agg(json_build_object('path', f.path, 'sha256', f.sha256) ORDER BY f.path COLLATE "C")
-				FROM content_file f WHERE f.revision_id = r.revision_id), '[]')
+			coalesce((SELECT json_agg(json_build_object('path', f.path, 'sha256', f.sha256) ORDER BY f.path COLLATE "C") FROM (
+				SELECT path, sha256 FROM content_file WHERE revision_id = r.revision_id
+				UNION ALL
+				SELECT path, sha256 FROM configuration_file WHERE revision_id = r.revision_id
+				UNION ALL
+				SELECT path, sha256 FROM processor_terms_file WHERE revision_id = r.revision_id
+			) f), '[]')
 		FROM revision r, line
 		WHERE r.revision_id = line.revision_id
 		ORDER BY line.n`)
@@ -143,9 +148,9 @@ func (s *Store) EachRevision(ctx context.Context, each func(Row, []core.Snapshot
 	return nil
 }
 
-// Snapshot returns one revision with the bytes of its files, from both file tables, as they
-// are stored: the caller verifies them. A path met in both tables is an error, as it is in
-// Head.
+// Snapshot returns one revision with the bytes of its files, from the three file tables, as
+// they are stored: the caller verifies them. A path met in two tables is an error, as it is
+// in Head.
 func (s *Store) Snapshot(ctx context.Context, id string) (core.Snapshot, error) {
 	out := core.Snapshot{RevisionID: id, Bodies: map[string][]byte{}}
 	if err := s.db.QueryRowContext(ctx, `SELECT coalesce(parent_id, ''), content_hash FROM revision WHERE revision_id = $1`, id).
@@ -157,6 +162,8 @@ func (s *Store) Snapshot(ctx context.Context, id string) (core.Snapshot, error) 
 			SELECT path, sha256, body FROM content_file WHERE revision_id = $1
 			UNION ALL
 			SELECT path, sha256, body FROM configuration_file WHERE revision_id = $1
+			UNION ALL
+			SELECT path, sha256, body FROM processor_terms_file WHERE revision_id = $1
 		 ) f ORDER BY path COLLATE "C"`, id)
 	if err != nil {
 		return core.Snapshot{}, revisionErr(err)

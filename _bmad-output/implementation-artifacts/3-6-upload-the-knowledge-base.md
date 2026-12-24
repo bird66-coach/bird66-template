@@ -523,7 +523,9 @@ The browser's console held the missing favicon and the refusals' own 422 lines. 
 
 The mutation table: rows 38 to 50 and the paragraph under it, above.
 
-**Not re-checked by any independent agent:** the review's five patches and their tests, and this file's corrections. The reviewers read the tree before the patches; the suite, the gates, the mutation rows and the walk are the reviewer's own.
+**The merge of `main` at the review's end.** Story 4.1 (#41) landed on `main` while this review's checks ran, and the pull request would no longer merge. `main` was merged into the branch, never the other way. Both stories' routes, kinds, paths, tabs and words are kept: 29 console routes, 37 on the seam list. The write path takes 4.1's form, in which a field's `shape` takes the writer's time, its `texts` name the parts the key shapes read and its `bar` sees the change, with this story's documents inside it: an upload's text is read for keys as one part under its field's name, and an `*Invalid` with no field is the field's, where 4.1's name a part. `FaultNoName`, which both stories declared, is 4.1's one declaration in `shape.go`. The web bundle was built again. The suite, the gates and the deploy check were run again on the merge; the mutation rows and the walk were not.
+
+**Not re-checked by any independent agent:** the review's five patches and their tests, this file's corrections, and the merge. The reviewers read the tree before the patches; the suite, the gates, the mutation rows and the walk are the reviewer's own.
 
 ### Completion Notes List
 
@@ -562,3 +564,4 @@ Built and committed: `server/transport/web/static/`, its three pages and its has
 - 25 December 2026: created by an unattended session under the owner's standing instructions of 24 December 2026, against 499a995. Two rulings listed for the owner's read and each taken under delegation; one changeset written and not applied; the owner-queue file started. Status ready-for-dev.
 - 25 December 2026: developed by an unattended session on Opus 5.6. Facts 1, 4, 8 and 12 brought up to date; the changeset applied to the spine; Groups A0 to F done; `main` with Story 3.4 merged in; the mutation table amended and grown from 28 rows to 37; one validation round. Status review.
 - 25 December 2026: reviewed on Fable 5.1; status `done`. Five patches in code, each with a test and a mutation row: a key wrapped across lines, a text that quotes a PDF's mark, an abandoned upload, a zero `DocumentSettings`, a canary on the sandbox's context. This file corrected in decision 5, the tests table, row 28, decision 1's note and the owner's tests. Four items deferred, three dismissed. 50 mutation rows run, all red. The tab walked again on the patched code.
+- 25 December 2026: `main` merged into the branch at the review's end, Story 4.1 having landed on it meanwhile. The write path takes 4.1's form with this story's documents inside it; both stories' routes, kinds, paths and tabs kept; the one `FaultNoName`; the web bundle built again. The suite, the gates and the deploy check run again on the merge.

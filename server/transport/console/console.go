@@ -47,6 +47,8 @@ const (
 	DocumentAddPath          = "POST /v1/console/knowledge"
 	DocumentRemovePath       = "POST /v1/console/knowledge/remove"
 	DocumentTextPath         = "GET /v1/console/knowledge/{file}"
+	ProcessorsPath           = "GET /v1/console/processors"
+	ProcessorsSavePath       = "POST /v1/console/processors"
 	RevisionsPath            = "GET /v1/console/revisions"
 	ExportPath               = "GET /v1/console/revisions/export"
 	PublishStatePath         = "GET /v1/console/publish"
@@ -86,6 +88,7 @@ var Routes = []struct {
 	{ImagePath, Operator}, {DraftThemePath, Operator},
 	{KnowledgePath, Operator}, {DocumentAddPath, Operator}, {DocumentRemovePath, Operator},
 	{DocumentTextPath, Operator},
+	{ProcessorsPath, Operator}, {ProcessorsSavePath, Operator},
 	{RevisionsPath, Operator}, {ExportPath, Operator}, {PublishStatePath, Operator}, {PublishPath, Operator},
 	{GitHubBeginPath, Operator}, {GitHubFinishPath, Operator},
 }
@@ -133,9 +136,12 @@ type Settings struct {
 	Door     door
 	Overview func(ctx context.Context) Overview
 	Write    writePath
-	Publish  publisher
-	Connect  connector
-	Log      *slog.Logger
+	// Processors is what the Vendors and processors tab reads: the write path's records
+	// beside the parties in use and what is served, which the composition root holds.
+	Processors func(ctx context.Context) (app.Processors, error)
+	Publish    publisher
+	Connect    connector
+	Log        *slog.Logger
 
 	// Site is the built web site; nil means web.Static().
 	Site fs.FS
@@ -195,6 +201,8 @@ func Register(mux *http.ServeMux, s Settings) {
 	mux.Handle(DocumentAddPath, g.guard(Operator, http.HandlerFunc(g.addDocument)))
 	mux.Handle(DocumentRemovePath, g.guard(Operator, http.HandlerFunc(g.removeDocument)))
 	mux.Handle(DocumentTextPath, g.guard(Operator, http.HandlerFunc(g.documentText)))
+	mux.Handle(ProcessorsPath, g.guard(Operator, http.HandlerFunc(g.processors)))
+	mux.Handle(ProcessorsSavePath, g.guard(Operator, http.HandlerFunc(g.saveProcessor)))
 	mux.Handle(RevisionsPath, g.guard(Operator, http.HandlerFunc(g.revisions)))
 	mux.Handle(ExportPath, g.guard(Operator, http.HandlerFunc(g.export)))
 	mux.Handle(PublishStatePath, g.guard(Operator, http.HandlerFunc(g.publishState)))

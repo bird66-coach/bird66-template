@@ -31,7 +31,6 @@ type Document struct{ Name, Text string }
 
 // The faults of a document's name and of its text.
 const (
-	FaultNoName         ShapeFault = "no_name"
 	FaultNoText         ShapeFault = "no_text"
 	FaultUnreadableText ShapeFault = "unreadable_text"
 )

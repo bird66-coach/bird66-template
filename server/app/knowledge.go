@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"mentor.example/server/core"
 	"mentor.example/server/infra/extract"
@@ -111,7 +112,7 @@ var documentAdd = field{
 // A draft over its budget, or over the count, can always have a document removed.
 var documentRemove = field{
 	name: core.FieldDocumentRemove, kind: core.KindKnowledgeDocument, checks: []string{core.CheckShape},
-	shape: func(c Change) (func(*values), error) {
+	shape: func(c Change, _ time.Time) (func(*values), error) {
 		return func(v *values) { v.upload.id = core.DocumentID(c.Text) }, nil
 	},
 	value: func(values) any { return nil },
