@@ -34,6 +34,14 @@ func TestARefusalCarriesItsFindings(t *testing.T) {
 		map[string]any{"field": "tagline", "passage": "A \"quoted\" <claim>.", "rule": "CCR-10", "statement": "The rule, stated.", "withheld": false},
 		map[string]any{"field": "tagline", "passage": "", "rule": "modal-token", "statement": "Never stored.", "withheld": true},
 	}}
+	// A refused profile lists every passage: more than twelve pass through whole.
+	whole := &app.Refusal{}
+	var wantWhole []any
+	for i := range 15 {
+		passage := strings.Repeat("a", i+1)
+		whole.Findings = append(whole.Findings, app.Finding{Field: "name", Passage: passage, Rule: "CCR-11", Statement: "s"})
+		wantWhole = append(wantWhole, map[string]any{"field": "name", "passage": passage, "rule": "CCR-11", "statement": "s", "withheld": false})
+	}
 	const value, image = `{"parent":"r1","field":"tagline","value":"x"}`, `{"parent":"r1","field":"logo","data":"YQ=="}`
 	for _, c := range []struct {
 		name   string
@@ -43,6 +51,7 @@ func TestARefusalCarriesItsFindings(t *testing.T) {
 	}{
 		{"a save", nil, 200, map[string]any{"revision_id": "r2", "unchanged": false}},
 		{"a refusal", refusal, 422, wantRefusal},
+		{"a refused profile", whole, 422, map[string]any{"error": "refused", "more": 0.0, "findings": wantWhole}},
 		{"an invalid value", &app.Invalid{Field: "tagline", Reason: "too_long"}, 422, map[string]any{"error": "invalid", "field": "tagline", "reason": "too_long"}},
 		{"a moved draft", app.ErrDraftMoved, 409, map[string]any{"error": "draft_moved"}},
 		{"no lexicon", app.ErrChecksUnavailable, 503, map[string]any{"error": "checks_unavailable"}},
@@ -125,8 +134,11 @@ func TestTheReadAnswersTheTabsKeys(t *testing.T) {
 	}
 	want := map[string]any{
 		"revision_id": "", "name": "", "tagline": "", "domain": "", "intended_purpose": "",
-		"colours": map[string]any{}, "logo": false, "backdrop": false, "defaults": defaults, "host": host,
+		"colours": map[string]any{}, "logo": false, "backdrop": false, "profile": "", "course_position": "", "defaults": defaults, "host": host,
 		"limits": map[string]any{"logo": map[string]any{"bytes": 1.0, "side": 2.0}, "backdrop": map[string]any{"bytes": 3.0, "side": 4.0}},
+	}
+	if len(want) != 13 {
+		t.Fatalf("%d keys are wanted, not thirteen", len(want))
 	}
 	if got := read(); !reflect.DeepEqual(got, want) {
 		t.Errorf("an empty read is %v, want %v", got, want)
@@ -135,6 +147,8 @@ func TestTheReadAnswersTheTabsKeys(t *testing.T) {
 	f.read.Colours, f.read.Logo, f.read.Backdrop = map[string]string{"bg": "#ffffff"}, true, true
 	want["revision_id"], want["name"], want["tagline"], want["domain"], want["intended_purpose"] = "r1", "n", "t", "d", "p"
 	want["colours"], want["logo"], want["backdrop"] = map[string]any{"bg": "#ffffff"}, true, true
+	f.read.Profile, f.read.CoursePosition = "teaching_profile", "hidden"
+	want["profile"], want["course_position"] = "teaching_profile", "hidden"
 	if got := read(); !reflect.DeepEqual(got, want) {
 		t.Errorf("the read is %v, want %v", got, want)
 	}

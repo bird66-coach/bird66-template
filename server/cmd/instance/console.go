@@ -60,14 +60,15 @@ func newDoor(cfg config.Config, pools *roles.Pools) (consoleDoor, error) {
 // the console's own origin split off to the console's. The probes answer on both. The write
 // path is built here, once, over the console store; lexicon is asked at every save.
 //
-// The served theme starts as the default one, and nothing sets it: a draft never reaches a
-// member surface, and serving a snapshot is Story 3.4's.
-func routes(cfg config.Config, door consoleDoor, store *console.Store, ps *packState,
+// served is what the member surfaces take from the served snapshot. It starts with the
+// default theme and no profile, and nothing sets it: a draft never reaches a member surface,
+// and serving a snapshot is Story 3.4's.
+func routes(cfg config.Config, door consoleDoor, store *console.Store, served *app.Served, ps *packState,
 	lexicon func() *core.CompiledLexicon, voiceConfigured bool, ready func() error,
 	now func() time.Time, log *slog.Logger) http.Handler {
 	member := http.NewServeMux()
 	transport.Health(member, ready)
-	transport.Theme(member, &app.ServedTheme{})
+	transport.Theme(member, served)
 	if door == nil {
 		log.Info("console not configured")
 		return member

@@ -229,6 +229,9 @@ func Expected(prefix, schemaName string, sched schedule.Schedule) Matrix {
 	add(roles.Console, "table", "revision", "INSERT")
 	add(roles.Console, "table", "content_file", "SELECT")
 	add(roles.Console, "table", "content_file", "INSERT")
+	// So does the profile (Story 3.5), in the snapshot's second file table.
+	add(roles.Console, "table", "configuration_file", "SELECT")
+	add(roles.Console, "table", "configuration_file", "INSERT")
 	add(roles.Conversation, "routine", "append_event_log", "EXECUTE")
 	add(roles.Conversation, "routine", "append_safety_log", "EXECUTE")
 	add(roles.Conversation, "routine", "append_suppression_log", "EXECUTE")
