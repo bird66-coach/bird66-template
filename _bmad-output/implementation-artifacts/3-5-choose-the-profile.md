@@ -4,7 +4,7 @@ baseline_commit: d18be6b
 
 # Story 3.5: Choose the profile
 
-Status: review
+Status: done
 
 <!-- Created 24 December 2026 by bmad-create-story, in an unattended session, against d18be6b, which is `main` after Story 3.2's create step (#11). Every cite is against d18be6b unless it names the archive or a branch; the archive is read at its own `main`, 0fe4d38.
 
@@ -35,6 +35,15 @@ The owner's standing instructions of 24 December 2026 say that no session waits 
 
 **Delegated ruling 4: whether choosing the wellbeing profile asks the operator for anything more.** The business model sells it "only under a heightened licence (operator attestation, creator's own insurance, jurisdiction gate)" (bm:23); FR-33 lets no setting depend on insurance. Options: A, nothing: the control sets the profile and says what it changes; B, a fixed line naming the licence's conditions; C, a stored attestation that the licence is held.
 - **Taken: A.** **Why:** FR-33 is the specific rule and the PRD records it from the pivot's items 5 and 13 (prd:397); a licence between the supplier and an operator is no part of an instance that runs with the supplier switched off (FR-6). **For the owner:** if the heightened licence must show in the console, option B is one row of copy.
+
+## Rulings taken under delegation at the code review — 25 December 2026
+
+The code review ran unattended under the same instructions, on Fable 5.1. One question the review would have put to the owner was taken as follows; it is listed in the owner-queue file as item 5.
+
+**Review ruling 1: a stored profile file that does not read.** Decision 3 has `head()` fail with `ErrStore` when `configuration/profile.json` is there and is not the canonical bytes of a valid setting (`server/app/write.go`, `head`; `server/core/profile.go`, `ParseProfile`), and `head()` is on the path of every read and every save of the tab, the save of `profile` included, though that save replaces the file and never reads it (`recheck` drops the replaced path). The file tables are immutable, so an instance whose head holds such a file answers 503 on every request of the tab until a revision is written by hand. Nothing writes such a file today: `Canonical` writes the form `TestTheProfileFormIsPinned` pins, and only a later release that changes the form, or a hand in the database, could.
+- **The options:** A, keep decision 3 as built, and owe the story that next changes the profile file's form a reader of the older form or a repair road; B, let a save of `profile` through over an unreadable file, every other field still refused; C, read an unreadable file as teaching.
+- **The choice:** A. B contradicts `TestAnUnreadableProfileIsNotTeaching`, which the create step wrote to hold that a `profile` save over such a file is refused, and it would store a revision whose parent's profile nobody could read, a hole in the record of what was checked under what. C is what decision 3 and the trap "never teaching" forbid. The pinned form means a change to it turns a test red in the release that makes it, which is where the older form's reader belongs.
+- **Its cost:** an instance with a hand-broken profile file is mended by hand. Recorded in `deferred-work.md` for the story that next changes the form.
 
 ## For the owner's read
 
@@ -291,6 +300,18 @@ Nothing else changes: no route, no schedule entry, no required check, no pack fi
 - [x] **H2.** `deferred-work.md`: dw:239, dw:246 and dw:260 met for `configuration_file` and open for the tables left; every line of "Owed to later stories" below.
 - [x] **H3.** The owner-queue file. Status and the sprint row `review`.
 
+### Review Findings
+
+Code review of 25 December 2026, on Fable 5.1. Three reviewers in parallel, once (the Blind Hunter, the Edge Case Hunter and the Acceptance Auditor): 15 raw findings (8, 4 and 3), 15 after merging. Each was read against the tree before it was rated. The Acceptance Auditor found no behaviour the story requires and the code lacks.
+
+- [x] [Review][Patch] A path standing in both file tables of one revision was listed twice by `Head` and read as either by `Files`, with no word [`server/storage/console/revision.go`] — 0005's bound admits `configuration/…` into `content_file` and 0006 bounds only the other direction; nothing writes such a row, but a stray would have given the manifest a duplicate and a switch half a snapshot. Both reads now answer `ErrRevision` naming the path; `TestAPathInBothTablesIsRefused`; mutation row 30. The CHECK on `content_file` stays deferred to the story that next adds a migration to the file tables.
+- [x] [Review][Patch] The insurance scan's name shape took a lower-case or an upper-case word and passed a camel-cased or capitalised string literal, so a field read as `"insuranceHeld"` would have been read as prose [`server/cmd/instance/insurance_test.go`] — one word of letters, digits, `_`, `.` and `-` in any case is a name now; two plants added (a camel-cased key, a capitalised variable); the tree still passes; mutation row 31.
+- [x] [Review][Defer] A stored profile file that is not its canonical bytes locks the tab, and the `profile` save that would replace it is refused with the rest [`server/app/write.go`, `head`] — taken as review ruling 1: kept as decision 3 has it; the story that next changes the profile file's form owes a reader of the older form or a repair road. In `deferred-work.md`.
+- [x] [Review][Defer] A stored image that no longer decodes within `imageLimits` makes every switch of the profile answer 503 `store_unavailable`, with no finding naming the slot [`server/core/brandimage.go`, `checkBrandImage`; `server/app/write.go`, `recheck`] — the check answers an error and not a finding, by Story 3.2's design; the limits are constants and a stored image passed them when saved, so only a release that tightens them brings it about. Deferred to whichever story next changes the limits: keep the older images readable, or map the fault to a refusal entry naming the slot. The same road for a path no kind owns is decision 4's own choice and stands.
+- [x] [Review][Defer] Pressing the profile group's "save draft" with the stored profile still chosen lets go of an unsaved course-position choice, though the profile did not change [`web/console/Business.svelte`, `saveChoice`] — the release runs on an unchanged save as on a switch; the radio snaps back to the stored choice and the operator chooses again. One line (release the position only when the profile read before the save differs) for the story that next touches the tab; no JavaScript test runner holds the tab, so it is not patched here.
+- [x] [Review][Defer] A switch of the profile is refused for a stored passage that the lists have come to refuse under both profiles, or for a stale colour pair, and a stored colour role the running release no longer knows makes it answer 503 rather than a refusal [`server/app/write.go`, `recheck`; `server/core/business.go`] — the first two are decision 4's choice, with its cost named there, and the passage does fail under the chosen profile as the copy says; the third is the fault Story 3.2's review deferred on every text save, which the switch now reaches as a second road. The entry in `deferred-work.md` says so.
+- Dismissed, 9: the refused profile kept selected on screen (decision 9 says so, and the group names the stored one); the `draft_moved` branch deciding on a stale draft after a failed re-read (the position group is shown only while the draft's profile is wellbeing, so the stale draft reads wellbeing, the branch does not fire, and the frame marks the store unavailable); the recheck covering two of the four file tables (`TestEveryContentPathReadsBack` refuses a path whose table is neither and `SaveDraft` a file with no table, so the next file table's story cannot pass it by); the insurance test reading untracked files and needing `git` (declared in the Change Log, and CI reads its checkout); `"maybe"` under teaching answered `not_a_position_choice` before `not_in_this_profile` (decision 1 puts the shape at step 2 and the bar at step 5); SQL block comments and a mark glued to code in the migrations' scan (no migration uses either, and a false hit is a red test, not a silent pass); `ErrServedProfile`, an exported error decision 8 does not name (decision 8 says `Set` "checks both"); the atomic swap of one struct in place of "one lock" (the same guarantee, differently worded); the screen-reader test waiting on a person at a Mac rather than the owner as such (it stays in the owner-queue file, where the owner is that person).
+
 ## Guards made to fail on purpose — the mutation table
 
 3.2's rules: **(a)** mutates the product and exactly the named tests go red; **(b)** keeps the mutation, neuters the guard, and the suite goes green. A row that changes the migration also updates its pin.
@@ -325,6 +346,10 @@ Nothing else changes: no route, no schedule entry, no required check, no pack fi
 | 25 | *added:* the re-check's runs are left out of the checks record | `TestTheChecksRecordNamesWhatRan` |
 | 26 | *added:* the console's read leaves the profile out | `TestTheReadAnswersTheTabsKeys` |
 | 27 | *added:* a business file with more after it is read | `TestCheckSnapshotReadsEveryFile` |
+| 28 | *the review:* the profile's path is put in `content_file` | `TestEveryContentPathReadsBack` |
+| 29 | *the review:* the transport cuts a refusal's findings at twelve | `TestARefusalCarriesItsFindings` |
+| 30 | *the review:* `Head` and `Files` take a path met in both tables | `TestAPathInBothTablesIsRefused` |
+| 31 | *the review:* the insurance scan's name shape loses the mixed-case word | `TestNoFieldHoldsInsurance` |
 
 A row that turns another test red as well is recorded with that test's name, and the table is amended.
 
@@ -511,6 +536,24 @@ The command, its database and its roles are deleted, and none is in the tree.
 - `server/transport/web/static/assets/embed-DLukifkQ.js`
 - `server/transport/web/static/assets/legacy-Bbrfjz0z.js`
 
+### Code Review Record
+
+**Model and session.** Claude Fable 5.1 (`claude-fable-5-1`), 25 December 2026, one unattended session on `story/3-5-develop`, the development's branch, against pull request #35 before its merge. `main` had not moved since the development's last merge of it (c6d264d).
+
+**Run by the review itself, not taken from the record.** `gofmt -l .` (nothing), `go build ./...`, `go vet ./...` and `go vet -tags egressplant ./cmd/instance`; `go test -race -count=1 ./...` with `INSTANCE_REQUIRE_DB=1` against a local Postgres (35 packages ok) before the patches, and the patched packages after them; the web's `npm ci`, `npm run check` (no error, no warning) and `npm run build`, after which `git status` over `server/transport/web/static` was clean, so the committed site equals a fresh build; the seam check (19 of 19); the protocol check; the schema gate (24 tables, 124 columns) and the isolation gate ("grants as expected") against the local database; the pack job's canary and its eight named tests, and `packsign verify` over the tree's pack; denyscan and the boundary gate over the tree and with `-history HEAD -exclude origin/main`, before and after each commit; the deploy check from a clean scratch worktree at the patch commit ("deploy check passed: migrated, ready, console served, nothing reached outside; planted calls caught: 3 of 3"). The owner-queue file was read against the story: the four rulings are there, no act and no changeset was taken in development, and the two tests waiting each need the owner's deployed instance or a person at a screen reader.
+
+**The three reviewers,** in parallel, once, as `.autopilot/rounds-review` records: the Blind Hunter (8 findings), the Edge Case Hunter (4) and the Acceptance Auditor (3, none of them a behaviour the story requires and the code lacks; it read every decision, every row of the tests table, the Change Log's departures and the copy strings word for word). What became of each is under "Review Findings". No second round: the first found nothing outright wrong, and the owner's instruction allows the second only then.
+
+**The mutation table (instruction 7), by one script in a scratch worktree at 89fc4ec,** each row's edit applied, the named tests run, the files restored byte for byte and `git status` clean at the end: 19 runs. The review's four rows (28 to 31) and fifteen of the developer's: every fifth (5, 10, 15, 20, 25) and every row that guards a refusal, a gate or the floor (1, 2, 3, 4, 7, 13, 18, 21, 22, 27). Every run went red in exactly the tests its row names; the script's first edit for row 15 left a variable unused and did not compile, and the corrected edit went red. The thirteen rows not run (6, 8, 9, 9b, 11, 12, 14, 16, 17, 19, 23, 24, 26) stand on the developer's record.
+
+**The walk was not made again.** The owner's instruction has the review repeat the simulated runs of a story that touches `ios/` or `android/`; this story touches neither. The review's patches touch no line the console runs, the fresh web build equals the committed copy, and the three reviewers read the tab's code; the development's walk stands on its record, and the owner-queue file's first test waiting is the same walk on the deployed instance.
+
+**Counts.** Findings: 15 raw from the three reviewers, 15 after merging; 1 taken as a review ruling; 2 patched, each with a test and a mutation row; 4 deferred (1 of them the ruling's); 9 dismissed. Mutation rows: 32 in the table, 19 run by the review, 19 red. Validation rounds: one, the three reviewers in parallel; no second round. **No independent agent re-read the review's two patches or its records;** their tests, the mutation rows 30 and 31 and the race suite of their packages did.
+
+**What the review leaves as it found it.** Every save on a running instance answers 503 until the pack is signed and Story 3.1's Group S merges; nothing serves a profile until Story 3.4 calls `Served.Set`. An operator who leaves wellbeing and comes back finds the course position hidden (decision 2). A switch is refused for any stored passage that fails under the chosen profile, a stale colour pair included (decision 4). The four items marked deferred under "Review Findings".
+
+**The pull request.** Merged by the review by squash once every CI job on its head had succeeded, as the owner's standing instructions have it; `gh pr view 35 --json state,mergeCommit` gives the squash commit.
+
 ### Change Log
 
 - 24 December 2026: created by an unattended session under the owner's standing instructions of that day, against d18be6b. Four rulings listed for the owner's read and each taken under delegation; no changeset; the owner-queue file started. Status ready-for-dev.
@@ -522,3 +565,4 @@ The command, its database and its roles are deleted, and none is in the tree.
   - The insurance test also reads `protocol/`, the names in Android's `strings.xml`, and files not yet tracked (decision 10).
   - One test beyond the list, `TestASwitchFailsOnAFileNoKindOwns`, and six mutation rows, 9b and 23 to 27.
   - Story 3.2's `ParseBusiness` now refuses anything after the file, from the validation round.
+- 25 December 2026: reviewed by an unattended session on Fable 5.1 on `story/3-5-develop`, against pull request #35. Status done. Two patches, each with a test and a mutation row (rows 30 and 31): the store refuses a path met in both file tables, and the insurance scan reads a mixed-case name; two mutation rows for tests that had none (28 and 29); one review ruling (a stored profile file that does not read stays a store failure, the mend road owed to the story that next changes the form); four deferrals in `deferred-work.md`; the owner-queue file gains the ruling as item 5. The pull request merged by the review.
