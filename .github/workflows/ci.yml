@@ -461,6 +461,30 @@ jobs:
           if [ "$canary" -ne 1 ]; then echo "testran answered $canary to a run in which no test ran; want 1"; exit 2; fi
           go test -count=1 -json -run '^(TestPackSignature|TestTheEmbeddedPackIsCurrent)$' ./adapters/pack | "$RUNNER_TEMP/testran" TestPackSignature TestPackSignature/the_tree_pack TestPackSignature/ten_years_on TestPackSignature/retired_key TestPackSignature/refusals TestPackSignature/no_clock TestPackSignature/no_network TestTheEmbeddedPackIsCurrent
 
+  # The protocol drift check (AD-5, AD-7): the session and voice schemas in protocol/ keep
+  # this repository's rules, the Go, TypeScript and Python sources written from them are the
+  # ones the schemas make, and the copy the instance embeds equals protocol/. Before it
+  # reports it plants an added field, a renamed type, a dropped required and a changed
+  # sample rate in each schema and one changed byte in the copy, and exits 2 unless each
+  # shows in every source made from that schema. It runs a built binary, because `go run`
+  # reports exit 2 as 1. The last line loads the generated Python, which no other job reads;
+  # the web job type-checks the TypeScript and the vet job compiles the Go.
+  protocol:
+    name: protocol drift
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: the sources and the embedded copy are what the schemas make them
+        run: |
+          go build -o "$RUNNER_TEMP/protocolcheck" ./cmd/protocolcheck
+          "$RUNNER_TEMP/protocolcheck" ..
+      - run: python3 -I ../tts/voice_v1.py
+
   # The web build and its copy (AD-19, AD-28): the app, the embed frame and the console are
   # built from the lockfile on Linux, type-checked with no warning allowed, and copied into
   # server/transport/web/static, which the instance embeds. A fresh build copied in must
@@ -528,7 +552,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     if: always()
-    needs: [format, vet, test, seams, denyscan, ios, android, boundary, schema, isolation, pack, web, deploy]
+    needs: [format, vet, test, seams, denyscan, ios, android, boundary, schema, isolation, pack, protocol, web, deploy]
     permissions:
       contents: read
       statuses: write

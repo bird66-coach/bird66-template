@@ -1,0 +1,251 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The session protocol, major 1",
+  "description": "The messages between a client and the instance, major 1. Every message is one JSON object in one WebSocket text frame, with a constant type. A client opens every connection with session_auth and then hello. The text of a sentence goes first: a transcript of the mentor or a disclosure is sent before the speech_chunk messages that speak it, which carry the same utterance number, and the last of them says so. Within a major a schema may gain an optional field, a new message or a new enum value, and nothing else; anything else is a new major, in a new file. Until the first shell ships, major 1 may still change in place, in one commit with its sources. A receiver ignores a field it does not know. A client also ignores a message type it does not know, and treats an unknown reason as session_ended and an unknown code as internal_error. The instance answers a type it does not know with an error of message_invalid. Closed objects here say what a sender may send; they do not tell a receiver to refuse. Three things are the same in every major, so an old client can be told it is old: session_auth with its ticket, hello with its protocol, and error with its code and the value protocol_unsupported.",
+  "oneOf": [
+    { "$ref": "#/$defs/from_client" },
+    { "$ref": "#/$defs/from_instance" }
+  ],
+  "$defs": {
+    "from_client": {
+      "description": "Every message a client may send.",
+      "oneOf": [
+        { "$ref": "#/$defs/session_auth" },
+        { "$ref": "#/$defs/hello" },
+        { "$ref": "#/$defs/speech_chunk_up" },
+        { "$ref": "#/$defs/closing_up" }
+      ]
+    },
+    "from_instance": {
+      "description": "Every message the instance may send.",
+      "oneOf": [
+        { "$ref": "#/$defs/starting" },
+        { "$ref": "#/$defs/ready" },
+        { "$ref": "#/$defs/transcript" },
+        { "$ref": "#/$defs/disclosure" },
+        { "$ref": "#/$defs/speech_chunk_down" },
+        { "$ref": "#/$defs/closing_down" },
+        { "$ref": "#/$defs/error" }
+      ]
+    },
+    "session_auth": {
+      "description": "The first message of every connection, a reconnection included. No other message is accepted before it.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "Always session_auth.",
+          "const": "session_auth"
+        },
+        "ticket": {
+          "description": "The single-use session ticket the client fetched over HTTPS from its sign-in.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      },
+      "required": ["type", "ticket"],
+      "additionalProperties": false
+    },
+    "hello": {
+      "description": "The second message of every connection.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "Always hello.",
+          "const": "hello"
+        },
+        "protocol": {
+          "description": "The protocol major the client speaks.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "resume_ticket": {
+          "description": "On a reconnection, the resume ticket the last ready carried. It resumes nothing without a session ticket of its own in session_auth.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      },
+      "required": ["type", "protocol"],
+      "additionalProperties": false
+    },
+    "speech_chunk_up": {
+      "description": "The next piece of the member's microphone audio.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "Always speech_chunk.",
+          "const": "speech_chunk"
+        },
+        "audio": {
+          "description": "At most one second of 16 kHz signed 16-bit little-endian PCM, one channel, no header, whole samples. In the JSON it is standard base64 with padding.",
+          "type": "string",
+          "contentEncoding": "base64",
+          "maxLength": 42668,
+          "x-audio": { "sample_rate": 16000, "channels": 1, "bits": 16, "byte_order": "little", "max_seconds": 1 }
+        }
+      },
+      "required": ["type", "audio"],
+      "additionalProperties": false
+    },
+    "closing_up": {
+      "description": "The member ended the session.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "Always closing.",
+          "const": "closing"
+        }
+      },
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "starting": {
+      "description": "The voice service is not ready yet, and no session exists yet.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "Always starting.",
+          "const": "starting"
+        }
+      },
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "ready": {
+      "description": "The session is open and the client may send speech.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "Always ready.",
+          "const": "ready"
+        },
+        "resume_ticket": {
+          "description": "What the client puts in hello to resume this session after a dropped connection.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "resumed": {
+          "description": "Whether this connection resumed a session that was already open.",
+          "type": "boolean"
+        }
+      },
+      "required": ["type", "resume_ticket", "resumed"],
+      "additionalProperties": false
+    },
+    "transcript": {
+      "description": "One finished turn of the member's as text, or one sentence of the mentor's.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "Always transcript.",
+          "const": "transcript"
+        },
+        "utterance": {
+          "description": "The number of this text in the session. The member's and the mentor's texts are counted together from 1, and the count runs on across a resumed connection.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "speaker": {
+          "description": "Whose words these are.",
+          "type": "string",
+          "enum": ["member", "mentor"]
+        },
+        "text": {
+          "description": "The words.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16000
+        }
+      },
+      "required": ["type", "utterance", "speaker", "text"],
+      "additionalProperties": false
+    },
+    "disclosure": {
+      "description": "The disclosure's text, to show as it is spoken.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "Always disclosure.",
+          "const": "disclosure"
+        },
+        "utterance": {
+          "description": "The number of this text in the session, in the one count transcript uses.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "text": {
+          "description": "The words.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16000
+        }
+      },
+      "required": ["type", "utterance", "text"],
+      "additionalProperties": false
+    },
+    "speech_chunk_down": {
+      "description": "The next piece of the audio that speaks a text already sent.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "Always speech_chunk.",
+          "const": "speech_chunk"
+        },
+        "utterance": {
+          "description": "The number of the text this audio speaks.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "last": {
+          "description": "Whether this is the last piece of that text's audio.",
+          "type": "boolean"
+        },
+        "audio": {
+          "description": "At most one second of 24 kHz signed 16-bit little-endian PCM, one channel, no header, whole samples. In the JSON it is standard base64 with padding.",
+          "type": "string",
+          "contentEncoding": "base64",
+          "maxLength": 64000,
+          "x-audio": { "sample_rate": 24000, "channels": 1, "bits": 16, "byte_order": "little", "max_seconds": 1 }
+        }
+      },
+      "required": ["type", "utterance", "last", "audio"],
+      "additionalProperties": false
+    },
+    "closing_down": {
+      "description": "The instance is closing the connection.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "Always closing.",
+          "const": "closing"
+        },
+        "reason": {
+          "description": "Why. A client treats a reason it does not know as session_ended.",
+          "type": "string",
+          "enum": ["instance_stopping", "session_ended"]
+        }
+      },
+      "required": ["type", "reason"],
+      "additionalProperties": false
+    },
+    "error": {
+      "description": "The instance refused something. It carries a code and no words: the client holds the words it shows.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "Always error.",
+          "const": "error"
+        },
+        "code": {
+          "description": "What was refused. A client treats a code it does not know as internal_error.",
+          "type": "string",
+          "enum": ["ticket_refused", "protocol_unsupported", "message_invalid", "voice_unavailable", "internal_error"]
+        }
+      },
+      "required": ["type", "code"],
+      "additionalProperties": false
+    }
+  }
+}

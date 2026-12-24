@@ -261,6 +261,11 @@ var checkingLines = map[string][]string{
 		`if [ "$canary" -ne 1 ]; then echo "testran answered $canary to a run in which no test ran; want 1"; exit 2; fi`,
 		`go test -count=1 -json -run '^(TestPackSignature|TestTheEmbeddedPackIsCurrent)$' ./adapters/pack | "$RUNNER_TEMP/testran" TestPackSignature TestPackSignature/the_tree_pack TestPackSignature/ten_years_on TestPackSignature/retired_key TestPackSignature/refusals TestPackSignature/no_clock TestPackSignature/no_network TestTheEmbeddedPackIsCurrent`,
 	},
+	"protocol": {
+		`go build -o "$RUNNER_TEMP/protocolcheck" ./cmd/protocolcheck`,
+		`"$RUNNER_TEMP/protocolcheck" ..`,
+		"- run: python3 -I ../tts/voice_v1.py",
+	},
 	"web": {
 		"package-manager-cache: false",
 		"- run: npm ci",
@@ -300,7 +305,7 @@ func TestEveryJobRunsItsCheck(t *testing.T) {
 // holding a runner for six hours (code review of 30 September 2026, ruling 3).
 var timeouts = map[string]string{
 	"format": "20", "vet": "20", "test": "20", "seams": "20", "denyscan": "20",
-	"ios": "45", "android": "45", "boundary": "10", "schema": "10", "isolation": "10", "pack": "10", "web": "10", "deploy": "20", gateJobKey: "10",
+	"ios": "45", "android": "45", "boundary": "10", "schema": "10", "isolation": "10", "pack": "10", "protocol": "10", "web": "10", "deploy": "20", gateJobKey: "10",
 }
 
 // skipWords are what would let a part of the pack test go unrun and pass.
