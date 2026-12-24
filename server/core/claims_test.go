@@ -338,3 +338,93 @@ func TestThePercentageRuleIsScaffoldOnly(t *testing.T) {
 		t.Errorf("in the operator scope want the approval list's finding on its word; got %v", rulesOf(got))
 	}
 }
+
+// TestANegationBeforeAClauseBreakDoesNotReach holds the guard to its own clause: the
+// punctuation that opens another clause ends its reach, as a sentence's end does, so "No,
+// guaranteed results" is a "no" and then a claim. An apostrophe, a quotation mark and a
+// hyphen inside a word are not clause breaks (code review of 25 December 2026).
+func TestANegationBeforeAClauseBreakDoesNotReach(t *testing.T) {
+	l := compile(t, testLists())
+	type claim struct {
+		parts []string
+		rule  string // "" for a pass
+	}
+	hit := func(rule string, parts ...string) claim { return claim{parts: parts, rule: rule} }
+	pass := func(text string) claim { return claim{parts: []string{text}} }
+	run := func(t *testing.T, scope Scope, claims []claim) {
+		t.Helper()
+		for _, c := range claims {
+			text := say(c.parts...)
+			got := read(t, l, scope, ProfileWellbeing, text)
+			switch {
+			case c.rule == "" && len(got) != 0:
+				t.Errorf("%q was refused (%v); want a pass", text, rulesOf(got))
+			case c.rule != "" && len(got) == 0:
+				t.Errorf("%q passed; want %s", text, c.rule)
+			case c.rule != "" && got[0].Rule != c.rule:
+				t.Errorf("%q was refused as %v; want %s", text, rulesOf(got), c.rule)
+			}
+		}
+	}
+	breaks := []claim{
+		hit("CCR-12", "No,", "guaranteed", "results."),
+		hit("CCR-12", "Worried? No \u2014", "guaranteed", "results."),
+		hit("CCR-12", "If not,", "guaranteed", "results."),
+		hit("CCR-12", "No:", "guaranteed", "results."),
+		hit("CCR-12", "No;", "guaranteed", "results."),
+		hit("CCR-12", "No\u2026", "guaranteed", "results."),
+		hit("CCR-12", "No -", "guaranteed", "results."),
+		hit("CCR-12", "(No)", "guaranteed", "results."),
+		hit("CCR-12", "nothing, ever,", "guaranteed"),
+		hit("CCR-12", "we cannot, and do not,", "guarantee", "results"), // a cost, recorded: the comma that closes the aside stands between
+	}
+	oneClause := []claim{
+		pass("we do not guarantee results"),
+		pass("results are not guaranteed"),
+		pass("we cannot and do not guarantee results"),
+		pass("we offer a no-guarantee plan"),
+		pass("we do not \"guarantee\" results"),
+		pass("results are not 'guaranteed'"),
+		pass("we don't guarantee it"),
+	}
+	// On the construction, where no approval list is read.
+	run(t, ScopeSession, breaks)
+	run(t, ScopeSession, oneClause)
+	// And on the approval lists' hits.
+	run(t, ScopeScaffold, breaks)
+	run(t, ScopeScaffold, oneClause)
+	run(t, ScopeScaffold, []claim{
+		hit("CCR-12", "No,", "clinically proven."),
+		pass("this is not clinically proven"),
+		hit("CCR-12", "Risky? No \u2013", "risk-free."),
+		pass("this course is not risk-free"),
+	})
+}
+
+// TestNumbersOfEveryShapeAreRead holds the number table to every number word and to digits
+// of every script, for the time phrase and the percentage: "in fifteen days" promises as
+// much as "in six weeks" (code review of 25 December 2026).
+func TestNumbersOfEveryShapeAreRead(t *testing.T) {
+	l := compile(t, testLists())
+	for _, text := range []string{
+		"in fifteen days, be free of worry", "in thirteen weeks, be free of worry", "in nineteen months, be free of worry",
+		"in \u0661\u0665 days, be free of worry",
+	} {
+		if got := withTerm(read(t, l, ScopeSession, ProfileWellbeing, text), termOutcomePromise); len(got) != 1 {
+			t.Errorf("%q: %d findings for the outcome promise, want 1", text, len(got))
+		}
+	}
+	for _, text := range []string{
+		"fifteen percent of members", "nineteen percent", "zero percent", "a thousand percent", "a million per cent",
+		"\u0669\u0660% of members", "\uff19\uff10% of members", "100\uff05 of members", "100\ufe6a of members", "100 \uff05",
+	} {
+		if got := withTerm(read(t, l, ScopeScaffold, ProfileWellbeing, text), termPercentage); len(got) != 1 {
+			t.Errorf("%q: %d findings for the percentage, want 1", text, len(got))
+		}
+	}
+	for _, text := range []string{"in the days to come", "2 of 3 units completed", "a hundredfold"} {
+		if got := read(t, l, ScopeScaffold, ProfileWellbeing, text); len(got) != 0 {
+			t.Errorf("%q was refused (%v); want a pass", text, rulesOf(got))
+		}
+	}
+}

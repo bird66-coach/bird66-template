@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"unicode"
 )
 
 // The lexicon and claims checks over copy.
@@ -382,12 +383,9 @@ func (a span) overlaps(b span) bool { return a.start < b.end && b.start < a.end 
 // read is the matcher. The text is read as paragraphs, runs of lines between blank lines,
 // so a term a hard wrap has split across two lines is still seen whole; each paragraph is
 // read sentence by sentence, and nothing is matched across a sentence boundary. A text
-// with no terminator is one sentence.
-//
-// Bytes that are not UTF-8 are read as U+FFFD, which splits a token as any mark does. The
-// sentence splitter reads runes, so without that its pieces would not be found in the text.
+// with no terminator is one sentence. The text is normalised first (normalise).
 func (l *CompiledLexicon) read(r reading, text string) []Finding {
-	text = strings.ToValidUTF8(strings.ReplaceAll(text, "\r\n", "\n"), "\ufffd")
+	text = normalise(text)
 	var out []Finding
 	for _, p := range paragraphs(text) {
 		cursor := 0
@@ -415,6 +413,32 @@ func (l *CompiledLexicon) read(r reading, text string) []Finding {
 	}
 	return out
 }
+
+// normalise prepares a text for reading, keeping every line break it had, so a finding's
+// line is counted in the result. CRLF and a lone CR become LF. Bytes that are not UTF-8 are
+// read as U+FFFD, which splits a token as any mark does; the sentence splitter reads runes,
+// so without that its pieces would not be found in the text. Format characters are removed:
+// a soft hyphen, a zero-width space or joiner, a word joiner, a byte-order mark or a
+// directional mark is invisible where it stands, and would split a listed term into two
+// tokens that pass.
+func normalise(text string) string {
+	text = lineBreaks.Replace(text)
+	text = strings.ToValidUTF8(text, "\ufffd")
+	if strings.ContainsFunc(text, isFormat) {
+		text = strings.Map(func(r rune) rune {
+			if isFormat(r) {
+				return -1
+			}
+			return r
+		}, text)
+	}
+	return text
+}
+
+var lineBreaks = strings.NewReplacer("\r\n", "\n", "\r", "\n")
+
+// isFormat reports a format character, Unicode's category Cf.
+func isFormat(r rune) bool { return unicode.Is(unicode.Cf, r) }
 
 type paragraph struct {
 	start int    // its offset in the text

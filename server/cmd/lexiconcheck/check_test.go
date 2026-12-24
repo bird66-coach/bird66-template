@@ -295,3 +295,44 @@ func TestAMissingTableIsNotClean(t *testing.T) {
 		})
 	}
 }
+
+// TestATableIsReadStrictly holds the command's own reading of a copy table to what the
+// table-shape rule in the web package holds: a key twice, a value that is null or not a
+// string, or an empty key is exit 2 and names the file. encoding/json's Unmarshal would keep
+// the second of two values and never check the first. A page whose title tag carries an
+// attribute is still read (code review of 25 December 2026).
+func TestATableIsReadStrictly(t *testing.T) {
+	claim := say("guar", "anteed to cu", "re you")
+	loader := testPack(t)
+	for _, c := range []struct {
+		name  string
+		table string
+		names string
+	}{
+		{"a key twice", `{"console.a": "` + claim + `", "console.a": "Nothing here yet."}`, `"console.a" appears twice`},
+		{"a null value", `{"console.a": null}`, `"console.a" holds null`},
+		{"a number value", `{"console.a": 1}`, `"console.a"`},
+		{"an empty key", `{"": "Nothing here yet."}`, "a key is empty"},
+		{"two values", `{"console.a": "Nothing here yet."} {}`, "more than one value"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			files := cleanTree()
+			files["web/console/copy.json"] = c.table
+			code, out, errOut := runOver(check{root: writeTree(t, files), loader: loader, compile: compile, prompts: cleanPrompts})
+			if code != 2 {
+				t.Errorf("the run exits %d, want 2\n%s%s", code, out, errOut)
+			}
+			if !strings.Contains(filepath.ToSlash(errOut), "web/console/copy.json is not a flat table of strings") || !strings.Contains(errOut, c.names) {
+				t.Errorf("the run does not name the file and the fault: %q, want it to hold %q", errOut, c.names)
+			}
+		})
+	}
+	t.Run("a title tag with an attribute", func(t *testing.T) {
+		files := cleanTree()
+		files["server/transport/web/static/app/index.html"] = strings.Replace(page("App"), "<title>", `<title lang="en">`, 1)
+		code, out, errOut := runOver(check{root: writeTree(t, files), loader: loader, compile: compile, prompts: cleanPrompts})
+		if code != 0 || !hasLine(out, "the web copy tables and titles: 7 strings") {
+			t.Errorf("a title tag with an attribute: exit %d, want 0 and the count\n%s%s", code, out, errOut)
+		}
+	})
+}

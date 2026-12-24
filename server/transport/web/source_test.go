@@ -561,14 +561,16 @@ func TestTheCopyTablesAreWellFormed(t *testing.T) {
 
 // ---------------------------------------------------------------- literal copy in a source
 
-// The four ways a source file can carry copy of its own. A one-word literal outside an
-// expression that renders text is read as an identifier ('overview', 'send'), which is the
-// scan's known residual.
+// The ways a source file can carry copy of its own: four shapes of a literal, and an import
+// of a file that is not code and not the surface's table, whose text Vite would inline out
+// of every check's sight. A one-word literal outside an expression that renders text is
+// read as an identifier ('overview', 'send'), which is the scan's known residual.
 const (
 	copyInText       = "a text node"
 	copyInAttribute  = "a plain copy attribute"
 	copyInExpression = "a string in an expression that renders text"
 	copyElsewhere    = "a string of several words"
+	copyInImport     = "a file imported beside the table"
 )
 
 type copyHit struct {
@@ -577,10 +579,17 @@ type copyHit struct {
 	text string
 }
 
-// copyAttributes are the attributes whose value a person reads or hears.
+// copyAttributes are the attributes whose value a person reads or hears, whatever it is.
 var copyAttributes = map[string]bool{
 	"aria-label": true, "aria-description": true, "title": true, "alt": true, "placeholder": true, "label": true,
+	"aria-valuetext": true, "aria-roledescription": true, "aria-placeholder": true,
 }
+
+// wordyAttributes are the attributes whose value a person reads when it is words and not a
+// machine's: a submit button's value, a meta description's content. A value of several
+// words with no equals sign in it is copy; "au", "hidden" and "width=device-width,
+// initial-scale=1" are not.
+var wordyAttributes = map[string]bool{"value": true, "content": true}
 
 func hasLetter(s string) bool { return strings.ContainsFunc(s, unicode.IsLetter) }
 
@@ -730,17 +739,57 @@ func skipRegex(src string, i int) int {
 	return len(src)
 }
 
-// scriptCopy reads a script: a string of several words is copy.
+// scriptCopy reads a script: a string of several words is copy, and so is a file the script
+// imports that is not code and not the surface's own table.
 func scriptCopy(src string, line func(off int) int) []copyHit {
 	s := &jsScan{src: src}
 	s.code(0, false)
 	var hits []copyHit
 	for _, l := range s.lits {
-		if hasLetterAndSpace(l.text) {
+		switch {
+		case isImportSpecifier(src, l.off) && importsBesideTheTable(l.text):
+			hits = append(hits, copyHit{line(l.off), copyInImport, l.text})
+		case hasLetterAndSpace(l.text):
 			hits = append(hits, copyHit{line(l.off), copyElsewhere, l.text})
 		}
 	}
 	return hits
+}
+
+// isImportSpecifier reports whether the literal that opens at off names what an import
+// statement, a re-export or an import() call loads: the word before it is "from" or
+// "import", or an opening bracket that "import" precedes.
+func isImportSpecifier(src string, off int) bool {
+	before := strings.TrimRight(src[:off], " \t\r\n")
+	if strings.HasSuffix(before, "(") {
+		return lastWord(strings.TrimRight(before[:len(before)-1], " \t\r\n")) == "import"
+	}
+	w := lastWord(before)
+	return w == "from" || w == "import"
+}
+
+func lastWord(s string) string {
+	start := len(s)
+	for start > 0 && isWordByte(s[start-1]) {
+		start--
+	}
+	return s[start:]
+}
+
+// moduleExts are what a relative import may load: code, style, or a module with no
+// extension. Everything else a relative or absolute specifier names is a file whose text
+// Vite inlines (a JSON file, a ?raw import), and the scan refuses it unless it is the
+// surface's own table, which the lexicon check reads. A bare specifier names a package.
+var moduleExts = map[string]bool{".svelte": true, ".ts": true, ".js": true, ".css": true, "": true}
+
+func importsBesideTheTable(spec string) bool {
+	if !strings.HasPrefix(spec, "./") && !strings.HasPrefix(spec, "../") && !strings.HasPrefix(spec, "/") {
+		return false
+	}
+	if spec == "./copy.json" {
+		return false
+	}
+	return strings.ContainsAny(spec, "?#") || !moduleExts[strings.ToLower(path.Ext(spec))]
 }
 
 // svelteCopy reads a Svelte component: its script as a script, its style not at all, and
@@ -749,7 +798,7 @@ func scriptCopy(src string, line func(off int) int) []copyHit {
 func svelteCopy(src string) []copyHit {
 	var hits []copyHit
 	line := func(off int) int { return 1 + strings.Count(src[:min(off, len(src))], "\n") }
-	lower := strings.ToLower(src)
+	lower := asciiLower(src)
 
 	// expression scans the {…} that opens at i and returns where it ends. rendered says
 	// whether its value is shown as text.
@@ -845,7 +894,7 @@ func svelteCopy(src string) []copyHit {
 						attrEnd++
 					}
 					attr := strings.ToLower(src[i:attrEnd])
-					isCopy := copyAttributes[attr]
+					isCopy, wordy := copyAttributes[attr], wordyAttributes[attr]
 					i = attrEnd
 					for i < len(src) && strings.ContainsRune(" \t\r\n", rune(src[i])) {
 						i++
@@ -873,6 +922,8 @@ func svelteCopy(src string) []copyHit {
 						switch {
 						case isCopy && hasLetter(run):
 							hits = append(hits, copyHit{line(plainFrom), copyInAttribute, run})
+						case wordy && hasLetterAndSpace(run) && !strings.Contains(run, "="):
+							hits = append(hits, copyHit{line(plainFrom), copyInAttribute, run})
 						case !isCopy && component && hasLetterAndSpace(run):
 							hits = append(hits, copyHit{line(plainFrom), copyElsewhere, run})
 						}
@@ -898,7 +949,9 @@ func svelteCopy(src string) []copyHit {
 					}
 				}
 			}
-			i++ // the tag's >
+			if i < len(src) {
+				i++ // the tag's >
+			}
 			textFrom = i
 			// A script is read as a script and a style is not read. The names are lower case: a
 			// component may be called Script or Style, and its children are a template.
@@ -930,6 +983,20 @@ func svelteCopy(src string) []copyHit {
 }
 
 func isTagStart(c byte) bool { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' }
+
+// asciiLower folds the ASCII letters alone, so that every offset in the result is the same
+// offset in the source. strings.ToLower can change a rune's length (U+0130 grows by a byte
+// and the Kelvin sign shrinks by two), and the end of a script would be found in the wrong
+// place.
+func asciiLower(s string) string {
+	b := []byte(s)
+	for i, c := range b {
+		if c >= 'A' && c <= 'Z' {
+			b[i] = c + 'a' - 'A'
+		}
+	}
+	return string(b)
+}
 
 // literalCopy reads one source file and returns the copy it carries outside a table.
 func literalCopy(name, text string) []copyHit {
@@ -985,6 +1052,15 @@ func TestNoSourceCarriesLiteralCopy(t *testing.T) {
 			{"a literal after a division of an increment", "x/plant.ts", "const q = i++ / 2; const m = '" + claim + "';\n", copyElsewhere},
 			{"a literal after a division of a non-null value", "x/plant.ts", "const q = x! / 2; const m = '" + claim + "';\n", copyElsewhere},
 			{"a literal after a division", "x/plant.ts", "const half = (a + b) / 2; const m = '" + claim + "'; const q = half / 2;\n", copyElsewhere},
+			{"a JSON file imported beside the table", "x/Plant.svelte", "<script lang=\"ts\">\n  import w from './words.json';\n</script>\n<h1>{w.heading}</h1>", copyInImport},
+			{"a JSON file imported in a script file", "x/plant.ts", "import w from '../shared/words.json';\nexport const t = w;\n", copyInImport},
+			{"a raw import", "x/plant.ts", "import text from './words.txt?raw';\nexport const t = text;\n", copyInImport},
+			{"a dynamic import of a file", "x/plant.ts", "export const load = () => import('./words.json');\n", copyInImport},
+			{"a re-export of a file", "x/plant.ts", "export { default as w } from \"./words.json\";\n", copyInImport},
+			{"a submit button's value", "x/Plant.svelte", `<input type="submit" value="` + claim + `" />`, copyInAttribute},
+			{"a meta description's content", "x/Plant.svelte", `<svelte:head><meta name="description" content="` + claim + `" /></svelte:head>`, copyInAttribute},
+			{"a plain aria-valuetext", "x/Plant.svelte", `<div role="slider" aria-valuetext="` + word + `"></div>`, copyInAttribute},
+			{"a plain aria-roledescription", "x/Plant.svelte", `<div aria-roledescription="` + claim + `"></div>`, copyInAttribute},
 		} {
 			got := kinds(literalCopy(c.file, c.text))
 			if !slices.Equal(got, []string{c.want}) {
@@ -1008,6 +1084,8 @@ func TestNoSourceCarriesLiteralCopy(t *testing.T) {
 			{"words read from the table", "x/Clean.svelte", "<script lang=\"ts\">\n  import copy from './copy.json';\n  const t = { heading: copy['x.door.heading'] };\n</script>\n<h1>{t.heading}</h1>\n<nav aria-label={t.heading}></nav>\n{#each rows as row (row.id)}<p>{row.name}</p>{/each}"},
 			{"a class list and an id", "x/Clean.svelte", `<section class="list card" id="code" role="status" aria-live="polite"></section>`},
 			{"a one-word literal in a script file", "x/clean.ts", "export const ids = ['overview', 'business'];\nfetch('/v1/console/state', { credentials: 'same-origin' });\n"},
+			{"the imports a surface makes", "x/Clean.svelte", "<script lang=\"ts\">\n  import copy from './copy.json';\n  import { tabs } from './tabs';\n  import type { State } from './api';\n  import Door from './Door.svelte';\n  import { onMount } from 'svelte';\n  import gear from '@phosphor-icons/core/assets/light/gear-light.svg?raw';\n  import('./theme.css');\n</script>\n<div></div>"},
+			{"a machine value in a wordy attribute", "x/Clean.svelte", `<select><option value="au">{t.au}</option></select><input type="hidden" value="x" /><meta name="viewport" content="width=device-width, initial-scale=1" />`},
 		} {
 			if hits := literalCopy(c.file, c.text); len(hits) > 0 {
 				t.Errorf("%s: the scan read %+v as copy", c.name, hits)
@@ -1044,5 +1122,41 @@ func TestNoSourceCarriesLiteralCopy(t *testing.T) {
 	}
 	if found := byKind[copyElsewhere]; len(found) > 0 {
 		t.Errorf("a source file holds a string of several words: %s\nwrite the words in the surface's copy.json and read them from it", strings.Join(found, "\n"))
+	}
+	if found := byKind[copyInImport]; len(found) > 0 {
+		t.Errorf("a source file imports a file beside the table: %s\nwrite the words in the surface's copy.json and read them from it; the lexicon check reads no other file", strings.Join(found, "\n"))
+	}
+}
+
+// TestTheScanSurvivesATruncatedSource holds the scan to returning on a file cut short at
+// any byte: a panic would take every test of the package down with it and hide the report
+// (code review of 25 December 2026).
+func TestTheScanSurvivesATruncatedSource(t *testing.T) {
+	whole := "<script lang=\"ts\">\n  import copy from './copy.json';\n  const t = { a: copy['x.a'], b: `b ${1}` };\n</script>\n<!-- a note -->\n<div class=\"a b\" aria-label={t.a} data-x='y' hidden>{#if t.a}<p>{t.a}</p>{/if}</div>\n<Card heading={t.b} />\n<style>\n  .a { color: red; }\n</style>\n"
+	for cut := 0; cut <= len(whole); cut++ {
+		func() {
+			defer func() {
+				if r := recover(); r != nil {
+					t.Errorf("the scan panicked on the source cut at byte %d (%q): %v", cut, whole[:cut], r)
+				}
+			}()
+			literalCopy("x/Cut.svelte", whole[:cut])
+			literalCopy("x/cut.ts", whole[:cut])
+		}()
+	}
+}
+
+// TestAScriptIsReadToItsEndWhateverItsLetters holds that a script block holding letters
+// whose lower-case form is longer or shorter is still read to its closing tag: the end is
+// found by an ASCII fold, so an offset in the folded text is an offset in the source (code
+// review of 25 December 2026).
+func TestAScriptIsReadToItsEndWhateverItsLetters(t *testing.T) {
+	claim := strings.Join([]string{"Guar", "anteed to cu", "re you"}, "")
+	for name, letters := range map[string]string{"a dotted capital I": "\u0130\u0130\u0130\u0130\u0130", "the Kelvin sign": "\u212a\u212a\u212a\u212a"} {
+		src := "<script>\n  const a = '" + letters + "';\n  const m = '" + claim + "';\n</script>\n<p>{t.x}</p>"
+		got := literalCopy("x/Letters.svelte", src)
+		if len(got) != 1 || got[0].kind != copyElsewhere || got[0].text != claim {
+			t.Errorf("%s: the scan found %+v, want one hit, the script's string of several words", name, got)
+		}
 	}
 }

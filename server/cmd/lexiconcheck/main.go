@@ -21,6 +21,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -112,7 +113,7 @@ func promptTexts(c check) ([]part, error) {
 	return parts, nil
 }
 
-var pageTitle = regexp.MustCompile(`(?is)<title>(.*?)</title>`)
+var pageTitle = regexp.MustCompile(`(?is)<title(?:\s[^>]*)?>(.*?)</title>`)
 
 // webCopy reads each surface's copy table and the title of its built page. The title is
 // the only copy a page holds outside its table.
@@ -124,8 +125,8 @@ func webCopy(c check) ([]part, error) {
 		if err != nil {
 			return nil, missing(rel, err)
 		}
-		var table map[string]string
-		if err := json.Unmarshal(raw, &table); err != nil {
+		table, err := readTable(raw)
+		if err != nil {
 			return nil, fmt.Errorf("%s is not a flat table of strings: %v", rel, err)
 		}
 		if len(table) == 0 {
@@ -146,6 +147,48 @@ func webCopy(c check) ([]part, error) {
 		parts = append(parts, part{where: rel, value: map[string]string{"title": strings.TrimSpace(string(m[1]))}, count: 1})
 	}
 	return parts, nil
+}
+
+// readTable decodes a copy table strictly: one object of strings, no key twice, no key
+// empty, no value that is null or anything but a string. encoding/json's Unmarshal into a
+// map keeps the last of two values under one key and reads null as an empty string, and
+// the first value would never be checked.
+func readTable(raw []byte) (map[string]string, error) {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	if tok, err := dec.Token(); err != nil {
+		return nil, err
+	} else if tok != json.Delim('{') {
+		return nil, errors.New("the value is not an object")
+	}
+	table := map[string]string{}
+	for dec.More() {
+		tok, err := dec.Token()
+		if err != nil {
+			return nil, err
+		}
+		key, _ := tok.(string)
+		if key == "" {
+			return nil, errors.New("a key is empty")
+		}
+		if _, twice := table[key]; twice {
+			return nil, fmt.Errorf("key %q appears twice", key)
+		}
+		var value *string
+		if err := dec.Decode(&value); err != nil {
+			return nil, fmt.Errorf("key %q: %v", key, err)
+		}
+		if value == nil {
+			return nil, fmt.Errorf("key %q holds null, not a string", key)
+		}
+		table[key] = *value
+	}
+	if _, err := dec.Token(); err != nil {
+		return nil, err
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		return nil, errors.New("more than one value")
+	}
+	return table, nil
 }
 
 func missing(rel string, err error) error {

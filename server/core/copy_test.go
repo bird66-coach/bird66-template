@@ -414,3 +414,46 @@ func TestNewLexiconFailsClosed(t *testing.T) {
 		}
 	}
 }
+
+// TestAFormatCharacterInsideATermIsNoGap holds that an invisible format character (a soft
+// hyphen, a zero-width space or joiner, a word joiner, a byte-order mark, a directional
+// mark) does not split a listed term into two tokens that pass: the text is read without
+// them, and the line is still the hit's (code review of 25 December 2026).
+func TestAFormatCharacterInsideATermIsNoGap(t *testing.T) {
+	l := compile(t, testLists())
+	for name, cf := range map[string]string{
+		"a soft hyphen": "\u00ad", "a zero-width space": "\u200b", "a zero-width non-joiner": "\u200c",
+		"a zero-width joiner": "\u200d", "a word joiner": "\u2060", "a byte-order mark": "\ufeff",
+		"a left-to-right mark": "\u200e",
+	} {
+		text := "a plain line.\n\nwe offer the" + cf + "rapy here"
+		got := withTerm(read(t, l, ScopeOperator, ProfileWellbeing, text), "therapy")
+		if len(got) != 1 {
+			t.Errorf("%s inside the term: %d findings, want 1", name, len(got))
+			continue
+		}
+		if got[0].Line != 3 || got[0].Passage != "we offer therapy here" {
+			t.Errorf("%s: line %d, passage %q; want line 3 and the sentence without the character", name, got[0].Line, got[0].Passage)
+		}
+	}
+	// Before a percent sign too: a zero-width space is nothing.
+	if got := withTerm(read(t, l, ScopeScaffold, ProfileWellbeing, "100\u200b% of members"), termPercentage); len(got) != 1 {
+		t.Errorf("a zero-width space before the percent sign: %d findings, want 1", len(got))
+	}
+}
+
+// TestALoneCarriageReturnIsALineBreak holds a lone CR to what LF is: a line break, and two
+// of them a blank line (code review of 25 December 2026).
+func TestALoneCarriageReturnIsALineBreak(t *testing.T) {
+	l := compile(t, testLists())
+	got := withTerm(read(t, l, ScopeOperator, ProfileWellbeing, "a plain line.\r\rthis one names depression."), "depression")
+	if len(got) != 1 || got[0].Line != 3 || got[0].Passage != "this one names depression." {
+		t.Errorf("under CR the finding is %v; want one, on line 3, with its sentence", got)
+	}
+	if got := withTerm(read(t, l, ScopeOperator, ProfileWellbeing, "we write about anxiety\r\rdisorder here"), "anxiety disorder"); len(got) != 0 {
+		t.Errorf("a term divided by a CR blank line was read as one: %v", rulesOf(got))
+	}
+	if got := withTerm(read(t, l, ScopeOperator, ProfileWellbeing, "we write about anxiety\rdisorder here"), "anxiety disorder"); len(got) != 1 {
+		t.Errorf("a term wrapped at a CR gave %d findings, want 1", len(got))
+	}
+}

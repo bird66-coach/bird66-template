@@ -376,6 +376,9 @@ var entryScript = regexp.MustCompile(`<script type="module"[^>]*\ssrc="/(assets/
 // out as it is in the table, with a quote of some kind directly before it and after it. A
 // value found only inside a longer string is not the table's string.
 func holdsWholeString(bundle, value string) bool {
+	if value == "" {
+		return false // the table-shape rule refuses it; to this check it is not a string the bundle holds
+	}
 	for from := 0; ; {
 		i := strings.Index(bundle[from:], value)
 		if i < 0 {
@@ -463,5 +466,22 @@ func TestTheBuiltCopyIsTheTable(t *testing.T) {
 		for _, fault := range builtCopyFaults(Static(), surface, table) {
 			t.Errorf("web/%s/copy.json: %s: run npm run build in web/, then ci/copy-web.sh", surface, fault)
 		}
+	}
+}
+
+// TestAnEmptyTableValueIsNotInTheBundle holds the bundle check to a fault, and not a panic,
+// on a table value that is empty: the table-shape rule refuses it, and this check runs over
+// the same table (code review of 25 December 2026).
+func TestAnEmptyTableValueIsNotInTheBundle(t *testing.T) {
+	if holdsWholeString(`var c={"console.a":"Sign out"};`, "") {
+		t.Errorf("an empty value was found in the bundle as a whole string")
+	}
+	site := fstest.MapFS{
+		"console/index.html":  {Data: []byte(`<!doctype html><html><head><script type="module" crossorigin src="/assets/console-x.js"></script></head><body></body></html>`)},
+		"assets/console-x.js": {Data: []byte(`var c={"console.a":"Sign out","console.b":""};`)},
+	}
+	faults := builtCopyFaults(site, "console", []byte(`{"console.a": "Sign out", "console.b": ""}`))
+	if len(faults) != 1 || !strings.HasPrefix(faults[0], "console.b:") {
+		t.Errorf("the check found %q, want one fault naming console.b", faults)
 	}
 }

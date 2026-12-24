@@ -165,7 +165,7 @@ var (
 	contracted      = words("can don doesn isn won aren") // each before "t": can't, don't, …
 	negationBetween = words("is are was were be been a an any the ever always")
 
-	numberWords = words("one two three four five six seven eight nine ten eleven twelve twenty thirty forty fifty sixty seventy eighty ninety hundred")
+	numberWords = words("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand million")
 	timeUnits   = words("days weeks months")
 
 	// outcomeEndings are what "you will" promises, and what a time phrase promises by.
@@ -181,11 +181,12 @@ var (
 // The guard never crosses a sentence, and it is stricter about where one ends than the
 // splitter is: a full stop, a question mark or an exclamation mark ends the guard's reach
 // whatever follows it. The splitter reads on when the next word is lower case or stands
-// after a quote ("no. guaranteed results"), which is right for speech and would let the
-// "no" of one sentence hide a claim in the next.
+// after a quote, which is right for speech and would let the "no" of one sentence hide a
+// claim in the next. Nor does the guard reach across the punctuation that opens another
+// clause (breaksTheGuard).
 func negated(s string, locs [][]int, toks []string, h int) bool {
 	for n := h - 1; n >= 0 && n >= h-3; n-- {
-		if strings.ContainsFunc(s[locs[n][1]:locs[n+1][0]], isTerminator) {
+		if breaksTheGuard(s[locs[n][1]:locs[n+1][0]]) {
 			return false
 		}
 		w := toks[n]
@@ -199,12 +200,28 @@ func negated(s string, locs [][]int, toks []string, h int) bool {
 	return false
 }
 
+// breaksTheGuard reports whether what stands between two tokens ends the negation guard's
+// reach: a sentence terminator, or the punctuation that opens another clause, which is a
+// comma, a semicolon, a colon, a bracket, an ellipsis or a dash with a space beside it, so
+// "No, guaranteed results" is a "no" and then a claim. An apostrophe, a quotation mark and
+// a hyphen inside a word do not break it: a contraction, a word in quotation marks and
+// "no-guarantee" are each one clause.
+func breaksTheGuard(gap string) bool {
+	if strings.ContainsFunc(gap, isTerminator) || strings.ContainsAny(gap, ",;:()[]{}\u2014\u2013\u2026") {
+		return true
+	}
+	trimmed := strings.TrimSpace(gap)
+	return trimmed != "" && trimmed != gap && strings.Trim(trimmed, "-") == ""
+}
+
+// isNumber reports whether a token is a number: one of the number words, or digits of any
+// script.
 func isNumber(tok string) bool {
 	if numberWords[tok] {
 		return true
 	}
 	for _, c := range tok {
-		if c < '0' || c > '9' {
+		if !unicode.IsDigit(c) {
 			return false
 		}
 	}
@@ -298,8 +315,8 @@ func constructions(r reading, s string, locs [][]int, toks []string) []span {
 	return out
 }
 
-// percentSignFollows reports whether a percent sign is the next thing in s after offset,
-// spaces of any width aside.
+// percentSignFollows reports whether a percent sign, in any of its widths, is the next
+// thing in s after offset, spaces of any width aside.
 func percentSignFollows(s string, offset int) bool {
 	for offset < len(s) {
 		c, size := utf8.DecodeRuneInString(s[offset:])
@@ -307,7 +324,7 @@ func percentSignFollows(s string, offset int) bool {
 			offset += size
 			continue
 		}
-		return c == '%'
+		return c == '%' || c == '\uff05' || c == '\ufe6a'
 	}
 	return false
 }
