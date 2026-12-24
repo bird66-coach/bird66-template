@@ -69,6 +69,7 @@ go build -o /tmp/packsign ./cmd/packsign
 go build -o /tmp/protocolcheck ./cmd/protocolcheck
 /tmp/protocolcheck ..
 go vet -tags egressplant ./cmd/instance
+go vet -tags live ./adapters/model
 go run ./cmd/deploysmoke run ..
 docker build --target cpu -t voice:cpu ../voice
 python3 -I ../voice/check/smoke.py voice:cpu
@@ -92,6 +93,14 @@ The deploy check also holds the image's build identity to the tree's, so it need
 The voice service's check needs Docker with 8 GB of memory and 15 GB of disk free, and Python 3 on the machine. Its image is for Linux on x86-64 and holds 3.6 GB of model files, which the build fetches. `voice/README.md` says what the check does, and how to run the service on a Mac without Docker.
 
 The schema gate and the isolation gate each make a scratch database and its roles on the server `DATABASE_URL` names, and drop both when they end, so their user must be a superuser, as the migrator's is.
+
+The last of these vets the model adapter's live test and does not run it. The live test calls the vendor with a key of yours, one short call for each model the instance accepts, and costs less than five US cents. No job runs it, and without a key it fails. From `server/`:
+
+```sh
+LIVE_MODEL_KEY=… go test -tags live -count=1 -run TestLive -v ./adapters/model
+```
+
+With `-record` after the package, it also writes the first reply to `server/adapters/model/testdata/recorded.sse`, which the ordinary tests then read. The other files there are written by hand, as `testdata/README.md` says.
 
 ## CI
 
@@ -212,6 +221,12 @@ The instance secret derives every database role's password and the key that seal
 3. Once the migrator has logged `migrated`, and the instance has logged `previous secret no longer in use` (or never logged `previous secret in use`), remove `INSTANCE_SECRET_PREVIOUS` from both.
 
 Set the two variables on each service separately: a variable shared by both changes both at once, which breaks the order. A migrator run whose secret matches neither the roles' stored passwords nor, during a rotation, the previous secret stops before changing anything, with the reason `unknown_password`: a mistyped secret moves nothing. Supply the secret the roles are under as `INSTANCE_SECRET_PREVIOUS`.
+
+### The model
+
+No variable names the model. It is part of a revision, in the file `configuration/model.json`, so a change of model is saved, checked and published like any other change. A revision whose operator has chosen none gets the default, Claude Opus 5.5, written into it, so a later release with another default moves no instance. There is no tab for the choice yet.
+
+The instance accepts the models listed in `server/core/models.go` and no others. Each row holds an identifier that names one model version, what the model takes, its context window and its prices, read from the vendor's own pages on the date given there. A name the vendor points at newer models, a short name that has a dated form, and a model that needs its prompts kept for 30 days are refused, each with its reason. A new model, or a new price, needs a release of this software. A row is never removed, because a stored revision that names it must go on reading; when the vendor publishes a fuller form of one, the row records it, a new save must use the fuller form, and an instance that still serves the old one logs `model_pin_superseded`.
 
 ## Licence
 
