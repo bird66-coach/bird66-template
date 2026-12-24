@@ -1,6 +1,7 @@
 // Package isolationgate is the isolation gate (FR-84). It makes a scratch database,
 // migrates it with the real migrator, and holds the migrated catalogue to an exact grant
-// matrix and to the four logs' protections (AD-10, AD-11; CCR-21):
+// matrix, to the four logs' protections and to the revision tables' (AD-10, AD-11, AD-13;
+// CCR-21):
 //
 //   - every table, column, routine and schema privilege of the five serving roles and of
 //     PUBLIC, with grant options, equals the matrix this package writes out on its own,
@@ -11,15 +12,18 @@
 //     their attributes and settings are what the migrator sets;
 //   - each log carries exactly its chain trigger and its two refusing triggers, each
 //     enabled always, with no WHEN clause and no column list, calling the schema's own
-//     function, and no other table carries a trigger;
-//   - the schema holds exactly the eight functions of 0003, with their signatures,
-//     owners, definer flags and settings;
+//     function;
+//   - a revision carries exactly its guard and its two refusing triggers, and each of the
+//     four file tables its two, held the same way, and no other table carries a trigger;
+//   - the schema holds exactly the eight functions of 0003 and the guard of 0005, with
+//     their signatures, owners, definer flags and settings;
 //   - every text column of a log carries one bound of its column's class, and no log
 //     column has a type that could hold text unbounded, so no log holds free text;
 //   - no role the migration creates is privileged, or outside the shape the tests use.
 //
 // Before it reports, it plants a read path from the conversation role, an extra grant, a
-// disabled TRUNCATE refusal and a free-text column, each in a transaction it rolls back.
+// disabled TRUNCATE refusal, a free-text column and a disabled revision guard, each in a
+// transaction it rolls back.
 // It then appends to each log, tries an UPDATE, a DELETE and a TRUNCATE on each and
 // requires the refusal, and edits the chain once and requires the verifier to see it. It
 // refuses to report when any of these does not turn out as it must.
@@ -68,7 +72,7 @@ const (
 	DefaultPrivilege Kind = "default_privilege" // any default privilege in the database
 	RoleAttribute    Kind = "role_attribute"    // a role attribute other than the migrator sets
 	RoleSetting      Kind = "role_setting"      // a role setting other than the migrator sets
-	Trigger          Kind = "trigger"           // a log trigger missing, extra, disabled or changed, or a trigger elsewhere
+	Trigger          Kind = "trigger"           // a trigger of a log or a revision table missing, extra, disabled or changed, or a trigger elsewhere
 	Function         Kind = "function"          // a function missing, extra or changed
 	FreeText         Kind = "free_text"         // a log text column without its one bound
 	Role             Kind = "role"              // a role the migration created that it should not have (Run's)
@@ -219,6 +223,12 @@ func Expected(prefix, schemaName string, sched schedule.Schedule) Matrix {
 	}
 	// dw:195: the two grants AD-10 does not list are the schema USAGE above and this.
 	add(roles.Console, "table", "schema_applied", "SELECT")
+	// The checked write path (Story 3.2) reads and adds revisions and their files. No
+	// UPDATE: the story that first makes a status transition grants it.
+	add(roles.Console, "table", "revision", "SELECT")
+	add(roles.Console, "table", "revision", "INSERT")
+	add(roles.Console, "table", "content_file", "SELECT")
+	add(roles.Console, "table", "content_file", "INSERT")
 	add(roles.Conversation, "routine", "append_event_log", "EXECUTE")
 	add(roles.Conversation, "routine", "append_safety_log", "EXECUTE")
 	add(roles.Conversation, "routine", "append_suppression_log", "EXECUTE")
@@ -601,7 +611,7 @@ func boundAllowed(column, def string) bool {
 	return false
 }
 
-// expectedTrigger is one trigger every log carries.
+// expectedTrigger is one trigger a table carries: a log's, a revision's or a file table's.
 type expectedTrigger struct {
 	name, function string
 	typ            int
@@ -614,7 +624,26 @@ var logTriggers = []expectedTrigger{
 	{"refuse_statement", "log_refuse", 58, false}, // BEFORE UPDATE OR DELETE OR TRUNCATE FOR EACH STATEMENT
 }
 
-// expectedFunction is one function 0003 makes.
+// tableTriggers are the triggers of each table that is not a log and carries any: a
+// revision's rows change by status alone, and a file of one never.
+var tableTriggers = map[string][]expectedTrigger{
+	"revision": {
+		{"guard", "revision_guard", 23, false},        // BEFORE INSERT OR UPDATE FOR EACH ROW
+		{"refuse_row", "log_refuse", 11, false},       // BEFORE DELETE FOR EACH ROW
+		{"refuse_statement", "log_refuse", 34, false}, // BEFORE TRUNCATE FOR EACH STATEMENT
+	},
+	"content_file":         fileTriggers,
+	"configuration_file":   fileTriggers,
+	"processor_terms_file": fileTriggers,
+	"overlay_file":         fileTriggers,
+}
+
+var fileTriggers = []expectedTrigger{
+	{"refuse_row", "log_refuse", 27, false},
+	{"refuse_statement", "log_refuse", 58, false},
+}
+
+// expectedFunction is one function the chain makes: 0003's eight and 0005's guard.
 type expectedFunction struct {
 	arguments, result string
 	definer, utc      bool
@@ -629,6 +658,8 @@ var functions = map[string]expectedFunction{
 	"log_row_hash": {"p_table text, p_row jsonb", "text", false, false, false},
 	"log_chain":    {"", "trigger", true, true, true},
 	"log_refuse":   {"", "trigger", false, false, false},
+	// The guard is no definer and sets nothing, as log_refuse is and does.
+	"revision_guard": {"", "trigger", false, false, false},
 	"append_event_log": {"p_pseudonym text, p_session_id text, p_event_type text, p_modality text, p_version text, p_prompt_hash text, p_pack_hash text",
 		"void", true, false, false},
 	"append_safety_log": {"p_pseudonym text, p_event_type text, p_classifier_route text, p_statement_id text, p_served_country text, p_served_region text",
@@ -639,8 +670,8 @@ var functions = map[string]expectedFunction{
 		"record", true, true, false},
 }
 
-// Compare reports every way the catalogue differs from the matrix and the logs'
-// protections. It is pure.
+// Compare reports every way the catalogue differs from the matrix, the logs' protections
+// and the revision tables'. It is pure.
 func Compare(cat Catalogue, want Matrix) []Finding {
 	var out []Finding
 	add := func(k Kind, role, object, privilege, detail string) {
@@ -711,26 +742,31 @@ func Compare(cat Catalogue, want Matrix) []Finding {
 		add(RoleSetting, EveryRole, "", "", "set for every role: "+s)
 	}
 
-	// Triggers: exactly the three on each log, enabled always, and none elsewhere.
-	logs := map[string]bool{}
+	// Triggers: exactly the three on each log, exactly a revision table's own, each enabled
+	// always, and none elsewhere.
+	carried := map[string][]expectedTrigger{}
+	for table, own := range tableTriggers {
+		carried[table] = own
+	}
 	for log := range lifetime.ChainKeys {
-		logs[log] = true
+		carried[log] = logTriggers
 	}
 	seen := map[string]bool{}
 	for _, tr := range cat.Triggers {
 		object := tr.Table + "." + tr.Name
-		if !logs[tr.Table] {
+		own, ok := carried[tr.Table]
+		if !ok {
 			add(Trigger, "", object, "", "a trigger on a table that is not a log")
 			continue
 		}
 		var exp *expectedTrigger
-		for i := range logTriggers {
-			if logTriggers[i].name == tr.Name {
-				exp = &logTriggers[i]
+		for i := range own {
+			if own[i].name == tr.Name {
+				exp = &own[i]
 			}
 		}
 		if exp == nil {
-			add(Trigger, "", object, "", "not one of the log's three triggers")
+			add(Trigger, "", object, "", "not one of the table's own triggers")
 			continue
 		}
 		seen[object] = true
@@ -755,21 +791,21 @@ func Compare(cat Catalogue, want Matrix) []Finding {
 			add(Trigger, "", object, "", fmt.Sprintf("arguments %q, want %q", tr.Args, args))
 		}
 	}
-	for _, log := range sortedKeys(logs) {
-		for _, exp := range logTriggers {
-			if !seen[log+"."+exp.name] {
-				add(Trigger, "", log+"."+exp.name, "", "missing")
+	for _, table := range sortedKeys(carried) {
+		for _, exp := range carried[table] {
+			if !seen[table+"."+exp.name] {
+				add(Trigger, "", table+"."+exp.name, "", "missing")
 			}
 		}
 	}
 
-	// Functions: exactly the eight.
+	// Functions: exactly the nine.
 	defined := map[string]int{}
 	for _, f := range cat.Functions {
 		defined[f.Name]++
 		exp, ok := functions[f.Name]
 		if !ok {
-			add(Function, "", f.Name, "", "not one of the eight functions")
+			add(Function, "", f.Name, "", "not one of the nine functions")
 			continue
 		}
 		var cfg []string
@@ -1137,7 +1173,8 @@ func asOwner(ctx context.Context, tx *sql.Tx, prefix string) error {
 }
 
 // plant is one difference the self-test makes on the scratch database, and the finding
-// it must produce. The plants name only the logs.
+// it must produce. The plants name the logs and, for the last, revision: no plant names a
+// member-linked table.
 type plant struct {
 	name      string
 	statement func(prefix string) string
@@ -1162,6 +1199,9 @@ var plants = []plant{
 	{"a free-text column in a log",
 		func(string) string { return `ALTER TABLE safety_log ADD COLUMN gate_note text` },
 		FreeText, "", "safety_log.gate_note", ""},
+	{"a disabled revision guard",
+		func(string) string { return `ALTER TABLE revision DISABLE TRIGGER guard` },
+		Trigger, "", "revision.guard", ""},
 }
 
 func found(fs []Finding, k Kind, role, object, privilege string) bool {

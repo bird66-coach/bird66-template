@@ -105,6 +105,19 @@ func TestEachPlantIsFoundAsItsKind(t *testing.T) {
 			[]want{{Trigger, "", "suppression_log.refuse_statement", "", "enabled"}}},
 		{"self-test: " + plants[3].name, false, []string{plants[3].statement(prefix)},
 			[]want{{FreeText, "", "safety_log.gate_note", "", "no known class"}}},
+		{"self-test: " + plants[4].name, false, []string{plants[4].statement(prefix)},
+			[]want{{Trigger, "", "revision.guard", "", "enabled"}}},
+		{"the revision guard for an UPDATE of status only", false, []string{
+			`DROP TRIGGER guard ON revision`,
+			`CREATE TRIGGER guard BEFORE INSERT OR UPDATE OF status ON revision FOR EACH ROW EXECUTE FUNCTION revision_guard()`,
+			`ALTER TABLE revision ENABLE ALWAYS TRIGGER guard`,
+		}, []want{{Trigger, "", "revision.guard", "", "some columns"}}},
+		{"a trigger beside a revision's own", false, []string{
+			`CREATE TRIGGER gate_extra BEFORE INSERT ON revision FOR EACH ROW EXECUTE FUNCTION revision_guard()`,
+		}, []want{{Trigger, "", "revision.gate_extra", "", "not one of the table's own"}}},
+		{"a trigger on a table with none", false, []string{
+			`CREATE TRIGGER gate_extra BEFORE INSERT ON operator_user FOR EACH ROW EXECUTE FUNCTION log_refuse()`,
+		}, []want{{Trigger, "", "operator_user.gate_extra", "", "not a log"}}},
 		{"a column SELECT on safety_log", false, []string{`GRANT SELECT (event_type) ON safety_log TO ` + conv},
 			[]want{{Privilege, string(roles.Conversation), "column safety_log", "SELECT", "held"}}},
 		{"a grant option held by export", false, []string{`GRANT SELECT ON event_log TO ` + export + ` WITH GRANT OPTION`},
@@ -130,7 +143,7 @@ func TestEachPlantIsFoundAsItsKind(t *testing.T) {
 			`CREATE FUNCTION gate_read() RETURNS SETOF safety_log LANGUAGE sql SECURITY DEFINER AS $$ SELECT * FROM safety_log $$`,
 			`REVOKE ALL ON FUNCTION gate_read() FROM PUBLIC`,
 			`GRANT EXECUTE ON FUNCTION gate_read() TO ` + conv,
-		}, []want{{Function, "", "gate_read", "", "not one of the eight"}}},
+		}, []want{{Function, "", "gate_read", "", "not one of the nine"}}},
 		{"a function PUBLIC may execute", false, []string{
 			`CREATE FUNCTION gate_open() RETURNS int LANGUAGE sql AS $$ SELECT 1 $$`,
 		}, []want{{Privilege, "public", "routine gate_open", "EXECUTE", "held"}}},
