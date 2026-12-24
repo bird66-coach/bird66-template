@@ -509,8 +509,8 @@ Not put to the owner again.
 
 ### Group C: the store (AC 3)
 
-- [ ] **C1.** `storage/console`: the head, the save, one file's bytes, the two sentinels (decision 9); the doc sentence. Run the seam check after each statement is written: assertion 13 reads each one.
-- [ ] **C2.** Its tests, on a database the test migrates, with the console role's grants, as the package's own `setup` does (`server/storage/console/console_test.go:22-44`).
+- [x] **C1.** `storage/console`: the head, the save, one file's bytes, the two sentinels (decision 9); the doc sentence. Run the seam check after each statement is written: assertion 13 reads each one.
+- [x] **C2.** Its tests, on a database the test migrates, with the console role's grants, as the package's own `setup` does (`server/storage/console/console_test.go:22-44`).
 
 ### Group D: `app` (AC 1, 3, 6, 7)
 
