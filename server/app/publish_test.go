@@ -199,9 +199,9 @@ func TestPublishCommitsTheWholeSnapshot(t *testing.T) {
 		x.pass()
 		x.serves(id)
 	}
-	check(id, 3)
+	check(id, 4) // the model's file is one
 	// A file dropped from the snapshot is dropped from the branch.
-	check(x.save(Change{Field: "intended_purpose", Text: ""}).RevisionID, 2)
+	check(x.save(Change{Field: "intended_purpose", Text: ""}).RevisionID, 3)
 
 	// A branch that already holds the snapshot is not given a second commit of it.
 	again := x.save(Change{Field: "name", Text: "Another"}).RevisionID
@@ -1124,7 +1124,7 @@ func TestTheExport(t *testing.T) {
 		commit any
 		status string
 		files  int
-	}{{first, nil, commit, "passed", 1}, {second, first, nil, "draft", 2}} {
+	}{{first, nil, commit, "passed", 2}, {second, first, nil, "draft", 3}} { // the model's file is one of each
 		r := got.Revisions[i]
 		files, _ := r["files"].([]any)
 		if len(r) != 10 || r["revision_id"] != want.id || r["parent_id"] != want.parent || r["commit_sha"] != want.commit || r["status"] != want.status ||

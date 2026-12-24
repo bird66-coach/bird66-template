@@ -178,15 +178,15 @@ func TestADraftSaveLeavesTheServedStylesheet(t *testing.T) {
 		t.Errorf("a drafted profile is served as %+v, chosen %v", got, chosen)
 	}
 
-	// The knowledge base is wired: a file is read and kept, and the room is the configured
-	// model's. This configuration names none, so it is the smallest window's.
+	// The knowledge base is wired: a file is read and kept, and the room is that of the
+	// model the draft names, here the default.
 	w = consolePost(h, "/v1/console/knowledge", `{"parent":"`+saved.RevisionID+`","name":"Course notes","data":"`+
 		base64.StdEncoding.EncodeToString(extracttest.PDF("Members read one short page."))+`"}`)
 	if err := json.Unmarshal(w.Body.Bytes(), &saved); err != nil || w.Code != http.StatusOK {
 		t.Fatalf("the upload answered %d %s", w.Code, w.Body.String())
 	}
 	if got := read(consoleHost, "/v1/console/knowledge"); !strings.Contains(got, `"name":"Course notes","words":9}`) ||
-		!strings.Contains(got, `"budget_words":55500,"over_budget":false,"model_known":false`) {
+		!strings.Contains(got, `"budget_words":277500,"over_budget":false,"model_known":true`) {
 		t.Errorf("the knowledge base reads %s", got)
 	}
 	// A record complete in the draft is read as that, for the relay the configuration names,

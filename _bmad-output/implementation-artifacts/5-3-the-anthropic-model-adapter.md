@@ -4,7 +4,7 @@ baseline_commit: c6d264d
 
 # Story 5.3: The Anthropic model adapter
 
-Status: ready-for-dev
+Status: in-progress
 
 <!-- Created 25 December 2026 by bmad-create-story, in an unattended session, against c6d264d, which is `main` after Story 4.8's create step (#34). Every cite is against c6d264d unless it names the archive, a package or a URL; the archive is read at its own `main`, 0fe4d38.
 

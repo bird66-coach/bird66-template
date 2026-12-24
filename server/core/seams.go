@@ -7,16 +7,18 @@ import "time"
 
 // ModelRequest is one model call: the assembled prompt and nothing about the member.
 type ModelRequest struct {
-	Model        string     // the pinned identifier; empty means the adapter's default
+	Model        string     // the pinned identifier
 	System       []Block    // in the caller's order
 	Conversation []Exchange // oldest first
 	MaxTokens    int
-	Effort       Effort // ignored by an implementation that does not report CapabilityEffort
+	Effort       Effort // ignored for a model that does not report CapabilityEffort
 
 	// Thinking is set per request, not per adapter. One adapter serves calls to models
 	// that accept different reasoning settings, and a refused classifier call ends the
 	// turn with nothing said. The caller states what it wants and the adapter renders it.
-	// Ignored by an implementation that does not report CapabilityThinking.
+	// ThinkingAdaptive is ignored for a model that does not report CapabilityThinking.
+	// ThinkingOff is refused for one that does not report CapabilityThinkingOff: left out in
+	// silence, the model would think, and be slow, unseen.
 	Thinking Thinking
 }
 
@@ -25,11 +27,24 @@ type ModelChunk struct{ Text string }
 
 // ModelResponse is what one model call returns.
 type ModelResponse struct {
-	Text      string
-	Model     string // the identifier that answered
-	Truncated bool
-	Usage     ModelUsage
+	Text       string    // the whole reply; empty when the vendor refused
+	Model      string    // the identifier that answered
+	Stop       ModelStop // how the reply ended; empty beside an error
+	CostMicros int64     // what the call cost, in millionths of a US dollar
+	Usage      ModelUsage
+
+	Truncated bool // goes when the adapter answers Stop
 }
+
+// ModelStop is how a reply ended.
+type ModelStop string
+
+const (
+	StopEnd     ModelStop = "end"     // the model had finished
+	StopLength  ModelStop = "length"  // the call's own bound was reached
+	StopContext ModelStop = "context" // the model's context was full
+	StopRefused ModelStop = "refused" // the vendor declined, and the reply is not to be used
+)
 
 // ModelUsage is one call's token cost, as four separate figures that are never summed.
 type ModelUsage struct{ Cached, Uncached, CacheWrite, Output int }
@@ -51,16 +66,19 @@ const (
 	ThinkingOff      Thinking = "off"
 )
 
-// ModelCapability is one thing a model implementation may support.
+// ModelCapability is one thing a model may support.
 type ModelCapability string
 
 const (
 	CapabilityCaching  ModelCapability = "caching"
 	CapabilityEffort   ModelCapability = "effort"
-	CapabilityThinking ModelCapability = "thinking"
+	CapabilityThinking ModelCapability = "thinking" // the model takes ThinkingAdaptive
+
+	// CapabilityThinkingOff is a model that takes ThinkingOff. Some always think.
+	CapabilityThinkingOff ModelCapability = "thinking_off"
 )
 
-// ModelCapabilities is the set a model implementation reports.
+// ModelCapabilities is the set reported for one model.
 type ModelCapabilities []ModelCapability
 
 // Has reports whether c is in the set.

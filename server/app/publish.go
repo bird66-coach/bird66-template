@@ -41,6 +41,7 @@ const (
 	wordColoursRefused   = "colours_refused"
 	wordProfileRefused   = "profile_refused"
 	wordTermsRefused     = "processor_terms_refused"
+	wordModelRefused     = "model_refused"
 	wordSnapshotDamaged  = "snapshot_damaged"
 	wordNotLanded        = "not_landed"
 	wordStopping         = "stopping"

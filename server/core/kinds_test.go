@@ -27,6 +27,9 @@ func valueFor(t *testing.T, kind Kind, text string) any {
 	case KindProfile:
 		// Closed words and no text: the same setting whatever text is asked for.
 		return ProfileSetting{Profile: ProfileWellbeing, CoursePosition: PositionHidden}
+	case KindModel:
+		// Two identifiers and no text.
+		return DefaultModelPin()
 	case KindKnowledgeDocument:
 		return Document{Name: "Notes", Text: CleanDocument(text)}
 	}
@@ -68,7 +71,7 @@ func TestTheRuleFollowsTheKind(t *testing.T) {
 			}
 			continue
 		}
-		if e.Kind == KindBrandImage || e.Kind == KindProfile {
+		if e.Kind == KindBrandImage || e.Kind == KindProfile || e.Kind == KindModel {
 			// No text to read: its check finds nothing, whatever it is handed.
 			if got := checkKind(t, l, e.Kind, ProfileWellbeing, valueFor(t, e.Kind, "")); len(got) != 0 {
 				t.Errorf("%s: %v, want no finding", e.Kind, rulesOf(got))
@@ -229,8 +232,9 @@ func TestEveryKindHasOneCheckAndOneSerialisation(t *testing.T) {
 			}
 			continue
 		}
-		// The profile's form holds two closed words, so it is left out where a sentence is wanted.
-		if e.Kind != KindProfile && !bytes.Contains(first, []byte("Ben & Co <b>write</b> here")) {
+		// The profile's form holds two closed words and the model's two identifiers, so both are
+		// left out where a sentence is wanted.
+		if e.Kind != KindProfile && e.Kind != KindModel && !bytes.Contains(first, []byte("Ben & Co <b>write</b> here")) {
 			t.Errorf("%s: the canonical form escaped HTML:\n%s", e.Kind, first)
 		}
 		if !bytes.HasSuffix(first, []byte("\n")) || bytes.HasSuffix(first, []byte("\n\n")) {

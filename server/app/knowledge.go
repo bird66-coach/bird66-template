@@ -60,10 +60,6 @@ type Document struct {
 type DocumentSettings struct {
 	// Extract reads a file's text, no more than so many bytes of it: extract.Text.
 	Extract func(ctx context.Context, data []byte, maxText int) (extract.Result, error)
-	// Window is the coach model's context in tokens, and ModelKnown whether the build knows
-	// the model or took the smallest.
-	Window     int
-	ModelKnown bool
 	// Random is where a document's identifier comes from.
 	Random io.Reader
 }
@@ -102,7 +98,7 @@ var documentAdd = field{
 		if len(v.documents) >= maxDocuments {
 			return &Invalid{Reason: reasonTooMany}
 		}
-		if room := max(0, w.budget()-used); v.upload.tokens > room {
+		if room := max(0, w.budget(v.pin)-used); v.upload.tokens > room {
 			return &Invalid{Reason: reasonOverBudget, Size: core.Words(v.upload.tokens), Room: core.Words(room)}
 		}
 		return nil
@@ -124,7 +120,31 @@ var documentRemove = field{
 	},
 }
 
-func (w *Writer) budget() int { return core.Budget(w.documents.Window) }
+// budget is what the documents of a draft that names a model may hold, in tokens.
+func (w *Writer) budget(pin core.ModelPin) int { return core.Budget(w.window(pin)) }
+
+// windowOf is the context of a stored pin's model, or of the default's when the draft names
+// none: the model its next save would give it.
+func windowOf(pin core.ModelPin) int {
+	if pin == (core.ModelPin{}) {
+		pin = core.DefaultModelPin()
+	}
+	row, _ := core.LookupModel(pin.Vendor, pin.Model) // a stored pin has read, so it has a row
+	return row.Window
+}
+
+// headPin is the newest revision with no body but its model's, and that model.
+func (w *Writer) headPin(ctx context.Context) (console.Head, core.ModelPin, error) {
+	head, err := w.store.Head(ctx, []string{core.PathModel})
+	if err != nil {
+		return console.Head{}, core.ModelPin{}, fmt.Errorf("%w: %w", ErrStore, err)
+	}
+	pin, _, err := core.SnapshotModel(head.Bodies)
+	if err != nil {
+		return console.Head{}, core.ModelPin{}, failed("stored model file")
+	}
+	return head, pin, nil
+}
 
 // open reads an uploaded file into the document it would be kept as, and counts the pages
 // that held nothing. A fault is a core.ShapeFault or an *Invalid with its reason alone: the
@@ -137,7 +157,15 @@ func (w *Writer) open(ctx context.Context, file Document) (upload, int, error) {
 	if len(file.Data) > maxDocumentFile {
 		return upload{}, 0, &Invalid{Reason: reasonFileTooLarge}
 	}
-	read, err := w.extract(ctx, file.Data)
+	_, pin, err := w.headPin(ctx)
+	if gone := ctx.Err(); gone != nil {
+		return upload{}, 0, gone // the caller went away: the store did not fail
+	}
+	if err != nil {
+		return upload{}, 0, err
+	}
+	budget := w.budget(pin)
+	read, err := w.extract(ctx, file.Data, budget)
 	if err != nil {
 		return upload{}, 0, err
 	}
@@ -150,7 +178,7 @@ func (w *Writer) open(ctx context.Context, file Document) (upload, int, error) {
 	if err != nil {
 		return upload{}, 0, err
 	}
-	if doc.tokens = core.Tokens(len(body)); doc.tokens > w.budget() {
+	if doc.tokens = core.Tokens(len(body)); doc.tokens > budget {
 		return upload{}, 0, &Invalid{Reason: reasonTooMuchText}
 	}
 	if doc.id, err = newDocumentID(w.documents.Random); err != nil {
@@ -159,12 +187,12 @@ func (w *Writer) open(ctx context.Context, file Document) (upload, int, error) {
 	return doc, read.EmptyPages, nil
 }
 
-func (w *Writer) extract(ctx context.Context, data []byte) (extract.Result, error) {
+func (w *Writer) extract(ctx context.Context, data []byte, budget int) (extract.Result, error) {
 	if !w.documents.one.TryLock() {
 		return extract.Result{}, ErrBusy
 	}
 	defer w.documents.one.Unlock()
-	read, err := w.documents.Extract(ctx, data, core.TokenBytes(w.budget()))
+	read, err := w.documents.Extract(ctx, data, core.TokenBytes(budget))
 	for sentinel, reason := range map[error]string{
 		extract.ErrUnsupported: reasonUnsupported, extract.ErrOldWord: reasonOldWord, extract.ErrLocked: reasonPassword,
 		extract.ErrUnreadable: reasonUnreadable, extract.ErrTooSlow: reasonTooSlow, extract.ErrTooMuch: reasonTooMuchText,
@@ -217,7 +245,7 @@ type Knowledge struct {
 	Documents   []KeptDocument // by name
 	Words       int            // of all of them
 	BudgetWords int
-	ModelKnown  bool
+	ModelKnown  bool // always: a draft names a model of the list, or none, and then the default's budget holds
 	// OverBudget is a draft that no longer fits: the model was changed for a smaller one.
 	OverBudget   bool
 	FileBytes    int
@@ -233,10 +261,11 @@ type KeptDocument struct {
 
 // Knowledge reads the head draft's documents and what room they leave.
 func (w *Writer) Knowledge(ctx context.Context) (Knowledge, error) {
-	head, err := w.store.Head(ctx, nil)
+	head, pin, err := w.headPin(ctx)
 	if err != nil {
-		return Knowledge{}, fmt.Errorf("%w: %w", ErrStore, err)
+		return Knowledge{}, err
 	}
+	budget := w.budget(pin)
 	documents, err := w.keptIn(ctx, head.RevisionID)
 	if err != nil {
 		return Knowledge{}, err
@@ -245,7 +274,7 @@ func (w *Writer) Knowledge(ctx context.Context) (Knowledge, error) {
 		return strings.Compare(strings.ToLower(a.name), strings.ToLower(b.name))
 	})
 	k := Knowledge{
-		RevisionID: head.RevisionID, BudgetWords: core.Words(w.budget()), ModelKnown: w.documents.ModelKnown,
+		RevisionID: head.RevisionID, BudgetWords: core.Words(budget), ModelKnown: true,
 		FileBytes: maxDocumentFile, MaxDocuments: maxDocuments,
 	}
 	used := 0
@@ -253,7 +282,7 @@ func (w *Writer) Knowledge(ctx context.Context) (Knowledge, error) {
 		used += d.tokens
 		k.Documents = append(k.Documents, KeptDocument{ID: string(d.id), Name: d.name, Words: core.Words(d.tokens)})
 	}
-	k.Words, k.OverBudget = core.Words(used), used > w.budget()
+	k.Words, k.OverBudget = core.Words(used), used > budget
 	return k, nil
 }
 

@@ -96,7 +96,7 @@ func newBench(t *testing.T) *bench {
 		func() *core.CompiledLexicon { return b.lexicon },
 		func() (string, string) { return packVersion, packHash },
 		func() time.Time { return savedAt },
-		DocumentSettings{Extract: extract.Text, Window: 1_000_000, ModelKnown: true, Random: cryptorand.Reader})
+		DocumentSettings{Extract: extract.Text, Random: cryptorand.Reader})
 	return b
 }
 
@@ -155,7 +155,8 @@ func refused[E error](b *bench, name string, c Change) E {
 	return want
 }
 
-// paths are the head's file rows.
+// paths are the head's file rows, but for the model's: every revision has that one (Story
+// 5.3), so its absence is a failure and its presence is not listed.
 func (b *bench) paths() []string {
 	b.t.Helper()
 	rows, err := b.super.QueryContext(context.Background(),
@@ -177,6 +178,12 @@ func (b *bench) paths() []string {
 		b.t.Fatal(err)
 	}
 	slices.Sort(out)
+	at, ok := slices.BinarySearch(out, core.PathModel)
+	if ok {
+		out = slices.Delete(out, at, at+1)
+	} else if b.read().RevisionID != "" {
+		b.t.Errorf("the head names no model: its files are %v", out)
+	}
 	return out
 }
 
@@ -560,8 +567,9 @@ func TestTheChecksRecordNamesWhatRan(t *testing.T) {
 	}
 
 	// A switch records the profile's own check and then every stored file's, in path order,
-	// under the profile it brings. The first choice, over an empty draft, has its own alone.
-	if got, want := stored(Change{Field: "profile", Text: "core"}), record("profile", "profile", "shape"); got != want {
+	// under the profile it brings. The first choice, over a draft that holds the model's file
+	// alone, has its own and that one's.
+	if got, want := stored(Change{Field: "profile", Text: "core"}), recordOf("profile", slices.Concat(run("profile", "shape"), run("model", "shape"))...); got != want {
 		t.Errorf("the first choice's record is\n%s\nwant\n%s", got, want)
 	}
 	b.save(Change{Field: "name", Text: "Example Studio"})
@@ -569,7 +577,7 @@ func TestTheChecksRecordNamesWhatRan(t *testing.T) {
 	b.save(Change{Field: "logo", Image: encoded(t, "png")})
 	under = "teaching_profile"
 	want := recordOf("profile", slices.Concat(run("profile", "shape"), run("business", "lexicon", "contrast"),
-		run("brand_image", "shape"), run("intended_purpose", "lexicon"))...)
+		run("brand_image", "shape"), run("model", "shape"), run("intended_purpose", "lexicon"))...)
 	if got := stored(Change{Field: "profile", Text: "teaching_profile"}); got != want {
 		t.Errorf("the switch's record is\n%s\nwant\n%s", got, want)
 	}
