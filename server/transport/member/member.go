@@ -181,7 +181,10 @@ func cookie(r *http.Request, name string) string {
 	return c.Value
 }
 
-// refusals are the door's errors, each with its answer.
+// errBadBody is a body that does not read as the route's.
+var errBadBody = errors.New("member: the body does not read")
+
+// refusals are the door's errors and errBadBody, each with its answer.
 var refusals = []struct {
 	err    error
 	status int
@@ -191,6 +194,7 @@ var refusals = []struct {
 	{door.ErrClosed, http.StatusServiceUnavailable, "sign_in_closed"},
 	{door.ErrBadAddress, http.StatusBadRequest, "bad_address"},
 	{door.ErrBadCode, http.StatusBadRequest, "bad_request"},
+	{errBadBody, http.StatusBadRequest, "bad_request"},
 	{door.ErrTooMany, http.StatusTooManyRequests, "too_many_requests"},
 	{door.ErrBusy, http.StatusServiceUnavailable, "busy"},
 	{door.ErrCodeWrong, http.StatusBadRequest, "code_wrong"},
@@ -250,7 +254,7 @@ func (g *group) code(w http.ResponseWriter, r *http.Request) {
 		Email string `json:"email"`
 	}
 	if !surface.Decode(r, &body) {
-		surface.Refuse(w, http.StatusBadRequest, "bad_request")
+		g.refuseSignIn(w, errBadBody)
 		return
 	}
 	held, err := g.Door.AskCode(r.Context(), body.Email, surface.ClientIP(r, g.ClientIPHeader), cookie(r, ChallengeCookie))
@@ -267,7 +271,7 @@ func (g *group) verify(w http.ResponseWriter, r *http.Request) {
 		Code string `json:"code"`
 	}
 	if !surface.Decode(r, &body) {
-		surface.Refuse(w, http.StatusBadRequest, "bad_request")
+		g.refuseSignIn(w, errBadBody)
 		return
 	}
 	token, err := g.Door.VerifyCode(r.Context(), cookie(r, ChallengeCookie), body.Code, surface.ClientIP(r, g.ClientIPHeader))

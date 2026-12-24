@@ -117,6 +117,10 @@ func (m *members) send(ctx context.Context, to, _, body string) error {
 	return nil
 }
 
+// proxy is the one address every request comes from, as behind a host's proxy: whose request
+// it is, the configured header says.
+const proxy = "203.0.113.9"
+
 // browser is one browser on the app's host: its cookies and its internet address.
 type browser struct {
 	m       *members
@@ -128,17 +132,20 @@ func (m *members) browser(ip string) *browser {
 	return &browser{m: m, ip: ip, cookies: map[string]string{}}
 }
 
-func (b *browser) do(pattern, body string) *httptest.ResponseRecorder {
+func (b *browser) do(pattern, body string, change ...func(*http.Request)) *httptest.ResponseRecorder {
 	method, path, _ := strings.Cut(pattern, " ")
 	r := httptest.NewRequest(method, appOrigin+path, strings.NewReader(body))
 	r.Header.Set("X-Real-IP", b.ip)
-	r.RemoteAddr = b.ip + ":4000"
+	r.RemoteAddr = proxy + ":4000"
 	if method == http.MethodPost {
 		r.Header.Set("Origin", appOrigin)
 		r.Header.Set("Content-Type", "application/json")
 	}
 	for name, v := range b.cookies {
 		r.AddCookie(&http.Cookie{Name: name, Value: v})
+	}
+	for _, c := range change {
+		c(r)
 	}
 	w := httptest.NewRecorder()
 	b.m.h.ServeHTTP(w, r)
@@ -378,7 +385,7 @@ func TestARunningInstanceMountsTheApp(t *testing.T) {
 func TestLogScanTheMemberApp(t *testing.T) {
 	var out safeBuffer
 	m := openMembers(t, newLogger(&out, slog.LevelDebug))
-	var secrets []string
+	secrets := []string{proxy}
 	n := 0
 	fresh := func() (*browser, string) { // a browser and an address of its own
 		n++
@@ -430,7 +437,30 @@ func TestLogScanTheMemberApp(t *testing.T) {
 	b.want(memberhttp.StatePath, "", 200, stateIs(true, true))
 	b.do("GET /"+email+"?q="+code, "") // in a request line
 	b.do("GET /assets/"+email+"?q="+b.cookies[memberhttp.MemberCookie], "")
+
+	// What the guard refuses, and a body that does not read, each holding the live token, and
+	// the token with a byte more.
+	token := b.cookies[memberhttp.MemberCookie]
+	for _, c := range []struct {
+		code   string
+		change func(*http.Request)
+	}{
+		{"wrong_audience", func(r *http.Request) { r.Header.Set("Authorization", "Bearer "+token) }},
+		{"wrong_audience", func(r *http.Request) { r.Header.Set("X-Member-ID", email) }},
+		{"bad_origin", func(r *http.Request) { r.Header.Set("Origin", "https://"+code+".example.test") }},
+		{"not_json", func(r *http.Request) { r.Header.Set("Content-Type", email) }},
+		{"bad_request", func(r *http.Request) { r.Body = io.NopCloser(strings.NewReader(`{"code":"` + code)) }},
+	} {
+		if w := b.do(memberhttp.VerifyPath, typing(code), c.change); strings.TrimSpace(w.Body.String()) != errorIs(c.code) {
+			t.Errorf("%d %s, want %s", w.Code, w.Body.String(), c.code)
+		}
+	}
+	if got := strings.Count(out.String(), "reason=bad_request"); got != 2 {
+		t.Errorf("%d lines say bad_request, want 2: a code that is none, and a body that does not read", got)
+	}
 	b.want(memberhttp.SignOutPath, `{}`, 204, "")
+	b.cookies[memberhttp.MemberCookie] = token + "A"
+	b.want(memberhttp.StatePath, "", 200, stateIs(true, false))
 
 	// An address past its share, a relay that quotes the address, and a sender that panics
 	// with it.

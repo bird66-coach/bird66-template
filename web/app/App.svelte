@@ -10,6 +10,7 @@
 
   let current = $state<State | null>(null);
   let unreachable = $state(false);
+  let left = $state(false); // whoever is here has just signed out
 
   async function refresh() {
     try {
@@ -18,6 +19,11 @@
     } catch {
       unreachable = true;
     }
+  }
+
+  function signedOut() {
+    left = true;
+    void refresh();
   }
 
   onMount(refresh);
@@ -29,9 +35,9 @@
   {:else if current === null}
     <p class="notice" role="status">{t.loading}</p>
   {:else if current.signed_in}
-    <Home onSignedOut={refresh} />
+    <Home onSignedOut={signedOut} />
   {:else}
-    <Door open={current.open} onSignedIn={refresh} />
+    <Door open={current.open} onSignedIn={refresh} announce={left} />
   {/if}
 </div>
 

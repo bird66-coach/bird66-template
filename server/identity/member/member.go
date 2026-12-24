@@ -39,7 +39,8 @@ const (
 	SendsAtOnce  = 8
 	SendsWaiting = 100
 
-	// SendTimeout bounds one mail.
+	// SendTimeout is the context one mail is given. The relay's client holds itself to it
+	// while it connects, and after that gives each stage of the session as long again.
 	SendTimeout = 15 * time.Second
 )
 
@@ -245,8 +246,8 @@ func (s *Service) AskCode(ctx context.Context, email, ip, previous string) (stri
 	s.running.Add(1)
 	// The mail outlives its request on purpose: waiting for the relay would let the answer's
 	// time tell an address the relay refuses from one it takes. It carries a code the
-	// browser has asked for and nothing of a session, it ends at SendTimeout, and a stop
-	// waits for it.
+	// browser has asked for and nothing of a session, the relay's client gives up on
+	// a relay that stops answering, and a stop waits for it.
 	go s.job(context.WithoutCancel(ctx), string(login), code)
 	return id, nil
 }

@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { onDestroy, tick } from 'svelte';
+  import { onDestroy, onMount, tick } from 'svelte';
   import { askCode, Refused, verifyCode } from './api';
   import copy from './copy.json';
   import { wordsFor } from './words';
 
-  let { open, onSignedIn }: { open: boolean; onSignedIn: () => void } = $props();
+  let { open, onSignedIn, announce }: { open: boolean; onSignedIn: () => void; announce: boolean } = $props();
 
   const LENGTH = 6;
   const AGAIN_AFTER_MS = 30_000;
@@ -34,15 +34,22 @@
   let busy = $state(false);
   let sent = $state('');
   let problem = $state('');
+  let badAddress = $state(false); // the problem is the address itself
   let spent = $state(false); // the code can no longer sign in: only a new one is offered
   let mayAskAgain = $state(false);
 
+  let heading = $state<HTMLHeadingElement>();
   let emailField = $state<HTMLInputElement>();
   let againButton = $state<HTMLButtonElement>();
   const fields = $state<(HTMLInputElement | undefined)[]>([]);
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   onDestroy(() => clearTimeout(timer));
+
+  // After a sign-out the page has changed under whoever did it: the heading is read out.
+  onMount(() => {
+    if (announce) heading?.focus();
+  });
 
   const focusDigit = (i: number) => fields[Math.min(i, LENGTH - 1)]?.focus();
 
@@ -57,9 +64,12 @@
     event?.preventDefault();
     busy = true;
     problem = '';
+    badAddress = false;
     sent = '';
+    let asked = false;
     try {
       await askCode(email);
+      asked = true;
       step = 'code';
       digits = Array(LENGTH).fill('');
       spent = false;
@@ -68,6 +78,7 @@
       timer = setTimeout(() => (mayAskAgain = true), AGAIN_AFTER_MS);
     } catch (err) {
       problem = wordsFor(err);
+      badAddress = err instanceof Refused && err.code === 'bad_address';
     }
     busy = false;
     await tick();
@@ -75,7 +86,7 @@
       emailField?.focus();
       return;
     }
-    sent = t.sent;
+    if (asked) sent = t.sent;
     toNext();
   }
 
@@ -112,6 +123,7 @@
     clearTimeout(timer);
     step = 'email';
     problem = '';
+    badAddress = false;
     void tick().then(() => emailField?.focus());
   }
 
@@ -160,7 +172,7 @@
 
 <main>
   {#if step === 'email'}
-    <h1>{t.heading}</h1>
+    <h1 bind:this={heading} tabindex="-1">{t.heading}</h1>
     {#if open}
       <p>{t.intro}</p>
       <form novalidate onsubmit={send}>
@@ -173,7 +185,7 @@
             bind:value={email}
             bind:this={emailField}
             aria-describedby="problem"
-            aria-invalid={problem !== ''}
+            aria-invalid={badAddress}
           />
           <p class="problem" id="problem" role="status">{problem}</p>
         </div>
@@ -237,6 +249,7 @@
     font-weight: var(--type-h4-font-weight);
     line-height: var(--type-h4-line-height);
     color: var(--fg-1);
+    outline: none;
   }
   p {
     margin: 0;
