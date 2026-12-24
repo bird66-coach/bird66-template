@@ -18,9 +18,13 @@ func TestEveryContentPathReadsBack(t *testing.T) {
 		if (p.Field == "") != (p.Kind == KindBusiness) {
 			t.Errorf("%s names the field %q: every file names one but the business file, whose findings name their own", p.Path, p.Field)
 		}
-		configuration := strings.HasPrefix(p.Path, "configuration/")
-		if configuration != (p.Table == TableConfiguration) || !configuration && p.Table != TableContent {
-			t.Errorf("%s lives in %s: configuration/ and configuration_file go together", p.Path, p.Table)
+		first, _, _ := strings.Cut(p.Path, "/")
+		table, ok := map[string]string{"configuration": TableConfiguration, "processor-terms": TableProcessorTerms}[first]
+		if !ok {
+			table = TableContent
+		}
+		if p.Table != table {
+			t.Errorf("%s lives in %s, want %s", p.Path, p.Table, table)
 		}
 		value := valueFor(t, p.Kind, "Ben & Co <b>write</b> here")
 		if p.Type == "image/jpeg" {
@@ -81,11 +85,12 @@ func TestCheckSnapshotReadsEveryFile(t *testing.T) {
 		path, body string
 		want       error
 	}{
-		"a path no kind owns":                 {"courses/one.json", "{}\n", ErrUnknownPath},
-		"a business file that does not parse": {PathBusiness, "{", ErrKindValue},
-		"a business file with more after it":  {PathBusiness, "{}}{\"tagline\":\"" + lesson + "\"}", ErrKindValue},
-		"a profile file that does not read":   {PathProfile, "{}\n", ErrKindValue},
-		"an image that is none":               {"branding/logo.png", "no picture", ErrKindValue},
+		"a path no kind owns":                  {"courses/one.json", "{}\n", ErrUnknownPath},
+		"a business file that does not parse":  {PathBusiness, "{", ErrKindValue},
+		"a business file with more after it":   {PathBusiness, "{}}{\"tagline\":\"" + lesson + "\"}", ErrKindValue},
+		"a profile file that does not read":    {PathProfile, "{}\n", ErrKindValue},
+		"an image that is none":                {"branding/logo.png", "no picture", ErrKindValue},
+		"a file of records that does not read": {PathProcessorTerms, "{\n  \"records\": []\n}\n", ErrKindValue},
 	} {
 		with := map[string][]byte{PathIntendedPurpose: []byte("A place to practise.\n"), c.path: []byte(c.body)}
 		if found, ran, err := CheckSnapshot(l, ProfileTeaching, with); !errors.Is(err, c.want) || found != nil || ran != nil {

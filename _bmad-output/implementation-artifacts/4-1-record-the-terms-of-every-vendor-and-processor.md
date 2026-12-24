@@ -4,7 +4,7 @@ baseline_commit: 2044350
 
 # Story 4.1: Record the terms of every vendor and processor
 
-Status: ready-for-dev
+Status: in-progress
 
 <!-- Created 25 December 2026 by bmad-create-story, in an unattended session, against 2044350, which is `main` after Story 3.8's create step (#23). Every cite is against 2044350 unless it names the archive or a branch; the archive is read at its own `main`, 0fe4d38.
 
