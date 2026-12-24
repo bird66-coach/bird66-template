@@ -2,7 +2,7 @@
 
 **Date:** 24 December 2026
 **Prepared by:** the agent, at the owner's request, after the owner's nine rulings of the same day
-**Status:** APPROVED 24 December 2026 by the owner, all four edits, as written. Not yet applied: Story 2.11's development applies them, each with its check.
+**Status:** APPLIED 24 December 2026 by Story 2.11's development, Group A, every sub-edit by exact text match: Edit 1 (1a to 1g) to the business model, in this tree; Edit 2 (2a to 2m) to the archived PRD, with the PRD's and the spine's memlog lines, in the archive's commit b81a2ef; Edit 3 (3a to 3c) to the spine, in this tree; Edit 4 (4a to 4h) to `epics.md`, in this tree. Each of the ten checks below, in the corrected form Story 2.11's task A1 gives, and each of that task's 37 further checks printed its "after". Sub-edit 2a took the form the PRD's `updated:` line already had: its entry is first inside the line's one bracket, and no bracket was added (Story 2.11, decision 1). APPROVED 24 December 2026 by the owner, all four edits, as written.
 **Original status:** PROPOSED. Not applied.
 **Authority:** the owner's approval. "Changes to governing documents are prepared as changesets for the owner, never edited by an agent" (FR-91). Edit 1 is to the business model, Edit 2 to the PRD (in the archive), Edit 3 to the architecture spine, Edit 4 to `epics.md`. Each edit is approved or refused on its own. Nothing here is applied until the owner approves it, and the approved edits are applied by Story 2.11's development (Edit 4f), each with its check.
 

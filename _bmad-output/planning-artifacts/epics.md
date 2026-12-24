@@ -31,6 +31,22 @@ Requirement identifiers are cited, never paraphrased in place of a citation. FR,
 - **The working name (27 September 2026, at Story 1.1's read).** The project's working name and its code forms are the archived business's name. Story 1.1b renames them out of the tree straight after 1.1, and Story 1.8 seeds them. Rejected: treating the name as a neutral code name; deciding at 1.8's read.
 - **Epic structure, stories and engineering choices.** The twelve epics were approved on 27 September 2026, and each epic's stories were approved by the owner's "go on"; the engineering choices put at each epic were listed for endorsement at step 3's close.
 
+## Owner rulings of 24 December 2026 — the template repository is private
+
+Applied by CHANGESET-private-template-2026-12-24. The owner took each one at a time.
+
+- **Distribution.** Licensed private access: an accepted operator is invited to read the private template repository, deploys into their own hosting and remains the operator. Rejected: the supplier hosts instances; undecided; the supplier's own use only.
+- **Price of the source.** Nothing; revenue stays on the service. Rejected: access with the subscription; a one-off licence fee; left open for counsel.
+- **Deploy path.** The Railway template is unpublished and the README's button removed; the operator deploys their own copy, and eject is no longer a step. Rejected: a private template link; leaving the listing up.
+- **Boundary gate.** Unchanged. An all-rights-reserved notice names the supplier and no person until the supplier's entity exists. Rejected: the owner's name allowed in the notice only; the owner's name forms removed from the seeds; the gate retired.
+- **The requirement set** stays open and public. Rejected: private with the code; decided later.
+- **Build order.** Scaffold first, as these epics run. Rejected: the runner first; the scaffold to a first session, then the runner.
+- **The operator's copy.** The repository is a GitHub template, and an invited operator generates their own private repository from it, with no history. Rejected: a private fork; a copy the supplier makes by hand; decided at the first customer.
+- **Billing pieces.** The licence token, the seat report, pack updates by pull request and the supplier's creator accounts are milestone two. Rejected: adding them to this build; a flat fee in place of per-seat pricing.
+- **Commit identity.** Unchanged: the machine account is the only author the gate accepts. Rejected: the owner's account allowed too; the identity check dropped.
+
+**Reading.** In this document, the PRD, the spine and the workflow bindings, "fork" means the operator's own copy of the template, however it was made. Since 24 December 2026 it is made by generating a repository from the template. No text is reworded for this alone.
+
 ## Requirements Inventory
 
 ### Functional Requirements
@@ -42,7 +58,7 @@ Requirement identifiers are cited, never paraphrased in place of a citation. FR,
 - FR-4: The Go module path, the iOS and Android namespaces and the bundle identifiers carry no archived or personal name. The boundary gate needs no allow-list entry.
 
 **§4.2 Deploy (CAP-2)**
-- FR-5: A Railway template button deploys into the operator's own Railway account and reaches the console's sign-in with no step beyond the prompted variables; the operator's own GitHub copy is made by Railway's eject, the first step of the setup walk. What Railway reports to a template author is listed in the setup guide.
+- FR-5: An operator with read access to the private template repository generates their own private repository from it and, following the setup guide, deploys it into their own Railway account and reaches the console's sign-in with no step the guide does not name. No Railway template is published, and the supplier receives nothing from Railway about an operator.
 - FR-6: A blank instance builds, starts and runs sessions with every supplier endpoint unreachable. It makes no supplier request at start, at request time or on a schedule. No licence token, seat report or conformance upload exists.
 - FR-7: The instance loads the supplier generic pack through the pack loader, verifies its signature, and refuses to serve on failure. The pack version and hash are shown and logged. There is no expiry, no revocation and no online check, and the loader passes under a clock ten years ahead.
 - FR-8: The voice service reports ready only when both voice and recognition are loaded. A request during a cold boot gets "starting up" and no partial session. The console shows the GPU state and provider.
@@ -239,15 +255,15 @@ FR-1: Epic 1 - A template anyone can run
 FR-2: Epic 1 - A template anyone can run
 FR-3: Epic 1 - A template anyone can run
 FR-4: Epic 1 - A template anyone can run
-FR-5: Epic 2 - A blank instance from one button, supplier switched off
-FR-6: Epic 2 - A blank instance from one button, supplier switched off
-FR-7: Epic 2 - A blank instance from one button, supplier switched off
+FR-5: Epic 2 - A blank instance from the operator's own copy, supplier switched off
+FR-6: Epic 2 - A blank instance from the operator's own copy, supplier switched off
+FR-7: Epic 2 - A blank instance from the operator's own copy, supplier switched off
 FR-8: Epic 5 - A member talks with the mentor
 FR-9: Epic 5 - A member talks with the mentor
 FR-10: Epic 6 - Every session holds the floor
 FR-11: Epic 5 - A member talks with the mentor
-FR-12: Epic 2 - A blank instance from one button, supplier switched off
-FR-13: Epic 2 - A blank instance from one button, supplier switched off
+FR-12: Epic 2 - A blank instance from the operator's own copy, supplier switched off
+FR-13: Epic 2 - A blank instance from the operator's own copy, supplier switched off
 FR-14: Epic 5 - A member talks with the mentor
 FR-15: Epic 5 - A member talks with the mentor
 FR-16: Epic 5 - A member talks with the mentor
@@ -285,7 +301,7 @@ FR-47: Epic 9 - The inline embed and the launcher
 FR-48: Epic 4 - Members sign in and pass the front door
 FR-49: Epic 11 - The setup agent and operator documents
 FR-50: Epic 4 - Members sign in and pass the front door
-FR-51: Epic 2 - A blank instance from one button, supplier switched off
+FR-51: Epic 2 - A blank instance from the operator's own copy, supplier switched off
 FR-52: Epic 4 - Members sign in and pass the front door
 FR-53: Epic 4 - Members sign in and pass the front door
 FR-54: Epic 4 - Members sign in and pass the front door
@@ -318,8 +334,8 @@ FR-80: Epic 10 - The iOS and Android shells
 FR-81: Epic 1 - A template anyone can run
 FR-82: Epic 6 - Every session holds the floor
 FR-83: Epic 6 - Every session holds the floor
-FR-84: Epic 2 - A blank instance from one button, supplier switched off
-FR-85: Epic 2 - A blank instance from one button, supplier switched off
+FR-84: Epic 2 - A blank instance from the operator's own copy, supplier switched off
+FR-85: Epic 2 - A blank instance from the operator's own copy, supplier switched off
 FR-86: Epic 12 - The conformance report and the fixture suite
 FR-87: Epic 1 - A template anyone can run
 FR-88: Epic 12 - The conformance report and the fixture suite
@@ -334,8 +350,8 @@ An operator forks a tree that holds none of the archived material, and the build
 **FRs covered:** FR-1, FR-2, FR-3, FR-4, FR-66, FR-81, FR-87, FR-91
 **Also:** UX: none.
 
-### Epic 2: A blank instance from one button, supplier switched off
-The owner presses the deploy button and reaches a signed-in, empty console. The supplier generic pack is verified offline, and the supplier's domains are blocked. The whole Appendix C schema is created in one chain, because the schema gate asserts equality.
+### Epic 2: A blank instance from the operator's own copy, supplier switched off
+The owner deploys their own copy and reaches a signed-in, empty console. The supplier generic pack is verified offline, and the supplier's domains are blocked. The whole Appendix C schema is created in one chain, because the schema gate asserts equality.
 **FRs covered:** FR-5, FR-6, FR-7, FR-12, FR-13, FR-51, FR-84, FR-85
 **Also:** NFR-4, NFR-7, NFR-8. UX-DR1, UX-DR2, UX-DR3, UX-DR13 (console frame), UX-DR17.
 
@@ -390,6 +406,8 @@ Every change produces a per-CCR report ("N of M checks passed") from the operato
 **Also:** UX: none.
 
 **Order:** 1 → 2 → 3 → 4 → 5 → 6, then 7 and 8 in either order, then 9 and 10 (both need 4 to 6). 11 comes after 10, because its walk drives commands Epics 3, 5, 6 and 10 build. 12 is last and waits on the owner. That is the order in which the epics are finished. A story may be developed before an earlier epic is finished, and beside other stories of its own epic, once every story it builds on is done (owner, 24 December 2026; CHANGESET-build-order-2026-12-24).
+
+**Milestone two, named and not planned here (owner, 24 December 2026):** the licence token and the seat report; pack updates by pull request; the supplier's creator accounts; and the any-stack endpoint runner with the free crisis-and-handoff test. FR-6 holds until then: no licence token, seat report or conformance upload exists.
 
 
 ## Epic 1: A template anyone can run
@@ -552,9 +570,9 @@ So that the template stays clean through every future change, including the supp
 **And** the gate's own self-test plants a phrase whose hash is on the list and asserts red
 **And** bare common words (for example "practice", "stage") are not seeded, so the generic mechanism's names do not trip it
 
-## Epic 2: A blank instance from one button, supplier switched off
+## Epic 2: A blank instance from the operator's own copy, supplier switched off
 
-The owner presses the deploy button and reaches a signed-in, empty console. The supplier generic pack is verified offline, and the supplier's domains are blocked. The whole Appendix C schema is created in one chain, because the schema gate asserts equality (a departure from table-per-story, approved with the epic list). Everything in this epic is instance plumbing a later epic stands on. Its user value is SM-1.
+The owner deploys their own copy and reaches a signed-in, empty console. The supplier generic pack is verified offline, and the supplier's domains are blocked. The whole Appendix C schema is created in one chain, because the schema gate asserts equality (a departure from table-per-story, approved with the epic list). Everything in this epic is instance plumbing a later epic stands on. Its user value is SM-1.
 
 ### Story 2.1: The hexagonal layout, the three ports and the seam check
 
@@ -725,6 +743,7 @@ So that my mentor is mine from the first minute, and I can prove the supplier ha
 **And** no licence token, seat report or conformance upload exists (FR-6)
 **And** what Railway reports to a template author (deploy counts, usage) is listed in the setup guide against what the supplier may hold, and no template update reaches a deployed project without the operator's own action (FR-5)
 **And** nothing under `server/` depends on Railway: a test builds and starts the instance with plain Docker and Postgres (NFR-4)
+**Superseded in part, 24 December 2026:** the Railway template, its prompted variables, eject, and what Railway reports to a template author no longer apply. Story 2.11 replaces them (CHANGESET-private-template-2026-12-24). The other lines stand.
 
 ### Story 2.10: Publish the template from a new repository
 
@@ -743,6 +762,28 @@ So that I can fork it, deploy it and show it to anyone without inheriting anothe
 **And** the template is published under the supplier's Railway template account, whose template-author revenue share is the only supplier income from it (FR-5)
 **And** the README carries the template's deploy button
 **And** a deploy from the published template by an account that is not a contributor to the repository reaches the console sign-in, and a later push to the repository reaches that deploy only through the operator's own action (FR-5, SM-1)
+**Superseded in part, 24 December 2026:** the repository is private, the template is unpublished and the README carries no button. Story 2.11 replaces the publication, the button and the deploy by a non-contributor (CHANGESET-private-template-2026-12-24). The move, the identity pass and the gate's reading of each push stand.
+
+### Story 2.11: Deploy from the operator's own copy of a private template
+
+As an operator the supplier has accepted,
+I want to generate my own private repository from the template and deploy it by following the setup guide,
+So that my mentor is built from a repository only I control, and nothing depends on a public listing.
+
+**Acceptance Criteria:**
+
+**Given** the private template repository, green on its main branch
+**When** CHANGESET-private-template-2026-12-24's approved edits are applied
+**Then** the business model, the PRD, the spine and this document read as the changeset's "new text", each check printing it (FR-91)
+**And** the repository is marked a GitHub template and stays private, and the Railway template is unpublished, each done by the owner or on the owner's recorded word
+**And** the README carries no deploy button and no marketplace address, and the setup guide walks, in order: generating a private repository from the template; creating Postgres 18, the one-shot migrator and the instance in the operator's own Railway project from that repository, with every service setting and variable; wait-for-CI; and the branch protection that keeps a commit CI never ran from deploying (FR-5; AD-13, AD-20, AD-24)
+**And** the setup guide no longer describes eject or what Railway reports to a template author, and says that the supplier receives nothing from Railway about an operator (FR-5)
+**And** a repository generated from the template by an account with read access only holds one commit and none of the supplier's history, and its CI runs to a meaningful result with no secrets configured (FR-5, FR-90)
+**And** a deploy of that generated repository, made by that account following the setup guide and nothing else, reaches the console's sign-in on the service's generated domain; every step it needed is in the guide (FR-5, SM-1). This replaces the second person's deploy and eject that Story 2.10 left owed
+**And** a later push to the template repository reaches that deploy only through the operator's own action (FR-5)
+**And** the repository carries an all-rights-reserved notice that names the supplier and no person, its wording marked for counsel (G-1), and the boundary gate passes with it and still refuses a planted seed (FR-81)
+**And** every test that pinned the button, the marketplace address or the guide's eject step now pins the new text, and each is shown to fail when that text is removed
+**And** the deploy smoke test, the egress check and the plain-Docker start are unchanged and green (FR-6; NFR-4)
 
 ## Epic 3: The operator builds the business and publishes through CI
 
@@ -1957,7 +1998,7 @@ So that I can set up without reading the architecture.
 
 **Given** `AGENTS.md` at the root and the setup skill at a location this story chooses and records
 **When** an operator's AI coding tool follows them
-**Then** the walk covers, in order, each step ending in a state the agent verifies: the Railway button and variables; ejecting the services to the operator's own GitHub, and the branch protection the setup guide names; Railway watch paths and wait-for-CI; the backup period (at most seven days) and that the volume is never backed up; the domain; the identity provider (the built-in passkey and code sign-in, any federation to the operator's own provider, and each host OIDC client), with each one's processor terms record; the mail relay and its processor terms record; the Modal account, the voice deploy command, the routing region (set once) and the GPU host's processor terms record; the model and voice keys, including the second judge vendor's key; each vendor's processor terms record; the GitHub App flow; the statement-root command with the private half kept offline (FR-62; D-12, D-14; AD-4, AD-6, AD-13, AD-20, AD-26)
+**Then** the walk covers, in order, each step ending in a state the agent verifies: generating the operator's own private repository from the template; creating the Railway services from it with the variables the setup guide lists, and the branch protection the guide names; Railway watch paths and wait-for-CI; the backup period (at most seven days) and that the volume is never backed up; the domain; the identity provider (the built-in passkey and code sign-in, any federation to the operator's own provider, and each host OIDC client), with each one's processor terms record; the mail relay and its processor terms record; the Modal account, the voice deploy command, the routing region (set once) and the GPU host's processor terms record; the model and voice keys, including the second judge vendor's key; each vendor's processor terms record; the GitHub App flow; the statement-root command with the private half kept offline (FR-62; D-12, D-14; AD-4, AD-6, AD-13, AD-20, AD-26)
 **And** it tells the operator what ElevenLabs keeps (a clone sample, up to three years) and to switch off training or sign for zero retention (D-6b)
 **And** it states the operator's obligation not to run session-replay or analytics tags on any page carrying an embed (FR-47)
 **And** it re-checks each vendor's current terms version against the recorded one and flags a change (§7.4)
