@@ -401,6 +401,7 @@ func TestTheMarketCoverage(t *testing.T) {
 		"the unknown one":    {p, CountryUnknown, []UncoveredError{{Country: "ZZ", AgeBand: "18_24"}}},
 		"both bands":         {with(Overlays{Resources: []CrisisEntry{exampleEntry("AU", "en", both...)}}), "AU", nil},
 		"one band":           {with(Overlays{Resources: []CrisisEntry{exampleEntry("AU", "en", one...)}}), "AU", []UncoveredError{{Country: "AU", AgeBand: "18_24"}}},
+		"the other band":     {with(Overlays{Resources: []CrisisEntry{exampleEntry("AU", "en", "18_24")}}), "AU", []UncoveredError{{Country: "AU", AgeBand: "25_plus"}}},
 		"a band in each row": {with(Overlays{Resources: []CrisisEntry{exampleEntry("AU", "en", one...), exampleEntry("AU", "en", "18_24")}}), "AU", nil},
 		"no statement in it": {with(Overlays{Resources: []CrisisEntry{exampleEntry("FR", "fr", both...)}}), "FR", []UncoveredError{{Country: "FR", AgeBand: "18_24", Language: "fr"}}},
 		"the statements too": {with(Overlays{Resources: []CrisisEntry{exampleEntry("FR", "fr", both...)}, Statements: statementSet("fr")}), "FR", nil},
