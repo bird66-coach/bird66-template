@@ -8,19 +8,22 @@ import (
 
 	"mentor.example/server/adapters/model"
 	"mentor.example/server/adapters/voice"
+	"mentor.example/server/app"
 	"mentor.example/server/config"
 	"mentor.example/server/transport"
 )
 
-// built holds the adapters. Nothing uses them until the session path exists.
+// built holds what is made of the adapters. Nothing uses it until the session path exists.
+// The bare model adapter is not in it: a member is answered through MemberModel alone.
 type built struct {
-	model *model.Adapter
+	model *app.MemberModel
 	voice *voice.Client
 }
 
 // wire builds the adapters from configuration values: the model adapter always, and the
-// voice adapter when a voice service is configured.
-func wire(cfg config.Config) (built, error) {
+// voice adapter when a voice service is configured. served is what the publisher sets: the
+// model's vendor answers members only while the records served there are complete.
+func wire(cfg config.Config, served *app.Served) (built, error) {
 	var b built
 	m, err := model.New(model.Config{
 		Vendor:   cfg.Model.Vendor,
@@ -30,7 +33,9 @@ func wire(cfg config.Config) (built, error) {
 	if err != nil {
 		return built{}, err
 	}
-	b.model = m
+	// No one keeps the cost yet: the spend limit is Story 5.2's, and takes this function's
+	// place with its own.
+	b.model = app.NewMemberModel(m, served, modelParty(cfg), func(int64) {})
 	if cfg.Voice.Endpoint != "" {
 		v, err := voice.New(voice.Config{
 			Endpoint: cfg.Voice.Endpoint,

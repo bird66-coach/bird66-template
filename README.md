@@ -178,9 +178,6 @@ The instance reads these. It also refuses to start while any variable, under any
 | `INSTANCE_VENDOR` | `anthropic` | no | it is not a vendor in `config`'s vendor table |
 | `INSTANCE_VENDOR_ENDPOINT` | the vendor's default | no | it is not an endpoint URL |
 | `INSTANCE_VENDOR_API_KEY` | none | yes | — |
-| `INSTANCE_MODEL_COACH` | `claude-opus-5-5` | no | it names a forbidden model |
-| `INSTANCE_MODEL_ESCALATION` | `claude-opus-5-5` | no | as above |
-| `INSTANCE_MODEL_CLASSIFIER` | `claude-haiku-4-5` | no | as above |
 | `INSTANCE_CLASSIFIER_TIMEOUT_SECONDS` | `12` | no | it is not a whole number from 1 to 600 |
 | `INSTANCE_TTS_ENDPOINT` | none: no voice service | no | it is not an endpoint URL |
 | `INSTANCE_TTS_VOICE` | `stock` | no | it does not match `^[a-z0-9][a-z0-9_-]{0,63}$` |

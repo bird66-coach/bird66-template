@@ -171,7 +171,7 @@ func TestTheRegistryCountIsPinned(t *testing.T) {
 		nameCapture,
 		nameLayout, nameGraph, nameStdlibOnly, nameNoIO, nameThreePorts, nameCoreTypes,
 		nameNoVendorName, nameNoInterface, nameVendorCode, nameRoutes, nameStores,
-		nameEnvironment,
+		nameEnvironment, nameModelCalls,
 	} {
 		if !seen[want] {
 			t.Errorf("the registry does not carry %q", want)

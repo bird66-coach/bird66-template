@@ -175,7 +175,7 @@ func TestAnUnconnectedInstanceCallsNobody(t *testing.T) {
 	quiet := newLogger(io.Discard, slog.LevelError)
 	// The repository may be named before there is an App.
 	cfg := config.Config{GitHub: config.GitHubConfig{Repository: githubtest.Repository}}
-	pub := newPublishing(context.Background(), always, cfg, hub.URL, console.New(pools.DB(roles.Console)), loadPack(goodPack(t), quiet), testLexicon(t), instanceBuild, time.Now, quiet)
+	pub := newPublishing(context.Background(), always, cfg, hub.URL, console.New(pools.DB(roles.Console)), loadPack(goodPack(t), quiet), &app.Served{}, testLexicon(t), instanceBuild, time.Now, quiet)
 	for range 5 {
 		pub.publisher.Pass(context.Background())
 	}
@@ -260,7 +260,7 @@ func TestTheLoopIsWaitedFor(t *testing.T) {
 	defer pools.Close()
 	life, stop := context.WithCancel(context.Background())
 	defer stop()
-	pub := newPublishing(life, always, connected(t, base, s, hub), hub.URL, console.New(pools.DB(roles.Console)), loadPack(goodPack(t), log), testLexicon(t), instanceBuild, time.Now, log)
+	pub := newPublishing(life, always, connected(t, base, s, hub), hub.URL, console.New(pools.DB(roles.Console)), loadPack(goodPack(t), log), &app.Served{}, testLexicon(t), instanceBuild, time.Now, log)
 
 	// A publish is in hand when the stop comes: it ends, and what it left is put right.
 	hub.On("move branch", func(http.ResponseWriter, func(http.ResponseWriter)) {
@@ -319,7 +319,7 @@ func TestLogScanPath7GitHub(t *testing.T) {
 	store := console.New(pools.DB(roles.Console))
 	mount := func(cfg config.Config) http.Handler {
 		return routes(cfg, draftDoor{}, store, ps, testLexicon(t),
-			newPublishing(context.Background(), always, cfg, hub.URL, store, ps, testLexicon(t), instanceBuild, time.Now, log), false, func() error { return nil }, time.Now, log)
+			newPublishing(context.Background(), always, cfg, hub.URL, store, ps, &app.Served{}, testLexicon(t), instanceBuild, time.Now, log), false, func() error { return nil }, time.Now, log)
 	}
 	on, off := mount(cfg), mount(unconnected)
 	begin := consolePost(off, "/v1/console/github/begin", `{}`)

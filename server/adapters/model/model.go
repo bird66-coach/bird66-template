@@ -157,10 +157,11 @@ func (a *Adapter) Capabilities(model string) core.ModelCapabilities {
 
 // prepare holds a request to what the vendor would refuse with a bare 400, or would take
 // and answer in another way than the caller meant, and returns it as it is sent: without
-// its empty turns and blocks, and without what the model does not take.
+// its empty turns and blocks, and without what the model does not take. It builds none: a
+// request is built in core alone (seam assertion 20).
 func prepare(vendor string, req core.ModelRequest) (core.ModelRow, core.ModelRequest, error) {
 	refuse := func(word string) (core.ModelRow, core.ModelRequest, error) {
-		return core.ModelRow{}, core.ModelRequest{}, fmt.Errorf("%w: %s", ErrRequest, word)
+		return core.ModelRow{}, req, fmt.Errorf("%w: %s", ErrRequest, word)
 	}
 	if req.Model == "" {
 		return refuse(wordNoModel)

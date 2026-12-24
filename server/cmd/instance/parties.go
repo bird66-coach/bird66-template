@@ -28,6 +28,16 @@ func partiesInUse(cfg config.Config) []core.Party {
 	return parties
 }
 
+// modelParty is the model vendor among the parties in use, which there always is.
+func modelParty(cfg config.Config) core.Party {
+	for _, p := range partiesInUse(cfg) {
+		if p.Role == core.RoleModelVendor {
+			return p
+		}
+	}
+	return core.Party{}
+}
+
 // hostName is an endpoint's host as the allow-list holds it: in lower case, with no port and
 // no trailing dot. The configuration has already refused an address that does not parse.
 func hostName(endpoint string) string {

@@ -68,9 +68,6 @@ func testConfig(base string, s secret.Secrets) config.Config {
 		Model: config.ModelConfig{
 			Vendor:                   "anthropic",
 			APIKey:                   "placeholder-credential",
-			CoachModel:               config.DefaultCoachModel,
-			EscalationModel:          config.DefaultEscalationModel,
-			ClassifierModel:          config.DefaultClassifierModel,
 			ClassifierTimeoutSeconds: config.DefaultClassifierTimeoutSeconds,
 		},
 		Voice:     config.VoiceConfig{Voice: config.DefaultTTSVoice, TimeoutSeconds: config.DefaultTTSTimeoutSeconds},

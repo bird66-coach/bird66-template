@@ -35,6 +35,8 @@ var allowedKeys = map[string]bool{
 	"revision": true,
 	"commit":   true,
 	"call":     true,
+	// A pinned model's identifier, one of core's own list.
+	"model": true,
 }
 
 // fixedMessages are the messages the logger writes. Any other message is replaced with
@@ -79,6 +81,7 @@ var fixedMessages = map[string]bool{
 	"publish pass failed":              true,
 	"github call failed":               true,
 	"export cut short":                 true,
+	"model_pin_superseded":             true,
 }
 
 // newLogger is the standard library's text handler to w, keeping only the allowed keys and
