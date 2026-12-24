@@ -213,15 +213,16 @@ func TestTheSigningKey(t *testing.T) {
 		t.Error("the column holds the seed in the clear")
 	}
 
-	// A second process reads the key that is there, and makes none.
+	// A second process reads the key that is there, and makes none. It signs somebody in
+	// before it has read a key for anything else.
 	second := over()
+	held, code := second.coded(t, alice)
+	second.verify(t, held, code, nil)
 	for i, token := range tokens {
 		if _, err := second.Check(ctx, token); err != nil {
 			t.Errorf("token %d in a second process: %v", i, err)
 		}
 	}
-	held, code := second.coded(t, alice)
-	second.verify(t, held, code, nil)
 	if err := super.QueryRowContext(ctx, `SELECT count(*) FROM sealed_key`).Scan(&n); err != nil || n != 1 {
 		t.Errorf("%d keys, %v; want the one that was there", n, err)
 	}

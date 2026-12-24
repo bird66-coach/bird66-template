@@ -460,10 +460,12 @@ func TestTheSendAnswersAreTheSameOverHTTP(t *testing.T) {
 			t.Fatalf("asking for a code: %d %s", w.Code, w.Body.String())
 		}
 	}
+	// One browser asks for all of them, and hands back its challenge each time.
 	var first http.Header
+	var held []*http.Cookie
 	seen := map[string]bool{}
 	for _, email := range []string{"known@example.test", "unknown@example.test", "used@example.test", "used@example.test", "known@example.test"} {
-		w := serve(h, post(CodePath, `{"email":"`+email+`"}`))
+		w := serve(h, post(CodePath, `{"email":"`+email+`"}`, held...))
 		c := set(w, ChallengeCookie)
 		if w.Code != http.StatusAccepted || w.Body.String() != "{\"status\":\"requested\"}\n" || c == nil {
 			t.Fatalf("%s: %d %q %v", email, w.Code, w.Body.String(), w.Header())
@@ -471,7 +473,7 @@ func TestTheSendAnswersAreTheSameOverHTTP(t *testing.T) {
 		if len(c.Value) != 26 || seen[c.Value] {
 			t.Errorf("%s: the challenge %q is not new", email, c.Value)
 		}
-		seen[c.Value] = true
+		seen[c.Value], held = true, []*http.Cookie{c}
 		got := w.Header().Clone()
 		got.Set("Set-Cookie", strings.ReplaceAll(strings.Join(got.Values("Set-Cookie"), "\n"), c.Value, "VALUE"))
 		if first == nil {
