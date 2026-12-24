@@ -209,15 +209,15 @@ func (f field) fits(c Change) bool {
 	}
 }
 
-// paths is every path the field's value may be stored at: one, but for an image slot's two.
-func (f field) paths() []string {
-	var out []string
+// paths is every path the field's value may be stored at, all in one file table: one path,
+// but for an image slot's two.
+func (f field) paths() (paths []string, table string) {
 	for _, p := range core.ContentPaths() {
 		if p.Kind == f.kind && p.Slot == f.slot {
-			out = append(out, p.Path)
+			paths, table = append(paths, p.Path), p.Table
 		}
 	}
-	return out
+	return paths, table
 }
 
 // ran is the checks a save of the field ran: every one of its checks when a value was
@@ -309,7 +309,8 @@ func (w *Writer) Save(ctx context.Context, author Author, parent string, change 
 		}
 	}
 
-	draft := console.Draft{ParentID: head.RevisionID, NotCarried: f.paths()}
+	paths, table := f.paths()
+	draft := console.Draft{ParentID: head.RevisionID, NotCarried: paths}
 	var files []core.SnapshotFile
 	for _, have := range head.Files {
 		if !slices.Contains(draft.NotCarried, have.Path) {
@@ -343,7 +344,7 @@ func (w *Writer) Save(ctx context.Context, author Author, parent string, change 
 		return Saved{}, failed("checks record")
 	}
 	draft.Author = author.Kind + ":" + author.ID
-	draft.ChangeKind = "content"
+	draft.ChangeKind = changeKind(table)
 	draft.CreatedAt = w.now().UTC()
 	switch err := w.store.SaveDraft(ctx, draft); {
 	case errors.Is(err, console.ErrParentTaken):
@@ -354,19 +355,28 @@ func (w *Writer) Save(ctx context.Context, author Author, parent string, change 
 	return Saved{RevisionID: draft.RevisionID}, nil
 }
 
+// changeKind is the kind of change a revision records, by the table its save wrote to.
+func changeKind(table string) string {
+	if table == core.TableConfiguration {
+		return "configuration"
+	}
+	return "content"
+}
+
 // file is the value's canonical file at its path.
 func (f field) file(value any) (console.File, error) {
 	body, err := core.Canonical(f.kind, value)
 	if err != nil {
 		return console.File{}, err
 	}
-	path := f.paths()[0]
+	paths, table := f.paths()
+	path := paths[0]
 	if stored, ok := value.(core.BrandImage); ok {
 		if path, err = core.ImagePath(stored); err != nil {
 			return console.File{}, err
 		}
 	}
-	return console.File{SnapshotFile: core.SnapshotFile{Path: path, SHA256: core.HashOf(body)}, Body: body}, nil
+	return console.File{SnapshotFile: core.SnapshotFile{Path: path, SHA256: core.HashOf(body)}, Table: table, Body: body}, nil
 }
 
 // head reads the newest revision and the text values it holds.
