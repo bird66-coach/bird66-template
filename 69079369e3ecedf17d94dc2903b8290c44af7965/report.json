@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "commit": "69079369e3ecedf17d94dc2903b8290c44af7965",
+  "build_identity": "54fc3d74a46dacf17f9ad337c7a7f824e8b53499f526ae2b6260e3ea69197152",
+  "state": "success",
+  "checks": [
+    {
+      "job": "format",
+      "result": "success"
+    },
+    {
+      "job": "vet",
+      "result": "success"
+    },
+    {
+      "job": "test",
+      "result": "success"
+    },
+    {
+      "job": "seams",
+      "result": "success"
+    },
+    {
+      "job": "denyscan",
+      "result": "success"
+    },
+    {
+      "job": "ios",
+      "result": "success"
+    },
+    {
+      "job": "android",
+      "result": "success"
+    },
+    {
+      "job": "boundary",
+      "result": "success"
+    },
+    {
+      "job": "schema",
+      "result": "success"
+    },
+    {
+      "job": "isolation",
+      "result": "success"
+    },
+    {
+      "job": "pack",
+      "result": "success"
+    },
+    {
+      "job": "protocol",
+      "result": "success"
+    },
+    {
+      "job": "web",
+      "result": "success"
+    },
+    {
+      "job": "deploy",
+      "result": "success"
+    }
+  ],
+  "unlisted": []
+}
