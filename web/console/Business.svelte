@@ -219,16 +219,17 @@
   }
 
   // A saved profile lets go of the course position too: what was chosen under the profile
-  // before it is no choice of this one's.
+  // before it is no choice of this one's. A save of the profile that stands changes nothing.
   function saveChoice(field: ChoiceField) {
-    const value = unsaved.choices[field] ?? draft?.[field] ?? '';
+    const before = draft?.[field] ?? '';
+    const value = unsaved.choices[field] ?? before;
     return run(
       field,
       (parent) => saveValue(parent, field, value),
       () => (unsaved.choices[field] ?? value) === value,
       () => {
         delete unsaved.choices[field];
-        if (field === 'profile') {
+        if (field === 'profile' && value !== before) {
           delete unsaved.choices.course_position;
           delete answers.course_position;
         }
