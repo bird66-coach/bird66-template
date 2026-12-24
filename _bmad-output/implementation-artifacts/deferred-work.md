@@ -591,3 +591,9 @@ A *party* is a model vendor, a voice vendor or a named processor, and a *record*
 - **Story 3.8, and every story that adds a file table.** The table is named in six statements of `server/storage/console`: the head, `Files`, the insert, the carry, `Snapshot` and `EachRevision`. Story 3.4's export had left out `configuration_file`; `TestASnapshotIsReadFromEveryFileTable` now holds the three, and gains the next one.
 - **Whichever story next edits the Revisions tab: `profile_refused` has no words of its own** [`web/console/words.ts`]. Story 3.4 refuses a snapshot whose profile does not read with that word, and the tab shows it as its general line. `processor_terms_refused` has a row.
 - **Whichever story next changes the records' form: a stored file that does not read** [`server/core/processorterms.go`]. As with the profile file (Story 3.5's review, above), the tab's read and every save then answer 503. The release that changes the form reads the older one.
+
+## Deferred from: code review of 4-1-record-the-terms-of-every-vendor-and-processor (2026-12-25)
+
+The review's three reviewers raised 19 findings, 17 distinct; 6 were patched (1 in the tab's styles, 5 in the records), 1 is deferred here, 12 dismissed with their reasons in the story's "Code Review".
+
+- **Whichever story next changes `textShape`, or the first that shows an operator's text to a member (Story 4.8 shows a party's name): format characters pass** [`server/core/shape.go`, `textShape`]. The rule refuses control characters (Unicode category Cc) and nothing of category Cf, so a zero-width space or a direction override can stand in a business name, a tagline or a party's name, and is stored, shown and committed as typed. Story 3.2 chose the rule for every text field; Story 4.1 gives a party's name the same bound by its decision 1. Whether to refuse Cf, or to refuse the few that change reading order, is a design choice for the story that first shows such a text to a member.

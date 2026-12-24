@@ -4,7 +4,7 @@ baseline_commit: 2044350
 
 # Story 4.1: Record the terms of every vendor and processor
 
-Status: review
+Status: done
 
 <!-- Created 25 December 2026 by bmad-create-story, in an unattended session, against 2044350, which is `main` after Story 3.8's create step (#23). Every cite is against 2044350 unless it names the archive or a branch; the archive is read at its own `main`, 0fe4d38.
 
@@ -35,6 +35,14 @@ The owner's standing instructions of 24 December 2026 say that no session waits 
 
 **Delegated ruling 4: whether the word lists read a record.** Options: A, no: form, bounds and key shapes only; B, the name alone, since members see it; C, every text.
 - **Taken: A.** **Why:** the texts are other companies' names and the titles of their terms. The lists refused three of five made-up company names in the trial. Story 3.8 took the same for the names of crisis services (its Ruling 5).
+
+## Rulings taken under delegation at the code review — 25 December 2026
+
+**Review ruling 1: a host's labels.** Two reviewers found that `PartyHost` takes a label longer than 63 characters, which `HostName`, the Business tab's domain rule, refuses. Options: A, bound each label as `HostName` does; B, leave the rule as decision 1 has it.
+- **Taken: B.** **Why:** decision 1 ties a record's host to the rule the configuration has for the relay, which bounds no label; the Dev Agent Record says so; `TestARecordsFaultIsNamed` pins a single label of 253 characters as a host; and a label no DNS can hold matches nothing real. A's cost is a departure from the decision and from a pinned test for no consequence; B's is that two host rules in `core` differ, which their comments say.
+
+**Review ruling 2: the reviewers' models.** The review skill asks that every reviewer run at the session's own capability; the owner's instruction 7 of 24 December 2026 puts agents that read and check on the cheaper model. Options: A, all three on the reviewer's model; B, the acceptance auditor, which checks the diff against the story's text, on the cheaper model, and the two that judge code on the reviewer's.
+- **Taken: B.** **Why:** the owner's instruction is the later and names the cost, and every finding was read against the code by the reviewer before it was acted on, so the auditor's model decides nothing by itself.
 
 ## For the owner's read
 
@@ -233,6 +241,7 @@ Nothing else changes: no governing document, no schedule entry, no required chec
 | `storage/console` | 3.4's snapshot test, now `TestASnapshotIsReadFromEveryFileTable` | what is published, and the export, are read from all three file tables |
 | `cmd/instance` | `TestThePartiesInUse` | the defaults with a console give the model vendor and the relay; an endpoint of the operator's own gives its host; a voice endpoint adds the GPU host, and one on this machine does not; every host given is on `Config.AllowList` |
 | `cmd/instance` | the log scan | a planted name, host and terms version, none in the log |
+| `cmd/instance` | 3.4's `TestADraftSaveLeavesTheServedStylesheet` | extended in development, and named by mutation rows 6, 19 and 21: through the real routes, the relay the configuration names reads `may_not_serve` while its complete record is in the draft alone, and `may_serve` once a snapshot with the record is set |
 
 ## Earlier instructions this story does not follow
 
@@ -289,6 +298,18 @@ Nothing else changes: no governing document, no schedule entry, no required chec
 - [x] **F2.** `deferred-work.md`: dw:239, dw:246 and dw:260 met for `processor_terms_file`; every line of "Owed to later stories" below.
 - [x] **F3.** The owner-queue file. Status and the sprint row `review`.
 
+### Review Findings
+
+Code review of 25 December 2026, on Fable 5.1: three reviewers once, 19 findings, 17 distinct. The record is the Dev Agent Record's "Code Review"; what each dismissal rests on is there.
+
+- [x] [Review][Patch] At 390 pixels the tab scrolled sideways by 34 pixels: the add form's role `select` took its longest option as its minimum width; found by the review's walk [web/console/Processors.svelte, the style rule for `select`]
+- [x] [Review][Patch] The record said one test waits for the owner; the owner-queue file holds two ["Owed to later stories"]
+- [x] [Review][Patch] The tests table left out the extension of `TestADraftSaveLeavesTheServedStylesheet`, which mutation rows 6, 19 and 21 name ["The tests"]
+- [x] [Review][Patch] The owner-queue file's first decision read as if sign-in already stopped on a missing record; nothing asks before Story 4.2 and Epic 5 (fact 7) [owner-queue/4-1-record-the-terms-of-every-vendor-and-processor.md]
+- [x] [Review][Patch] The sprint row carried the create step's "development starts once Stories 3.2 and 3.5 are on main" into the developed row [sprint-status.yaml]
+- [x] [Review][Patch] Four tests the table names had no mutation row; the review's own finding, rows 31 to 34 [the mutation table]
+- [x] [Review][Defer] A name members will see admits zero-width and direction-override characters: `textShape` refuses control characters and not format characters [server/core/shape.go:48] — deferred, pre-existing: Story 3.2's rule for every text field, in deferred-work.md
+
 ## Guards made to fail on purpose — the mutation table
 
 3.2's rules: **(a)** mutates the product and exactly the named tests go red; **(b)** keeps the mutation, neuters the guard, and the suite goes green. A row that changes the migration also updates its pin.
@@ -325,8 +346,12 @@ Nothing else changes: no governing document, no schedule entry, no required chec
 | 28 | the export leaves this table out | `TestASnapshotIsReadFromEveryFileTable` |
 | 29 | the export leaves `configuration_file` out | `TestASnapshotIsReadFromEveryFileTable` |
 | 30 | the served snapshot does not carry the records | `TestAPublishedRecordIsServed`, `TestServedAnswersForAParty`, `TestTheProcessorsRead` |
+| 31 | the head swallows a stored file of records that does not read | `TestAnUnreadableFileOfRecordsIsAStoreFailure` |
+| 32 | the save route takes an object with a key it does not know | `TestTheProcessorsRoutes` |
+| 33 | the save route logs a record's name, host and terms version under an allowed key | `TestLogScanPath7ARefusedDraft` |
+| 34 | the kind leaves the registry | `TestTheRuleFollowsTheKind`, `TestTheProcessorTermsFormIsPinned`, `TestEveryContentPathReadsBack` |
 
-Rows 26 to 30 were added in development, and the tests a row turned red beyond those first listed are named in it.
+Rows 26 to 30 were added in development, and the tests a row turned red beyond those first listed are named in it. Rows 31 to 34 were added at the code review, one for each test the table named without a row.
 
 A row that turns another test red as well is recorded with that test's name, and the table is amended.
 
@@ -370,7 +395,7 @@ A row that turns another test red as well is recorded with that test's name, and
 - **Story 8.7.** The payload test's list of parties is the parties in use.
 - **Story 11.3.** The setup agent walks each record through the same save, and reads the terms version again at a deploy (prd:1066).
 - **Story 12.2.** A model vendor that reads `fixtures_only` may judge.
-- **The owner.** The four rulings and one test, in the owner-queue file.
+- **The owner.** The four rulings, the review's two, and two tests, in the owner-queue file.
 
 ## Dev Agent Record
 
@@ -486,7 +511,44 @@ No ruling was taken in development and there is no changeset.
 - `server/transport/web/static/`: the built copy of the web surfaces, made again
 - `_bmad-output/implementation-artifacts/`: this file, `sprint-status.yaml`, `deferred-work.md` and `owner-queue/4-1-record-the-terms-of-every-vendor-and-processor.md`
 
+### Code Review
+
+Reviewed 25 December 2026 by an unattended session on claude-fable-5-1, on `story/4-1-develop` at `c5e2198` (pull request #41); `main` had not moved since the development's merge. One round, in `.autopilot/rounds-review`; no second.
+
+**Run here before any change, all passing:** `gofmt -l .` empty; `go vet ./...` and `go vet -tags egressplant ./cmd/instance`; `INSTANCE_REQUIRE_DB=1 go test -race -count=1 ./...` against Postgres 17 on a database of the review's own, 36 packages, none skipped; the seam check (19 of 19), denyscan and the boundary gate on the tree; the schema gate (24 tables, 124 columns), the isolation gate, the protocol check and `voice_v1.py`; the pack test under `testran` (8 of 8); `npm run check`, `npm run build` and the copy, which left the committed site unchanged.
+
+**The three reviewers,** once, over the diff `origin/main...HEAD` with the static bundle left out: the adversarial and edge-case reviewers on the reviewer's own model, the acceptance auditor on the cheaper one (review ruling 2). 19 findings, 17 distinct; each read against the code before it was rated.
+- **Patched, 6.** One in the tab's styles, found by the review's walk and by no reviewer: at 390 pixels the add form's role `select` took its longest option as its minimum width, and the page scrolled sideways by 34 pixels, against the development's "No overflow"; `min-width: 0` on the select and the date input, the site built, checked and copied again. The console has no JavaScript test runner (3.2's testing standards), so the guard is the walk's measurement below, by the method it records. Five in the records, four of them the reviewers': the "one test" line; the tests table's missing row; the owner-queue file's first decision, which now says that nothing asks before Story 4.2 and Epic 5; the sprint row's stale clause; and rows 31 to 34 of the mutation table, the review's own.
+- **Deferred, 1:** a name members will see admits format characters (zero-width, direction override): `textShape` refuses control characters alone. Story 3.2's rule for every text field; in `deferred-work.md`.
+- **Dismissed, 12, each with its reason:** a host label over 63 characters is taken (two reviewers: review ruling 1); a terms version of spaces alone is stored and counted missing (decision 2 says "empty or all space", and AC 1 lets an unfinished record be saved); `Served.MayServe` has no caller on a member path (fact 7, and "Owed to later stories" names each); a records file a later release cannot read refuses the whole snapshot (decision 5, the profile's precedent in 3.5, and the development's own deferred-work line); the stored order is the table's row index, so a row inserted later changes every file's canonical form (`TestTheProcessorTermsFormIsPinned` pins it, and the same deferred-work line names the release that changes the form); a GPU host or model proxy reached by an address, or a loopback spelt another way, is a party with `host_name` missing and no form (two reviewers: decisions 2 and 6, the copy says so, and the loopback names are `config`'s); the add form offers OpenAI and ElevenLabs before `config` can reach them, and the retention copy names OpenAI (decision 1's table and decision 8's words; Stories 5.4 and 5.11 bring the vendors); the page does not read `limits` (disclosed in the Dev Agent Record; the save names the fault); "No party is set up yet." cannot show while the model vendor is always in use (decision 8's row, for a later parties list); "that training is off" names the item for a relay that may answer "does not apply" (decision 8's words; the form offers both answers under it); the longest host speaks, complete or not (decision 2's stated cost, and the card says what is taken away); the records file is committed to the operator's repository at a publish (AD-13, as every snapshot file is).
+
+**The mutation table, by one script in a scratch worktree over a database of its own:** rows 1 to 7, 10, 11, 15, 20 to 26 and 30 of the developer's table (every fifth row, and every row that guards an item of the floor, a gate or a refusal), and rows 31 to 34, which the review adds: 22 rows, every one red on the tests its row names, and the worktree clean after each. Two first tries were the reviewer's own: row 30's edit did not compile and was corrected; row 33 first logged under a key the logger withholds and stayed green, which is the logger's guard, and went red once the leak went under an allowed key beneath a fixed message. Row 34 turned `TestTheRuleFollowsTheKind` and `TestEveryContentPathReadsBack` red beside the pinned form, and not 3.1's `TestEveryKindHasOneCheckAndOneSerialisation`, which walks the kinds that are registered. Rule (b) was not repeated here.
+
+**The walk,** by the cached headless browser over CDP, against a scratch command built outside the tree with a replace directive: the real routes, the real write path and store over a scratch database and a private role prefix, a stand-in door, three made-up parties in use under `.example`, and a path of the command's own that hands the head draft's records to `Served`. The database and the roles were dropped afterwards.
+
+| Step | What was seen |
+|---|---|
+| The door | "Sign in to the console", the passkey button and the code path; the stand-in credential signed in without a reload |
+| No record | Three parties in use: the model vendor "Fixtures only", the GPU host and the relay "May not serve members", each "Missing: a record for this host"; the add form offers the six roles |
+| The relay, a name alone | "saved as draft"; missing: the terms version, that training is off, a limit on who can read it, the data processing agreement, in that order |
+| The terms version and training added | Two left: the limit and the agreement |
+| The limit and the agreement added | Nothing left; "Complete in your draft. It takes effect when the draft is published and passes." |
+| The head draft handed to `Served`, the page reloaded | The relay "May serve members"; the model vendor still "Fixtures only" and the GPU host "May not serve members" |
+| A day in the future | Under its field, with `aria-invalid`: "Give the day the agreement came into force. It cannot be in the future." |
+| Added: OpenAI at `Proxy.Example.`, complete but for retention | Under "Other records" as `proxy.example`: "Fixtures only", "Missing: zero retention or modified abuse monitoring" |
+| The same party added again | Refused before it was sent: "There is already a record for this party and this host. Change it above, or remove it first." |
+| The relay's record removed | The label "May serve members" from what is served, "Missing: a record for this host" from the draft, and "This record is gone from your draft. Once the draft is published, it may no longer serve members." |
+| By keyboard | The relay's name field takes focus with a solid outline |
+| 390 pixels | Before the patch, 409 pixels wide in a 375-pixel viewport, in every state of the add form: the role `select`'s longest option set its minimum width, and the page scrolled sideways. After it, 375 of 375 in every state. Measured as `document.documentElement.scrollWidth` against `clientWidth`, with the vertical scrollbar present; the Business tab and the Overview measured 375 of 375 before and after |
+| The browser's log | One network line for the 422 the refused day provoked; no policy violation |
+
+**Not verified here:** rule (b) of the mutation table; the voice, iOS and Android jobs, under which nothing changed; and, as the development left them, a deployed instance, the signed lexicon, a real relay's or vendor's terms, and a screen reader. **Not re-checked by any independent agent:** the six patches.
+
+**Rulings taken under delegation at the code review:** two, in the section of that name, both in the owner-queue file.
+
 ### Change Log
 
 - 25 December 2026: created by an unattended session under the owner's standing instructions of 24 December 2026, against 2044350. Four rulings listed for the owner's read and each taken under delegation; no changeset; the owner-queue file started. Status ready-for-dev.
 - 25 December 2026: developed by an unattended session; status `review`. Corrected against the tree: fact 1 and decision 5 (Story 3.4 landed first, and its `Snapshot` carries the records), the page's file name, the tests table (four rows added), the mutation table (rows 26 to 30, and the further tests each row turns red), and the line owed to Story 3.4.
+
+- 25 December 2026: reviewed by an unattended session on Fable 5.1 (claude-fable-5-1); status `done`. Six patches, one in the tab's styles (the add form's select at 390 pixels, with the site built and copied again) and five in the records, one deferral, twelve dismissals and two rulings taken under delegation at the review. The tests table, the mutation table (rows 31 to 34), the owner-queue file and the sprint row amended.

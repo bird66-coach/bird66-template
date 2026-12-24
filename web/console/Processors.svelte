@@ -755,6 +755,9 @@
   input[type='date'],
   select {
     width: auto;
+    /* A select's automatic minimum is its longest option, which at 390 pixels is wider than
+       the card: with no minimum it shrinks to the card and the page does not scroll sideways. */
+    min-width: 0;
     max-width: 100%;
     justify-self: start;
   }
