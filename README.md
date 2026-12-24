@@ -13,7 +13,7 @@ The planning documents in this tree are the architecture spine, the epics and th
 
 ## Deploy
 
-An operator the supplier has accepted generates their own private repository from this template, a copy that starts with one commit and none of the supplier's history, and deploys it into their own Railway project by following `docs/setup-guide.md`. The guide walks it in order: generating the repository; creating Postgres 18, the one-shot migrator and the instance from it, the last two built from the `Dockerfile` at the root, with every service setting and variable; Wait for CI; and the protection of the default branch. It also says what the supplier receives from Railway about an operator, which is nothing, and that no change in the template reaches that copy or that project without the operator's own action. The same image runs with plain Docker and Postgres; CI's deploy check does that on every push.
+An operator the supplier has accepted generates their own private repository from this template, a copy that starts with one commit and none of the supplier's history, and deploys it into their own Railway project by following `docs/setup-guide.md`. The guide walks it in order: generating the repository; creating Postgres 18, the one-shot migrator and the instance from it, the last two built from the `Dockerfile` at the root, with every service setting and variable; Wait for CI; the protection of the default branch; and the watch paths, which keep a commit that changes only `content/` from rebuilding anything. It also says what the supplier receives from Railway about an operator, which is nothing, and that no change in the template reaches that copy or that project without the operator's own action. The same image runs with plain Docker and Postgres; CI's deploy check does that on every push.
 
 ## Web
 
@@ -66,8 +66,11 @@ go build -o /tmp/testran ./cmd/testran
 (set -o pipefail; go test -count=1 -json -run '^(TestPackSignature|TestTheEmbeddedPackIsCurrent)$' ./adapters/pack | /tmp/testran TestPackSignature TestPackSignature/the_tree_pack TestPackSignature/ten_years_on TestPackSignature/retired_key TestPackSignature/refusals TestPackSignature/no_clock TestPackSignature/no_network TestTheEmbeddedPackIsCurrent)
 go build -o /tmp/packsign ./cmd/packsign
 /tmp/packsign verify -pack ../pack
+go build -o /tmp/protocolcheck ./cmd/protocolcheck
+/tmp/protocolcheck ..
 go vet -tags egressplant ./cmd/instance
 go run ./cmd/deploysmoke run ..
+../ci/build-identity.sh git
 ```
 
 Without `INSTANCE_REQUIRE_DB=1`, a test that needs the database skips when `DATABASE_URL` is unset. The tests that prove a wrong password is refused skip on a server that does not check passwords, as a default local install does not, unless `INSTANCE_REQUIRE_PASSWORD_AUTH=1` is set, which CI sets.
@@ -82,13 +85,19 @@ cd web && npm ci && npm run check && npm run build && ../ci/copy-web.sh
 
 The deploy check needs Docker. It builds the image twice, once as released and once with three planted outbound calls, and runs each on an internal Docker network with Postgres 18, a recorder that logs every name looked up and every connection to its ports with its source, and a probe, which ends by looking up a canary name and connecting to the recorder so the run shows the recorder recording. It also reads the instance's own count of packets sent with no route, which catches a dial to a bare address that no name would show. Its window is the instance's start, the probe's requests and two maintenance ticks; a call on a longer schedule or a later event is outside it, and the story that adds one adds its plant. It prints one line per step and a verdict. Docker must be able to bind-mount from the system's temporary directory; where it cannot, as with a virtual machine that shares only the home directory, pass `-work` naming a directory it can.
 
+The deploy check also holds the image's build identity to the tree's, so it needs `bash` and a git work tree with no untracked file in it that `.dockerignore` does not name: such a file enters the image's build context and changes the image's answer. `ci/build-identity.sh git` prints the tree's identity as CI computes it, `ci/build-identity.sh walk` prints it over every file present outside `content/`, and either with `list` after the mode prints the hashes behind it, one line per file, to find the one that differs. The tests of the workflow's own scripts, in `server/cmd/requiredchecks`, run them with `bash` and `git` and fail on a machine without either.
+
 The schema gate and the isolation gate each make a scratch database and its roles on the server `DATABASE_URL` names, and drop both when they end, so their user must be a superuser, as the migrator's is.
 
 ## CI
 
 `.github/workflows/ci.yml` runs on every push to every branch and on every pull request.
 
-- Its build gate posts one commit status, `conformance`, on each commit pushed to the default branch. It is `success` only when every required check ran and passed.
+- Its build gate posts one commit status, `conformance`, on each commit pushed to the default branch. It is `success` only when every required check ran and passed, the content-only guard let the push through, and the commit's report is on its branch.
+- The description of a status that carries a verdict ends in the build identity: 64 characters, the SHA-256 that `ci/build-identity.sh` computes over every tracked file outside `content/`. The image build compiles the same value into the instance, which logs it as `build_identity` on its `starting` line, so a running instance can be matched to the commit CI checked. A plain `go build` carries none, and logs `none`.
+- For each commit pushed to the default branch, passed or failed, the build gate commits a report to the branch `conformance-reports`, at `<commit>/report.json`: the commit, the build identity, the state, and each required check with its result. A push the guard refused gets none, since no verdict is reached. CI does not run on that branch, and nothing deploys from it. No ruleset may stop the workflow's own token from writing it: without its report a commit's status is `failure`.
+- Its content-only guard holds every push made by a bot that starts a run, on every branch, to `content/`. The instance's own GitHub App is a bot, and so is any other app that pushes, such as Dependabot; a person's push is never held. The guard is the build gate's first step after the checkout. It refuses a push that changes any file outside `content/`, even in one commit that a later one reverts; a forced push; and a push it cannot read.
+- When a `conformance` status fails with the guard's sentence, "the content-only guard refused this push or did not run", open the run's `build gate (push)` job and read the guard step. If it says `REFUSED`, a bot pushed outside `content/` or in a way the guard could not read. The guard cannot take the push back, and the next commit to pass would carry it. Revert it by a pull request before you merge anything else. On a branch other than the default one no status is posted, and the red `build gate (push)` check is the sign: do not open a pull request from that branch.
 - A pull request's verdict is its `build gate` check, which branch protection should require. A pull request posts no status.
 - The required checks are the rows of `ci/required-checks.tsv`. A new check is a new job, a new row and a new `needs:` entry in the build gate, in one commit.
 - Its boundary gate refuses any phrase or identifier of the material this template was cut from, in any tracked file or path. It reads `ci/boundary-seeds.tsv`, which holds only salted hashes; the supplier generates that list with `boundary -generate`, and a staged change is what the gate sees. Its last line prints how many seed rows and how many one-token lengths the list holds; the generator will not write a list that drops a row of the list file it replaces unless it is run with `-remove`.
@@ -96,8 +105,28 @@ The schema gate and the isolation gate each make a scratch database and its role
 - Its isolation gate migrates another scratch database and fails unless the serving roles hold exactly the grants it expects, and the event, safety, suppression and consent logs refuse every change, chain every insert and hold no free text.
 - Its web job builds `web/` from the lockfile on Linux, type-checks it, copies the build into `server/transport/web/static/`, and fails unless the committed copy is unchanged.
 - Its pack signature check verifies the signed pack in the tree under the compiled supplier keys, checks that a pack issued ten years ago verifies as one issued today does, and fires every refusal. It fails unless `testran` reads that the pack test and each of its named subtests ran and passed, that nothing was skipped and that no package failed.
-- Its deploy check builds the image with plain Docker and runs it on an internal network against Postgres 18: the migrator must exit 0, the instance become ready and serve the console's sign-in, and within the check's window nothing be looked up, connected to or sent off the network, while the recorder is shown recording. The same image built with three planted outbound calls and a bare-address dial must have each caught.
+- Its protocol drift check fails unless the Go, TypeScript and Python sources written from the schemas in `protocol/`, and the copy the instance embeds, are exactly what the schemas make them. It plants a difference of each kind first and fails if it does not see one (see "The protocol" below).
+- Its deploy check builds the image with plain Docker and runs it on an internal network against Postgres 18: the migrator must exit 0, the instance become ready and serve the console's sign-in, and within the check's window nothing be looked up, connected to or sent off the network, while the recorder is shown recording. The image's build identity must be the one CI computes for the tree. The same image built with three planted outbound calls and a bare-address dial must have each caught.
 - The workflow needs none of the owner's secrets.
+
+## The protocol
+
+`protocol/` holds every message between a client, the instance and the voice service, as JSON Schemas versioned by major number: `session.v1.json` for a client and the instance, `voice.v1.json` for the instance and the voice service. Each file's description says what may change within a major. Nothing speaks either protocol yet.
+
+The Go, TypeScript and Python types are written from the schemas and are never edited by hand, and the instance embeds a copy of the schemas. Each source carries the schema's limits as constants beside its types, so a receiver that holds a frame to one writes no number of its own. After any change to a schema, write both again. From `server/`:
+
+```sh
+go build -o /tmp/protocolcheck ./cmd/protocolcheck
+/tmp/protocolcheck -write ..
+```
+
+Then, from the repository root:
+
+```sh
+ci/copy-protocol.sh
+```
+
+`protocolcheck` reads a small part of JSON Schema and refuses any other keyword by name. It also refuses a new property name in the voice schema until the name is added to its closed list: the voice service is told no member, pseudonym or session identifier (AD-7).
 
 ## The supplier pack
 

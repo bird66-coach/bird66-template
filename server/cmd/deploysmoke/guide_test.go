@@ -391,6 +391,76 @@ func TestTheVariableTableParserRefusesWhatItCannotRead(t *testing.T) {
 	}
 }
 
+// The watch paths (AD-13): the three lines each service is given, so that a commit that
+// changes only content/ rebuilds nothing and every other commit rebuilds the instance.
+const (
+	watchHeading = "## Watch paths"
+	watchAfter   = "## Protect your default branch"
+	watchBefore  = "## What a deploy does"
+	watchBlock   = "\n```text\n**\n!/content/\n!/content/**\n```\n"
+)
+
+// watchProblems holds the guide's section on the watch paths: its heading once and in its
+// place, the block of three lines whole and alone, both services, and the reports' branch.
+func watchProblems(guide string) []string {
+	text := "\n" + strings.ReplaceAll(guide, "\r\n", "\n") + "\n"
+	at := map[string]int{}
+	for _, h := range []string{watchAfter, watchHeading, watchBefore} {
+		if n := strings.Count(text, "\n"+h+"\n"); n != 1 {
+			return []string{fmt.Sprintf("the heading %q is on %d lines, want one", h, n)}
+		}
+		at[h] = strings.Index(text, "\n"+h+"\n")
+	}
+	if !(at[watchAfter] < at[watchHeading] && at[watchHeading] < at[watchBefore]) {
+		return []string{fmt.Sprintf("%q is not between %q and %q", watchHeading, watchAfter, watchBefore)}
+	}
+	section := text[at[watchHeading]+len(watchHeading)+1:]
+	if end := strings.Index(section, "\n## "); end >= 0 {
+		section = section[:end+1]
+	}
+	var problems []string
+	if !strings.Contains(section, watchBlock) {
+		problems = append(problems, "the section does not hold the three watch paths in a block of their own")
+	}
+	if n := strings.Count(section, "\n```"); n != 2 {
+		problems = append(problems, fmt.Sprintf("the section holds %d code fences, want the one block's two", n))
+	}
+	for _, name := range []string{"`migrate`", "`instance`", "`conformance-reports`"} {
+		if !strings.Contains(section, name) {
+			problems = append(problems, "the section does not name "+name)
+		}
+	}
+	return problems
+}
+
+func TestTheGuideGivesTheWatchPaths(t *testing.T) {
+	for _, p := range watchProblems(readFile(t, guidePath)) {
+		t.Errorf("docs/setup-guide.md: %s", p)
+	}
+
+	section := watchHeading + "\n\nIn each of `migrate` and `instance`:\n" + watchBlock + "\nCI writes `conformance-reports`.\n\n"
+	clean := "# Guide\n\n## Wait for CI\n\n" + watchAfter + "\n\nText.\n\n" + section + watchBefore + "\n"
+	if p := watchProblems(clean); len(p) != 0 {
+		t.Fatalf("control: the clean text has problems %q", p)
+	}
+	for _, c := range []struct{ name, guide, want string }{
+		{"no section", strings.Replace(clean, section, "", 1), "is on 0 lines"},
+		{"the section twice", strings.Replace(clean, section, section+section, 1), "is on 2 lines"},
+		{"the section above Wait for CI", strings.Replace(strings.Replace(clean, section, "", 1), "## Wait for CI", section+"## Wait for CI", 1), "is not between"},
+		{"the section at the end", strings.Replace(clean, section, "", 1) + section, "is not between"},
+		{"two lines of the three", strings.Replace(clean, "!/content/\n", "", 1), "the three watch paths"},
+		{"a narrower first line", strings.Replace(clean, "\n**\n", "\nserver/**\n", 1), "the three watch paths"},
+		{"a fourth line", strings.Replace(clean, "!/content/**\n", "!/content/**\n!/docs/**\n", 1), "the three watch paths"},
+		{"a second block", strings.Replace(clean, "CI writes", "```text\n**\n```\n\nCI writes", 1), "4 code fences"},
+		{"one service", strings.Replace(clean, "`migrate` and ", "", 1), "does not name `migrate`"},
+		{"no reports' branch", strings.Replace(clean, "`conformance-reports`", "a branch", 1), "does not name `conformance-reports`"},
+	} {
+		if p := strings.Join(watchProblems(c.guide), "\n"); !strings.Contains(p, c.want) {
+			t.Errorf("control: %s: problems %q, want one holding %q", c.name, p, c.want)
+		}
+	}
+}
+
 // The operator's walk (Story 2.11, decision 6; AC 3 and AC 4).
 
 // walkHeadings are the guide's sections that walk an operator from the template to a

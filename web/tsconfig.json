@@ -13,5 +13,5 @@
     "checkJs": true,
     "types": ["svelte", "vite/client"]
   },
-  "include": ["app", "embed", "console", "host", "theme", "vite.config.ts", "svelte.config.js"]
+  "include": ["app", "embed", "console", "host", "theme", "protocol", "vite.config.ts", "svelte.config.js"]
 }
