@@ -8,9 +8,11 @@
 # a new message or a new enum value, and nothing else; anything else is a new major, in a new
 # file. Until the first shell ships, major 1 may still change in place, in one commit with its
 # sources. A receiver ignores a field it does not know. The voice service answers a type it does
-# not know with an error of message_invalid. The instance has no error to send on this socket:
-# it ignores a type it does not know, and treats an unknown code as internal_error. Closed
-# objects here say what a sender may send; they do not tell a receiver to refuse.
+# not know with an error of message_invalid. It refuses anything but hello before ready with
+# message_invalid, and after any error it closes the connection. The instance has no error to
+# send on this socket: it ignores a type it does not know, and treats an unknown code as
+# internal_error. Closed objects here say what a sender may send; they do not tell a receiver to
+# refuse.
 #
 # Needs Python 3.11 or later.
 
@@ -63,11 +65,12 @@ class Hello(TypedDict):
     # For a cloned voice, the sample to speak in, sent once per connection. At most twenty
     # seconds of 24 kHz signed 16-bit little-endian PCM, one channel, no header, whole samples.
     # In the JSON it is standard base64 with padding. Without it the service speaks in its stock
-    # voice.
+    # voice. A voice service that offers no clone refuses a sample with message_invalid.
     reference_sample: NotRequired[str]
 
 
-# The next piece of audio to listen to.
+# The next piece of audio to listen to. The instance sends silence as well as speech while it
+# waits for a transcript, since a turn ends on silence the service hears.
 class SpeechChunkUp(TypedDict):
     # Always speech_chunk.
     type: Literal["speech_chunk"]
@@ -107,7 +110,8 @@ class Transcript(TypedDict):
     text: str
 
 
-# The next piece of the audio that speaks a requested sentence. It has passed the mark step.
+# The next piece of the audio that speaks a requested sentence. It has passed the mark step. A
+# text with nothing to speak in it gets one last piece with no audio.
 class SpeechChunkDown(TypedDict):
     # Always speech_chunk.
     type: Literal["speech_chunk"]

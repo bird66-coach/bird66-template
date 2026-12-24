@@ -59,7 +59,7 @@ var table = []row{
 		properties: voiceProperties,
 		outputs: []output{
 			{path: "server/adapters/voice/voicev1/frames.go", lang: "go", pkg: "voicev1"},
-			{path: "tts/voice_v1.py", lang: "py"},
+			{path: "voice/voice_v1.py", lang: "py"},
 		},
 	},
 }
