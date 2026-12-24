@@ -35,7 +35,51 @@ export type Finding = { field: string; passage: string; rule: string; statement:
 export type Saved =
   | { kind: 'saved' }
   | { kind: 'refused'; findings: Finding[]; more: number }
-  | { kind: 'invalid'; reason: string };
+  | { kind: 'invalid'; field: string; reason: string };
+
+// A processor terms record: what the operator recorded of a party's terms. An empty value is
+// not recorded.
+export type ProcessorRecord = {
+  name: string;
+  terms_version: string;
+  training: string;
+  human_access: string;
+  dpa: string;
+  retention: string;
+};
+
+export type Standing = { may_serve: boolean; missing: string[] };
+
+// A party, and the draft's record that speaks for it, which was made for record_host. draft
+// is what the draft would let the party do, and served what the instance lets it do now.
+export type Party = {
+  role: string;
+  vendor: string;
+  host: string;
+  in_use: boolean;
+  record: ProcessorRecord | null;
+  record_host: string;
+  draft: Standing;
+  served: Standing;
+  label: 'may_serve' | 'may_not_serve' | 'fixtures_only';
+};
+
+// A kind of party a record can be made for, and the answers it takes.
+export type PartyKind = {
+  role: string;
+  vendor: string;
+  training: string[];
+  human_access: string[];
+  retention: string[];
+  needs_retention: boolean;
+};
+
+export type Processors = {
+  revision_id: string;
+  parties: Party[];
+  options: PartyKind[];
+  limits: { records: number; name: number; terms_version: number };
+};
 
 export class Refused extends Error {
   constructor(
@@ -68,6 +112,7 @@ export const overview = () => call<Overview>('GET', '/v1/console/overview');
 export const sendCode = () => call<unknown>('POST', '/v1/console/enrolment/code');
 export const verifyCode = (code: string) => call<unknown>('POST', '/v1/console/enrolment/verify', { code });
 export const business = () => call<Business>('GET', '/v1/console/business');
+export const processors = () => call<Processors>('GET', '/v1/console/processors');
 
 async function save(path: string, body: unknown): Promise<Saved> {
   try {
@@ -96,6 +141,13 @@ export async function saveImage(parent: string, field: Image, file: File | null)
   }
   return save('/v1/console/business/image', { parent, field, data: btoa(bin) });
 }
+
+// saveProcessor saves one party's record, or with no record removes it.
+export const saveProcessor = (
+  parent: string,
+  party: { role: string; vendor: string; host: string },
+  record: ProcessorRecord | null,
+) => save('/v1/console/processors', { parent, field: 'processor_terms', value: { ...party, record } });
 
 export const signOut = () => call<unknown>('POST', '/v1/console/sign-out');
 
