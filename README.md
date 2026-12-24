@@ -106,10 +106,11 @@ The schema gate and the isolation gate each make a scratch database and its role
 
 `protocol/` holds every message between a client, the instance and the voice service, as JSON Schemas versioned by major number: `session.v1.json` for a client and the instance, `voice.v1.json` for the instance and the voice service. Each file's description says what may change within a major. Nothing speaks either protocol yet.
 
-The Go, TypeScript and Python types are written from the schemas and are never edited by hand, and the instance embeds a copy of the schemas. After any change to a schema, write both again. From `server/`:
+The Go, TypeScript and Python types are written from the schemas and are never edited by hand, and the instance embeds a copy of the schemas. Each source carries the schema's limits as constants beside its types, so a receiver that holds a frame to one writes no number of its own. After any change to a schema, write both again. From `server/`:
 
 ```sh
-go run ./cmd/protocolcheck -write ..
+go build -o /tmp/protocolcheck ./cmd/protocolcheck
+/tmp/protocolcheck -write ..
 ```
 
 Then, from the repository root:

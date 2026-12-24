@@ -215,7 +215,7 @@ func TestTheSubsetIsStrict(t *testing.T) {
 		{"audio in stereo", `"channels": 1`, `"channels": 2`, `not mono 16-bit little-endian`},
 		{"audio in 24 bits", `"bits": 16`, `"bits": 24`, `not mono 16-bit little-endian`},
 		{"audio the other way round", `"byte_order": "little"`, `"byte_order": "big"`, `not mono 16-bit little-endian`},
-		{"audio whose limit does not fit", `"maxLength": 21336`, `"maxLength": 21337`, `maxLength is 21337`},
+		{"audio whose limit does not fit", `"maxLength": 21336`, `"maxLength": 21337`, `open_up.sound: maxLength is 21337`},
 		{"base64 that is not described", smallAudio, ``, `base64 with no x-audio`},
 		{"a rate that is not a whole number", `"sample_rate": 8000`, `"sample_rate": 8000.5`, `want a whole number`},
 		{"a type this command does not read", `"type": "boolean"`, `"type": "number"`, `the type "number" is not one`},
@@ -228,6 +228,12 @@ func TestTheSubsetIsStrict(t *testing.T) {
 		{"a direction list that is missing", `"from_client": { "description": "Sent by the client.", "oneOf": [{ "$ref": "#/$defs/open_up" }] },`, ``, `the direction list is missing`},
 		{"a digit after an underscore", `"no_more"`, `"no_1"`, `is not snake_case`},
 		{"null", `"minimum": 1`, `"minimum": null`, `null has no meaning`},
+		{"an optional boolean", `["type", "count", "again"]`, `["type", "count"]`, `open_down.again: an optional boolean or integer`},
+		{"an optional integer", `["type", "count", "again"]`, `["type", "again"]`, `open_down.count: an optional boolean or integer`},
+		{"a length below nothing", `"maxLength": 9`, `"maxLength": -9`, `open_up.a_name: maxLength is -9, want 0 or more`},
+		{"a shortest longer than the longest", `"minLength": 1`, `"minLength": 10`, `open_up.a_name: minLength 10 is more than maxLength 9`},
+		{"a limit that is not a whole number", `"maxLength": 9`, `"maxLength": 9.5`, `want a whole number`},
+		{"a property named by a Python keyword", `"a_name"`, `"from"`, `open_up.from: the name is a Python keyword`},
 	} {
 		if n := strings.Count(small, c.old); n == 0 {
 			t.Errorf("%s: the small schema does not hold %q, so nothing was planted", c.name, c.old)
@@ -239,6 +245,15 @@ func TestTheSubsetIsStrict(t *testing.T) {
 			t.Errorf("%s: the reader answered %v, want a refusal holding %q", c.name, err, c.want)
 		}
 	}
+
+	t.Run("an empty file", func(t *testing.T) {
+		for name, raw := range map[string][]byte{"nothing": nil, "only space": []byte(" \n")} {
+			_, err := parse(smallRow, raw)
+			if err == nil || !strings.Contains(err.Error(), "the file is empty") {
+				t.Errorf("%s: the reader answered %v, want a refusal saying the file is empty", name, err)
+			}
+		}
+	})
 
 	t.Run("two types the sources would name alike", func(t *testing.T) {
 		_, err := parse(smallRow, []byte(strings.ReplaceAll(small, "open_down", "done_why")))

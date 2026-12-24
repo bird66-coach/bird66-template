@@ -90,7 +90,25 @@ type field struct {
 	required          bool
 	enum              []string
 	audio             *audio
+	limits            []limit // a string's minLength and maxLength, an integer's minimum
 }
+
+// limit is one bound the schema puts on a field. The sources carry it as a constant, so a
+// receiver that holds a frame to it writes no number of its own, and a bound changed in the
+// schema alone is a drift the check sees.
+type limit struct {
+	keyword string // minLength, maxLength or minimum, as the schema writes it
+	name    string // the same in snake_case, for the constant's name
+	value   int
+}
+
+// limitNames are the bounds this command reads, by keyword.
+var limitNames = map[string]string{"minLength": "min_length", "maxLength": "max_length", "minimum": "minimum"}
+
+// pythonKeywords are the names Python cannot give a TypedDict's field: a source holding one
+// would not load. Go capitalises a field's name and TypeScript quotes a type's, so neither is
+// at risk.
+var pythonKeywords = []string{"and", "as", "assert", "async", "await", "break", "class", "continue", "def", "del", "elif", "else", "except", "finally", "for", "from", "global", "if", "import", "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return", "try", "while", "with", "yield"}
 
 type kind int
 
@@ -314,6 +332,9 @@ func parseMessage(m member, closed []string) (*message, error) {
 		if !snakeCase.MatchString(p.key) {
 			return nil, fmt.Errorf("%s: the name is not snake_case", at)
 		}
+		if slices.Contains(pythonKeywords, p.key) {
+			return nil, fmt.Errorf("%s: the name is a Python keyword, and the Python source would not load", at)
+		}
 		if closed != nil && !slices.Contains(closed, p.key) {
 			return nil, fmt.Errorf("%s: the name is not on the closed list of what this schema may hold (AD-7)", at)
 		}
@@ -342,6 +363,11 @@ func parseMessage(m member, closed []string) (*message, error) {
 	}
 	if !out.fields[0].required {
 		return nil, fmt.Errorf("%s: the type is not required", m.key)
+	}
+	for _, f := range out.fields {
+		if !f.required && (f.kind == kindBoolean || f.kind == kindInteger) {
+			return nil, fmt.Errorf("%s.%s: an optional boolean or integer is left out of the Go frame when it is false or 0; make it required, or an enum", m.key, f.name)
+		}
 	}
 	return out, nil
 }
@@ -381,7 +407,7 @@ func parseField(at string, p member) (*field, string, error) {
 		if err := n.object(at, "description", "type", "minimum"); err != nil {
 			return nil, "", err
 		}
-		if _, err := n.optionalInteger(at, "minimum"); err != nil {
+		if f.limits, err = n.limits(at, "minimum"); err != nil {
 			return nil, "", err
 		}
 	case t == "boolean":
@@ -412,15 +438,26 @@ func parseField(at string, p member) (*field, string, error) {
 		if err := n.object(at, "description", "type", "minLength", "maxLength"); err != nil {
 			return nil, "", err
 		}
-		for _, key := range []string{"minLength", "maxLength"} {
-			if _, err := n.optionalInteger(at, key); err != nil {
-				return nil, "", err
-			}
+		if f.limits, err = n.limits(at, "minLength", "maxLength"); err != nil {
+			return nil, "", err
+		}
+		if lo, hi := f.limit("minLength"), f.limit("maxLength"); lo != nil && hi != nil && lo.value > hi.value {
+			return nil, "", fmt.Errorf("%s: minLength %d is more than maxLength %d", at, lo.value, hi.value)
 		}
 	default:
 		return nil, "", fmt.Errorf("%s: the type %q is not one this command reads", at, t)
 	}
 	return f, "", nil
+}
+
+// limit is the field's bound at keyword, or nil.
+func (f *field) limit(keyword string) *limit {
+	for i := range f.limits {
+		if f.limits[i].keyword == keyword {
+			return &f.limits[i]
+		}
+	}
+	return nil
 }
 
 // parseAudio reads an audio property. AD-5 fixes the format save the rate: one channel,
@@ -439,28 +476,28 @@ func parseAudio(at string, n node) (*audio, error) {
 	if !ok {
 		return nil, fmt.Errorf("%s: base64 with no x-audio: the bytes are not described", at)
 	}
-	at += ".x-audio"
-	if err := x.object(at, "sample_rate", "channels", "bits", "byte_order", "max_seconds"); err != nil {
+	xa := at + ".x-audio"
+	if err := x.object(xa, "sample_rate", "channels", "bits", "byte_order", "max_seconds"); err != nil {
 		return nil, err
 	}
 	numbers := map[string]int{}
 	for _, key := range []string{"sample_rate", "channels", "bits", "max_seconds"} {
-		v, err := x.integer(at, key)
+		v, err := x.integer(xa, key)
 		if err != nil {
 			return nil, err
 		}
 		numbers[key] = v
 	}
-	order, err := x.text(at, "byte_order")
+	order, err := x.text(xa, "byte_order")
 	if err != nil {
 		return nil, err
 	}
 	if numbers["channels"] != 1 || numbers["bits"] != 16 || order != "little" {
-		return nil, fmt.Errorf("%s: the audio is not mono 16-bit little-endian", at)
+		return nil, fmt.Errorf("%s: the audio is not mono 16-bit little-endian", xa)
 	}
 	a := &audio{rate: numbers["sample_rate"], maxSeconds: numbers["max_seconds"]}
 	if a.rate < 1 || a.maxSeconds < 1 {
-		return nil, fmt.Errorf("%s: sample_rate and max_seconds must be at least 1", at)
+		return nil, fmt.Errorf("%s: sample_rate and max_seconds must be at least 1", xa)
 	}
 	got, err := n.integer(at, "maxLength")
 	if err != nil {
@@ -503,6 +540,9 @@ func readJSON(raw []byte) (node, error) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
 	n, err := readNode(dec)
+	if errors.Is(err, io.EOF) {
+		return node{}, errors.New("the file is empty")
+	}
 	if err != nil {
 		return node{}, err
 	}
@@ -602,11 +642,23 @@ func (n node) integer(at, key string) (int, error) {
 	return i, nil
 }
 
-func (n node) optionalInteger(at, key string) (int, error) {
-	if !n.has(key) {
-		return 0, nil
+// limits reads the bounds at the keywords given, in the file's order. None may be below 0.
+func (n node) limits(at string, keywords ...string) ([]limit, error) {
+	var out []limit
+	for _, m := range n.members {
+		if !slices.Contains(keywords, m.key) {
+			continue
+		}
+		v, err := n.integer(at, m.key)
+		if err != nil {
+			return nil, err
+		}
+		if v < 0 {
+			return nil, fmt.Errorf("%s: %s is %d, want 0 or more", at, m.key, v)
+		}
+		out = append(out, limit{keyword: m.key, name: limitNames[m.key], value: v})
 	}
-	return n.integer(at, key)
+	return out, nil
 }
 
 // strings is the array of strings at key: at least one, and none twice.

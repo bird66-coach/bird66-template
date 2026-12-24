@@ -25,10 +25,16 @@ func emitPy(s *schema) []byte {
 	fmt.Fprintf(&b, "MAJOR: Final = %d\n", s.row.major)
 	for _, m := range s.messages {
 		for _, f := range m.fields {
-			if f.kind == kindAudio {
-				name := strings.ToUpper(m.key + "_" + f.name)
+			name := strings.ToUpper(m.key + "_" + f.name)
+			switch {
+			case f.kind == kindAudio:
 				fmt.Fprintf(&b, "\n# The sample rate of %s.%s, and the most bytes it may hold before it is encoded.\n", camel(m.key), f.name)
 				fmt.Fprintf(&b, "%s_SAMPLE_RATE: Final = %d\n%s_MAX_BYTES: Final = %d\n", name, f.audio.rate, name, f.audio.maxBytes())
+			case len(f.limits) > 0:
+				fmt.Fprintf(&b, "\n# The limits of %s.%s.\n", camel(m.key), f.name)
+				for _, l := range f.limits {
+					fmt.Fprintf(&b, "%s_%s: Final = %d\n", name, strings.ToUpper(l.name), l.value)
+				}
 			}
 		}
 	}

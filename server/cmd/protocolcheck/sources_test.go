@@ -293,6 +293,49 @@ func TestTheSelfTestReadsEverySource(t *testing.T) {
 	}
 }
 
+// TestTheSourcesKeepTheirBytes holds .gitattributes to marking -text every file the check
+// compares byte for byte: the schemas, their copy and the generated sources. A checkout that
+// converted a line ending in one would fail the check for it.
+func TestTheSourcesKeepTheirBytes(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join(repoRoot(t), ".gitattributes"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var marked []string // the patterns marked -text
+	for _, line := range strings.Split(string(raw), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) >= 2 && !strings.HasPrefix(fields[0], "#") && slices.Contains(fields[1:], "-text") {
+			marked = append(marked, fields[0])
+		}
+	}
+	covered := func(path string) bool {
+		for _, p := range marked {
+			if p == path || (strings.HasSuffix(p, "/**") && strings.HasPrefix(path, strings.TrimSuffix(p, "**"))) {
+				return true
+			}
+		}
+		return false
+	}
+	var files []string
+	for _, r := range table {
+		files = append(files, protocolDir+"/"+r.file(), copyDir+"/"+r.file())
+		for _, o := range r.outputs {
+			files = append(files, o.path)
+		}
+	}
+	if len(files) != 8 {
+		t.Fatalf("the table gives %q, want two schemas, their two copies and four sources", files)
+	}
+	for _, f := range files {
+		if !covered(f) {
+			t.Errorf("%s is compared byte for byte, and .gitattributes does not mark it -text", f)
+		}
+	}
+	if covered("server/cmd/protocolcheck/main.go") {
+		t.Error("the control is marked -text, so the reading above proves nothing")
+	}
+}
+
 // TestWriteRepairsTheSources holds -write to the check: what it writes, the check passes.
 func TestWriteRepairsTheSources(t *testing.T) {
 	root := scratchTree(t)

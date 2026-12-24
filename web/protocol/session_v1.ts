@@ -17,9 +17,41 @@
 
 export const MAJOR = 1;
 
+// The limits of SessionAuth.ticket.
+export const SESSION_AUTH_TICKET_MIN_LENGTH = 1;
+export const SESSION_AUTH_TICKET_MAX_LENGTH = 512;
+
+// The limits of Hello.protocol.
+export const HELLO_PROTOCOL_MINIMUM = 1;
+
+// The limits of Hello.resume_ticket.
+export const HELLO_RESUME_TICKET_MIN_LENGTH = 1;
+export const HELLO_RESUME_TICKET_MAX_LENGTH = 512;
+
 // The sample rate of SpeechChunkUp.audio, and the most bytes it may hold before it is encoded.
 export const SPEECH_CHUNK_UP_AUDIO_SAMPLE_RATE = 16000;
 export const SPEECH_CHUNK_UP_AUDIO_MAX_BYTES = 32000;
+
+// The limits of Ready.resume_ticket.
+export const READY_RESUME_TICKET_MIN_LENGTH = 1;
+export const READY_RESUME_TICKET_MAX_LENGTH = 512;
+
+// The limits of Transcript.utterance.
+export const TRANSCRIPT_UTTERANCE_MINIMUM = 1;
+
+// The limits of Transcript.text.
+export const TRANSCRIPT_TEXT_MIN_LENGTH = 1;
+export const TRANSCRIPT_TEXT_MAX_LENGTH = 16000;
+
+// The limits of Disclosure.utterance.
+export const DISCLOSURE_UTTERANCE_MINIMUM = 1;
+
+// The limits of Disclosure.text.
+export const DISCLOSURE_TEXT_MIN_LENGTH = 1;
+export const DISCLOSURE_TEXT_MAX_LENGTH = 16000;
+
+// The limits of SpeechChunkDown.utterance.
+export const SPEECH_CHUNK_DOWN_UTTERANCE_MINIMUM = 1;
 
 // The sample rate of SpeechChunkDown.audio, and the most bytes it may hold before it is encoded.
 export const SPEECH_CHUNK_DOWN_AUDIO_SAMPLE_RATE = 24000;

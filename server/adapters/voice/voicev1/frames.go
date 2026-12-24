@@ -28,6 +28,11 @@ const (
 	TypeError         = "error"
 )
 
+// The limits of Hello.Protocol.
+const (
+	HelloProtocolMinimum = 1
+)
+
 // The sample rate of Hello.ReferenceSample, and the most bytes it may hold before it is encoded.
 const (
 	HelloReferenceSampleSampleRate = 24000
@@ -38,6 +43,28 @@ const (
 const (
 	SpeechChunkUpAudioSampleRate = 16000
 	SpeechChunkUpAudioMaxBytes   = 32000
+)
+
+// The limits of SpeechRequest.Utterance.
+const (
+	SpeechRequestUtteranceMinimum = 1
+)
+
+// The limits of SpeechRequest.Text.
+const (
+	SpeechRequestTextMinLength = 1
+	SpeechRequestTextMaxLength = 16000
+)
+
+// The limits of Transcript.Text.
+const (
+	TranscriptTextMinLength = 1
+	TranscriptTextMaxLength = 16000
+)
+
+// The limits of SpeechChunkDown.Utterance.
+const (
+	SpeechChunkDownUtteranceMinimum = 1
 )
 
 // The sample rate of SpeechChunkDown.Audio, and the most bytes it may hold before it is encoded.

@@ -18,6 +18,9 @@ from typing import Final, Literal, NotRequired, TypedDict
 
 MAJOR: Final = 1
 
+# The limits of Hello.protocol.
+HELLO_PROTOCOL_MINIMUM: Final = 1
+
 # The sample rate of Hello.reference_sample, and the most bytes it may hold before it is encoded.
 HELLO_REFERENCE_SAMPLE_SAMPLE_RATE: Final = 24000
 HELLO_REFERENCE_SAMPLE_MAX_BYTES: Final = 960000
@@ -25,6 +28,20 @@ HELLO_REFERENCE_SAMPLE_MAX_BYTES: Final = 960000
 # The sample rate of SpeechChunkUp.audio, and the most bytes it may hold before it is encoded.
 SPEECH_CHUNK_UP_AUDIO_SAMPLE_RATE: Final = 16000
 SPEECH_CHUNK_UP_AUDIO_MAX_BYTES: Final = 32000
+
+# The limits of SpeechRequest.utterance.
+SPEECH_REQUEST_UTTERANCE_MINIMUM: Final = 1
+
+# The limits of SpeechRequest.text.
+SPEECH_REQUEST_TEXT_MIN_LENGTH: Final = 1
+SPEECH_REQUEST_TEXT_MAX_LENGTH: Final = 16000
+
+# The limits of Transcript.text.
+TRANSCRIPT_TEXT_MIN_LENGTH: Final = 1
+TRANSCRIPT_TEXT_MAX_LENGTH: Final = 16000
+
+# The limits of SpeechChunkDown.utterance.
+SPEECH_CHUNK_DOWN_UTTERANCE_MINIMUM: Final = 1
 
 # The sample rate of SpeechChunkDown.audio, and the most bytes it may hold before it is encoded.
 SPEECH_CHUNK_DOWN_AUDIO_SAMPLE_RATE: Final = 24000

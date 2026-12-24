@@ -10,7 +10,8 @@ import (
 // check must see, and compares each with the clean rendering through the comparison the
 // check itself uses. The plants are made after the rules have passed the schemas, so no
 // rule stands in a plant's way, and against the clean rendering rather than the tree, so a
-// tree that has already drifted cannot stand in for a plant that fired.
+// tree that has already drifted cannot stand in for a plant that fired. What the self-test
+// does not prove is the reading of the tree: TestADriftIsNamed holds that, in the test job.
 
 // comparison is what decides whether two sets of files are the same. The self-test and the
 // check are given one.
@@ -48,6 +49,17 @@ var plants = []plant{
 			for _, f := range m.fields {
 				if f.kind == kindAudio {
 					f.audio.rate *= 2
+					return true
+				}
+			}
+		}
+		return false
+	}},
+	{"a changed limit", func(s *schema) bool {
+		for _, m := range s.messages {
+			for _, f := range m.fields {
+				if len(f.limits) > 0 {
+					f.limits[0].value++
 					return true
 				}
 			}

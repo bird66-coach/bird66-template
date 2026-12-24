@@ -5,8 +5,9 @@ import (
 	"strings"
 )
 
-// emitTS writes a module of types: the major, the audio figures, a union per enum, a type
-// per message and a union per direction. Audio is the base64 text the frame holds.
+// emitTS writes a module of types: the major, the limits and the audio figures, a union per
+// enum, a type per message and a union per direction. Audio is the base64 text the frame
+// holds.
 func emitTS(s *schema) []byte {
 	var b strings.Builder
 	b.WriteString(header("//", s) + "\n")
@@ -14,10 +15,16 @@ func emitTS(s *schema) []byte {
 	fmt.Fprintf(&b, "export const MAJOR = %d;\n", s.row.major)
 	for _, m := range s.messages {
 		for _, f := range m.fields {
-			if f.kind == kindAudio {
-				name := strings.ToUpper(m.key + "_" + f.name)
+			name := strings.ToUpper(m.key + "_" + f.name)
+			switch {
+			case f.kind == kindAudio:
 				fmt.Fprintf(&b, "\n// The sample rate of %s.%s, and the most bytes it may hold before it is encoded.\n", camel(m.key), f.name)
 				fmt.Fprintf(&b, "export const %s_SAMPLE_RATE = %d;\nexport const %s_MAX_BYTES = %d;\n", name, f.audio.rate, name, f.audio.maxBytes())
+			case len(f.limits) > 0:
+				fmt.Fprintf(&b, "\n// The limits of %s.%s.\n", camel(m.key), f.name)
+				for _, l := range f.limits {
+					fmt.Fprintf(&b, "export const %s_%s = %d;\n", name, strings.ToUpper(l.name), l.value)
+				}
 			}
 		}
 	}

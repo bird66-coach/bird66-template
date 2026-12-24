@@ -52,10 +52,10 @@ func camel(snake string) string {
 	return b.String()
 }
 
-// emitGo writes a package: the major, a constant per type, the enum values, the audio
-// figures, each direction's messages in a comment, since Go has no union to hold them, and
-// a struct per message. An optional field is omitempty, so an optional boolean
-// could not say false apart from being left out; no schema holds one.
+// emitGo writes a package: the major, a constant per type, the enum values, the limits and
+// the audio figures, each direction's messages in a comment, since Go has no union to hold
+// them, and a struct per message. An optional field is omitempty, which would leave out an
+// optional boolean that is false or an integer that is 0, so the reader refuses those.
 func emitGo(s *schema, pkg string) ([]byte, error) {
 	var b strings.Builder
 	b.WriteString(header("//", s) + "\n")
@@ -86,6 +86,15 @@ func emitGo(s *schema, pkg string) ([]byte, error) {
 			case kindAudio:
 				fmt.Fprintf(&b, "// The sample rate of %s.%s, and the most bytes it may hold before it is encoded.\nconst (\n", camel(m.key), camel(f.name))
 				fmt.Fprintf(&b, "\t%sSampleRate = %d\n\t%sMaxBytes = %d\n)\n\n", name, f.audio.rate, name, f.audio.maxBytes())
+			case kindString, kindInteger:
+				if len(f.limits) == 0 {
+					continue
+				}
+				fmt.Fprintf(&b, "// The limits of %s.%s.\nconst (\n", camel(m.key), camel(f.name))
+				for _, l := range f.limits {
+					fmt.Fprintf(&b, "\t%s%s = %d\n", name, camel(l.name), l.value)
+				}
+				b.WriteString(")\n\n")
 			}
 		}
 	}

@@ -32,16 +32,66 @@ const (
 	TypeError       = "error"
 )
 
+// The limits of SessionAuth.Ticket.
+const (
+	SessionAuthTicketMinLength = 1
+	SessionAuthTicketMaxLength = 512
+)
+
+// The limits of Hello.Protocol.
+const (
+	HelloProtocolMinimum = 1
+)
+
+// The limits of Hello.ResumeTicket.
+const (
+	HelloResumeTicketMinLength = 1
+	HelloResumeTicketMaxLength = 512
+)
+
 // The sample rate of SpeechChunkUp.Audio, and the most bytes it may hold before it is encoded.
 const (
 	SpeechChunkUpAudioSampleRate = 16000
 	SpeechChunkUpAudioMaxBytes   = 32000
 )
 
+// The limits of Ready.ResumeTicket.
+const (
+	ReadyResumeTicketMinLength = 1
+	ReadyResumeTicketMaxLength = 512
+)
+
+// The limits of Transcript.Utterance.
+const (
+	TranscriptUtteranceMinimum = 1
+)
+
 // The values of Transcript.Speaker.
 const (
 	TranscriptSpeakerMember = "member"
 	TranscriptSpeakerMentor = "mentor"
+)
+
+// The limits of Transcript.Text.
+const (
+	TranscriptTextMinLength = 1
+	TranscriptTextMaxLength = 16000
+)
+
+// The limits of Disclosure.Utterance.
+const (
+	DisclosureUtteranceMinimum = 1
+)
+
+// The limits of Disclosure.Text.
+const (
+	DisclosureTextMinLength = 1
+	DisclosureTextMaxLength = 16000
+)
+
+// The limits of SpeechChunkDown.Utterance.
+const (
+	SpeechChunkDownUtteranceMinimum = 1
 )
 
 // The sample rate of SpeechChunkDown.Audio, and the most bytes it may hold before it is encoded.
