@@ -33,6 +33,7 @@ var (
 	ErrSupplierHost       = errors.New("config: an outbound host is the supplier's")
 	ErrDependencyVariable = errors.New("config: a variable a dependency would read is set")
 	ErrCredentialURL      = errors.New("config: a variable holds a database URL with credentials")
+	ErrUnknownVariable    = errors.New("config: a variable with the instance's prefix is not one it reads")
 )
 
 // Config is the whole of what the instance is configured with.
@@ -634,6 +635,9 @@ func load(lookup func(string) (string, bool), environ func() []string, suppliers
 	if name := credentialVariable(environ()); name != "" {
 		return Config{}, fmt.Errorf("%w: %s", ErrCredentialURL, name)
 	}
+	if name := unknownVariable(environ()); name != "" {
+		return Config{}, fmt.Errorf("%w: %s", ErrUnknownVariable, name)
+	}
 
 	var c Config
 	for _, vr := range variables {
@@ -695,6 +699,34 @@ func load(lookup func(string) (string, bool), environ func() []string, suppliers
 	}
 	sort.Strings(c.AllowList)
 	return c, nil
+}
+
+// instancePrefix begins the name of every variable the instance reads.
+const instancePrefix = "INSTANCE_"
+
+// unknownVariable returns the first variable, by name, that begins with the instance's
+// prefix, holds more than space, and is in neither table; or "". A setting nobody reads
+// would leave an operator believing that it works, and a rule of the floor has no setting,
+// so the start is refused. The migrator does not ask: it holds nothing of the floor's.
+func unknownVariable(environ []string) string {
+	known := map[string]bool{}
+	for _, v := range variables {
+		known[v.name] = true
+	}
+	for _, v := range migratorVariables {
+		known[v.name] = true
+	}
+	first := ""
+	for _, kv := range environ {
+		name, value, _ := strings.Cut(kv, "=")
+		if !strings.HasPrefix(name, instancePrefix) || known[name] || strings.TrimSpace(value) == "" {
+			continue
+		}
+		if first == "" || name < first {
+			first = name
+		}
+	}
+	return first
 }
 
 // credentialVariable returns the first variable, by name, whose value is a Postgres URL

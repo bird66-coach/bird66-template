@@ -36,7 +36,7 @@ var instanceBuild = strings.Repeat("1b", 32)
 // from the variables a deployment sets.
 func connected(t *testing.T, base string, s secret.Secrets, hub *githubtest.GitHub) config.Config {
 	t.Helper()
-	t.Setenv("DATABASE_URL", "")
+	onlyOwnVariables(t)
 	for k, v := range map[string]string{
 		"INSTANCE_DATABASE_URL": base, "INSTANCE_SECRET": string(s.Current), "INSTANCE_VENDOR_API_KEY": "placeholder-credential",
 		"INSTANCE_GITHUB_REPOSITORY": githubtest.Repository, "INSTANCE_GITHUB_APP_ID": githubtest.AppID, "INSTANCE_GITHUB_APP_PRIVATE_KEY": hub.KeyPEM(),
