@@ -28,6 +28,8 @@ type Business struct {
 	Colours         map[string]string // the roles the operator has set; never nil
 	Logo            bool
 	Backdrop        bool
+	Profile         string // the stored name, empty while none is chosen
+	CoursePosition  string // "hidden" or "shown" under wellbeing, and empty otherwise
 	Defaults        []Role
 	LogoLimits      Limits
 	BackdropLimits  Limits
@@ -45,6 +47,7 @@ func (w *Writer) Business(ctx context.Context) (Business, error) {
 		IntendedPurpose: v.purpose,
 		Colours:         map[string]string{},
 		Logo:            holds(head, core.SlotLogo), Backdrop: holds(head, core.SlotBackdrop),
+		Profile: string(v.setting.Profile), CoursePosition: string(v.setting.CoursePosition),
 		LogoLimits: limits(core.SlotLogo), BackdropLimits: limits(core.SlotBackdrop),
 	}
 	maps.Copy(b.Colours, v.business.Colours)

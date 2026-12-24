@@ -60,6 +60,7 @@ type Finding struct {
 }
 
 // Refusal is a value the checks refused: at most twelve findings, and the count of the rest.
+// A refused profile carries every passage that does not pass under it, and none is counted.
 type Refusal struct {
 	Findings []Finding
 	More     int
@@ -73,24 +74,32 @@ type Invalid struct{ Field, Reason string }
 
 func (i *Invalid) Error() string { return "app: invalid value: " + i.Reason }
 
-// The two reason words that are not a core.ShapeFault.
+// The three reason words that are not a core.ShapeFault.
 const (
-	reasonUnknownField = "unknown_field"
-	reasonWrongValue   = "wrong_value"
+	reasonUnknownField     = "unknown_field"
+	reasonWrongValue       = "wrong_value"
+	reasonNotInThisProfile = "not_in_this_profile"
 )
 
 // maxFindings is how many findings a refusal carries.
 const maxFindings = 12
 
-// profile is the profile every save is checked under until an instance stores its own
-// (Story 3.5).
-const profile = core.ProfileTeaching
-
-// values is what a change is laid over: the head's texts, and the image a save hands in.
+// values is what a change is laid over: the head's texts and its profile, and the image a
+// save hands in. setting is the zero value while no profile is chosen.
 type values struct {
 	business core.Business
 	purpose  string
+	setting  core.ProfileSetting
 	image    core.BrandImage
+}
+
+// checkedUnder is the profile a draft is checked under: the one it holds, and teaching while
+// none is chosen. That default is for drafts alone. The front door has none (Served).
+func (v values) checkedUnder() core.Profile {
+	if v.setting == (core.ProfileSetting{}) {
+		return core.ProfileTeaching
+	}
+	return v.setting.Profile
 }
 
 type member uint8
@@ -114,6 +123,13 @@ type field struct {
 	shape func(c Change) (func(v *values), error)
 	// value is the kind's value once laid, or nil when nothing is left to store.
 	value func(v values) any
+
+	// bar is the reason the head's own values refuse the field whatever it is given, or
+	// empty. Nil is a field no head bars.
+	bar func(v values) string
+	// rechecks marks the field that decides what every check reads: a save of it checks the
+	// whole draft again, and is refused for any passage in it.
+	rechecks bool
 }
 
 var textChecks = []string{core.CheckShape, core.CheckKeyShapes, core.CheckLexicon}
@@ -153,7 +169,7 @@ var fields = []field{
 		},
 	},
 	{
-		name: fieldPurpose, kind: core.KindIntendedPurpose, checks: textChecks,
+		name: core.FieldPurpose, kind: core.KindIntendedPurpose, checks: textChecks,
 		shape: func(c Change) (func(*values), error) {
 			return func(v *values) { v.purpose = core.PurposeText(c.Text) }, core.PurposeShape(c.Text)
 		},
@@ -166,9 +182,33 @@ var fields = []field{
 	},
 	imageField(core.SlotLogo),
 	imageField(core.SlotBackdrop),
+	{
+		name: core.FieldProfile, kind: core.KindProfile, checks: []string{core.CheckShape}, value: settingValue, rechecks: true,
+		shape: func(c Change) (func(*values), error) {
+			chosen, err := core.ChooseProfile(c.Text)
+			return func(v *values) {
+				if v.setting.Profile != chosen.Profile { // the same one again keeps its course position
+					v.setting = chosen
+				}
+			}, err
+		},
+	},
+	{
+		name: core.FieldCoursePosition, kind: core.KindProfile, checks: []string{core.CheckShape}, value: settingValue,
+		shape: func(c Change) (func(*values), error) {
+			position, err := core.ChoosePosition(c.Text)
+			return func(v *values) { v.setting.CoursePosition = position }, err
+		},
+		bar: func(v values) string {
+			if v.setting.Profile != core.ProfileWellbeing {
+				return reasonNotInThisProfile
+			}
+			return ""
+		},
+	},
 }
 
-const fieldPurpose = "intended_purpose"
+func settingValue(v values) any { return v.setting }
 
 func businessValue(v values) any {
 	if v.business.Empty() {
@@ -283,7 +323,7 @@ func (w *Writer) Save(ctx context.Context, author Author, parent string, change 
 		return Saved{}, failed("shape")
 	}
 
-	if f.takes == takesText {
+	if slices.Contains(f.checks, core.CheckKeyShapes) {
 		if found := keyShapes(f.name, change.Text); len(found) > 0 {
 			return Saved{}, refusal(found)
 		}
@@ -297,10 +337,22 @@ func (w *Writer) Save(ctx context.Context, author Author, parent string, change 
 		return Saved{}, ErrDraftMoved
 	}
 
+	if f.bar != nil {
+		if reason := f.bar(held); reason != "" {
+			return Saved{}, &Invalid{Field: f.name, Reason: reason}
+		}
+	}
+	paths, table := f.paths()
+	stored := held.setting
 	lay(&held)
+	if f.rechecks && held.setting == stored {
+		return Saved{RevisionID: head.RevisionID, Unchanged: true}, nil
+	}
+	under := held.checkedUnder()
 	value := f.value(held)
+	ran := core.Passed(f.kind, f.ran(value != nil)...)
 	if value != nil {
-		found, err := lexicon.CheckKind(f.kind, profile, value)
+		found, err := lexicon.CheckKind(f.kind, under, value)
 		if err != nil {
 			return Saved{}, failed("check")
 		}
@@ -308,8 +360,14 @@ func (w *Writer) Save(ctx context.Context, author Author, parent string, change 
 			return Saved{}, refusal(own)
 		}
 	}
+	if f.rechecks {
+		rest, err := w.recheck(ctx, lexicon, under, head.RevisionID, paths)
+		if err != nil {
+			return Saved{}, err
+		}
+		ran = append(ran, rest...)
+	}
 
-	paths, table := f.paths()
 	draft := console.Draft{ParentID: head.RevisionID, NotCarried: paths}
 	var files []core.SnapshotFile
 	for _, have := range head.Files {
@@ -340,7 +398,7 @@ func (w *Writer) Save(ctx context.Context, author Author, parent string, change 
 		return Saved{}, failed("manifest")
 	}
 	version, hash := w.pack()
-	if draft.Checks, err = core.ChecksRecord(profile, version, hash, f.name, core.Passed(f.kind, f.ran(value != nil)...)); err != nil {
+	if draft.Checks, err = core.ChecksRecord(under, version, hash, f.name, ran); err != nil {
 		return Saved{}, failed("checks record")
 	}
 	draft.Author = author.Kind + ":" + author.ID
@@ -353,6 +411,33 @@ func (w *Writer) Save(ctx context.Context, author Author, parent string, change 
 		return Saved{}, fmt.Errorf("%w: %w", ErrStore, err)
 	}
 	return Saved{RevisionID: draft.RevisionID}, nil
+}
+
+// recheck checks every file of a revision under a profile, but for the ones the save
+// replaces, and returns the checks that ran. One failing passage anywhere is a refusal, and
+// the refusal names them all: each once for each rule it breaks in each field, with no cut.
+func (w *Writer) recheck(ctx context.Context, lexicon *core.CompiledLexicon, under core.Profile, revisionID string, replaced []string) ([]core.CheckRun, error) {
+	files, err := w.store.Files(ctx, revisionID)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrStore, err)
+	}
+	for _, path := range replaced {
+		delete(files, path)
+	}
+	found, ran, err := core.CheckSnapshot(lexicon, under, files)
+	if err != nil {
+		return nil, failed("stored files")
+	}
+	var all []Finding
+	for _, c := range found {
+		if one := finding(c); !slices.Contains(all, one) {
+			all = append(all, one)
+		}
+	}
+	if len(all) > 0 {
+		return nil, &Refusal{Findings: all}
+	}
+	return ran, nil
 }
 
 // changeKind is the kind of change a revision records, by the table its save wrote to.
@@ -379,7 +464,8 @@ func (f field) file(value any) (console.File, error) {
 	return console.File{SnapshotFile: core.SnapshotFile{Path: path, SHA256: core.HashOf(body)}, Table: table, Body: body}, nil
 }
 
-// head reads the newest revision and the text values it holds.
+// head reads the newest revision, the text values it holds and its profile. A profile file
+// that is there and does not read is a failure: to go on would be to guess what to check.
 func (w *Writer) head(ctx context.Context) (console.Head, values, error) {
 	var texts []string
 	for _, p := range core.ContentPaths() {
@@ -398,6 +484,9 @@ func (w *Writer) head(ctx context.Context) (console.Head, values, error) {
 		}
 	}
 	v.purpose = core.PurposeText(string(head.Bodies[core.PathIntendedPurpose]))
+	if v.setting, _, err = core.SnapshotProfile(head.Bodies); err != nil {
+		return console.Head{}, values{}, failed("stored profile file")
+	}
 	return head, v, nil
 }
 
@@ -417,10 +506,15 @@ func ownFindings(f field, found []core.Finding) []Finding {
 		if c.Field != f.name {
 			continue
 		}
-		statement, _ := core.RuleStatement(c.Rule)
-		out = append(out, Finding{Field: c.Field, Passage: c.Passage, Rule: c.Rule, Statement: statement})
+		out = append(out, finding(c))
 	}
 	return out
+}
+
+// finding is a core finding as this package hands it on, with its rule stated.
+func finding(c core.Finding) Finding {
+	statement, _ := core.RuleStatement(c.Rule)
+	return Finding{Field: c.Field, Passage: c.Passage, Rule: c.Rule, Statement: statement}
 }
 
 // keyShapes is a finding for each key rule the text matches. It names the rule and withholds
