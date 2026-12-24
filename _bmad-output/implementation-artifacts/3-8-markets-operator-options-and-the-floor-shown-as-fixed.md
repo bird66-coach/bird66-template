@@ -475,16 +475,15 @@ A row that turns another test red as well is recorded with that test's name, and
 
 **Preconditions, 25 December 2026.**
 - P1: `Save`, `Publish` and `CheckSnapshot` are on `main` (3.2, 3.4 and 3.5 merged).
-- P2: 3.6 and 3.7 are not on `main`, so this story adds `Finding.Label`, in `core` and `app`. Story 3.1's Group S is not merged, so a running instance answers every save with 503 `checks_unavailable`; the tests, the floor table and the walk hand in a pack and a lexicon of their own.
-- P3, before this story: 23 console routes, 7 migrations, 15 required checks. After it and Story 4.1: 27, 9 and 16, and the seam check pins 35 routes.
+- P2: 3.6 and 3.7 were not on `main`, so this story added `Finding.Label`, in `core` and `app`. 3.6 landed at the end and brought the same field (see the second merge below); 3.7 is not on `main`. Story 3.1's Group S is not merged, so a running instance answers every save with 503 `checks_unavailable`; the tests, the floor table and the walk hand in a pack and a lexicon of their own.
+- P3, before this story: 23 console routes, 7 migrations, 15 required checks. After it and Stories 4.1 and 3.6: 31, 9 and 16, and the seam check pins 39 routes.
 - P4: clean, both gates 0. Docker, Node and Postgres were there.
 
-**Mutation table.** One script, in a scratch worktree at the merge commit 7bdeff3. Each row: the named test green, the change made, the test red with the expected words, the file restored byte for byte, `git status` clean at the end. **All 27 rows held.** Row 23 was run against both of its guards. Three further guards were planted and held: `lexiconcheck` skipping `CheckOverlays`, the route taking an unknown key, and a floor row the CI job does not name.
+**Mutation table.** One script, in a scratch worktree, run whole at 7bdeff3 (the merge after Story 4.1) and again whole at 694f679 (the merge after Story 3.6), with the same result. Each row: the named test green, the change made, the test red with the expected words, the file restored byte for byte, `git status` clean at the end. **All 27 rows held.** Row 23 was run against both of its guards. Three further guards were planted and held: `lexiconcheck` skipping `CheckOverlays`, the route taking an unknown key, and a floor row the CI job does not name.
 - **Row 2 was green at first.** The test planted an entry for `25_plus` alone, so a rule that read only `18_24` passed. The test now plants each band alone (d04ca08).
 - Row 13 (the event appended after the commit) is made by moving the append below the commit. Row 7 turns three file plants of the floor table red, not one. Row 22 turns `TestEveryJobIsARequiredCheck` red.
-- Rows 21 and 27 were run again at e5d099b, after the tab changed.
 
-**The walk (G3).** A headless browser on `localhost`, with a stand-in for the sign-in and for GitHub, the tests' own pack and lexicon, and the real routes, `Writer` and database. Run on the final build of the page.
+**The walk (G3).** A headless browser on `localhost`, with a stand-in for the sign-in and for GitHub, the tests' own pack and lexicon, and the real routes, `Writer` and database. Run on the final build of the page, with Story 3.6 merged in.
 
 | Step | What the page showed |
 |---|---|
@@ -497,6 +496,7 @@ A row that turns another test red as well is recorded with that test's name, and
 | `AU` closed too | its market says "You also close this country below, so its members are refused." |
 | break prompt | 61: the refusal block, CCR-31; 30: saved |
 | options | each of the three saved; approval words permitted, "Our endorsed method." saved as the tagline, then refused again: the passage listed under CCR-12, and "The option stays as it was." |
+| a document named `AU` with the same words | saved while the words are permitted; the option turned back is refused, and lists the tagline and "Document: AU" |
 | ceiling | "In your draft: 75 US dollars a day" with nothing served; "75 US dollars a day" once served; a later draft of 80 beside it |
 | keyboard alone | no stop in a fixed block; a length saved with Enter; Yukon, Canada added; a 2-pixel focus outline |
 | 360 pixels wide | no sideways scroll |
@@ -525,12 +525,18 @@ One fault was found by the first walk: with a pack that marks no approval words,
 
 **The merge with Story 4.1,** which landed while this was built. Its migration keeps 0008 and this story's is 0009. A snapshot stands in four file tables. In `app`, a field's `shape` takes one `desk` (the pack and the time), `texts` gives one type of `part` (field, label, text), and one constant says where a day begins first. An empty list, like a removed record, records no `key_shapes`.
 
+**The merge with Story 3.6 (694f679),** which landed while the first push was in CI. No migration of its own.
+- `NewWriter` takes the whole pack and 3.6's document settings. An upload has no `shape` of its own: its file is read by `Writer.open`, beside the other fields' shapes.
+- `rechecks` is a function of the values, as this story needs, and `fault` is 3.6's. `Invalid` carries the row, the size and the room.
+- `Finding.Label` now has two meanings: the row of a list, or a document's name. `Refusal.svelte` tells them apart by the field, since a document may be called "AU".
+- The approval option reaches a document's text with no further code. `TestApprovalWordsInADocumentFollowTheOption` holds it.
+
 **Validation: one round, three read-only agents, about 160 items.** Nothing outright wrong in the server. In the tab one real fault: a list begun on one draft could replace a newer one with nothing said. 12 findings in all:
 - **8 fixed** (e5d099b): the list above; a place chosen and not added read as saved; an answer that named a row by number stayed when a row left; the tab left during a save showed the old list; a pack that closed one place in two rows would have broken the page; the read's failure was not in a standing live region; two buttons were both called "Add"; two stale comments.
 - **4 left as they are:** the JSON decoder matches a key in any case and takes the last of a repeated one, which can open nothing; an unchanged markets list that a later pack no longer covers is refused and not "unchanged" (decision 8); a refused list in the tab's read is held by `TestTheOverlaysAreSaved` and not by `TestTheMarketsRead`; `app` compares whole bytes for one of the three lists, and `core` holds all three.
 - **Not re-checked by any independent agent:** all eight fixes. They were checked by the session's own walk and tests.
 
-**Verified on this machine:** the whole suite with the race detector and a database, 36 packages, at e5d099b; format, vet (also with `egressplant`), the seam check, both scans on the tree and the history, the schema and isolation gates, the pack job, the floor job, protocol drift, the web check and build, and the committed copy equal to the build. The deploy check passed at 7bdeff3, before the last two commits; its first run failed because an image it had just built was gone, while another session ran the same check on the same Docker, and the second passed.
+**Verified on this machine:** at 694f679, the whole suite with the race detector and a database, 37 packages; format, vet (also with `egressplant`), the seam check, both scans on the tree and the history, the schema and isolation gates, the pack job, the floor job, protocol drift, the web check and build, and the committed copy equal to the build. The deploy check passed at 7bdeff3 and at 694f679. One run of it at each failed first for a cause outside the tree: another session was running the same check on the same Docker. Commits after 694f679 change only records.
 
 **Not verified:** no real instance, no signed pack, no real GitHub, no screen reader. The voice, iOS and Android jobs were not run here, because no file of theirs changed; CI runs them.
 
@@ -567,6 +573,7 @@ Changed:
 - `_bmad-output/implementation-artifacts/sprint-status.yaml`
 - `ci/required-checks.tsv`
 - `docs/setup-guide.md`
+- `server/app/knowledge.go`
 - `server/app/processors.go`
 - `server/app/processors_test.go`
 - `server/app/profile_test.go`
@@ -634,3 +641,4 @@ Changed:
 - 25 December 2026: created by an unattended session under the owner's standing instructions of 24 December 2026, against 72dc4b1. Seven rulings listed for the owner's read and each taken under delegation; no changeset; the owner-queue file started. Status ready-for-dev.
 - 25 December 2026, develop step: the story brought up to date against the tree. **Corrections:** the options line of the epics now also has "approval words in my own copy" (refused), as "For the owner's read" foretold, and the design already held it. The required checks were fifteen and are sixteen (`theFourteen` had become `theFifteen`). `CheckSnapshot` takes the lexicon, the profile and the files; `NewWriter` takes the whole verified pack, which `Compose` needs. The migration is `0009`. The word the scan refuses is replaced throughout (delegated ruling 8), so decision 18's last row plants `strict_no_voice_identity` and `INSTANCE_STRICT_NO_VOICE_IDENTITY`. A file plant is written in the kind's own form, or the reader refuses it before the pack is asked. `TestTheContentRow` in `lexiconcheck` gained three rows. The Library of Congress list is the source decision 2 left open.
 - 25 December 2026: developed on `story/3-8-develop`; `main` merged in after Story 4.1; one validation round, eight findings fixed; 27 mutation rows held. Status review.
+- 25 December 2026: `main` merged in after Story 3.6; one test added for the approval option over a document; every check, the mutation table, the walk and the deploy check run again.
