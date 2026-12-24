@@ -83,6 +83,7 @@ func TestCheckSnapshotReadsEveryFile(t *testing.T) {
 	}{
 		"a path no kind owns":                 {"courses/one.json", "{}\n", ErrUnknownPath},
 		"a business file that does not parse": {PathBusiness, "{", ErrKindValue},
+		"a business file with more after it":  {PathBusiness, "{}}{\"tagline\":\"" + lesson + "\"}", ErrKindValue},
 		"a profile file that does not read":   {PathProfile, "{}\n", ErrKindValue},
 		"an image that is none":               {"branding/logo.png", "no picture", ErrKindValue},
 	} {

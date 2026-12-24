@@ -191,6 +191,13 @@
       }
       if (code === 'draft_moved') {
         await read();
+        // The newer draft may have left the wellbeing profile, and the position's group with
+        // it: the answer goes under the profile, and a choice that is no longer one is let go.
+        if (field === 'course_position' && draft.profile !== 'teaching_profile') {
+          delete unsaved.choices.course_position;
+          answers.profile = { message: reasons.not_in_this_profile };
+          return;
+        }
       }
       answers[field] = { message: imageRoute && code === 'bad_request' ? t.imageTooLarge : (words[code] ?? t.failed) };
     } finally {

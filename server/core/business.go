@@ -84,7 +84,7 @@ func ParseBusiness(body []byte) (Business, error) {
 	if err := dec.Decode(&b); err != nil {
 		return Business{}, fmt.Errorf("%w: a business file that does not parse", ErrKindValue)
 	}
-	if dec.More() {
+	if !json.Valid(body) {
 		return Business{}, fmt.Errorf("%w: a business file with more after it", ErrKindValue)
 	}
 	if b.Colours == nil {
