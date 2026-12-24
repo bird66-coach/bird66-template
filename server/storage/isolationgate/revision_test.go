@@ -56,8 +56,8 @@ func addRevision(t *testing.T, x execer, parent string) string {
 
 func addFiles(t *testing.T, x execer, revision string) {
 	t.Helper()
-	for _, table := range fileTables {
-		mustExec(t, x, `INSERT INTO `+table+` (revision_id, path, body, sha256) VALUES ($1, 'a.txt', 'x', $2)`, revision, digest(t))
+	for _, table := range fileTables { // a path every table's own bound takes
+		mustExec(t, x, `INSERT INTO `+table+` (revision_id, path, body, sha256) VALUES ($1, 'configuration/a.json', 'x', $2)`, revision, digest(t))
 	}
 }
 
