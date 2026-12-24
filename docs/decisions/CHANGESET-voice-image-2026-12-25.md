@@ -2,7 +2,8 @@
 
 **Date:** 25 December 2026
 **Prepared by:** the agent, in Story 5.6's create step (`_bmad-output/implementation-artifacts/5-6-the-voice-service-listen-and-speak-without-keeping-anything.md`, delegated ruling 1)
-**Status:** APPROVED UNDER DELEGATION (owner's instruction of 24 December 2026), awaiting the owner's ratification. Not yet applied: Story 5.6's development applies it at task A0, with its checks.
+**Status:** APPLIED 25 December 2026 by Story 5.6's development at task A0, all three edits as written, under delegation (owner's instruction of 24 December 2026), awaiting the owner's ratification.
+**Original status:** APPROVED UNDER DELEGATION (owner's instruction of 24 December 2026), awaiting the owner's ratification. Not yet applied: Story 5.6's development applies it at task A0, with its checks.
 **Authority:** the owner's standing instructions of 24 December 2026 to every unattended session: a changeset a story needs is written by its create step with this status and applied by its development, and the owner ratifies or overturns it afterwards. "Changes to governing documents are prepared as changesets for the owner, never edited by an agent" (FR-91). All three edits are to the architecture spine in this tree. Nothing else changes a governing document.
 
 This file names no other business and not the owner (D-15; CCR-59).
@@ -19,6 +20,8 @@ The spine pins two packages that want different versions of NVIDIA's libraries, 
 So one image holds both, on an older runtime than the table names.
 
 ## Edit 1: the Stack table
+
+*Applied 25 December 2026, by exact text match.*
 
 **File:** `_bmad-output/planning-artifacts/architecture/architecture-mentor-scaffold-2026-09-27/ARCHITECTURE-SPINE.md`, the Stack table (line 307 on 25 December 2026). Matched by its text, which occurs once.
 
@@ -38,6 +41,8 @@ New text:
 
 ## Edit 2: what serves the socket
 
+*Applied 25 December 2026, by exact text match.*
+
 **File:** the same table (lines 302 and 303). Two rows, matched together, become one.
 
 Current text:
@@ -56,6 +61,8 @@ New text:
 **The reason:** the service speaks one WebSocket and has no HTTP route left, so it needs neither package. Nothing else in the tree uses them.
 
 ## Edit 3: the deferred question
+
+*Applied 25 December 2026, by exact text match.*
 
 **File:** the same, under "Deferred" (line 407). Matched by its text, which occurs once.
 

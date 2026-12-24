@@ -17,7 +17,6 @@ content
 **/_to_delete
 .claude/settings.local.json
 **/*.test
-tts/out
 **/xcuserdata
 **/*.xcuserdatad
 ios/Local.xcconfig
