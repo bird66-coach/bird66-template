@@ -1,0 +1,427 @@
+<script lang="ts">
+  import { Refused, saveImage, saveValue, type Business, type Finding, type Image, type Saved } from './api';
+  import Refusal from './Refusal.svelte';
+  import { unsaved, type TextField } from './unsaved';
+  import copy from './copy.json';
+
+  // The Business tab: each field is saved by itself, as one draft revision. draft is the head
+  // as the frame last read it, and read reads it again.
+  let {
+    draft,
+    unavailable,
+    read,
+    onSignedOut,
+  }: { draft: Business | null; unavailable: boolean; read: () => Promise<boolean>; onSignedOut: () => void } = $props();
+
+  // Every word this component shows is a row of copy.json, but for a role's name and a
+  // finding's own text, which the instance sends.
+  const t = {
+    reading: copy['console.business.reading'],
+    unavailable: copy['console.business.unavailable'],
+    save: copy['console.business.save'],
+    saved: copy['console.business.saved'],
+    host: copy['console.business.domain.host'],
+    nothingMoves: copy['console.business.domain.nothing_moves'],
+    colours: copy['console.business.colours.heading'],
+    coloursExplain: copy['console.business.colours.explain'],
+    own: copy['console.business.colours.own'],
+    limitBytes: copy['console.business.image.limit.bytes'],
+    limitSide: copy['console.business.image.limit.side'],
+    limitEnd: copy['console.business.image.limit.end'],
+    likeness: copy['console.business.image.likeness'],
+    remove: copy['console.business.image.remove'],
+    noneChosen: copy['console.business.image.none_chosen'],
+    failed: copy['console.business.status.failed'],
+    otherInvalid: copy['console.business.invalid.other'],
+    imageTooLarge: copy['console.business.invalid.image_too_large'],
+  };
+
+  const texts: { field: TextField; label: string }[] = [
+    { field: 'name', label: copy['console.business.name.label'] },
+    { field: 'tagline', label: copy['console.business.tagline.label'] },
+    { field: 'domain', label: copy['console.business.domain.label'] },
+    { field: 'intended_purpose', label: copy['console.business.purpose.label'] },
+  ];
+  const grounds = [
+    { ground: 'light', heading: copy['console.business.colours.light'] },
+    { ground: 'dark', heading: copy['console.business.colours.dark'] },
+    { ground: 'dark_card', heading: copy['console.business.colours.dark_card'] },
+  ];
+  const images: { field: Image; label: string; alt: string }[] = [
+    { field: 'logo', label: copy['console.business.image.logo.label'], alt: copy['console.business.image.logo.alt'] },
+    {
+      field: 'backdrop',
+      label: copy['console.business.image.backdrop.label'],
+      alt: copy['console.business.image.backdrop.alt'],
+    },
+  ];
+
+  // What is said for each reason word an invalid value comes back with, and for each other
+  // refusal the instance names.
+  const reasons: Record<string, string> = {
+    unknown_field: copy['console.business.invalid.unknown_field'],
+    wrong_value: copy['console.business.invalid.wrong_value'],
+    not_utf8: copy['console.business.invalid.not_utf8'],
+    too_long: copy['console.business.invalid.too_long'],
+    not_one_line: copy['console.business.invalid.not_one_line'],
+    control_character: copy['console.business.invalid.control_character'],
+    not_a_host_name: copy['console.business.invalid.not_a_host_name'],
+    not_a_colour: copy['console.business.invalid.not_a_colour'],
+    unknown_role: copy['console.business.invalid.unknown_role'],
+    not_an_image: copy['console.business.invalid.not_an_image'],
+    image_too_large: t.imageTooLarge,
+    image_too_wide: copy['console.business.invalid.image_too_wide'],
+    image_stored_too_large: copy['console.business.invalid.image_stored_too_large'],
+  };
+  const words: Record<string, string> = {
+    draft_moved: copy['console.business.status.draft_moved'],
+    checks_unavailable: copy['console.business.status.checks_unavailable'],
+    store_unavailable: copy['console.business.status.store_unavailable'],
+  };
+
+  // What was typed and not saved, and each field's last answer.
+  let typed = $state<Partial<Record<TextField, string>>>({ ...unsaved.texts });
+  let ownColours = $state<Record<string, string> | null>(unsaved.colours);
+  let files = $state<Partial<Record<Image, File>>>({});
+  type Answer = { message: string } | { findings: Finding[]; more: number };
+  let answers = $state<Record<string, Answer>>({});
+  let busy = $state(false);
+
+  const colours = $derived(ownColours ?? draft?.colours ?? {});
+
+  function type(field: TextField, value: string) {
+    typed[field] = value;
+    unsaved.texts[field] = value;
+  }
+
+  function setColour(role: string, value: string | null) {
+    const next = { ...colours };
+    if (value === null) {
+      delete next[role];
+    } else {
+      next[role] = value;
+    }
+    ownColours = next;
+    unsaved.colours = next;
+  }
+
+  // run saves one field and shows its answer under it. stored is called once the value is
+  // stored and the head read again, to let go of what was typed. imageRoute reads a body the
+  // instance could not take as a file over the limit, which is what cuts one.
+  async function run(field: string, save: (parent: string) => Promise<Saved>, stored: () => void, imageRoute = false) {
+    if (!draft) {
+      return;
+    }
+    busy = true;
+    delete answers[field];
+    try {
+      const saved = await save(draft.revision_id);
+      if (saved.kind === 'refused') {
+        answers[field] = { findings: saved.findings, more: saved.more };
+      } else if (saved.kind === 'invalid') {
+        answers[field] = { message: reasons[saved.reason] ?? t.otherInvalid };
+      } else {
+        if (await read()) {
+          stored();
+        }
+        answers[field] = { message: t.saved };
+      }
+    } catch (err) {
+      const code = err instanceof Refused ? err.code : '';
+      if (code === 'signed_out') {
+        onSignedOut();
+        return;
+      }
+      if (code === 'draft_moved') {
+        await read();
+      }
+      answers[field] = { message: imageRoute && code === 'bad_request' ? t.imageTooLarge : (words[code] ?? t.failed) };
+    } finally {
+      busy = false;
+    }
+  }
+
+  function saveText(field: TextField) {
+    const value = typed[field] ?? draft?.[field] ?? '';
+    return run(
+      field,
+      (parent) => saveValue(parent, field, value),
+      () => {
+        if (typed[field] === value) {
+          delete typed[field];
+          delete unsaved.texts[field];
+        }
+      },
+    );
+  }
+
+  function saveColours() {
+    const value = colours;
+    return run(
+      'colours',
+      (parent) => saveValue(parent, 'colours', value),
+      () => {
+        if (ownColours === value) {
+          ownColours = null;
+          unsaved.colours = null;
+        }
+      },
+    );
+  }
+
+  function saveFile(field: Image) {
+    const file = files[field];
+    if (!file) {
+      answers[field] = { message: t.noneChosen };
+      return;
+    }
+    if (draft && file.size > draft.limits[field].bytes) {
+      answers[field] = { message: t.imageTooLarge };
+      return;
+    }
+    return run(field, (parent) => saveImage(parent, field, file), () => {}, true);
+  }
+
+  const removeFile = (field: Image) => run(field, (parent) => saveImage(parent, field, null), () => {}, true);
+</script>
+
+{#snippet answer(field: string)}
+  {@const given = answers[field]}
+  <div class="answer" id={'answer-' + field} role="status" aria-live="polite">
+    {#if given && 'findings' in given}
+      <Refusal findings={given.findings} more={given.more} />
+    {:else if given}
+      <p>{given.message}</p>
+    {/if}
+  </div>
+{/snippet}
+
+{#if draft}
+  <div class="form">
+    {#each texts as row (row.field)}
+      <form class="card" onsubmit={(event) => (event.preventDefault(), saveText(row.field))}>
+        <label for={'field-' + row.field}>{row.label}</label>
+        {#if row.field === 'intended_purpose'}
+          <textarea
+            id={'field-' + row.field}
+            rows="6"
+            aria-describedby={'answer-' + row.field}
+            value={typed[row.field] ?? draft[row.field]}
+            oninput={(event) => type(row.field, event.currentTarget.value)}
+          ></textarea>
+        {:else}
+          <input
+            id={'field-' + row.field}
+            type="text"
+            autocomplete="off"
+            aria-describedby={'answer-' + row.field}
+            value={typed[row.field] ?? draft[row.field]}
+            oninput={(event) => type(row.field, event.currentTarget.value)}
+          />
+        {/if}
+        {#if row.field === 'domain'}
+          <p class="note">{t.host}<span class="value">{draft.host}</span></p>
+          <p class="note">{t.nothingMoves}</p>
+        {/if}
+        {@render answer(row.field)}
+        <button class="primary" type="submit" disabled={busy}>{t.save}</button>
+      </form>
+    {/each}
+
+    <section class="card" aria-labelledby="colours-heading">
+      <h2 id="colours-heading">{t.colours}</h2>
+      <p class="note">{t.coloursExplain}</p>
+      {#each grounds as set (set.ground)}
+        <h3>{set.heading}</h3>
+        <ul class="roles">
+          {#each draft.defaults.filter((d) => d.ground === set.ground) as role (role.role)}
+            <li>
+              <input
+                id={'role-' + role.role}
+                type="color"
+                disabled={!(role.role in colours)}
+                value={colours[role.role] ?? role.value}
+                oninput={(event) => setColour(role.role, event.currentTarget.value)}
+              />
+              <label for={'role-' + role.role} id={'role-name-' + role.role}>{role.role}</label>
+              <label class="own">
+                <input
+                  type="checkbox"
+                  aria-describedby={'role-name-' + role.role}
+                  checked={role.role in colours}
+                  onchange={(event) => setColour(role.role, event.currentTarget.checked ? role.value : null)}
+                />
+                {t.own}
+              </label>
+            </li>
+          {/each}
+        </ul>
+      {/each}
+      {@render answer('colours')}
+      <button class="primary" type="button" disabled={busy} onclick={saveColours}>{t.save}</button>
+    </section>
+
+    {#each images as row (row.field)}
+      <section class="card" aria-labelledby={'label-' + row.field}>
+        <label for={'field-' + row.field} id={'label-' + row.field}>{row.label}</label>
+        {#if draft[row.field]}
+          <img src={'/v1/console/business/image/' + row.field + '?r=' + draft.revision_id} alt={row.alt} />
+        {/if}
+        <input
+          id={'field-' + row.field}
+          type="file"
+          accept="image/png,image/jpeg"
+          aria-describedby={'answer-' + row.field}
+          onchange={(event) => (files[row.field] = event.currentTarget.files?.[0])}
+        />
+        <p class="note">
+          {t.limitBytes}{draft.limits[row.field].bytes / 1024}{t.limitSide}{draft.limits[row.field].side}{t.limitEnd}
+        </p>
+        <p class="note">{t.likeness}</p>
+        {@render answer(row.field)}
+        <div class="actions">
+          <button class="primary" type="button" disabled={busy} onclick={() => saveFile(row.field)}>{t.save}</button>
+          {#if draft[row.field]}
+            <button class="text" type="button" disabled={busy} onclick={() => removeFile(row.field)}>{t.remove}</button>
+          {/if}
+        </div>
+      </section>
+    {/each}
+  </div>
+{:else}
+  <p class="note" role="status">{unavailable ? t.unavailable : t.reading}</p>
+{/if}
+
+<style>
+  .form {
+    display: grid;
+    gap: var(--space-5);
+    max-width: var(--space-reading-max);
+  }
+  .card {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-3);
+    padding: var(--space-5);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-card);
+  }
+  h2,
+  h3,
+  p {
+    margin: 0;
+  }
+  h2,
+  label {
+    font-family: var(--type-label-font-family);
+    font-size: var(--type-label-font-size);
+    font-weight: var(--type-label-font-weight);
+    letter-spacing: var(--type-label-letter-spacing);
+    color: var(--fg-1);
+  }
+  h3 {
+    font: inherit;
+    color: var(--fg-3);
+  }
+  .note {
+    color: var(--fg-3);
+  }
+  .value {
+    color: var(--fg-1);
+    overflow-wrap: anywhere;
+  }
+  input[type='text'],
+  textarea {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: var(--space-touch-min);
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--border-control);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+    color: var(--fg-1);
+    font: inherit;
+  }
+  textarea {
+    resize: vertical;
+  }
+  input[type='file'] {
+    max-width: 100%;
+    font: inherit;
+    color: var(--fg-2);
+  }
+  .roles {
+    display: grid;
+    gap: var(--space-2);
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .roles li {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  input[type='color'] {
+    width: var(--space-7);
+    height: var(--space-touch-min);
+    padding: var(--space-1);
+    border: 1px solid var(--border-control);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+  }
+  .own {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--space-touch-min);
+    font-weight: 400;
+    color: var(--fg-2);
+  }
+  img {
+    max-width: 100%;
+    max-height: 12rem;
+  }
+  .answer {
+    width: 100%;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4);
+  }
+  .primary {
+    min-height: var(--space-touch-min);
+    padding: var(--space-3) var(--space-6);
+    border: 0;
+    border-radius: var(--radius-full);
+    background: var(--btn-primary-bg);
+    color: var(--btn-primary-fg);
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .primary:hover {
+    background: var(--btn-primary-hover);
+  }
+  .text {
+    min-height: var(--space-touch-min);
+    padding: var(--space-2) 0;
+    border: 0;
+    background: none;
+    color: var(--link);
+    font: inherit;
+    cursor: pointer;
+  }
+  .text:hover {
+    color: var(--link-hover);
+  }
+  button:disabled {
+    cursor: default;
+    opacity: 0.6;
+  }
+</style>

@@ -527,11 +527,11 @@ Not put to the owner again.
 
 ### Group F: the web (AC 2, 5, 6)
 
-- [ ] **F1.** `api.ts`: the read, the two saves, a result type that carries a refusal's findings or an invalid field's reason. `unsaved.ts` (decision 13).
-- [ ] **F2.** `Refusal.svelte` and `Business.svelte` (decision 13); `Frame.svelte`'s name slot, tab and stylesheet link.
-- [ ] **F3.** Every string in `copy.json`, each reason word's row, each image's text alternative, the three grounds' headings, the switch's label and the two 503 lines among them; the placeholder sentence and the two card labels removed. No literal colour, no `style=`, no colour name outside the console's fifteen, and no colour as an example in a copy row.
-- [ ] **F4.** The stylesheet link in the app's and the embed's page (decision 12); `TestTheMemberEntriesLinkTheServedStylesheet`.
-- [ ] **F5.** Rebuild, copy, commit the static copy. The `transport/web` tests and 3.1's copy tests pass.
+- [x] **F1.** `api.ts`: the read, the two saves, a result type that carries a refusal's findings or an invalid field's reason. `unsaved.ts` (decision 13).
+- [x] **F2.** `Refusal.svelte` and `Business.svelte` (decision 13); `Frame.svelte`'s name slot, tab and stylesheet link.
+- [x] **F3.** Every string in `copy.json`, each reason word's row, each image's text alternative, the three grounds' headings, the switch's label and the two 503 lines among them; the placeholder sentence and the two card labels removed. No literal colour, no `style=`, no colour name outside the console's fifteen, and no colour as an example in a copy row.
+- [x] **F4.** The stylesheet link in the app's and the embed's page (decision 12); `TestTheMemberEntriesLinkTheServedStylesheet`.
+- [x] **F5.** Rebuild, copy, commit the static copy. The `transport/web` tests and 3.1's copy tests pass.
 
 ### Group G: proofs
 

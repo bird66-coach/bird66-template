@@ -1,0 +1,1 @@
+import{f as e,g as t,m as n}from"./disclose-version-YOOgXBZv.js";import"./legacy-Bbrfjz0z.js";var r=t(`<div class="ground-dark"></div>`);function i(e){var t=r();n(e,t)}var a={"embed.no_root":`the page has no root element`},o=document.getElementById(`root`);if(!o)throw Error(a[`embed.no_root`]);e(i,{target:o});
