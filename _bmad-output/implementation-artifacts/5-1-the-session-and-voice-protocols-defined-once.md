@@ -385,8 +385,9 @@ Rows 11 and 12 each turn more than one case red (two and three), so their (b) ne
 4. **In Go, each direction's messages are a comment,** since Go has no union to carry the direction's description.
 
 **Verified.**
-- `go test -race ./...` with a database of its own and `INSTANCE_REQUIRE_DB=1`: passes. It ran before the validation round's corrections. After them, the packages they touch ran again: `protocolcheck`, `requiredchecks`, `transport` and `adapters/voice`.
+- `go test -race ./...` with a database of its own and `INSTANCE_REQUIRE_DB=1`: passes, before the validation round's corrections and again on the finished code.
 - gofmt, vet, the seam check (all 19), the schema gate, the isolation gate, denyscan and the boundary gate over the tree and over the range; actionlint 1.7.12 on the workflow.
+- The deploy check, in full: passes with `-work` naming a directory under the home directory. Without it two runs failed before reaching the image, because this machine's Docker cannot mount the system's temporary directory, which the README describes.
 - `npm ci`, `npm run check`, `npm run build` and the web copy: `static/` unchanged. A type error planted in `session_v1.ts` turned `npm run check` red, so the new directory is read.
 - `python3 -I tts/voice_v1.py`: exit 0, on Python 3.14.
 - A general JSON Schema validator (Python's `jsonschema`, in a scratch environment, not in the tree) accepts both schemas as draft 2020-12, nine good messages, and refuses seven bad ones.
