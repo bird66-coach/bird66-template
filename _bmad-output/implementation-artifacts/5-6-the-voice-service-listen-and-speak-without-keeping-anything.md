@@ -1,0 +1,405 @@
+---
+baseline_commit: 8121c68
+---
+
+# Story 5.6: The voice service: listen and speak without keeping anything
+
+Status: ready-for-dev
+
+<!-- Created 25 December 2026 by bmad-create-story, in an unattended session, against 8121c68, which is `main` after Story 3.3 (#17); it was read and drafted against 72dc4b1, and every cite into a file Story 3.3 changed was read again. Every cite is against 8121c68 unless it names the archive, a package or a URL; the archive is read at its own `main`, 0fe4d38.
+
+Read by the session itself, with no extraction agents: epics:1079-1291; the spine's AD-2, AD-4, AD-5, AD-7, AD-21, AD-22, AD-24, AD-28, conventions, Stack, seed and Deferred; the archived PRD's FR-8, FR-11, FR-14 to FR-17, D-8 and D-10; the archived changeset on the recogniser's pin and the measurement plan; Story 5.1 whole and Story 5.2's lines on voice; `deferred-work.md`'s six items for this story; all of `tts/`, the voice adapter, the workflow and its tests.
+
+Tried in a scratch directory, on an Apple Silicon Mac's processor: the four models in one process on the packages decision 3 names, at the versions of the table in fact 3 (facts 4 to 9); the three lock files resolved with hashes and wheels only; the CUDA part of three onnxruntime wheels read for the libraries it names; the dependency scan over the lock files. Not tried: a Linux image, a GPU, a GitHub runner.
+
+Validation: one round, three read-only agents: one on the cites and quotes, one on the code and the checks, one on the packages and the models. About 255 claims checked; the story statement, the nine criteria and the changeset's two quotes compared by script and found exact. 32 findings, two of them made twice, 6 called outright wrong: the reason given for 1.24.4 (the recogniser's latest release allows what the one before refused); the recogniser's time limit; a trap about providers; the weights kept inside the tree, which the dependency scan would have refused; two rows of the Stack table left standing; and what CI's minutes cost. All 30 were taken. No second round was run, so no agent has read the fixes. The session itself read each source again for the first four, ran the changeset's edits and counts on a copy of the spine, and re-read the cites Story 3.3 moved. Not re-read by anyone: the new texts of decisions 3, 4, 7 and 8, the third edit's wording, and mutation row 17. -->
+
+**This file names no other business and not the owner** (D-15; CCR-59).
+
+**How this file cites.** `epics:` `epics.md`; `spine:` the architecture spine; `prd:` the archived PRD; `dw:` `deferred-work.md`; `5-1:` and the like, a story file in this tree. Code is `path:line` under the repository root.
+
+**Not split, though size-flagged.** Listening and speaking share one image, one socket and one CI job, and each criterion below is about both.
+
+## Rulings taken under delegation — 25 December 2026
+
+The owner's standing instructions of 24 December 2026 say that no session waits on a question. Three questions were the owner's. Each is set out under "For the owner's read" with every option's cost; here each is taken.
+
+**Delegated ruling 1: one voice image, or two.** Options: A, one image, on an older build of the recogniser's runtime; B, two containers, each on its newest build; C, one image, with the recogniser on the processor.
+- **Taken: A,** as `docs/decisions/CHANGESET-voice-image-2026-12-25.md`. **Why:** one container to rent, start and hold a connection to, and every library the older build names is already in the image.
+
+**Delegated ruling 2: what counts as proof, with no GPU to run on.** Options: A, the image's build proves the libraries load, and the first run on a GPU is Story 5.7's; B, this story waits until the owner's Modal account exists.
+- **Taken: A.** **Why:** opening an account and paying are the owner's acts, and Story 5.7 needs this image first. **For the owner:** "proves one image" (epics:1186) is half met until 5.7 runs it.
+
+**Delegated ruling 3: what CI runs on every push.** Options: A, the real models, fetched each time; B, the real models, kept in GitHub's cache; C, stand-ins on every push and the real models once a week.
+- **Taken: A.** **Why:** the criteria are about what the real image writes, marks and holds. **For the owner:** it is the longest Linux job, on every push, and a private repository's minutes are counted against its plan.
+
+## For the owner's read
+
+**Already settled by the record, so not put.**
+- **The recogniser is provisional** (spine:310), and its own model card says it reads English only. Story 5.12 measures it for the owner's acceptance.
+- **The end-of-turn detector listens to the voice** and gives finished or not finished, nothing else (prd:985).
+- **The stock voice engine carries speaker-embedding code** that the operator's clone needs. AD-22 names it as the one exception (spine:228).
+
+**Ruling 1: one image or two** (AC 6; facts 2 and 3).
+- **Option A (recommended): one image, on `onnxruntime-gpu` 1.24.4.** **Cost:** a runtime from March 2026, six minor versions behind the table's pin, and held there for as long as the voice engine pins torch 2.6.0.
+- **Option B: two containers.** **Cost:** two GPUs to rent and to start, or one shared in a way Modal does not offer by default; two connections from the instance; two states behind one "ready".
+- **Option C: one image, the recogniser on the processor.** **Cost:** slower recognition, against marks of 250 ms at p50 and 500 ms at p95 (prd:849), on rented processor cores nobody has measured. It and B are the two ways out if A fails on the GPU.
+
+**Ruling 2: the proof** (AC 6).
+- **Option A (recommended): split it.** **Cost:** a fault that shows only on a GPU is found a story later, and may bring back option B or C of Ruling 1.
+- **Option B: wait.** **Cost:** Stories 5.7, 5.8 and 5.10 to 5.12 wait with it.
+
+**Ruling 3: CI** (AC 4, 5, 8).
+- **Option A (recommended): real models, fetched each time.** **Cost:** about 3.6 GB fetched on each run, and a run for the push and one for the pull request. An estimate of 10 to 15 minutes a run; the job prints its own times. A failure of the model host turns the build red.
+- **Option B: with a cache.** **Cost:** a new action to pin, most of the repository's cache allowance, and the workflow's first cache beyond Go's. It saves a minute or two. It is the next step if the host proves unreliable.
+- **Option C: stand-ins daily, real weekly.** **Cost:** a change that logs a member's words could be on `main` for a week.
+
+## What the tree holds that the acceptance text assumes
+
+1. **`tts/` is an HTTP service that only speaks.** It has `/health` and `/v1/speak`, clones `voices/stock.wav` again on every request, logs each sentence's length and time (`tts/server.py:117-134`), and fetches its weights by `from_pretrained`, with no revision, when it starts (`:76`). Its requirements have versions and no hashes. No image is built from it. → decisions 1 to 6.
+2. **Nothing calls the Go side's `Speak`.** `cmd/instance/wire.go:36` builds the client when an endpoint is set; no route and no use case uses it (`server/app/` holds a `doc.go`). So replacing `/v1/speak` breaks no running path. → decision 8.
+3. **The CUDA question.** torch 2.6.0 brings CUDA 12.4 and cuDNN 9.1 in wheels of their own. On PyPI, read 25 December 2026:
+
+   | `onnxruntime-gpu` | Built for | `onnx-asr`'s own requirements |
+   |---|---|---|
+   | 1.24.4 (17 March 2026) | CUDA 12 | every release allows it |
+   | 1.25.0, 1.25.1, 1.26.0 | CUDA 12 | 0.12.0 refused each; 0.10.2, the pin, and 0.13.0, the latest, do not. No reason is given |
+   | 1.27.0 and later, the spine's 1.30.0 among them | CUDA 13 | every release allows them |
+
+   1.24.4's CUDA library names six libraries of NVIDIA's: `libcublas.so.12`, `libcublasLt.so.12`, `libcurand.so.10`, `libcufft.so.11`, `libcudart.so.12` and `libcudnn.so.9`. Each is in a wheel torch 2.6.0 pins. That is read from the files; **nothing has loaded it.** → decision 3, Ruling 1.
+4. **All four models run in one process on a processor.** Peak memory was 3.75 GB in one run. 0.10.2 of `onnx-asr`, which predates the recogniser's present export, reads it: the full-precision and the 8-bit files both gave the stock sample's passage word for word.
+5. **The stock voice is slower than speech on a processor.** On two threads of that Mac, 1.28 s of audio took 2.6 s and 2.84 s took 4.6 s. On one thread, 4.3 s and 5.7 s. **Importing `silero_vad` sets torch to one thread** (`silero_vad/model.py:3`), for the whole process. → a trap.
+6. **The mark reads clearly, on short sentences too.** Through 16-bit PCM, on the detector's own scale of 0 to 1:
+
+   | Text | Audio | Marked | The same, with the mark step taken out |
+   |---|---|---|---|
+   | "Yes." | 0.88 s | 0.97 | 0.002 |
+   | "Tell me more about that." | 1.28 s | 1.0 | 0.019 |
+   | "What did you practise this week, and how did it go?" | 2.84 s | 1.0 | 0.252 |
+
+   Marking twice does no harm (0.99 to 1.0). `stock.wav` is itself marked, so it is no example of unmarked audio. → decision 5.
+7. **The recogniser invents words.** Half a second of digital silence came back as "Yeah.", a fifth of a second of noise as "Mm.", and ten milliseconds of silence as a run of `<unk>`. → decision 4.
+8. **The engine has three habits of its own.**
+   - It stops after 1,000 speech tokens, about 40 seconds, and says nothing of it. The schema lets a request hold 16,000 characters. 623 characters made 28.9 s.
+   - An empty text is spoken as "You need to add some text for me to talk."
+   - It prints for every sentence: a progress bar with its token count on standard error, and a line on standard output (`s3gen/flow_matching.py:239`).
+9. **What was written to disk, was written while loading.** Python's and numba's compiled files, and one temporary file of torch's. Synthesis and recognition wrote nothing that Python's own audit hook could see, and opened no connection it could see, with the weights given by path. The hook does not see what compiled code does; the check of decision 9 looks at the container from outside, and does.
+10. **The engine installs a web interface it never uses.** `gradio` and `pre-commit` come through its requirements and bring 30-odd packages, a telemetry interface among them. Without them the same trial passes. → decision 3.
+11. **The end-of-turn detector is not always sure.** It gave 0.93 to 0.99 for five finished sentences and 0.21 for a sixth, a finished seven-second one. So a turn needs a second way to end. → decision 4.
+12. **The dependency scan reads hash-pinned files correctly.** The three lock files pass it, and one forbidden line added to one of them was found. No row of the list is made of hex digits alone, so no `--hash=sha256:` can match one by chance (dw:67). → task B3.
+13. **`tts` is named in 27 lines outside its own directory,** the planning record and the changesets: `.dockerignore:20`; `.gitattributes:20`; `ci.yml:494`; `.gitignore:16`; `THIRD-PARTY-NOTICES.md:11`; `voice.go:38`; `voices_licence_test.go:15`, `:18`, `:20`, `:26`, `:32`, `:45`; `denyscan_test.go:352`, `:365`; `deploysmoke/ignore_test.go:200`, `:212`; `protocolcheck/schema.go:62`; `protocolcheck/sources_test.go:220`; `requiredchecks/workflow_test.go:273`; `config/config.go:127`; `config/voice_sample_test.go:13`, `:22`, `:24`, `:27`, `:29`, `:33`, `:36`. The names `INSTANCE_TTS_*` are not among them and stay.
+14. **There are fourteen required checks.** A fifteenth touches, in one commit: the job and `needs:` (`ci.yml:567`); its row in `ci/required-checks.tsv`; `checkingLines` (`workflow_test.go:247`) and `timeouts` (`:313`); and in `requiredchecks_test.go` `theFourteen` (`:22`), `fourteenRows` (`:38`), the comments that say fourteen, and every "14 of 14" and "13 of 14" (`:170`, `:172`, `:182`, `:235-238`). Story 3.1, open as a pull request today, changes the same places. Whichever merges later counts again.
+
+## Story
+
+As an operator,
+I want a voice service that turns speech to text and text to speech on my GPU, and keeps nothing,
+So that my members' voices never persist anywhere, and every word the mentor speaks is marked as AI.
+
+## Acceptance Criteria
+
+As the epics give them (epics:1179-1189; the story statement is epics:1173-1175). The numbering is this file's own. Each criterion drops the epics' "Then" or "And", opens with a capital and ends with a full stop. No other word differs.
+
+**Given** `tts/`, renamed `voice/`, on Python 3.12 with hash-pinned requirements (AD-28)
+**When** the service is built
+
+1. **AC 1.** It speaks only the `protocol/` voice schema, over one WebSocket, only with the Go service (AD-7).
+2. **AC 2.** Listen runs Silero VAD 6.2.3, the Smart Turn v3.2 end-of-turn detector and Parakeet TDT 0.6B v2 on `onnx-asr` 0.10.2; speak runs Chatterbox 0.1.7 with the stock voice; every utterance passes Perth 1.0.1 before return (FR-11, FR-16; AD-7).
+3. **AC 3.** The end-of-turn verdict is finished-or-not, held under a second, and never stored, logged or sent (D-10 FR-17 reading).
+4. **AC 4.** It writes nothing to disk, database or log, receives no member, pseudonym or session identifier, and computes no feature describing the member; a test scans the container's filesystem and logs after a session and finds no audio or text (FR-15, FR-17; AD-7).
+5. **AC 5.** Readiness is reported only when both listen and speak models are loaded (FR-8).
+6. **AC 6.** The story proves one image (a CUDA 12 onnxruntime build) or splits listen and speak into two containers behind the same protocol, and records which (spine Deferred).
+7. **AC 7.** Model weights are fetched and verified by upstream revision and SHA-256 at image build, never at runtime (AD-28).
+8. **AC 8.** A CPU build of the service runs in CI, and the story records how long the stock voice takes on a GitHub runner (spine Deferred).
+9. **AC 9.** No NeMo, sherpa-onnx or speaker-identification package is present, which the forbidden-dependency scan asserts (AD-22).
+
+**How each is read here.**
+- **AC 1.** One path, no health route, no other protocol. "Only with the Go service" is two things: the service refuses a connection that carries an `Origin`, as every browser's does, and Story 5.7 puts Modal's proxy token in front of it.
+- **AC 4.** "Nothing" from the moment `ready` is printed until the process ends. What loading writes (fact 9) comes before any member.
+- **AC 6.** One image. The loading half is this story's, the running half 5.7's (Ruling 2).
+- **AC 7.** Two of the weights, Silero's and Perth's, are inside hash-pinned wheels. They are verified again by their own SHA-256.
+- **AC 9.** "Speaker-identification package" as prd:986 reads it: Chatterbox is AD-22's one exception.
+
+## The design, as this story leaves it
+
+```text
+docs/decisions/CHANGESET-voice-image-2026-12-25.md   APPLIED (task A0)
+voice/                          was tts/
+  server.py      REWRITTEN      the socket, the handshake, readiness, the two queues, silence after ready
+  listen.py      NEW            speech detector, end of turn, recogniser; one Listener per connection
+  speak.py       NEW            the stock voice, prepared once; mark(); one sentence to chunks
+  voice_v1.py    MOVED          generated, not edited
+  weights.json   NEW            each file's repository, revision, path, size and SHA-256, and its builds
+  fetch_weights.py  NEW         standard library only: fetch, verify; -installed verifies the two inside wheels
+  requirements.in, overrides.txt, lock.sh   NEW
+  requirements-cpu.txt, -gpu.txt, -macos.txt   NEW, written by lock.sh; requirements.txt goes
+  linkcheck.py   NEW            the CUDA half of onnxruntime loads
+  Dockerfile, .dockerignore     NEW: targets cpu, gpu-libs, gpu
+  tests/         NEW            unittest, on stand-in models
+  check/smoke.py, check/probe.py   NEW: the CI check and its client
+  voices/stock.wav, stock.LICENCE.md   MOVED; the licence's paths follow, and its lines 5, 7, 18 and 60, which
+                                name VOICE_MODEL, a clone per request and requirements.txt, say what is now true
+  README.md      REWRITTEN
+protocol/voice.v1.json          five sentences of description; its copy and two sources rewritten
+.github/workflows/ci.yml, ci/required-checks.tsv, server/cmd/requiredchecks/*_test.go   the voice job
+the files of fact 13            the new path
+THIRD-PARTY-NOTICES.md          the four models the image fetches, with the recogniser's attribution
+README.md, this file, sprint-status.yaml, deferred-work.md, the owner-queue file
+```
+
+Nothing else changes: no Go behaviour, no port, no route, no variable of the instance, no migration, no screen, nothing under `ios/`, `android/` or `web/`.
+
+### Decisions
+
+1. **The socket is the `websockets` library, 17.4, and nothing else.** One path, `/v1/voice`. Any other path, and any request with an `Origin` header, is refused at the upgrade. The largest message is 1,400,000 bytes: above the 1,280,000 characters of a reference sample with its frame, and under Modal's 2 MiB.
+   - Three variables: `VOICE_HOST` (loopback by default), `VOICE_PORT` (8081), `VOICE_DEVICE` (`cpu`, `cuda` or `mps`). `VOICE_WEIGHTS` names the weights' directory. `VOICE_MODEL` goes: the product runs one engine.
+   - Cost: no health route, so an operator reads readiness from the protocol, as FR-8 has it.
+   - Rejected: FastAPI and uvicorn, which bring 20-odd packages for one route.
+
+2. **The conversation on the socket.**
+   - The first message is `hello`. The service answers `starting` if it is still loading, then `ready` once **both** models are loaded, or `ready` at once. It accepts connections while it loads, in a thread of its own; if a load fails the process exits.
+   - A `protocol` other than 1 gets `protocol_unsupported`. Everything else out of order or out of bounds gets `message_invalid`: a binary frame, text that is not one JSON object, a type it does not know, a second `hello`, anything before `ready`, audio that is not base64 of whole samples within the limit, an `utterance` below 1 or not an integer (`true` is not one), a text that is empty or over the limit. A model that raises gets `internal_error`. **After any error the service closes the connection,** as the convention has it (spine:279).
+   - A field it does not know is ignored, as the schema says.
+   - **A `hello` with a `reference_sample` is refused with `message_invalid` until Story 5.11,** which builds the licence and consent a clone needs (epics:1270). Speaking in the stock voice instead would hide the fault. Cost: 5.11 opens it.
+   - Two bounded queues, one to listen and one to speak, so a long sentence never stops the listening. A full queue stops the reading, which slows the sender. When the connection closes, both are dropped; a sentence being made is finished and thrown away.
+   - Models are shared. One lock for listening and one for speaking: two connections take turns at each. Story 5.7 sets the number of connections.
+   - **`protocol/voice.v1.json`'s descriptions gain five sentences:** a voice service that offers no clone refuses a `reference_sample` with `message_invalid`; after an error the voice service closes the connection; anything but `hello` before `ready` is refused with `message_invalid`; the instance sends silence as well as speech while it waits for a transcript, since a turn ends on silence it hears; and a text with nothing to speak gets one last chunk with no audio. No shape changes, so major 1 stands (5-1's decision 7). Run `protocolcheck -write` and the copy in the same commit.
+
+3. **Packages: three lock files, one source.** `lock.sh` runs `uv pip compile` over `requirements.in`, with `--generate-hashes` and `--only-binary :all:`, for Linux with torch's processor build, Linux with CUDA 12, and Apple silicon. The processor build is `2.6.0+cpu`, which PyPI does not hold: that lock needs torch's own index, `https://download.pytorch.org/whl/cpu`, as an extra one and uv's `--index-strategy unsafe-best-match`, and so does its install in the Dockerfile. The hashes are what make a second index safe. The installs use `--no-deps --require-hashes`.
+   - Direct pins: `chatterbox-tts` 0.1.7, `torch` and `torchaudio` 2.6.0, `resemble-perth` 1.0.1, `onnx-asr` 0.10.2, `silero-vad` 6.2.3, `websockets` 17.4, `setuptools` below 82, and `onnxruntime` or `onnxruntime-gpu` 1.24.4. Today's other pins are kept as constraints, except `setuptools`, which moves from 80.10.2 to 81.0.0, and `omegaconf`, which moves to 2.4.0: 2.3.1 needs a package that ships no wheel, and building it would fetch an unpinned build tool.
+   - `overrides.txt` leaves out `gradio` and `pre-commit` (fact 10).
+   - The trial's locks held 97 packages for the GPU and 83 for the processor.
+   - Cost: `pip check` reports the two missing packages; the smoke check compares the image with the lock instead. A new engine release means checking the two are still unused.
+   - Rejected: `onnxruntime` 1.26.0, the newest for CUDA 12. One release of the recogniser's package ruled it out and the next let it back, neither saying why, and the trial ran on 1.24.4. It is the first thing to try if 1.24.4 fails on the GPU.
+   - Rejected: one lock for all three. torch's processor build has its own version name and index.
+
+4. **Listening.** One `Listener` per connection holds the only copy of the member's audio. It counts time in samples, never by a clock, so a test is exact.
+   - 512-sample frames (32 ms) go to the speech detector, on the processor. **A turn opens** after 8 frames of speech (256 ms), with the 500 ms before them. Until then only those 500 ms are held.
+   - **At 7 frames of silence (224 ms)** the end-of-turn detector is asked once, on the last 8 seconds of the turn, padded at the front. Finished: the turn ends. Not finished: it goes on, and ends in any case at 94 frames of silence (3.0 s).
+   - The verdict is a returned value used on the next line. It is in no field, no message and no log (AC 3).
+   - **When a turn ends,** the recogniser reads it, `<unk>` is taken out, the audio is dropped, and a `transcript` goes out if any letter or digit is left. If none is, nothing is sent.
+   - **A long turn** is read in pieces of at most 24 seconds, cut at the last silence of 224 ms or, with none, at 24 s. The words are kept and the audio goes. At 15,000 characters the turn ends, so that one more piece does not pass the schema's 16,000; any text past 16,000 goes in a second transcript. The recogniser's own card allows segments of up to 399 seconds, memory permitting; 24 is a choice, for memory and for how long one reading takes, and near the 20 to 30 its package advises for most models.
+   - **Only a turn the speech detector opened reaches the recogniser** (fact 7).
+   - The files: 8-bit for the processor build, full precision for the GPU. Smart Turn's `cpu` and `gpu` files likewise.
+   - Cost: every number here is provisional and unmeasured on real speech. They are constants at the head of `listen.py`, for Story 5.12 to set. A sentence the detector doubts waits three seconds (fact 11).
+   - Rejected: reading the words while the member still speaks, as the measurement plan allows. It may save the recogniser's time at the end; 5.12 says whether it is needed.
+
+5. **Speaking.** At load, the engine is built from the weights' directory and prepares `voices/stock.wav` once. After that it is given text and nothing else.
+   - **Every utterance leaves through one function, `mark()`,** which holds the only Perth marker. The engine's own marker is replaced by one that does nothing, so audio is marked once, in one place the tests can point at, and Story 5.11 sends ElevenLabs' audio through the same function (AD-7).
+   - A text over 400 characters is spoken in pieces, cut at a sentence's end, else a comma, else a space (fact 8). Each piece is marked on its own. A text that is not empty but has no letter or digit makes no call and gets one last chunk with no audio.
+   - Chunks are at most 48,000 bytes. The last one says `last`.
+   - Cost: replacing an attribute of the engine, which a new release may rename; the smoke check reads every utterance with the detector, so an unmarked or silent one fails there.
+   - Rejected: relying on the engine's own marker. It works today (fact 6), and leaves 5.11 a second path to audio.
+
+6. **Silence after `ready`.** Loading may print. When both models are loaded the service prints one line, `voice: ready`, with the device and the seconds it took. Then it points standard output and standard error at the null device, whatever library writes to them. It sets no core dump. If the process dies it writes one word, the error's type, to the kept descriptor.
+   - Cost: the GPU host's log cannot say why one session failed. The instance hears `internal_error` and logs that.
+   - Rejected: a line per sentence with its length and time, as today. Lengths and times of a member's session are a record of it, and AD-7 has "nothing".
+
+7. **The image and the weights.** Base `python:3.12.16-slim-trixie`, by digest. It runs as a user of its own, with `HF_HUB_OFFLINE=1` and `TQDM_DISABLE=1`.
+   - `cpu`: the processor lock and 3.6 GB of weights. `gpu-libs`: the GPU lock, and `linkcheck.py` as the last build step: it imports torch, lets onnxruntime preload the CUDA libraries and opens its CUDA part, and fails the build if one library is missing. No GPU is needed for that. `gpu`: that and 5.5 GB of weights.
+   - **Weights live outside the tree,** on a developer's machine too. The dependency scan reads files, not git's index, and the voice model's `vocab.json` holds ordinary words that are on its list; and an untracked file would enter the instance's own image build and change its build identity. `fetch_weights.py` refuses a target inside the repository, unless it is run in the image's build.
+   - `weights.json` is the table below. `fetch_weights.py` fetches each file by revision, three tries, and refuses a wrong size or SHA-256.
+
+   | From | Revision | Files | Build |
+   |---|---|---|---|
+   | `ResembleAI/chatterbox-turbo` (MIT) | `749d1c1a46eb10492095d68fbcf55691ccf137cd` | the nine of `stock.LICENCE.md`'s table | both |
+   | `istupakov/parakeet-tdt-0.6b-v2-onnx` (CC-BY-4.0) | `13288b36e8b7a7e90d46f10cae60d9c5ec7b1d45` | `config.json` `eaab520009b972fb278a2ecdadb80661031aac7d14cda8b23b6a89eefe1ddd1c`; `vocab.txt` `ec182b70dd42113aff6c5372c75cac58c952443eb22322f57bbd7f53977d497d` | both |
+   | the same | the same | `encoder-model.int8.onnx` `4aa078000b297e76b2620d1d07becfb1fd612971845fd3e27fcca35e9114d89d`; `decoder_joint-model.int8.onnx` `097d6c656ab40d266b8030c369a4d836934cb7f3aaea7b8827a37784a1b6ee19` | cpu |
+   | the same | the same | `encoder-model.onnx` `81107a685fe531b58219307cc59d10028d9253c65eade7aafac4f5c1827c86e9`; `encoder-model.onnx.data` `82da3f8696afb2aabf0502061d585caedb1ed66219d9d5953d5b24fa1ffeafe0`; `decoder_joint-model.onnx` `4ded50ac400a360b8a31eee9ea1598799a42ca94475aa997fb58ae41cc502276` | gpu |
+   | `pipecat-ai/smart-turn-v3` (BSD-2-Clause) | `f766f81d3cfdf7737ac64aad813d91bbfd56bf93` | `smart-turn-v3.2-cpu.onnx` `2bb026316b14a660486a75b1733cd3fbab8c2fd0314dc9af7be49f8cca967e4f` | cpu |
+   | the same | the same | `smart-turn-v3.2-gpu.onnx` `ab8dc64b88713f90b571c15b714bd1330e6c883cad8763dacf65c9376dc539be` | gpu |
+   | inside the `silero-vad` wheel (MIT) | 6.2.3 | `silero_vad.onnx` `1a153a22f4509e292a94e67d6f9b85e8deb25b4988682b7e174c65279d8788e3` | both |
+   | inside the `resemble-perth` wheel (MIT) | 1.0.1 | `perth_net_250000.pth.tar` `a15bce457ebc53ce5e6c9c3f11df78cf7ee2bf9cdab0a798902135b4c4027670` | both |
+
+   - **The recogniser's export was made again in December 2026,** after the owner's dry run. This pins the new one: its author says it reads better, and the trial passed on it. Cost: the dry run's figures are evidence for neither file, as they already were for the runtime. Story 5.12 measures what ships.
+   - Its licence asks for attribution. `THIRD-PARTY-NOTICES.md` gives it, with the other three. The repository carries no weights.
+
+8. **The Go client stays as it is until Story 5.8.** It declares no speak or listen capability: the declaration is the instance's, and it says what the instance can use, so 5.8 makes it with the call (dw:131). Its `Speak` posts to `/v1/speak`, which is gone, and gets an error. Nothing calls it (fact 2). Only its comment's path changes here, and `dw:148`'s four faults pass to 5.8, which replaces the call.
+   - Cost: until then no code in Go speaks to the service; the smoke check's client stands in for it.
+   - Rejected: writing the Go half here. It needs the listen call on the port, which is 5.8's (dw:131).
+
+9. **The CI job.** `voice`, named `voice service`, after `protocol`, thirty minutes. Its one other step is the pinned `actions/checkout` every job has. Its checking lines:
+
+   ```text
+   - run: docker build --target cpu -t voice:cpu ../voice
+   - run: python3 -I ../voice/check/smoke.py voice:cpu
+   ```
+
+   `smoke.py` needs Python and Docker alone. It exits 0, 1 for a finding, 2 when it could not run or a plant was not found. In order:
+   1. The unit tests, inside the image with no network, from `voice/tests` mounted read-only: the image holds none of them. The last line must be `OK` with nothing skipped, and the count at least the number `smoke.py` holds.
+   2. The packages in the image are the lock's, name and version, no more and no fewer. `onnx_asr` holds 19 `.py` files over all its folders, and their sorted paths have the hash `smoke.py` holds.
+   3. The service starts on an internal Docker network, which has no route out. `probe.py`, in a second container of the same image, connects at once.
+   4. The probe reads `starting` or `ready`, and sends the stock sample at 16 kHz, then 4 s of silence. The transcripts must hold at least nine in ten of the passage's words, in order.
+   5. It asks for four texts: "Yes.", the two longer ones of fact 6 and one of over 400 characters. It checks each chunk's size, number and `last`. The detector must read 0.9 or more on every piece and on nothing less. As a control it reads the same sentence made without `mark()`, which must be under 0.5.
+   6. It prints, for each, the seconds of audio and the seconds taken (AC 8).
+   7. `docker logs` holds not one byte after the ready line. `docker diff`, and the size and SHA-256 of every file it names, are the same as at `ready`; so are `/tmp` and `/dev/shm`. Every such file is searched for the words sent and heard, and for the samples, raw and in base64.
+   8. **The plants.** It writes a sentence to a file in the container, a run of samples to another and a line to the log's stream; the same reading must report all three, or it exits 2.
+   - The row: `voice`, then "the voice service's processor image builds from hash-pinned packages and verified weights, holds no package its lock does not name, becomes ready with no route out, hears and speaks one session, marks every utterance, and leaves no audio, word or log line behind; the check's plants were found", then `FR-8; FR-11; FR-15; FR-17; CCR-05; AD-7; AD-22; AD-28`.
+   - **The container keeps a writable disk on purpose.** A read-only one would stop a write and hide the fault.
+   - The `protocol` job's third line follows the file to `../voice/voice_v1.py`.
+
+### The tests
+
+In `voice/tests`, on stand-in models, unless said. A stand-in speech detector reads speech in any frame that is not zero.
+
+| Test | Holds |
+|---|---|
+| `test_the_handshake` | `starting` then `ready`; `ready` at once when loaded; major 2 gets `protocol_unsupported`; each error is followed by a close |
+| `test_ready_needs_both` | with either model unloaded, no `ready` |
+| `test_what_is_refused` | one case for each refusal of decision 2, each by its code; an unknown field is not one |
+| `test_the_door` | another path and any `Origin` are refused at the upgrade |
+| `test_the_messages_are_the_schemas` | every message sent has exactly the fields of its type in `voice_v1.py`, and within its limits |
+| `test_a_turn` | speech and 224 ms of silence with "finished" give one transcript; with "not finished", none until 3.0 s |
+| `test_no_speech_no_words` | silence and 200 ms of speech never reach the recogniser |
+| `test_the_audio_is_dropped` | after a transcript the `Listener` holds no samples of the turn; over ten minutes of speech it never holds more than 24.5 s, and no transcript passes 16,000 characters |
+| `test_the_verdict_is_kept_nowhere` | after a turn, no attribute of the `Listener` changed but those a table names, and none is the verdict or its number |
+| `test_an_empty_transcript_is_not_sent` | `<unk>`, punctuation and nothing |
+| `test_every_utterance_is_marked` | a stand-in engine and marker: each piece goes through `mark()` once, before any chunk |
+| `test_the_voice_is_never_given_audio` | over a whole session the engine's reference is set once, before the first connection, from `voices/stock.wav`; every later call holds text alone |
+| `test_long_and_empty_texts` | pieces of at most 400 characters that join to the text; nothing to speak is one empty last chunk and no call |
+| `test_listening_goes_on_while_speaking` | a sentence held in the engine does not hold a transcript |
+| `test_silence_after_ready` | in a child process: a `print`, a logger, a warning and a write to descriptor 2 after `ready` all come to nothing; a fatal error leaves its type and not its words |
+| `test_weights` | a wrong size, a wrong hash, a missing file and a target inside the repository are each refused; the service refuses to start on a weights directory that is not there; `weights.json` names every file by a 40-digit revision or a package version, and a 64-digit hash |
+| Go: `TestTheVoiceLocks` (`server/config`) | each lock holds the direct pins and a hash for every package; the GPU lock's `nvidia-` packages end in `cu12`; no `gradio` |
+| Go: `TestTheDefaultVoiceHasASample`, `TestEveryVoiceSampleHasItsLicenceBesideIt` | re-keyed: `voice/voices/`, and `STOCK_VOICE = "stock"` in `voice/speak.py` |
+| Go: `TestHashesDoNotMatchShortPatterns` | gains: no row is hex digits alone |
+
+## Settled by the record
+
+- **No message carries the verdict** (5-1's fact 10), and **no identifier can be sent:** the schema's property names are a closed list.
+- **The mark is Perth's** (prd:972). The provenance test over all three voices is Story 5.11's required check (epics:1275).
+- **The proxy token, the region, the concurrency cap, the timeout and the Modal app** are Story 5.7's.
+- **The recogniser's pin** is held at 0.10.2 by the archived changeset of 29 September 2026, which asks this story for three checks: the image holds no speaker module (decision 9, step 2), member audio never reaches the engine's reference (`test_the_voice_is_never_given_audio`), and 0.10.2 against this recogniser (fact 4).
+
+## Tasks / Subtasks
+
+### Preconditions
+
+- [ ] **P1.** `origin/main` holds this file; `git config user.name` prints the machine account; both gates exit 0 on the tip.
+- [ ] **P2.** Fact 13's list by `git grep`, and fact 14's counts: Story 3.1 may have merged.
+- [ ] **P3.** Docker runs, and the disk has 15 GB free. `uv` 0.12 or later.
+- [ ] **P4.** The four upstream revisions still answer, and the base image's digest is that of `3.12.16-slim-trixie`.
+
+### Working rules
+
+- One commit per group, files staged by name, the tree green at each. Every `go build` gets `-o "$SCRATCH/…"`.
+- Paths in anything committed are `$WT`, `$SCRATCH` and `$ARCH`. No weight, no virtual environment and no recording is committed.
+- This story has no screen and touches neither shell: no browser walk and no simulator run.
+- Before the push: gofmt, vet, `go test -race ./...` with a database, the seam check, denyscan and the boundary gate at the tip and over the range, `protocolcheck`, `npm run check` (the protocol's TypeScript is not touched, so nothing should move), the image and `smoke.py`, and the forms scan, fired on a plant first.
+
+### Group A — the move (AC 1)
+
+- [ ] **A0.** Apply `docs/decisions/CHANGESET-voice-image-2026-12-25.md`, with its checks, and move its status line. The sprint row reads `in-progress`. If the archive's write is refused, record it and carry on.
+- [ ] **A1.** `git mv tts voice`; every line of fact 13; `tts/out` leaves `.gitignore` and `.dockerignore` together, which `TestTheIgnoreFilesAgree` holds to each other. `denyscan_test.go:726` takes 1.24.4. `protocolcheck` passes, and `git grep` finds `tts/` only in the planning record.
+
+### Group B — packages and weights (AC 6, 7, 9)
+
+- [ ] **B1.** `requirements.in`, `overrides.txt`, `lock.sh` and the three locks. Running `lock.sh` twice gives the same bytes.
+- [ ] **B2.** `weights.json`, `fetch_weights.py`, `test_weights`.
+- [ ] **B3.** `TestTheVoiceLocks`; the new assertion for dw:67.
+- [ ] **B4.** The notices.
+
+### Group C — the service (AC 1 to 5)
+
+- [ ] **C1.** `listen.py` and its tests. **C2.** `speak.py` and its tests. **C3.** `server.py` and its tests, the schema's five sentences, the sources and the copy.
+- [ ] **C4.** On the machine itself, from the Apple silicon lock: the probe's session against the running service.
+
+### Group D — the image and the check (AC 4 to 9)
+
+- [ ] **D1.** The Dockerfile, `cpu` first. `smoke.py` and `probe.py` over it.
+- [ ] **D2.** `linkcheck.py` and `gpu-libs`, built once for `linux/amd64`. If this machine cannot (memory, disk or emulation), say so, record the reading of fact 3 made again by script over the locked wheels, and put the build in the owner-queue file beside 5.7's first run.
+- [ ] **D3.** In one commit: the job, its `needs:` entry, its row, and every place fact 14 names.
+
+### Group E — proofs and the record
+
+- [ ] **E1.** The mutation table, by one script. Rows marked **image** share as few builds as they can: a mutation of one `.py` file is mounted over the image, not built into it.
+- [ ] **E2.** `voice/README.md`: running it on a Mac, building the image, changing a pin, the variables. The root `README.md`: the Test block, the CI list, one line where it says nothing speaks either protocol yet.
+- [ ] **E3.** `deferred-work.md`: dw:58 and dw:67 met for this story; dw:131, dw:148 and dw:166 for this story's part; dw:422 closed; every line of "Owed" below.
+- [ ] **E4.** The Dev Agent Record, the owner-queue file, status and sprint row `review`. Push.
+- [ ] **E5.** When CI is green, copy the job's printed times into this file (AC 8) and into the owner-queue file, and push that commit: the one planned second push.
+
+## Guards made to fail on purpose — the mutation table
+
+**(a)** changes the product, and the named check goes red. **(b)** keeps the change and neuters the named assertion, and it goes green. Rows were reasoned, not run, when this was written; a row that behaves otherwise is corrected with what it showed.
+
+| # | (a) Change | Expected red |
+|---|---|---|
+| 1 | `ready` sent when the voice alone is loaded | `test_ready_needs_both` |
+| 2 | an error does not close the connection | `test_the_handshake` |
+| 3 | `true` taken as an `utterance` | `test_what_is_refused` |
+| 4 | a `reference_sample` ignored instead of refused | `test_what_is_refused` |
+| 5 | a request with an `Origin` let in | `test_the_door` |
+| 6 | the transcript carries a `confidence` | `test_the_messages_are_the_schemas` |
+| 7 | the verdict kept on the `Listener` | `test_the_verdict_is_kept_nowhere` |
+| 8 | the three-second end removed | `test_a_turn` |
+| 9 | a turn opens on the first frame of speech | `test_no_speech_no_words` |
+| 10 | the turn's audio kept after its transcript | `test_the_audio_is_dropped` |
+| 11 | `mark()` returns its input | step 5 of the smoke check, **image** |
+| 12 | one piece sent without `mark()` | `test_every_utterance_is_marked` |
+| 13 | member audio given to the engine as its reference | `test_the_voice_is_never_given_audio` |
+| 14 | the 400-character cut removed | `test_long_and_empty_texts` |
+| 15 | an empty text passed to the engine | `test_long_and_empty_texts` |
+| 16 | listening and speaking share one lock | `test_listening_goes_on_while_speaking` |
+| 17 | the transcript printed after `ready`; then the same with the silence of decision 6 removed | the first: nothing, since the descriptors point nowhere. The second: step 7, naming the words, **image**. The silence removed alone: `test_silence_after_ready` |
+| 18 | the turn's samples written to `/tmp` | step 7, **image** |
+| 19 | one hex digit of a weight's hash changed | `docker build`, at the fetch, **image** |
+| 20 | one package added to the image beyond the lock | step 2, **image** |
+| 21 | the weights' directory emptied, so the engine must fetch | step 3: no `ready`, **image** |
+| 22 | step 7's reading made to find nothing | the smoke check, exit 2, naming the plant, **image** |
+| 23 | a forbidden package added to a lock | denyscan |
+| 24 | `gradio` back in a lock | `TestTheVoiceLocks` |
+| 25 | the `voice` job's run line replaced with an echo | `TestEveryJobRunsItsCheck` |
+| 26 | the `voice` row removed | `TestTheRealFileLoads` |
+
+## Dev Notes
+
+### Traps
+
+- **`import silero_vad` sets torch to one thread.** Import it first, then set the threads back. The CI runner has few, and one thread takes a quarter to two thirds longer than two (fact 5).
+- **The word list reads this directory.** No `.py` file may name the speaker modules, not even in a list of what must be absent: hash the names (decision 9, step 2). `onnx_asr/models` holds one such name honestly.
+- **Give the speech detector its own state per connection.** `load_silero_vad(onnx=True)` returns an object that holds it. Its class picks the processor by itself. Name the providers everywhere else, and read back which one a session took.
+- **`prepare_conditionals` wants a file of more than five seconds,** and keeps the result on the engine object. That object is shared.
+- **Perth hides why it is missing:** `perth.PerthImplicitWatermarker` is `None` if `pkg_resources` cannot be imported, and the engine then fails at load with "'NoneType' object is not callable". `setuptools` stays below 82.
+- **The unmarked control is not always near zero:** 0.25 in fact 6. Hold it under 0.5, not under 0.1.
+- **`python -m unittest` exits 5 when it ran nothing,** from Python 3.12, and 0 when tests were skipped.
+- **`onnxruntime` 1.24.4 has a wheel for macOS 14 and later only.** `lock.sh` sets `MACOSX_DEPLOYMENT_TARGET=14.0`, or the resolver finds none.
+- **The recogniser is asked for by path.** With the directory there it fetches nothing, and raises if a file is missing. **With the directory itself missing it downloads,** at no revision. The image is offline; a Mac is not. So the service checks the directory first.
+- **A weight copied between build stages is stored twice.** A runner's disk is small: fetch in the stage that keeps it.
+- **`docker diff` does not see a tmpfs,** so `/dev/shm` is listed from inside.
+- **The numbers of fact 5 are a Mac's.** Set no time limit in the smoke check from them; the job's own thirty minutes is the limit.
+
+### Testing standards
+
+- Every absence test has a planted control. Pins are literals.
+- The stand-in models are in `voice/tests` and never in the image's own directory.
+- No recording of a person enters the tree. The only speech used is the stock sample and what the service itself says.
+
+### References
+
+- [Source: epics.md:1171-1189, :1191-1225, :1260-1291] Stories 5.6 to 5.8, 5.11 and 5.12.
+- [Source: ARCHITECTURE-SPINE.md:100, :122, :222, :228, :264, :271, :279, :283, :299-312, :358-359, :371, :407-408]
+- [Source: prd:213-219, :243-252, :283-302, :849, :985-986, :1035] FR-8, FR-11, FR-15 to FR-17, D-8, D-10, NFR-1.
+- [Source: deferred-work.md:58, :67, :131, :148, :166, :422] [Source: 5-1: decisions 2, 3, 7, facts 10, 12.]
+- PyPI's records of the packages of fact 3, and the four repositories of decision 7, read 25 December 2026. Modal, "Webhooks": WebSockets work with `@modal.web_server`, one call per connection, messages up to 2 MiB.
+
+## Owed to later stories
+
+- **Story 5.7.** Deploys the `gpu` target, by `@modal.web_server`, `VOICE_HOST` on every address. **Its first run is the other half of AC 6:** the probe's session on the GPU, with the recogniser's CUDA provider shown in use, since onnxruntime falls back to the processor without failing. Any snapshot is taken after loading and before a connection. The concurrency cap; the 5.5 GB of weights in the cold start.
+- **Story 5.8.** The Go client over `voicev1`, both directions, with dw:148's four faults. It sends silence while it waits. `INSTANCE_TTS_VOICE` has no place in the protocol: retire it or give it to 5.11. The seam check's outbound limb (dw:131). The endpoint rule for a voice container reached by name in CI (dw:166).
+- **Story 5.11.** Opens `reference_sample`: the engine reads a file or a file-like object, and keeps one reference for all connections, so a clone needs its own beside the stock voice's. ElevenLabs' audio goes through `mark()`. The provenance check takes step 5 of `smoke.py`.
+- **Story 5.12.** Every constant at the head of `listen.py`; the three-second wait; full or half precision; words read while the member speaks.
+- **Story 12.5 and the conformance story.** The time AC 8 records decides whether the whole voice runs there (spine:408).
+
+## Dev Agent Record
+
+### Agent Model Used
+
+### Debug Log References
+
+### Completion Notes List
+
+### File List
+
+### Change Log
+
+- 25 December 2026: created by an unattended session under the owner's standing instructions of 24 December 2026, against 8121c68. Three rulings listed for the owner's read and each taken under delegation; one changeset written and not applied; the owner-queue file started. Status ready-for-dev.
