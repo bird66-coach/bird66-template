@@ -758,11 +758,17 @@ func scriptCopy(src string, line func(off int) int) []copyHit {
 
 // isImportSpecifier reports whether the literal that opens at off names what an import
 // statement, a re-export or an import() call loads: the word before it is "from" or
-// "import", or an opening bracket that "import" precedes.
+// "import", or an opening bracket that "import" precedes and no dot does (a method named
+// import is not the call). A template literal's first run begins after its backtick.
 func isImportSpecifier(src string, off int) bool {
 	before := strings.TrimRight(src[:off], " \t\r\n")
+	if strings.HasSuffix(before, "`") {
+		before = strings.TrimRight(before[:len(before)-1], " \t\r\n")
+	}
 	if strings.HasSuffix(before, "(") {
-		return lastWord(strings.TrimRight(before[:len(before)-1], " \t\r\n")) == "import"
+		before = strings.TrimRight(before[:len(before)-1], " \t\r\n")
+		w := lastWord(before)
+		return w == "import" && !strings.HasSuffix(before[:len(before)-len(w)], ".")
 	}
 	w := lastWord(before)
 	return w == "from" || w == "import"
@@ -1056,11 +1062,13 @@ func TestNoSourceCarriesLiteralCopy(t *testing.T) {
 			{"a JSON file imported in a script file", "x/plant.ts", "import w from '../shared/words.json';\nexport const t = w;\n", copyInImport},
 			{"a raw import", "x/plant.ts", "import text from './words.txt?raw';\nexport const t = text;\n", copyInImport},
 			{"a dynamic import of a file", "x/plant.ts", "export const load = () => import('./words.json');\n", copyInImport},
+			{"a dynamic import of a file in a template literal", "x/plant.ts", "export const load = () => import(`./words.json`);\n", copyInImport},
 			{"a re-export of a file", "x/plant.ts", "export { default as w } from \"./words.json\";\n", copyInImport},
 			{"a submit button's value", "x/Plant.svelte", `<input type="submit" value="` + claim + `" />`, copyInAttribute},
 			{"a meta description's content", "x/Plant.svelte", `<svelte:head><meta name="description" content="` + claim + `" /></svelte:head>`, copyInAttribute},
 			{"a plain aria-valuetext", "x/Plant.svelte", `<div role="slider" aria-valuetext="` + word + `"></div>`, copyInAttribute},
 			{"a plain aria-roledescription", "x/Plant.svelte", `<div aria-roledescription="` + claim + `"></div>`, copyInAttribute},
+			{"a plain aria-placeholder", "x/Plant.svelte", `<input aria-placeholder="` + word + `" />`, copyInAttribute},
 		} {
 			got := kinds(literalCopy(c.file, c.text))
 			if !slices.Equal(got, []string{c.want}) {
@@ -1086,6 +1094,7 @@ func TestNoSourceCarriesLiteralCopy(t *testing.T) {
 			{"a one-word literal in a script file", "x/clean.ts", "export const ids = ['overview', 'business'];\nfetch('/v1/console/state', { credentials: 'same-origin' });\n"},
 			{"the imports a surface makes", "x/Clean.svelte", "<script lang=\"ts\">\n  import copy from './copy.json';\n  import { tabs } from './tabs';\n  import type { State } from './api';\n  import Door from './Door.svelte';\n  import { onMount } from 'svelte';\n  import gear from '@phosphor-icons/core/assets/light/gear-light.svg?raw';\n  import('./theme.css');\n</script>\n<div></div>"},
 			{"a machine value in a wordy attribute", "x/Clean.svelte", `<select><option value="au">{t.au}</option></select><input type="hidden" value="x" /><meta name="viewport" content="width=device-width, initial-scale=1" />`},
+			{"a method named import", "x/clean.ts", "export const go = () => client.import('./a.json');\n"},
 		} {
 			if hits := literalCopy(c.file, c.text); len(hits) > 0 {
 				t.Errorf("%s: the scan read %+v as copy", c.name, hits)

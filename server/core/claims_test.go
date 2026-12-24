@@ -375,6 +375,9 @@ func TestANegationBeforeAClauseBreakDoesNotReach(t *testing.T) {
 		hit("CCR-12", "No\u2026", "guaranteed", "results."),
 		hit("CCR-12", "No -", "guaranteed", "results."),
 		hit("CCR-12", "(No)", "guaranteed", "results."),
+		hit("CCR-12", "No -", "\"guaranteed", "results\""),
+		hit("CCR-12", "\"No\" -", "guaranteed", "results"),
+		hit("CCR-12", "No \u2015", "guaranteed", "results"),
 		hit("CCR-12", "nothing, ever,", "guaranteed"),
 		hit("CCR-12", "we cannot, and do not,", "guarantee", "results"), // a cost, recorded: the comma that closes the aside stands between
 	}
@@ -383,6 +386,7 @@ func TestANegationBeforeAClauseBreakDoesNotReach(t *testing.T) {
 		pass("results are not guaranteed"),
 		pass("we cannot and do not guarantee results"),
 		pass("we offer a no-guarantee plan"),
+		pass("we offer a no\u2010guarantee plan"),
 		pass("we do not \"guarantee\" results"),
 		pass("results are not 'guaranteed'"),
 		pass("we don't guarantee it"),
@@ -401,23 +405,31 @@ func TestANegationBeforeAClauseBreakDoesNotReach(t *testing.T) {
 	})
 }
 
-// TestNumbersOfEveryShapeAreRead holds the number table to every number word and to digits
-// of every script, for the time phrase and the percentage: "in fifteen days" promises as
-// much as "in six weeks" (code review of 25 December 2026).
+// TestNumbersOfEveryShapeAreRead holds the number table to every number word the code
+// review added and to digits of every script, for the time phrase and the percentage: "in
+// fifteen days" promises as much as "in six weeks" (code review of 25 December 2026).
 func TestNumbersOfEveryShapeAreRead(t *testing.T) {
 	l := compile(t, testLists())
-	for _, text := range []string{
-		"in fifteen days, be free of worry", "in thirteen weeks, be free of worry", "in nineteen months, be free of worry",
-		"in \u0661\u0665 days, be free of worry",
+	for _, parts := range [][]string{
+		{"in fifteen days,", "be free of", "worry"}, {"in thirteen weeks,", "be free of", "worry"},
+		{"in nineteen months,", "be free of", "worry"}, {"in \u0661\u0665 days,", "be free of", "worry"},
 	} {
+		text := say(parts...)
 		if got := withTerm(read(t, l, ScopeSession, ProfileWellbeing, text), termOutcomePromise); len(got) != 1 {
 			t.Errorf("%q: %d findings for the outcome promise, want 1", text, len(got))
 		}
 	}
-	for _, text := range []string{
-		"fifteen percent of members", "nineteen percent", "zero percent", "a thousand percent", "a million per cent",
-		"\u0669\u0660% of members", "\uff19\uff10% of members", "100\uff05 of members", "100\ufe6a of members", "100 \uff05",
-	} {
+	var percentages [][]string
+	for _, word := range strings.Fields("zero thirteen fourteen fifteen sixteen seventeen eighteen nineteen thousand million") {
+		percentages = append(percentages, []string{word, "percent"})
+	}
+	percentages = append(percentages,
+		[]string{"a million", "per cent"},
+		[]string{"\u0669\u0660", "% of members"}, []string{"\uff19\uff10", "% of members"},
+		[]string{"100", "\uff05 of members"}, []string{"100", "\ufe6a of members"}, []string{"100", "\uff05"},
+	)
+	for _, parts := range percentages {
+		text := say(parts...)
 		if got := withTerm(read(t, l, ScopeScaffold, ProfileWellbeing, text), termPercentage); len(got) != 1 {
 			t.Errorf("%q: %d findings for the percentage, want 1", text, len(got))
 		}

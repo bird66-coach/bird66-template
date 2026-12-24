@@ -420,7 +420,8 @@ func (l *CompiledLexicon) read(r reading, text string) []Finding {
 // so without that its pieces would not be found in the text. Format characters are removed:
 // a soft hyphen, a zero-width space or joiner, a word joiner, a byte-order mark or a
 // directional mark is invisible where it stands, and would split a listed term into two
-// tokens that pass.
+// tokens that pass. One between two words with no space joins them, as a reader sees them,
+// and the joined word is matched as any word is: on its boundaries (decision 2).
 func normalise(text string) string {
 	text = lineBreaks.Replace(text)
 	text = strings.ToValidUTF8(text, "\ufffd")

@@ -202,17 +202,26 @@ func negated(s string, locs [][]int, toks []string, h int) bool {
 
 // breaksTheGuard reports whether what stands between two tokens ends the negation guard's
 // reach: a sentence terminator, or the punctuation that opens another clause, which is a
-// comma, a semicolon, a colon, a bracket, an ellipsis or a dash with a space beside it, so
-// "No, guaranteed results" is a "no" and then a claim. An apostrophe, a quotation mark and
-// a hyphen inside a word do not break it: a contraction, a word in quotation marks and
-// "no-guarantee" are each one clause.
+// comma, a semicolon, a colon, a bracket, an ellipsis, an em or en dash or a horizontal
+// bar, or a hyphen with a space beside it, so "No, guaranteed results" is a "no" and then a
+// claim. An apostrophe, a quotation mark and a hyphen inside a word do not break it: a
+// contraction, a word in quotation marks and "no-guarantee" are each one clause.
 func breaksTheGuard(gap string) bool {
-	if strings.ContainsFunc(gap, isTerminator) || strings.ContainsAny(gap, ",;:()[]{}\u2014\u2013\u2026") {
+	if strings.ContainsFunc(gap, isTerminator) || strings.ContainsAny(gap, ",;:()[]{}\u2013\u2014\u2015\u2026") {
 		return true
 	}
-	trimmed := strings.TrimSpace(gap)
-	return trimmed != "" && trimmed != gap && strings.Trim(trimmed, "-") == ""
+	runes := []rune(gap)
+	for i, r := range runes {
+		if isHyphen(r) && (i > 0 && unicode.IsSpace(runes[i-1]) || i+1 < len(runes) && unicode.IsSpace(runes[i+1])) {
+			return true
+		}
+	}
+	return false
 }
+
+// isHyphen reports a hyphen, or a dash that joins words as a hyphen does: a dash only when
+// a space stands beside it.
+func isHyphen(r rune) bool { return r == '-' || r == '\u2010' || r == '\u2012' }
 
 // isNumber reports whether a token is a number: one of the number words, or digits of any
 // script.

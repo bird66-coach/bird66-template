@@ -440,6 +440,12 @@ func TestAFormatCharacterInsideATermIsNoGap(t *testing.T) {
 	if got := withTerm(read(t, l, ScopeScaffold, ProfileWellbeing, "100\u200b% of members"), termPercentage); len(got) != 1 {
 		t.Errorf("a zero-width space before the percent sign: %d findings, want 1", len(got))
 	}
+	// A cost, recorded: between two words with no space, the character joins them, as a
+	// reader sees them, and the joined word is no listed term, as "offertherapy" written
+	// plain is none (decision 2's word boundaries).
+	if got := withTerm(read(t, l, ScopeOperator, ProfileWellbeing, "we offer\u200btherapy here"), "therapy"); len(got) != 0 {
+		t.Errorf("a term joined to its neighbour by a format character was matched: %v", rulesOf(got))
+	}
 }
 
 // TestALoneCarriageReturnIsALineBreak holds a lone CR to what LF is: a line break, and two
