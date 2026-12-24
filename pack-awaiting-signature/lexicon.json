@@ -1,0 +1,560 @@
+{
+  "lists": [
+    {
+      "id": "professional_terms",
+      "rule": "CCR-10",
+      "terms": [
+        {
+          "term": "therapist",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "therapy",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "psychotherapy",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "counsellor",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "counselor",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "counselling",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "counseling",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "psychologist",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "psychiatrist",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "clinician",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "clinical",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "licensed",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "qualified mental health professional",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "doctor",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "medical advice",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "treatment plan",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "diagnosis",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "diagnose",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        }
+      ]
+    },
+    {
+      "id": "outcome_terms",
+      "rule": "CCR-11",
+      "terms": [
+        {
+          "term": "cure",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "treat",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": true
+        },
+        {
+          "term": "heal",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "fix",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": true
+        },
+        {
+          "term": "recover from",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "improve your mental health",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "improve your behavioural health",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "improve your behavioral health",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "reduce anxiety",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "reduce depression",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "overcome",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "eliminate",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "progress",
+          "profiles": [
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "better",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": true
+        },
+        {
+          "term": "further along",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "level",
+          "profiles": [
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "score",
+          "profiles": [
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "your improvement",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "you are improving",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "get well",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        }
+      ]
+    },
+    {
+      "id": "condition_terms",
+      "rule": "CCR-24",
+      "terms": [
+        {
+          "term": "depression",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "anxiety disorder",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "PTSD",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "trauma",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "OCD",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "bipolar",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "ADHD",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "addiction",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "alcoholism",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "substance use disorder",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "eating disorder",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "anorexia",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "bulimia",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "psychosis",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "schizophrenia",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "borderline",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "self-harm",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "suicidal",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        }
+      ]
+    },
+    {
+      "id": "approval_terms_fixed",
+      "rule": "CCR-12",
+      "terms": [
+        {
+          "term": "certified safe",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "clinically proven",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "evidence-based treatment",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "guaranteed",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "risk-free",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        }
+      ]
+    },
+    {
+      "id": "approval_terms_operator_option",
+      "rule": "CCR-12",
+      "operator_option": true,
+      "terms": [
+        {
+          "term": "safe",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "approved",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "compliant",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "endorsed",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        },
+        {
+          "term": "certified",
+          "profiles": [
+            "core",
+            "teaching_profile"
+          ],
+          "claim_phrase_only": false
+        }
+      ]
+    }
+  ]
+}

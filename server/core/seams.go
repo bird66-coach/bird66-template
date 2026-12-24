@@ -143,10 +143,13 @@ type Provision struct {
 }
 
 // LexiconList is one of the pack's lexicon lists. Rule is "" where no requirement names it.
+// OperatorOption marks an approval list whose words an operator may permit in the operator's
+// own copy; NewLexicon refuses it on any other list.
 type LexiconList struct {
-	ID    string
-	Rule  string
-	Terms []LexiconTerm
+	ID             string
+	Rule           string
+	OperatorOption bool
+	Terms          []LexiconTerm
 }
 
 // LexiconTerm is one term, in the case it was written in.

@@ -7,6 +7,7 @@ import (
 	"go/token"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -223,5 +224,47 @@ func TestTheStatementListIsEveryStatementConstant(t *testing.T) {
 	slices.Sort(listed)
 	if !slices.Equal(declared, listed) {
 		t.Errorf("the pack's statement list is %q, but safety.go declares %q", listed, declared)
+	}
+}
+
+// TestCheckPackRefusesTokenEqualTerms holds the copy checks' reading of a term inside
+// CheckPack: two terms of one list that are equal once split into tokens and folded are
+// one term written twice.
+func TestCheckPackRefusesTokenEqualTerms(t *testing.T) {
+	both := []string{"core", "teaching_profile"}
+	with := func(terms ...string) Pack {
+		p := validPack()
+		var list []LexiconTerm
+		for _, term := range terms {
+			list = append(list, LexiconTerm{Term: term, Profiles: both})
+		}
+		p.Lexicon = append(p.Lexicon, LexiconList{ID: "condition_terms", Rule: "CCR-24", Terms: list})
+		return p
+	}
+	for _, pair := range [][2]string{
+		{"Self-harm", "self harm"},
+		{"self-harm", "self harm"},
+		{"risk-free", "Risk, free"},
+		{"evidence-based treatment", "evidence based  treatment"},
+	} {
+		err := CheckPack(with(pair[0], pair[1]))
+		if !errors.Is(err, ErrPackTable) || !strings.Contains(err.Error(), "appears twice") {
+			t.Errorf("%q beside %q: %v, want a refusal for a term written twice", pair[0], pair[1], err)
+		}
+	}
+	// The planted controls: terms that only look alike are two terms, the same pair in two
+	// lists is each list's own, and the fixture every other test uses still passes.
+	for _, pair := range [][2]string{{"self-harm", "selfharm"}, {"harm self", "self harm"}, {"cure", "cures"}} {
+		if err := CheckPack(with(pair[0], pair[1])); err != nil {
+			t.Errorf("%q beside %q: %v, want a pass", pair[0], pair[1], err)
+		}
+	}
+	p := with("self-harm")
+	p.Lexicon[0].Terms = append(p.Lexicon[0].Terms, LexiconTerm{Term: "Self harm", Profiles: both})
+	if err := CheckPack(p); err != nil {
+		t.Errorf("the same term in two lists: %v, want a pass", err)
+	}
+	if err := CheckPack(validPack()); err != nil {
+		t.Errorf("the valid pack: %v", err)
 	}
 }

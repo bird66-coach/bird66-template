@@ -11,7 +11,7 @@ import (
 // The policy names "system prompts" as product definition ledger content, so each
 // versioned prompt text carries a dated identifier in ThresholdsVersion's pattern —
 // IDENTITY ONLY. Block A carries none since story 1.2: it is one constant, held in place
-// by seamcheck assertion 9, and nothing pins, ledgers or reads an identifier for it
+// by seamcheck assertion 17, and nothing pins, ledgers or reads an identifier for it
 // (story 1.2, decisions 3 and 4).
 //
 // # The discipline, and the test that holds it

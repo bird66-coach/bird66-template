@@ -3,6 +3,13 @@
   import { fetchState, type State } from './api';
   import Door from './Door.svelte';
   import Frame from './Frame.svelte';
+  import copy from './copy.json';
+
+  // Every word this component shows is a row of copy.json.
+  const t = {
+    loading: copy['console.shell.loading'],
+    unreachable: copy['console.shell.unreachable'],
+  };
 
   let current = $state<State | null>(null);
   let unavailable = $state(false);
@@ -21,9 +28,9 @@
 
 <div class="ground-alt console">
   {#if unavailable}
-    <p class="notice" role="status">The console cannot reach its instance right now. Reload the page to try again.</p>
+    <p class="notice" role="status">{t.unreachable}</p>
   {:else if current === null}
-    <p class="notice" role="status">Loading the console.</p>
+    <p class="notice" role="status">{t.loading}</p>
   {:else if current.signed_in}
     <Frame onSignedOut={refresh} />
   {:else}
