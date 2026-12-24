@@ -97,7 +97,7 @@ func TestTheTreesPackAwaitsItsSignature(t *testing.T) {
 		t.Fatalf("NewLexicon on the embedded pack's lists: %v, want a refusal that wraps ErrLexicon: the signed pack has landed, and this test gives way to the one that holds it", err)
 	}
 
-	code, out, errOut := runOver(check{root: repoRoot, loader: embedded, compile: compile, prompts: core.PromptTexts})
+	code, out, errOut := runOver(check{root: repoRoot, loader: embedded, compile: compile, prompts: core.PromptTexts, mail: mailWords})
 	if code != 2 {
 		t.Errorf("the command over the tree's own pack exits %d, want 2\n%s%s", code, out, errOut)
 	}
@@ -113,7 +113,7 @@ func TestTheTreesPackAwaitsItsSignature(t *testing.T) {
 // the real prompts and the real tables, under the prepared lists. Each line is held to its
 // form and not to a number, so a text added to the prompt does not turn it red.
 func TestTheTreeIsCleanUnderThePreparedLists(t *testing.T) {
-	code, out, errOut := runOver(check{root: repoRoot, loader: testPack(t), compile: compile, prompts: core.PromptTexts})
+	code, out, errOut := runOver(check{root: repoRoot, loader: testPack(t), compile: compile, prompts: core.PromptTexts, mail: mailWords})
 	if code != 0 {
 		t.Fatalf("the check over the tree exits %d, want 0\n%s%s", code, out, errOut)
 	}
@@ -121,7 +121,7 @@ func TestTheTreeIsCleanUnderThePreparedLists(t *testing.T) {
 		`(?m)^self-test: the planted claim was refused under each kind read$`,
 		`(?m)^the coach prompt: [1-9][0-9]* texts$`,
 		`(?m)^the web copy tables and titles: [1-9][0-9]* strings$`,
-		`(?m)^lexiconcheck: no listed term and no claim in 2 sources; 5 sources are not read yet$`,
+		`(?m)^lexiconcheck: no listed term and no claim in 3 sources; 5 sources are not read yet$`,
 	} {
 		if !regexp.MustCompile(form).MatchString(out) {
 			t.Errorf("the run printed no line of the form %s\n%s", form, out)
@@ -141,7 +141,7 @@ func TestTheCheckReadsEverySource(t *testing.T) {
 	loader := testPack(t)
 
 	t.Run("a clean tree", func(t *testing.T) {
-		code, out, errOut := runOver(check{root: writeTree(t, cleanTree()), loader: loader, compile: compile, prompts: cleanPrompts})
+		code, out, errOut := runOver(check{root: writeTree(t, cleanTree()), loader: loader, compile: compile, prompts: cleanPrompts, mail: mailWords})
 		if code != 0 {
 			t.Fatalf("a clean tree exits %d, want 0\n%s%s", code, out, errOut)
 		}
@@ -149,6 +149,7 @@ func TestTheCheckReadsEverySource(t *testing.T) {
 			"the coach prompt: 2 texts",
 			// Four table strings and three titles.
 			"the web copy tables and titles: 7 strings",
+			"the member's sign-in mail: 3 strings",
 		} {
 			if !hasLine(out, line) {
 				t.Errorf("the run did not print %q\n%s", line, out)
@@ -165,6 +166,7 @@ func TestTheCheckReadsEverySource(t *testing.T) {
 		name    string
 		plant   func(files map[string]string)
 		prompts func() []string
+		mail    map[string]string
 		names   []string // what the hit's line must name
 	}{
 		{
@@ -193,6 +195,11 @@ func TestTheCheckReadsEverySource(t *testing.T) {
 			prompts: func() []string { return append(cleanPrompts(), "Tell them it is "+claim+".") },
 			names:   []string{"the coach prompt", "text 3", "line 1"},
 		},
+		{
+			name:  "the sign-in mail",
+			mail:  map[string]string{"subject": "Your sign-in code", "note": claim},
+			names: []string{"the member's sign-in mail", "server/identity/member", "note"},
+		},
 	} {
 		t.Run("a claim in "+c.name, func(t *testing.T) {
 			files := cleanTree()
@@ -203,7 +210,11 @@ func TestTheCheckReadsEverySource(t *testing.T) {
 			if c.prompts != nil {
 				prompts = c.prompts
 			}
-			code, out, errOut := runOver(check{root: writeTree(t, files), loader: loader, compile: compile, prompts: prompts})
+			mail := mailWords
+			if c.mail != nil {
+				mail = c.mail
+			}
+			code, out, errOut := runOver(check{root: writeTree(t, files), loader: loader, compile: compile, prompts: prompts, mail: mail})
 			if code != 1 {
 				t.Fatalf("the run exits %d, want 1\n%s%s", code, out, errOut)
 			}
@@ -285,7 +296,7 @@ func TestAMissingTableIsNotClean(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			files := cleanTree()
 			c.edit(files)
-			code, out, errOut := runOver(check{root: writeTree(t, files), loader: loader, compile: compile, prompts: cleanPrompts})
+			code, out, errOut := runOver(check{root: writeTree(t, files), loader: loader, compile: compile, prompts: cleanPrompts, mail: mailWords})
 			if code != 2 {
 				t.Errorf("the run exits %d, want 2\n%s%s", code, out, errOut)
 			}
@@ -321,7 +332,7 @@ func TestATableIsReadStrictly(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			files := cleanTree()
 			files["web/console/copy.json"] = c.table
-			code, out, errOut := runOver(check{root: writeTree(t, files), loader: loader, compile: compile, prompts: cleanPrompts})
+			code, out, errOut := runOver(check{root: writeTree(t, files), loader: loader, compile: compile, prompts: cleanPrompts, mail: mailWords})
 			if code != 2 {
 				t.Errorf("the run exits %d, want 2\n%s%s", code, out, errOut)
 			}
@@ -333,7 +344,7 @@ func TestATableIsReadStrictly(t *testing.T) {
 	t.Run("a title tag with an attribute", func(t *testing.T) {
 		files := cleanTree()
 		files["server/transport/web/static/app/index.html"] = strings.Replace(page("App"), "<title>", `<title lang="en">`, 1)
-		code, out, errOut := runOver(check{root: writeTree(t, files), loader: loader, compile: compile, prompts: cleanPrompts})
+		code, out, errOut := runOver(check{root: writeTree(t, files), loader: loader, compile: compile, prompts: cleanPrompts, mail: mailWords})
 		if code != 0 || !hasLine(out, "the web copy tables and titles: 7 strings") {
 			t.Errorf("a title tag with an attribute: exit %d, want 0 and the count\n%s%s", code, out, errOut)
 		}

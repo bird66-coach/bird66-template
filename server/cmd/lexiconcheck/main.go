@@ -5,7 +5,8 @@
 // ROOT is the repository. The command loads the pack the binary embeds, compiles its
 // lexicon lists, and reads every source in its table with the same function the instance
 // uses on an operator's content, core's CheckKind: the coach prompt under the prompt kind,
-// and each surface's copy table and page title under the scaffold-copy kind. The published
+// and each surface's copy table and page title, and the mail a member's sign-in code comes
+// in, under the scaffold-copy kind. The published
 // snapshot under content/, where there is one, is held to its manifest and each of its files
 // read under its own kind. A source that does not exist yet is in the table too, and every
 // run says it was not read.
@@ -38,6 +39,7 @@ import (
 
 	"mentor.example/server/adapters/pack"
 	"mentor.example/server/core"
+	"mentor.example/server/identity/member"
 )
 
 func main() {
@@ -50,6 +52,7 @@ func main() {
 		loader:  pack.Loader{FS: pack.Embedded(), Keys: pack.SupplierKeys},
 		compile: compile,
 		prompts: core.PromptTexts,
+		mail:    mailWords,
 	}, os.Stdout, os.Stderr))
 }
 
@@ -73,12 +76,13 @@ func compile(lists []core.LexiconList) (lexicon, error) {
 }
 
 // check is one run's inputs. main gives it the embedded pack under the compiled keys; a
-// test gives it a pack of its own, and the prompts or the compiled lists it needs.
+// test gives it a pack of its own, and the prompts, the mail or the compiled lists it needs.
 type check struct {
 	root    string
 	loader  pack.Loader
 	compile func([]core.LexiconList) (lexicon, error)
 	prompts func() []string
+	mail    map[string]string
 }
 
 // The profile the check passes. Both kinds it reads take every profile's terms, since one
@@ -107,6 +111,7 @@ type source struct {
 var sources = []source{
 	{name: "the coach prompt", kind: core.KindPrompt, unit: "texts", read: promptTexts},
 	{name: "the web copy tables and titles", kind: core.KindScaffoldCopy, unit: "strings", read: webCopy},
+	{name: "the member's sign-in mail", kind: core.KindScaffoldCopy, unit: "strings", read: signInMail},
 	{name: "fixture transcripts", kind: core.KindTranscript, until: "Story 12.1"},
 	{name: "the published snapshot", unit: "files", snapshot: true},
 	{name: "the shells' copy", kind: core.KindScaffoldCopy, until: "Epic 10"},
@@ -127,6 +132,16 @@ func promptTexts(c check) ([]part, error) {
 		return nil, errors.New("the coach prompt has no text")
 	}
 	return parts, nil
+}
+
+// mailWords are the words of the mail a member's sign-in code comes in.
+var mailWords = map[string]string{"subject": member.MailSubject, "code": member.MailCode, "note": member.MailNote}
+
+func signInMail(c check) ([]part, error) {
+	if len(c.mail) == 0 {
+		return nil, errors.New("the mail has no words")
+	}
+	return []part{{where: "server/identity/member", value: c.mail, count: len(c.mail)}}, nil
 }
 
 var pageTitle = regexp.MustCompile(`(?is)<title(?:\s[^>]*)?>(.*?)</title>`)
