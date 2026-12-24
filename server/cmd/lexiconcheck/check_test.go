@@ -295,6 +295,7 @@ func TestAFindingsLabelIsPrinted(t *testing.T) {
 		loader:  testPack(t),
 		compile: func([]core.LexiconList) (lexicon, error) { return labelled{compiled{testLexicon(t)}}, nil },
 		prompts: cleanPrompts,
+		mail:    mailWords,
 	})
 	if want := `HIT the coach prompt: text 1: document "Course notes": CCR-24 "x" in: A passage.`; code != 1 || !hasLine(out, want) {
 		t.Errorf("the run exits %d and prints\n%s%s\nwant the line %s", code, out, errOut, want)
