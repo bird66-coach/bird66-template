@@ -219,9 +219,6 @@ func TestTheConsoleAnswersOnlyOnItsHost(t *testing.T) {
 			}
 		})
 	}
-	if HostMatches("localhost:80", "localhost", "http://localhost") != true || HostMatches("localhost:443", "localhost", "http://localhost") {
-		t.Error("HostMatches does not read the origin's scheme for the default port")
-	}
 }
 
 func TestOperatorRoutesNeedASession(t *testing.T) {

@@ -30,7 +30,7 @@ var (
 	ErrMissing            = errors.New("config: a required variable is unset")
 	ErrInvalid            = errors.New("config: a variable holds a value it may not")
 	ErrForbiddenModel     = errors.New("config: the model is forbidden")
-	ErrSupplierHost       = errors.New("config: an outbound host is the supplier's")
+	ErrSupplierHost       = errors.New("config: a host is the supplier's")
 	ErrDependencyVariable = errors.New("config: a variable a dependency would read is set")
 	ErrCredentialURL      = errors.New("config: a variable holds a database URL with credentials")
 )
@@ -60,6 +60,10 @@ type Config struct {
 	// Console is the operator's console: its origin, the operator's address and the mail
 	// relay that carries the enrolment code. An empty Origin means no console is mounted.
 	Console ConsoleConfig
+
+	// App is the member app's origin, and how the instance learns a client's address. An
+	// empty Origin means no member route is mounted.
+	App AppConfig
 
 	// GitHub is the operator's repository and the App the instance publishes with. An empty
 	// Repository means publishing is not set up.
@@ -198,6 +202,23 @@ type ConsoleConfig struct {
 // Enabled reports whether a console is configured.
 func (c ConsoleConfig) Enabled() bool { return c.Origin != "" }
 
+// AppConfig is the instance's own app, where members sign in.
+type AppConfig struct {
+	// Origin is the app's origin, a scheme and a host with an optional port, or empty when
+	// none is configured. It is the issuer of the sign-in token.
+	Origin string
+
+	// Host is the origin's host and port, as a request names it.
+	Host string
+
+	// ClientIPHeader names the one header in which the host's proxy gives a client's
+	// address. Empty, the connection's own address is used.
+	ClientIPHeader string
+}
+
+// Enabled reports whether a member app is configured.
+func (a AppConfig) Enabled() bool { return a.Origin != "" }
+
 // MailConfig is the operator's mail relay.
 type MailConfig struct {
 	// Host is the relay's host name, lower-cased.
@@ -235,8 +256,8 @@ var vendors = map[string]string{
 	"anthropic": "api.anthropic.com",
 }
 
-// supplierDomains are the supplier's domains. No configured outbound host may equal one or
-// sit under one.
+// supplierDomains are the supplier's domains. No configured outbound host, and not the member
+// app's own, may equal one or sit under one.
 //
 // The list is empty: no domain has been given yet. While it is empty the refusal does
 // nothing in production, and it is proven only by the tests' planted list.
@@ -319,6 +340,9 @@ type variable struct {
 // consoleOriginVariable is the variable that makes an instance console-enabled; its row
 // below and Variables() name it by this one constant.
 const consoleOriginVariable = "INSTANCE_CONSOLE_ORIGIN"
+
+// appOriginVariable is the variable that mounts the member app: its row and load name it.
+const appOriginVariable = "INSTANCE_APP_ORIGIN"
 
 // variables is the table, in the order Load checks it.
 var variables = []variable{
@@ -409,7 +433,7 @@ var variables = []variable{
 		if v == "" {
 			return nil
 		}
-		origin, host, rpid, ok := consoleOrigin(v)
+		origin, host, rpid, ok := surfaceOrigin(v, func(name string) bool { return name == "localhost" })
 		if !ok {
 			return ErrInvalid
 		}
@@ -455,6 +479,28 @@ var variables = []variable{
 	}},
 	{name: "INSTANCE_MAIL_FROM", apply: func(c *Config, v string) error {
 		return address(&c.Console.Mail.From, v)
+	}},
+	{name: appOriginVariable, apply: func(c *Config, v string) error {
+		if v == "" {
+			return nil
+		}
+		origin, host, name, ok := surfaceOrigin(v, func(name string) bool {
+			return name == "localhost" || strings.HasSuffix(name, ".localhost")
+		})
+		// The console's row is applied before this one. Cookies ignore ports, so two origins
+		// of one host name would share them.
+		if !ok || name == c.Console.RPID {
+			return ErrInvalid
+		}
+		c.App.Origin, c.App.Host = origin, host
+		return nil
+	}},
+	{name: "INSTANCE_CLIENT_IP_HEADER", apply: func(c *Config, v string) error {
+		if v != "" && !headerName.MatchString(v) {
+			return ErrInvalid
+		}
+		c.App.ClientIPHeader = v
+		return nil
 	}},
 	{name: gitHubRepositoryVariable, apply: func(c *Config, v string) error {
 		if v != "" && !repository(v) {
@@ -658,6 +704,17 @@ func load(lookup func(string) (string, bool), environ func() []string, suppliers
 		}
 	}
 
+	if c.App.Enabled() {
+		// The code is sent through the relay the console's group configures.
+		if !c.Console.Enabled() {
+			return Config{}, fmt.Errorf("%w: %s", ErrMissing, consoleOriginVariable)
+		}
+		// Members' identities stay with the operator (FR-50).
+		if supplierHost(hostOf(c.App.Origin), suppliers) {
+			return Config{}, fmt.Errorf("%w: %s", ErrSupplierHost, appOriginVariable)
+		}
+	}
+
 	if name := gitHubMissing(c.GitHub); name != "" {
 		return Config{}, fmt.Errorf("%w: %s", ErrMissing, name)
 	}
@@ -682,11 +739,8 @@ func load(lookup func(string) (string, bool), environ func() []string, suppliers
 
 	seen := map[string]bool{}
 	for _, h := range hosts {
-		for _, d := range suppliers {
-			d = normaliseHost(d)
-			if h.host == d || strings.HasSuffix(h.host, "."+d) {
-				return Config{}, fmt.Errorf("%w: %s", ErrSupplierHost, h.from)
-			}
+		if supplierHost(h.host, suppliers) {
+			return Config{}, fmt.Errorf("%w: %s", ErrSupplierHost, h.from)
 		}
 		if !seen[h.host] {
 			seen[h.host] = true
@@ -695,6 +749,17 @@ func load(lookup func(string) (string, bool), environ func() []string, suppliers
 	}
 	sort.Strings(c.AllowList)
 	return c, nil
+}
+
+// supplierHost reports whether a host is one of the supplier's domains or sits under one.
+func supplierHost(host string, suppliers []string) bool {
+	for _, d := range suppliers {
+		d = normaliseHost(d)
+		if host == d || strings.HasSuffix(host, "."+d) {
+			return true
+		}
+	}
+	return false
 }
 
 // credentialVariable returns the first variable, by name, whose value is a Postgres URL
@@ -939,12 +1004,12 @@ func ascii(s string) bool {
 	return true
 }
 
-// consoleOrigin reads a console origin: https, or http to localhost, with a host name that
-// is not an IP address (a WebAuthn relying-party ID cannot be one) and has no trailing dot,
-// an optional port, and nothing after the host but one optional slash. It returns the
-// origin and the host as a browser sends them, the scheme's default port dropped from both,
-// and the relying-party ID.
-func consoleOrigin(v string) (origin, host, rpid string, ok bool) {
+// surfaceOrigin reads the origin of the console or the app: https, or http to a name local
+// admits, with a host name that is not an IP address (a WebAuthn relying-party ID cannot be
+// one) and has no trailing dot, an optional port, and nothing after the host but one
+// optional slash. It returns the origin and the host as a browser sends them, the scheme's
+// default port dropped from both, and the host's name alone, which is the relying-party ID.
+func surfaceOrigin(v string, local func(name string) bool) (origin, host, rpid string, ok bool) {
 	u, err := url.Parse(v)
 	if err != nil || u.User != nil || u.RawQuery != "" || u.ForceQuery || strings.Contains(v, "#") {
 		return "", "", "", false
@@ -964,7 +1029,7 @@ func consoleOrigin(v string) (origin, host, rpid string, ok bool) {
 	switch u.Scheme {
 	case "https":
 	case "http":
-		if name != "localhost" {
+		if !local(name) {
 			return "", "", "", false
 		}
 		defaultPort = "80"
@@ -985,6 +1050,9 @@ func consoleOrigin(v string) (origin, host, rpid string, ok bool) {
 	}
 	return u.Scheme + "://" + host, host, name, true
 }
+
+// headerName is an HTTP header's name.
+var headerName = regexp.MustCompile(`^[A-Za-z0-9-]{1,64}$`)
 
 // hostName is a host name of labels of letters, digits and hyphens.
 var hostName = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$`)

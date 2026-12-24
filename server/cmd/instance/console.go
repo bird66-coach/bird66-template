@@ -17,6 +17,7 @@ import (
 	"mentor.example/server/storage/roles"
 	"mentor.example/server/transport"
 	consolehttp "mentor.example/server/transport/console"
+	"mentor.example/server/transport/surface"
 )
 
 // consoleDoor is the operator's door as the console's routes use it. transport/console keeps
@@ -92,7 +93,7 @@ func routes(cfg config.Config, door consoleDoor, store *console.Store, ps *packS
 // on the same request, so the access log around it still reads the matched route.
 func split(consoleHost, consoleOrigin string, console, app http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if consolehttp.HostMatches(r.Host, consoleHost, consoleOrigin) {
+		if surface.HostMatches(r.Host, consoleHost, consoleOrigin) {
 			console.ServeHTTP(w, r)
 			return
 		}
