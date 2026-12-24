@@ -4,7 +4,7 @@ baseline_commit: 5235d84
 
 # Story 3.3: The build identity and the content-only guard in CI
 
-Status: in-progress
+Status: review
 
 <!-- Created 24 December 2026 by bmad-create-story against 5235d84, which is main after Story 2.11's code review merged (#10). Every cite below is against 5235d84 unless it names the archive or a URL. The extraction began at 7faeac7 and the draft was written at dad89e1, by a session that stopped before validating it. A second session brought the branch to 5235d84 and found again every cite the two later merges (#9, #10) could have moved; it was stopped before its validation answered. A third session ran the validation below, corrected what it found and shipped.
 
@@ -321,13 +321,13 @@ Nothing else changes: no trigger, no job, no row of `ci/required-checks.tsv`, no
 
 ### Preconditions
 
-- [ ] **P1.** `origin/main` holds this file's pull request and the status here reads `ready-for-dev`. Whatever else has merged since 5235d84 is read first: Story 3.1's two pull requests and Story 2.11's second (fact 13). The cites that fact names are found again by their quoted text.
-- [ ] **P2.** `git status -sb` is clean on the development branch the runner names, cut from `main`. `git config --get scaffold.archive` prints the archive's path. `git config user.name` prints the machine account's name.
-- [ ] **P3.** The gates are green on that tip, locally: the boundary gate and denyscan built to `$SCRATCH` and run on the tree, each read by its own exit status. The seam check prints that all its assertions pass.
-- [ ] **P4.** A Docker engine answers. Note which builder it has: this machine's has no `buildx`, so a local `docker build` is the legacy builder, and CI's is BuildKit. The `Dockerfile` must build under both, so it uses no `RUN --mount` and no here-document.
-- [ ] **P5.** `bash --version` and `git --version` print. On a Mac the first is 3.2, and every script this story writes runs under it.
-- [ ] **P6.** A local Postgres answers for the database tests (`README.md`, "Test").
-- [ ] **P7.** `go test -count=1 ./cmd/requiredchecks/ ./cmd/deploysmoke/ ./cmd/instance/ ./config/` passes on the tip before anything is changed, from `server/`.
+- [x] **P1.** `origin/main` holds this file's pull request and the status here reads `ready-for-dev`. Whatever else has merged since 5235d84 is read first: Story 3.1's two pull requests and Story 2.11's second (fact 13). The cites that fact names are found again by their quoted text.
+- [x] **P2.** `git status -sb` is clean on the development branch the runner names, cut from `main`. `git config --get scaffold.archive` prints the archive's path. `git config user.name` prints the machine account's name.
+- [x] **P3.** The gates are green on that tip, locally: the boundary gate and denyscan built to `$SCRATCH` and run on the tree, each read by its own exit status. The seam check prints that all its assertions pass.
+- [x] **P4.** A Docker engine answers. Note which builder it has: this machine's has no `buildx`, so a local `docker build` is the legacy builder, and CI's is BuildKit. The `Dockerfile` must build under both, so it uses no `RUN --mount` and no here-document.
+- [x] **P5.** `bash --version` and `git --version` print. On a Mac the first is 3.2, and every script this story writes runs under it.
+- [x] **P6.** A local Postgres answers for the database tests (`README.md`, "Test").
+- [x] **P7.** `go test -count=1 ./cmd/requiredchecks/ ./cmd/deploysmoke/ ./cmd/instance/ ./config/` passes on the tip before anything is changed, from `server/`.
 
 ### Working rules
 
@@ -345,54 +345,57 @@ Nothing else changes: no trigger, no job, no row of `ci/required-checks.tsv`, no
 
 ### Group A: the script (AC 1; decisions 1 and 2)
 
-- [ ] **A1.** Write `ci/build-identity.sh`, mode 100755, in the form of its two siblings (fact 7). The reference text under "Dev Notes" meets decision 2 and may be kept, bettered or rewritten; decisions 1 and 2 are what bind.
-- [ ] **A2.** Write `identity_test.go` in `server/cmd/requiredchecks`: a scratch-repository helper of the package's own, with git's configuration shut out (`GIT_CONFIG_GLOBAL=/dev/null`, `GIT_CONFIG_NOSYSTEM=1`, the author and committer in the environment); the script copied into each scratch repository's `ci/`; the cases of the tests table. The planted changes are built in the test, not read from the tree.
-- [ ] **A3.** `TestTheBuildIdentityOfThisTree`: compute the formula in Go over `git ls-files -z` from the repository's root and compare. Run it once with `LC_ALL` set to a locale the machine has that does not sort as C, and see it still agree.
-- [ ] **A4.** Run both from `server/` and from the root. Record the tree's identity and its file count in the record.
+- [x] **A1.** Write `ci/build-identity.sh`, mode 100755, in the form of its two siblings (fact 7). The reference text under "Dev Notes" meets decision 2 and may be kept, bettered or rewritten; decisions 1 and 2 are what bind.
+- [x] **A2.** Write `identity_test.go` in `server/cmd/requiredchecks`: a scratch-repository helper of the package's own, with git's configuration shut out (`GIT_CONFIG_GLOBAL=/dev/null`, `GIT_CONFIG_NOSYSTEM=1`, the author and committer in the environment); the script copied into each scratch repository's `ci/`; the cases of the tests table. The planted changes are built in the test, not read from the tree.
+- [x] **A3.** `TestTheBuildIdentityOfThisTree`: compute the formula in Go over `git ls-files -z` from the repository's root and compare. Run it once with `LC_ALL` set to a locale the machine has that does not sort as C, and see it still agree.
+- [x] **A4.** Run both from `server/` and from the root. Record the tree's identity and its file count in the record.
 
 ### Group B: the verdict program (AC 2, AC 3; decision 6)
 
-- [ ] **B1.** `main.go`: the three flags, their checks and the usage line; keep each row's result as the loop reads it; the description; the report, marshalled from a struct so the key order is the struct's.
-- [ ] **B2.** `requiredchecks_test.go`: the helper passes the three flags; the fixtures that read a whole description gain the ending; the new tests of the table. `TestBadArgumentsAreRefused` gains the missing and malformed flags.
-- [ ] **B3.** Measure again the lengths of fact 2 with the identity appended, and record them.
+- [x] **B1.** `main.go`: the three flags, their checks and the usage line; keep each row's result as the loop reads it; the description; the report, marshalled from a struct so the key order is the struct's.
+- [x] **B2.** `requiredchecks_test.go`: the helper passes the three flags; the fixtures that read a whole description gain the ending; the new tests of the table. `TestBadArgumentsAreRefused` gains the missing and malformed flags.
+- [x] **B3.** Measure again the lengths of fact 2 with the identity appended, and record them.
 
 ### Group C: the workflow (AC 2, AC 3, AC 4; decisions 7 to 12, 14, 16)
 
-- [ ] **C1.** The gate's checkout gains `fetch-depth: 0`. Its comment says what the token can now write.
-- [ ] **C2.** The guard step, second, as decision 9 gives it. Its `env:` carries the event's name, `github.actor`, `github.event.sender.type`, `github.event.deleted`, `github.event.created`, `github.event.forced`, `github.event.repository.default_branch`, `github.event.before` and `github.event.after`. Its script is the reference text or better.
-- [ ] **C3.** The verdict step computes the identity on a line of its own, `identity="$(../ci/build-identity.sh git)"`, so that the script's failure fails the step, then builds and runs the program with `-commit "$GITHUB_SHA"`, `-build-identity "$identity"` and `-report "$RUNNER_TEMP/report.json"`.
-- [ ] **C4.** The report step, `id: report`, between the verdict and the post step, with the post step's `if:` to the character, `working-directory: .`, and `GH_TOKEN` in its `env:`.
-- [ ] **C5.** The post step's `STATE` and `DESCRIPTION` as decision 10 gives them. The gate's permissions as decision 11 gives them.
-- [ ] **C6.** `workflow_test.go`: the helper that takes a step's `run:` block out of the file by the step's `id`; the re-pins; the three new shape tests. `guard_test.go` and `reportstep_test.go`, each running the workflow's own text.
-- [ ] **C7.** The comments of decision 16 that sit in the workflow and in `workflow_test.go`.
-- [ ] **C8.** Run the whole package. Then read the file once as GitHub will: the guard's failure must skip two steps, `setup-go` and the verdict, and on a push to the default branch run two, the report and the post.
+- [x] **C1.** The gate's checkout gains `fetch-depth: 0`. Its comment says what the token can now write.
+- [x] **C2.** The guard step, second, as decision 9 gives it. Its `env:` carries the event's name, `github.actor`, `github.event.sender.type`, `github.event.deleted`, `github.event.created`, `github.event.forced`, `github.event.repository.default_branch`, `github.event.before` and `github.event.after`. Its script is the reference text or better.
+- [x] **C3.** The verdict step computes the identity on a line of its own, `identity="$(../ci/build-identity.sh git)"`, so that the script's failure fails the step, then builds and runs the program with `-commit "$GITHUB_SHA"`, `-build-identity "$identity"` and `-report "$RUNNER_TEMP/report.json"`.
+- [x] **C4.** The report step, `id: report`, between the verdict and the post step, with the post step's `if:` to the character, `working-directory: .`, and `GH_TOKEN` in its `env:`.
+- [x] **C5.** The post step's `STATE` and `DESCRIPTION` as decision 10 gives them. The gate's permissions as decision 11 gives them.
+- [x] **C6.** `workflow_test.go`: the helper that takes a step's `run:` block out of the file by the step's `id`; the re-pins; the three new shape tests. `guard_test.go` and `reportstep_test.go`, each running the workflow's own text.
+- [x] **C7.** The comments of decision 16 that sit in the workflow and in `workflow_test.go`.
+- [x] **C8.** Run the whole package. Then read the file once as GitHub will: the guard's failure must skip two steps, `setup-go` and the verdict, and on a push to the default branch run two, the report and the post.
 
 ### Group D: the image, the instance and the deploy check (AC 1; decisions 3, 4, 5)
 
-- [ ] **D1.** `server/cmd/instance/identity.go`, the `starting` line, the logger's two lists, and the two tests. `server/config/config_test.go`'s test.
-- [ ] **D2.** `.dockerignore`, rewritten as decision 3 gives it, and `TestTheIgnoreFilesAgree`. Check that no tracked file matches a line of it: `git ls-files -ci --exclude-standard` prints nothing today, and the new file must leave `walk` over a build context equal to `git` over the tree.
-- [ ] **D3.** The `Dockerfile`: the `identity` stage first; the second build of the instance; the header. `TestTheImageTakesItsIdentityFromTheTree`.
-- [ ] **D4.** `server/cmd/deploysmoke/identity.go` and its test; `run.go` reads the release instance's log before the containers are removed and compares.
-- [ ] **D5.** Build the image locally and read the identity off the instance's `starting` line by hand, once, before trusting the check.
+- [x] **D1.** `server/cmd/instance/identity.go`, the `starting` line, the logger's two lists, and the two tests. `server/config/config_test.go`'s test.
+- [x] **D2.** `.dockerignore`, rewritten as decision 3 gives it, and `TestTheIgnoreFilesAgree`. Check that no tracked file matches a line of it: `git ls-files -ci --exclude-standard` prints nothing today, and the new file must leave `walk` over a build context equal to `git` over the tree.
+- [x] **D3.** The `Dockerfile`: the `identity` stage first; the second build of the instance; the header. `TestTheImageTakesItsIdentityFromTheTree`.
+- [x] **D4.** `server/cmd/deploysmoke/identity.go` and its test; `run.go` reads the release instance's log before the containers are removed and compares.
+- [x] **D5.** Build the image locally and read the identity off the instance's `starting` line by hand, once, before trusting the check.
 
 ### Group E: the guide and the README (AC 6; decisions 13, 15, 16)
 
-- [ ] **E1.** `docs/setup-guide.md`: the section and the opening paragraph's clause. Every Railway statement in it carries its page, in the guide's own way of citing (guide:7). `TestTheGuideGivesTheWatchPaths`. The guide's other tests stay green: the walk's five headings, the links, the variable tables.
-- [ ] **E2.** `README.md`: the CI section and the Test section.
+- [x] **E1.** `docs/setup-guide.md`: the section and the opening paragraph's clause. Every Railway statement in it carries its page, in the guide's own way of citing (guide:7). `TestTheGuideGivesTheWatchPaths`. The guide's other tests stay green: the walk's five headings, the links, the variable tables.
+- [x] **E2.** `README.md`: the CI section and the Test section.
 
 ### Group F: proofs
 
-- [ ] **F1.** The mutation table, every row, in a scratch worktree: (a) and (b), recorded by row number with the test that went red and the line that named the fault.
-- [ ] **F2.** The deploy check, locally, from a scratch worktree of the branch's tip (`git worktree add --detach "$SCRATCH/wt" HEAD`; the runner's own worktree holds a folder that is not tracked). Record its verdict lines. If Docker runs in a virtual machine here, the check needs its `-work` directory where that machine can read it, and outside the tree (3-1's record of the same).
-- [ ] **F3.** The whole of CI's local half: formatting, `go vet`, `go test -race ./...` with `INSTANCE_REQUIRE_DB=1`, the seam check, both gates.
+- [x] **F1.** The mutation table, every row, in a scratch worktree: (a) and (b), recorded by row number with the test that went red and the line that named the fault.
+- [x] **F2.** The deploy check, locally, from a scratch worktree of the branch's tip (`git worktree add --detach "$SCRATCH/wt" HEAD`; the runner's own worktree holds a folder that is not tracked). Record its verdict lines. If Docker runs in a virtual machine here, the check needs its `-work` directory where that machine can read it, and outside the tree (3-1's record of the same).
+- [x] **F3.** The whole of CI's local half: formatting, `go vet`, `go test -race ./...` with `INSTANCE_REQUIRE_DB=1`, the seam check, both gates.
 - [ ] **F4.** After the push, read the pull request's two runs. In the push run's build gate: the guard's line saying the push is not a bot's; the identity; the verdict's description ending in it. In the `deploy` job: the line saying the image's identity is the tree's, under CI's builder. Record the identity and the two run numbers.
+  - Left unticked here: it can only be read once this file is pushed, and a push to record it would change the identity it records. What it showed is in the pull request's description, for the review step.
 
 ### Group G: the record
 
-- [ ] **G1.** This file's Dev Agent Record: what was built, what each proof showed, what differs from this file and why. `deferred-work.md`: dw:77 and dw:359 marked closed by this story, and the items under "Owed to later stories" added. The owner-queue file: anything new for the owner, and what is done marked with its date.
-- [ ] **G2.** `sprint-status.yaml`: this story's row to `review`, both `last_updated` lines.
+- [x] **G1.** This file's Dev Agent Record: what was built, what each proof showed, what differs from this file and why. `deferred-work.md`: dw:77 and dw:359 marked closed by this story, and the items under "Owed to later stories" added. The owner-queue file: anything new for the owner, and what is done marked with its date.
+- [x] **G2.** `sprint-status.yaml`: this story's row to `review`, both `last_updated` lines.
 
 ### Group H: after the merge
+
+Not done by development, which does not merge. The code review step merges, then reads and ticks these four.
 
 The report and post steps run only for a push to the default branch, so their first real run is the merge of this story's own pull request. Whichever session is running then reads it, and the code review step checks that it was read.
 
@@ -728,12 +731,93 @@ The nine cases, against a bare repository on disk with `sleep` replaced so that 
 
 ### Agent Model Used
 
+Claude Opus 5.6 (`claude-opus-5-6`), 24 and 25 December 2026, in one unattended session on `story/3-3-develop`.
+
 ### Debug Log References
+
+**The story against the tree, before the first edit.** `git diff 5235d84 HEAD` held documents only (Stories 3.2's and 3.3's files and one changeset), so every cite of code, workflow, guide and README stood as written, and nothing in this file was corrected. Neither Story 3.1's pull requests nor Story 2.11's second had merged: there are thirteen jobs and rows, and no `server/lexiconcheck` row. P1 to P7 held; the Docker engine is a virtual machine with the legacy builder and no `buildx`.
+
+**The lengths of fact 2 with the identity appended (task B3).** Every check passing, 103 characters, 31 of them before the identity. One failed job, 118. One missing, 117; one skipped, 119; one cancelled, 121; one unknown, 126. All thirteen failed, skipped, cancelled or unknown: 140, the summary cut to 68. The longest summaries of the tests: 140.
+
+**The identity (task A4).** At the validated code's commit, 0958ac5: `b74448b550e7b9c5a0378e38bd5fb7444d5099e7d6e2bd3387f7e57d9e892226` over 1,414 files, and the release image built from that commit logged the same. At 25cf947 the script gave one answer under bash 3.2 on macOS and under bash 5.2 in the pinned Go image on Linux. This record changes the identity, as every tracked file outside `content/` does; the pushed commit's is in the pull request.
+
+**The mutation table (task F1).** Run by one script in a scratch worktree: each row's edit made, its test run, the file restored byte for byte, the test run again; `git status` clean at the end. (a) is red and names the fault, (b) is green, for every row but 2 as written.
+
+| Rows | (a) went red in | Result |
+|---|---|---|
+| 1 | `TestTheBuildIdentity` (renamed, exchanged, and others); `TestTheBuildIdentityOfThisTree` | as listed |
+| 2 | `TestTheBuildIdentity`, "the caller's directory and locale change nothing" | **a finding:** the test the table names stayed green. The lines sort by hash first, so a locale only shows between files of the same bytes, and this tree's such files happen to sort alike in the locale used (`fa_IR`). The scratch repository plants three files of the same bytes that do not, and that case is what holds the row. On a machine with no locale that sorts otherwise (the Go image's Debian) nothing does |
+| 3, 4, 5, 6, 7 | `TestTheBuildIdentity`, the case named | as listed |
+| 8 | `TestTheImageTakesItsIdentityFromTheTree`; the deploy check: "the instance logged build_identity=none" | as listed |
+| 9 | the deploy check: "the image's build identity is … and the tree's is …" | as listed; `TestTheIgnoreFilesAgree` refuses it too |
+| 10, 11, 12, 13 | the test named | as listed |
+| 14, 15, 16, 17, 18 | the test named; 17 in both tests | as listed |
+| 19, 20, 21, 22, 23, 24 | the test named; 20 in both tests | as listed |
+| 25, 26, 27, 28, 29, 30, 31, 32, 39 | `TestTheGuardHoldsABotsPush`, the case named; 28 from the subdirectory | as listed |
+| 33, 34, 40 | `TestTheReportStepCommitsTheReport`, the case named | as listed |
+| 35 | `TestTheReportIsCommittedBeforeTheStatus` | as listed |
+| 36, 37, 38 | the test named | as listed |
+
+Nine more rows were run the same way, each red and then green: `--ignore-submodules=none` taken out (the submodule case); a commit with no parent passed over (the unrelated merge); the report's outcome taken out of `STATE`; the guard's sentence shown only for `failure`, not for `skipped`; `docs` in `.dockerignore` against `TestTheIgnoreFilesAgree`; the report left behind when the output cannot be written; a refused identity that does not stop the start; the guard's exclusion written `content/` (the submodule named `content`); the nested `.gitignore`'s line taken out of `.dockerignore`. After the validation round's corrections the 24 rows whose files had changed in substance were run again with the same results, row 2 included; the rest were not.
+
+**The deploy check (task F2),** run from a scratch worktree with `-work` in the home directory, which the virtual machine can read. At 25cf947 and again at 0958ac5 it ended "deploy check passed: migrated, ready, console served, nothing reached outside; planted calls caught: 3 of 3", with the line "release: the image's build identity is the tree's". The second run had ignored files planted in the worktree (`web/node_modules/`, `android/app/build/`, `.env`, `_bmad/custom/me.user.toml`, `server/instance`) and one file under `content/`: the two answers still agreed. One run between them failed because another session's deploy check was running on the same Docker engine: the check removes every run's labelled objects when it starts, so two runs on one machine break each other. That is how it was before this story, and it probably broke the other session's run as well; it was run again once the engine was quiet.
+
+**CI's local half (task F3).** gofmt, `go build`, `go vet` with and without `egressplant`, `go test -race -count=1 ./...` with `INSTANCE_REQUIRE_DB=1` against a local Postgres, the seam check (19 of 19), the schema and isolation gates, denyscan and the boundary gate on the tree: all passed.
+
+**The validation round.** One, by two read-only agents on the cheaper model, over the finished code and its sentences (35 claims and about 110). Reported as wrong: 7. Reported as imprecise: 11, three of them the same sentences the other agent called wrong. The two that mattered were each reproduced before they were fixed:
+- **A bot's push that replaced `content/` with a submodule named `content` passed the guard.** Git reads the trailing slash of `':(top,exclude)content/'` as matching a submodule of that name. The status would still have been `failure`, because the identity script refuses a submodule, but by accident and with the wrong sentence. The exclusion is now `':(top,exclude,glob)content/**'`, and the push is a planted case.
+- **`_bmad/custom/.gitignore` ignores `*.user.toml` and `.dockerignore` did not name it,** so such a file would have entered the image's identity and not CI's. `.dockerignore` names it, and `TestTheIgnoreFilesAgree` reads every tracked `.gitignore`.
+- The rest were sentences in the guide, the README, the workflow and two comments that claimed the identity or the report where there is no verdict, or a push to the default branch deploying always; and `build-identity.sh git identity`, which was taken and is now a usage error. No second round was run, and no independent agent has re-read these corrections; the tests and the mutation rows above were run over them.
 
 ### Completion Notes List
 
+- **AC 1.** `ci/build-identity.sh`; the `Dockerfile`'s first stage runs it over the context and the instance is linked with its answer; the build gate runs it over the tracked files; the deploy check holds the two together. Verified on this machine; not on Railway (the owner's queue).
+- **AC 2.** `requiredchecks` writes the report and the build gate's report step commits it to `conformance-reports`. Verified against a bare repository on disk, nine cases. Not verified: the push to GitHub, which the first run on `main` makes (Group H).
+- **AC 3.** The description of a verdict ends `; build ` and the 64 characters. The three fixed sentences carry none, since in those cases there is no verdict or no report to match it to.
+- **AC 4.** The guard, the build gate's second step.
+- **AC 5.** `TestTheGuardHoldsABotsPush` and the shape tests for the first half, `TestTheBuildIdentity` for the second. A real bot's push is Story 3.4's (delegated ruling 3).
+- **AC 6.** The guide's "Watch paths". Setting them, and seeing Railway skip a deployment, wait for the owner.
+- **No simulator and no browser run:** the story touches no app and no screen.
+
+**What differs from this file, and why.**
+- The guard's script departs from the reference text in two places: `--ignore-submodules=none`, since a `.gitmodules` with `ignore = all` makes git call a moved submodule no change at all; and the exclusion's form, above. There are 32 planted pushes, the 29 and three more.
+- The guard's fixed sentence says it "refused this push or did not run", because the guard is also `skipped` when the checkout before it fails, and a sentence that blamed a bot would then be false.
+- `TestTheIgnoreFilesAgree` also refuses a line of `.dockerignore` that nothing says git does not track, so mutation row 9 is caught before Docker is started.
+- When the output file cannot be written, the program takes the report back, so exit 2 leaves none.
+- Groups B and C are one commit: the program's new flags and the workflow line that passes them are not true apart. The validation round's corrections are a commit of their own.
+- F4 is read after the push and recorded in the pull request; Group H is the review step's.
+
 ### File List
+
+- `.dockerignore` (rewritten)
+- `.github/workflows/ci.yml`
+- `Dockerfile`
+- `README.md`
+- `ci/build-identity.sh` (new)
+- `docs/setup-guide.md`
+- `server/cmd/deploysmoke/guide_test.go`
+- `server/cmd/deploysmoke/identity.go` (new)
+- `server/cmd/deploysmoke/identity_test.go` (new)
+- `server/cmd/deploysmoke/ignore_test.go` (new)
+- `server/cmd/deploysmoke/pins_test.go`
+- `server/cmd/deploysmoke/run.go`
+- `server/cmd/instance/identity.go` (new)
+- `server/cmd/instance/identity_test.go` (new)
+- `server/cmd/instance/logger.go`
+- `server/cmd/instance/main.go`
+- `server/cmd/requiredchecks/guard_test.go` (new)
+- `server/cmd/requiredchecks/identity_test.go` (new)
+- `server/cmd/requiredchecks/main.go`
+- `server/cmd/requiredchecks/reportstep_test.go` (new)
+- `server/cmd/requiredchecks/requiredchecks_test.go`
+- `server/cmd/requiredchecks/workflow_test.go`
+- `server/config/config_test.go`
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/implementation-artifacts/owner-queue/3-3-the-build-identity-and-the-content-only-guard-in-ci.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- this file
 
 ### Change Log
 
 - 24 December 2026: created by an unattended session under the owner's standing instructions of that day, against dad89e1, brought to 5235d84 by a second session and validated and shipped by a third, the same day. Three rulings taken under delegation. No governing document edited and no changeset carried. Status `ready-for-dev`.
+- 25 December 2026: developed. The tree had not moved under the story's cites, and none was corrected. Every task but F4 and Group H is done; one validation round, seven faults and eleven imprecisions reported and corrected, no second round. Status `review`.

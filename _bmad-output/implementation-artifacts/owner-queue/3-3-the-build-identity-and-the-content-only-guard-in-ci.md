@@ -4,6 +4,8 @@ Everything Story 3.3 leaves for the owner, in one place. Started by the create s
 
 The story file is `_bmad-output/implementation-artifacts/3-3-the-build-identity-and-the-content-only-guard-in-ci.md`; "the story" below means that file. This file names no other business and not the owner.
 
+**Developed on 25 December 2026.** The three decisions below are built as recorded, and nothing new came up for the owner to decide. The guide's section "Watch paths" now holds the lines act 1 gives. The guard's tests plant 32 pushes, not 29. The act and the four tests still wait.
+
 Nothing here holds development back. The three decisions are taken and development builds on them; the one act and the four tests come after development has merged, and three of the four need a Railway project.
 
 ## Decisions to ratify
@@ -26,8 +28,8 @@ Three, each taken under the standing instructions of 24 December 2026. Each is r
 **Three things that are not decisions, and the owner should know** (the story, under "For the owner's read"):
 
 - Every commit outside `content/` rebuilds and redeploys the instance, a commit to a document included. The architecture's formula covers every tracked file outside `content/`, so the watch paths cannot be narrowed to the code.
-- The guard detects and does not undo. A refused push stays on its branch with a `failure` status, and the next commit merged on top would carry it. The README will say that the operator reverts it first.
-- A refused push's other jobs still run its tree, each with a read-only token, and can write the Actions cache that later runs read. Nothing in the architecture covers that. Development records it in `deferred-work.md` for the owner to place.
+- The guard detects and does not undo. A refused push stays on its branch with a `failure` status, and the next commit merged on top would carry it. The README says that the operator reverts it first.
+- A refused push's other jobs still run its tree, each with a read-only token, and can write the Actions cache that later runs read. Nothing in the architecture covers that. It is recorded in `deferred-work.md`, under Story 3.3's development, for the owner to place.
 
 ## Changesets to ratify
 

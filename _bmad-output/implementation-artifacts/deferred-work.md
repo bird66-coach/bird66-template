@@ -74,7 +74,7 @@ The file this one replaced moved to the owner's private archive with Story 1.7 (
 ## Deferred from: code review of Story 1.6 (2026-09-30)
 
 - **The hostile-config test exercises three of the seven fixed `git log` settings.** `TestHistoryIgnoresLocalGitConfig` sets `diff.noprefix`, `diff.interHunkContext` and `log.showRoot`; `--no-color`, `--no-ext-diff`, `--no-textconv` and `--diff-merges=first-parent` (under `log.diffMerges`) have no row that could see them. Probed by hand at review and they behave. Test coverage, not a fault. → the next story that touches `history.go`. (archived deferred-work.md:101)
-- **No run artefact records a red verdict past log retention.** The deleted jobs' evidence-store notes went with them; nothing says where a red build gate's `MISSING`/`SKIPPED`/`FAILED` lines live after GitHub's 90 days. → Story 3.3, whose report on `conformance-reports` is the natural home. (archived deferred-work.md:102)
+- **No run artefact records a red verdict past log retention.** The deleted jobs' evidence-store notes went with them; nothing says where a red build gate's `MISSING`/`SKIPPED`/`FAILED` lines live after GitHub's 90 days. → Story 3.3, whose report on `conformance-reports` is the natural home. (archived deferred-work.md:102) **Closed by Story 3.3:** the report names every required check's result, for a failed verdict too. A push the content-only guard refused reaches no verdict and has no report.
 
 ## Deferred from: story 1.7 (2026-09-30)
 
@@ -356,7 +356,7 @@ The commits Story 2.6's entries first cited were its branch's; the squash merge 
 - **Story 11.3.** The walk follows the setup guide from eject on. At the domain step, the console moves to `console.` and the operator registers a new passkey. **Changed by Story 2.11:** the guide has no eject. The walk follows it from "Your own private repository" on, as that story leaves it (CHANGESET-private-template-2026-12-24, Edit 4g); the domain step stands.
 - **Story 11.4.** The deployed catalogue's read (dw:276) and the gate's diagnostics (dw:253); the walk verifies the branch protection the guide's first steps set. **Changed by Story 2.11:** the protection is the guide's section "Protect your default branch", a ruleset that needs a paid GitHub plan on a private repository, and Wait for CI is the section before it. The epics now put both in Story 11.3's walk (Edit 4g). Whichever story walks them verifies both on the operator's own repository, and says what it found where the plan allows no ruleset.
 - **The Epic 3 story that adds the instance's GitHub App.** It adds the App to the default branch ruleset's bypass list, which has no path scope, keeps any skip directive out of publish's commit message, and the setup guide says so.
-- **Story 3.3.** The build identity is compiled into the image by the same Dockerfile.
+- **Story 3.3.** The build identity is compiled into the image by the same Dockerfile. **Closed by Story 3.3.**
 - **The owner.** The supplier's domains (dw:160). The deploy check holds without them, and `config`'s refusal waits for them.
 - **The owner.** The scratch branch `deploy-test-2-9` (dev decision 12) is deleted once the test project on Railway is removed; it stands at d44d865, two commits behind the story's tip.
 
@@ -409,3 +409,15 @@ The commits Story 2.6's entries first cited were its branch's; the squash merge 
 
 - **`credentialed` reads a database credential only in a reference to the Postgres service by name** [`server/cmd/deploysmoke/guide_test.go:43`]. `${{Postgres.PGPASSWORD}}`, in any case, is one; `${{shared.PGPASSWORD}}`, a shared variable that holds the password, is not, so such a value would pass rule 4 as a plain string. Pre-existing: the rule and its reader are Story 2.9's, the guide's tables hold no shared variable, and a shared variable is a setting an operator makes by hand outside the guide. Owed to whichever story first puts a shared variable in the guide: a reading of `${{shared.NAME}}` that holds it to rule 4.
 - **The walk test's refused phrases can be dodged at the glyph level** [`server/cmd/deploysmoke/guide_test.go`, `refusedPhrases`]. A zero-width or soft-hyphen character inside a word, or emphasis inside it (`**e**ject`), passes all four phrases, and the comment on them says so. Nobody writes it by accident, and an agent that writes the guide is held by the rule against hiding text, not by this test. Left.
+
+## Deferred from: development of 3-3-the-build-identity-and-the-content-only-guard-in-ci (2026-12-25)
+
+- **Story 3.4.** One real push by the instance's App outside `content/`, with the status and the guard's log read: it shows what `github.actor` and `sender.type` hold for an App. The identity to trust is the one that ends the `conformance` status's description, since the App can write the reports' branch and cannot write a status; the report at `<commit>/report.json` on `conformance-reports` is checked against it. An instance whose identity is `none` can pass nothing. A publish made between a code commit's merge and its deploy waits. The App's commits carry no skip directive, and the tag ruleset must let `revision-<id>` be made.
+- **Whichever story first loads `content/` from a checkout.** The guard holds paths, not kinds: a symbolic link or a submodule under `content/` passes it. The loader refuses anything there that is not a regular file.
+- **Story 11.3.** Its walk sets the watch paths of the guide's "Watch paths" on both services.
+- **Story 11.4.** Its walk can end at the report on `conformance-reports` from now on.
+- **Story 12.6.** The report keeps its branch and its path and gains its content; the CI artefact is still owed; the branch grows by one directory for each push to the default branch, and nothing trims it.
+- **Any story that rebuilds the workflow's last job.** The stronger design for the write token is a second job that holds both write permissions and runs nothing from the tree (Story 3.3, delegated ruling 2, option B).
+- **Unplaced, for the owner to place: a refused push's other jobs still run its tree.** Each has a read-only token and can post nothing, but can write the Actions cache, which later runs on the same branch read. Nothing in AD-13 covers it.
+- **Unplaced: two deploy checks on one Docker engine break each other** [`server/cmd/deploysmoke/run.go`, `removeLeftovers`]. Each removes every run's labelled objects when it starts, and both use one fixed subnet. CI's runners are one to a job, so it bites only on a developer's machine. Pre-existing, from Story 2.9.
+- **No test holds the sort's locale on a machine whose locales all sort as C** [`server/cmd/requiredchecks/identity_test.go`, `otherLocale`]. The test logs the locale it used; on macOS it finds one.
