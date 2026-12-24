@@ -666,24 +666,25 @@ func TestTheReadGivesTheHeadTheValuesAndTheDefaults(t *testing.T) {
 	}
 }
 
-func TestServedThemeKeepsTheOldValueOnAFault(t *testing.T) {
-	var s Served
-	if s.Stylesheet() != "" {
-		t.Errorf("before Set the stylesheet is %q", s.Stylesheet())
-	}
-	if err := s.Set(map[string]string{"bg": "#FFFFFF"}, nil); err != nil {
-		t.Fatal(err)
-	}
-	want := "html:root{--bg:#ffffff;}\n"
-	for name, colours := range map[string]map[string]string{
-		"a failing pair": {"link": "#e0e0e0"}, "an unknown role": {"nope": "#112233"}, "no colour": {"bg": "white"},
+func TestTheServedColoursAreCheckedAgain(t *testing.T) {
+	for name, c := range map[string]struct {
+		colours map[string]string
+		css     string
+		err     error
+	}{
+		"none":            {nil, "", nil},
+		"a colour":        {map[string]string{"bg": "#FFFFFF"}, "html:root{--bg:#ffffff;}\n", nil},
+		"a failing pair":  {map[string]string{"link": "#e0e0e0"}, "", ErrServedColours},
+		"an unknown role": {map[string]string{"nope": "#112233"}, "", ErrServedColours},
+		"no colour":       {map[string]string{"bg": "white"}, "", ErrServedColours},
 	} {
-		if err := s.Set(colours, nil); !errors.Is(err, ErrServedColours) || s.Stylesheet() != want {
-			t.Errorf("%s: %v, and the stylesheet is %q", name, err, s.Stylesheet())
+		if css, err := stylesheet(c.colours); css != c.css || !errors.Is(err, c.err) {
+			t.Errorf("%s: %q, %v", name, css, err)
 		}
 	}
-	if err := s.Set(nil, nil); err != nil || s.Stylesheet() != "" {
-		t.Errorf("no colours: %v, %q", err, s.Stylesheet())
+	var s Served
+	if _, ok := s.Current(); ok || s.Stylesheet() != "" {
+		t.Error("the zero value serves something")
 	}
 }
 

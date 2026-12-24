@@ -161,7 +161,7 @@ Its variables:
 | `INSTANCE_MAIL_PASSWORD` | yours: your mail relay's password | The password the instance gives the relay. |
 | `INSTANCE_MAIL_FROM` | yours: the address the console's mail is sent from | The sender the relay accepts from you. |
 
-`INSTANCE_MAIL_PORT` and `INSTANCE_MAIL_TLS` are not set: they keep their defaults, `587` and `starttls`. Set them on the instance if your relay uses implicit TLS on another port. Every other variable the instance reads keeps its default; the README's "Configuration" lists them.
+`INSTANCE_MAIL_PORT` and `INSTANCE_MAIL_TLS` are not set: they keep their defaults, `587` and `starttls`. Set them on the instance if your relay uses implicit TLS on another port. The three `INSTANCE_GITHUB_` variables come later, in "Connect GitHub". Every other variable the instance reads keeps its default; the README's "Configuration" lists them.
 
 ### Connect the repository and deploy
 
@@ -200,7 +200,7 @@ This is a requirement, and it needs the paid plan "What you need" names. In your
 | --- | --- |
 | Ruleset name | any name of your own |
 | Enforcement status | Active |
-| Bypass list | empty: no role, no team and no app |
+| Bypass list | empty until you connect GitHub; then the App you made, and nothing else |
 | Target branches | the default branch |
 | Require a pull request before merging | on |
 | Require status checks to pass before merging | on, with the check `build gate` added |
@@ -208,17 +208,19 @@ This is a requirement, and it needs the paid plan "What you need" names. In your
 
 Add the check by typing its name, `build gate`, exactly, and then choosing the plus sign beside it: GitHub's page says the check is not a requirement until you do (GitHub: "Creating rulesets for a repository"). See `build gate` in the list of required checks before you go on. It is the name the workflow gives the verdict of a pull request's run; a push's run reports as `build gate (push)`, so GitHub may not offer the name in a list before your repository has had its first pull request. GitHub also says that a required status check "must have completed successfully in the chosen repository during the past seven days" (GitHub: "Troubleshooting required status checks"), and on a new repository `build gate` has never reported. If GitHub will not take the name, leave the form, push a branch with any small change, open a pull request from it and let its run end green; do not merge it yet. Then make the ruleset with the check added, and merge the pull request under it.
 
-The pull-request rule has settings of its own. Set its number of required approvals to zero, or see that it already is, unless a second person reviews your pull requests: above zero, every pull request needs that many approving reviews from reviewers with write access (GitHub: "Available rules for rulesets"). GitHub's pages as read do not say that your own approval of your own pull request counts, so do not count on it; and the bypass list is empty. Leave the rules GitHub selects by default as they are, and do not switch on a merge queue. Then choose **Create**: an active ruleset takes effect at once.
+The pull-request rule has settings of its own. Set its number of required approvals to zero, or see that it already is, unless a second person reviews your pull requests: above zero, every pull request needs that many approving reviews from reviewers with write access (GitHub: "Available rules for rulesets"). GitHub's pages as read do not say that your own approval of your own pull request counts, so do not count on it; and the bypass list holds no person. Leave the rules GitHub selects by default as they are, and do not switch on a merge queue. Then choose **Create**: an active ruleset takes effect at once.
 
 After **Create**, see the ruleset in the list with the status Active: GitHub's form starts on Disabled. On your first merge afterwards, see that the pull request named `build gate` as required, and that each service's new deployment waits in `WAITING` until the run ends: one that deploys at once means Wait for CI is not in force.
 
 With your own repository, Wait for CI and this ruleset, every commit that becomes the tip of the default branch from now on, which is what Railway deploys from, has a tree CI passed on its pull request. A commit that carries a skip directive gets no run of its own, and the ruleset is what makes its tree one CI already ran: it arrived by a pull request whose `build gate` check passed on a branch that was up to date.
 
+Once the App is on the bypass list ("Connect GitHub", below), that has one exception, and it is worth knowing what it costs. A publish is a commit the App pushes straight to the default branch, so the App may push past the pull-request rule, and GitHub's bypass does not stop at `content/`: it covers every path. Two things stand behind it. CI's content-only guard fails any push by an app that changes a file outside `content/`, and Wait for CI keeps a commit whose run failed from deploying. The checks then run on the commit after it is on the branch, not before.
+
 No job in CI reads your repository's rulesets or your Railway services' settings, so these two sections rest on you.
 
 ## Watch paths
 
-The instance is built knowing which code it is. Its build identity is a SHA-256 over every tracked file outside `content/`, and CI ends the description of the `conformance` status with the same value, on the commit each push leaves at the tip of your default branch. `content/` is the directory for what your instance will publish. It is outside the identity, so a commit that changes nothing else needs no new build. Nothing publishes to it yet. Set this now all the same, so that it is in place when something does.
+The instance is built knowing which code it is. Its build identity is a SHA-256 over every tracked file outside `content/`, and CI ends the description of the `conformance` status with the same value, on the commit each push leaves at the tip of your default branch. `content/` is the directory for what your instance will publish. It is outside the identity, so a commit that changes nothing else needs no new build. The console publishes to it once you have connected GitHub, below. Set this now, so that it is in place by then.
 
 Railway's page says: "Watch paths are gitignore-style patterns that can be used to trigger a new deployment based on what file paths have changed" (builds/build-configuration). In each of `migrate` and `instance`, open the service's settings, find the watch paths, and give these three patterns, one per line:
 
@@ -268,6 +270,45 @@ A push made by a member of your repository who has no linked Railway account is 
 **The volume.** The instance has one replica, which the volume enforces: Railway does not run replicas of a service with a volume, nor two deployments mounted to it at once (volumes/reference). Nothing writes to the volume yet.
 
 **The console's origin.** On a fresh deploy the console is served on the instance's generated domain, `<name>.up.railway.app`, which is a site of its own for cookies and passkeys because `up.railway.app` is on the Public Suffix List (https://publicsuffix.org/list/public_suffix_list.dat, read on 24 December 2026). When you set your own domain, set `INSTANCE_CONSOLE_ORIGIN` to `https://console.<your domain>`. A passkey belongs to the exact host it was made on, so the one you registered on the generated domain does not work there: sign in on the new host with an emailed code and register a new passkey.
+
+## Connect GitHub
+
+Your content is published by a commit to your own repository, and the console serves it once CI has passed that commit. The instance makes the commit through a GitHub App that you make and own. Until it is connected, the console saves drafts and publishes nothing. Do this after your first deploy, from the console's **Revisions** tab.
+
+| Variable, on the instance | Value | What it is |
+| --- | --- | --- |
+| `INSTANCE_GITHUB_REPOSITORY` | yours: your repository, as `<owner>/<name>` | Where the instance publishes to. Set it first, alone. |
+| `INSTANCE_GITHUB_APP_ID` | yours: the App ID the console shows you | Which App the instance is. |
+| `INSTANCE_GITHUB_APP_PRIVATE_KEY` | yours: the whole private key the console shows you once | What proves it. Its first and last lines are part of it. |
+
+1. Set `INSTANCE_GITHUB_REPOSITORY` on the instance and deploy the change.
+2. In the console, open **Revisions**. Under "Connect GitHub", say whether the repository belongs to a personal account or an organisation, choose **Prepare the App**, and then **Make the App on GitHub**. GitHub shows its own page with the App's name filled in; change the name if GitHub says it is taken, and confirm (GitHub: "Registering a GitHub App from a manifest"). In an organisation you must be allowed to make Apps for it. The App asks for two repository permissions and no more: to write contents, and to read commit statuses. Finish within the hour: the console waits no longer than that.
+3. GitHub sends you back to the console, which shows the App ID and the private key. **The key is shown once.** The instance does not store it, and reloading or leaving the page loses it. Copy it into `INSTANCE_GITHUB_APP_PRIVATE_KEY`, and the App ID into `INSTANCE_GITHUB_APP_ID`. Railway takes a value of many lines, and you may seal the variable, after which Railway no longer shows its value (Railway: "Variables"). Set both before you deploy the change: an instance with one and not the other does not start, and its log names the missing one.
+4. Install the App with the link the console shows, on the one repository and no other (GitHub: "Installing your own GitHub App").
+5. Open the ruleset you made in "Protect your default branch" and add the App to its bypass list with **Always allow**. If you have another ruleset that covers tags, add the App there too: the instance tags each commit it serves.
+6. Deploy the change. In **Revisions**, the line under "Publish" now says why publishing is off, or nothing when it is on. Choose **publish**. The revision reads `checking` until CI has reported on its commit, then `passed`, and what your members see changes at that moment. A publish deploys neither service.
+
+If you lose the key before it is in the variable, open the App's settings on GitHub, generate a new private key there and use that one (GitHub: "Managing private keys for GitHub Apps").
+
+**To replace the key,** generate a second one on the App's settings page, set `INSTANCE_GITHUB_APP_PRIVATE_KEY` to it, deploy, see in **Revisions** that GitHub answers, and then delete the old key on GitHub.
+
+**When a revision waits.** The Revisions tab says what it is waiting for and links to the commit. If nothing has reported after an hour, open the commit's checks on GitHub and run them again. You can publish a newer draft meanwhile. What was served before is still served.
+
+**When a revision fails.** It is never served, and the tab gives the reason. Correct the content, which saves a new draft, and publish that. If the failure was the runner's and not the content's, run the failed checks again on GitHub: the instance looks again by itself.
+
+**When a code change is blocked by failed content.** If a content commit failed and you then merge a code change on top of it, the code change carries the same content and fails too. The console then says that the newest code commit failed. Bring `content/` back to the last revision that passed, in a pull request that also changes a file outside `content/`, and merge that. One line of a file of your own is enough, and it is needed: a commit that changes only `content/` deploys nothing ("Watch paths"), so the code that failed the first time would stay undeployed.
+
+```
+git fetch --tags
+git rm -r -q content
+git checkout revision-<id> -- content
+```
+
+`revision-<id>` is the tag of the last revision that was served; the repository's Tags page lists it. If no revision has passed yet, leave the last line out.
+
+GitHub also has push rulesets, which can hold a push to certain paths before it lands, on the plans that have them (GitHub: "About rulesets"). One that held the App to `content/` would stop a wrong push itself, where the guard only fails it afterwards. Nobody has yet tried the two together.
+
+None of this section has been followed on GitHub's or Railway's screens yet. Look for these in particular: whether GitHub's page takes the console's form, whether the name it offers is free, and whether the bypass list offers the App before it is installed.
 
 ## Rotating the secret
 

@@ -1,9 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { business, Refused, signOut, type Business as Draft } from './api';
+  import { forget } from './connection.svelte';
   import { tabs } from './tabs';
   import Business from './Business.svelte';
   import Overview from './Overview.svelte';
+  import Revisions from './Revisions.svelte';
   import copy from './copy.json';
 
   // Every word this component shows is a row of copy.json, its own or a tab's.
@@ -61,6 +63,7 @@
   onMount(() => void read());
 
   async function leave() {
+    forget();
     try {
       await signOut();
     } finally {
@@ -100,6 +103,8 @@
     <Overview onSignedOut={onSignedOut} />
   {:else if tab.id === 'business'}
     <Business {draft} {unavailable} {read} {onSignedOut} />
+  {:else if tab.id === 'revisions'}
+    <Revisions {onSignedOut} />
   {:else}
     <div class="list-detail">
       <section class="list card" aria-label={tab.listLabel}>

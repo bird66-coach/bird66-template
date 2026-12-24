@@ -107,6 +107,8 @@ func TestEachPlantIsFoundAsItsKind(t *testing.T) {
 			[]want{{FreeText, "", "safety_log.gate_note", "", "no known class"}}},
 		{"self-test: " + plants[4].name, false, []string{plants[4].statement(prefix)},
 			[]want{{Trigger, "", "revision.guard", "", "enabled"}}},
+		{"self-test: " + plants[5].name, false, []string{plants[5].statement(prefix)},
+			[]want{{Privilege, string(roles.Console), "column revision.author", "UPDATE", "held"}}},
 		{"the revision guard for an UPDATE of status only", false, []string{
 			`DROP TRIGGER guard ON revision`,
 			`CREATE TRIGGER guard BEFORE INSERT OR UPDATE OF status ON revision FOR EACH ROW EXECUTE FUNCTION revision_guard()`,
@@ -119,7 +121,7 @@ func TestEachPlantIsFoundAsItsKind(t *testing.T) {
 			`CREATE TRIGGER gate_extra BEFORE INSERT ON operator_user FOR EACH ROW EXECUTE FUNCTION log_refuse()`,
 		}, []want{{Trigger, "", "operator_user.gate_extra", "", "not a log"}}},
 		{"a column SELECT on safety_log", false, []string{`GRANT SELECT (event_type) ON safety_log TO ` + conv},
-			[]want{{Privilege, string(roles.Conversation), "column safety_log", "SELECT", "held"}}},
+			[]want{{Privilege, string(roles.Conversation), "column safety_log.event_type", "SELECT", "held"}}},
 		{"a grant option held by export", false, []string{`GRANT SELECT ON event_log TO ` + export + ` WITH GRANT OPTION`},
 			[]want{
 				{Privilege, string(roles.Export), "table event_log", "SELECT WITH GRANT OPTION", "held"},

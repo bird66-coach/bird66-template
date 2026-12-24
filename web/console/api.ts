@@ -8,6 +8,7 @@ export type Overview = {
   pack: { state: 'verified' | 'refused'; version?: string; hash?: string; draft?: boolean; reason?: string };
   gpu: { configured: boolean };
   sessions: string;
+  publishing: { known: boolean; gate: string; page: string; served: string; unserved: string };
 };
 
 export type Image = 'logo' | 'backdrop';
@@ -36,6 +37,35 @@ export type Saved =
   | { kind: 'saved' }
   | { kind: 'refused'; findings: Finding[]; more: number }
   | { kind: 'invalid'; reason: string };
+
+export type Revision = {
+  revision_id: string;
+  author: string;
+  created_at: string;
+  content_hash: string;
+  checks: { check: string; result: string }[];
+  commit: string;
+  commit_page: string;
+  status: string;
+  reason: string;
+  detail: string;
+  overdue: boolean;
+  served: boolean;
+};
+
+// Where publishing stands: gate is the word of why it is off, empty when it is on.
+export type Standing = {
+  repository: string;
+  connected: boolean;
+  gate: string;
+  gate_page: string;
+  draft: Revision | null;
+  checking: Revision | null;
+  served: string;
+  unserved: string;
+};
+
+export type Registered = { app_id: string; install_page: string; private_key: string };
 
 export class Refused extends Error {
   constructor(
@@ -96,6 +126,16 @@ export async function saveImage(parent: string, field: Image, file: File | null)
   }
   return save('/v1/console/business/image', { parent, field, data: btoa(bin) });
 }
+
+export const standing = () => call<Standing>('GET', '/v1/console/publish');
+export const revisions = () => call<{ revisions: Revision[]; older: number }>('GET', '/v1/console/revisions');
+export const exportPath = '/v1/console/revisions/export';
+export const publish = (revision_id: string) =>
+  call<{ commit: string; confirmed: boolean }>('POST', '/v1/console/publish', { revision_id });
+export const beginApp = (organisation: boolean) =>
+  call<{ address: string; manifest: string }>('POST', '/v1/console/github/begin', { organisation });
+export const finishApp = (code: string, state: string) =>
+  call<Registered>('POST', '/v1/console/github/finish', { code, state });
 
 export const signOut = () => call<unknown>('POST', '/v1/console/sign-out');
 

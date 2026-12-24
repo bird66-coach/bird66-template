@@ -416,32 +416,37 @@ type grantRow struct {
 	privilege string
 	kind      objectKind
 	object    string
+	columns   []string // for a table: the privilege is on these columns alone; nil for the whole table
 }
 
 // grants is every grant on an object in the schema, AD-10's, plus the console's read of
-// the version. Nothing else is granted. Each story that first writes a scheduled table
+// the version. Nothing else is granted. The console moves a revision's status and the commit
+// it was published as, and holds UPDATE on those two columns alone: the trigger lets nothing
+// else change, and the privilege says so as well. Each story that first writes a scheduled table
 // adds its role's grants here, and the same entries to the isolation gate's expected
 // matrix, in one change.
 var grants = []grantRow{
-	{roles.Conversation, "EXECUTE", onRoutine, "append_event_log"},
-	{roles.Conversation, "EXECUTE", onRoutine, "append_safety_log"},
-	{roles.Conversation, "EXECUTE", onRoutine, "append_suppression_log"},
-	{roles.Console, "EXECUTE", onRoutine, "append_event_log"},
-	{roles.Console, "SELECT", onTable, "schema_applied"},
-	{roles.Console, "SELECT", onTable, "revision"},
-	{roles.Console, "INSERT", onTable, "revision"},
-	{roles.Console, "SELECT", onTable, "content_file"},
-	{roles.Console, "INSERT", onTable, "content_file"},
-	{roles.Console, "SELECT", onTable, "configuration_file"},
-	{roles.Console, "INSERT", onTable, "configuration_file"},
-	{roles.Identity, "EXECUTE", onRoutine, "append_consent_record"},
-	{roles.Identity, "SELECT", onTable, "operator_user"},
-	{roles.Identity, "INSERT", onTable, "operator_user"},
-	{roles.Identity, "SELECT", onTable, "operator_credential"},
-	{roles.Identity, "INSERT", onTable, "operator_credential"},
-	{roles.Export, "SELECT", onTable, memberLinkedTables},
-	{roles.Export, "SELECT", onTable, theLogs},
-	{roles.Deletion, "DELETE", onTable, memberLinkedTables},
+	{roles.Conversation, "EXECUTE", onRoutine, "append_event_log", nil},
+	{roles.Conversation, "EXECUTE", onRoutine, "append_safety_log", nil},
+	{roles.Conversation, "EXECUTE", onRoutine, "append_suppression_log", nil},
+	{roles.Console, "EXECUTE", onRoutine, "append_event_log", nil},
+	{roles.Console, "SELECT", onTable, "schema_applied", nil},
+	{roles.Console, "SELECT", onTable, "revision", nil},
+	{roles.Console, "INSERT", onTable, "revision", nil},
+	{role: roles.Console, privilege: "UPDATE", kind: onTable, object: "revision", columns: []string{"status", "commit_sha"}},
+	{roles.Console, "EXECUTE", onRoutine, "revision_was_served", nil},
+	{roles.Console, "SELECT", onTable, "content_file", nil},
+	{roles.Console, "INSERT", onTable, "content_file", nil},
+	{roles.Console, "SELECT", onTable, "configuration_file", nil},
+	{roles.Console, "INSERT", onTable, "configuration_file", nil},
+	{roles.Identity, "EXECUTE", onRoutine, "append_consent_record", nil},
+	{roles.Identity, "SELECT", onTable, "operator_user", nil},
+	{roles.Identity, "INSERT", onTable, "operator_user", nil},
+	{roles.Identity, "SELECT", onTable, "operator_credential", nil},
+	{roles.Identity, "INSERT", onTable, "operator_credential", nil},
+	{roles.Export, "SELECT", onTable, memberLinkedTables, nil},
+	{roles.Export, "SELECT", onTable, theLogs, nil},
+	{roles.Deletion, "DELETE", onTable, memberLinkedTables, nil},
 }
 
 // grant revokes every table and routine privilege in the schema, and CREATE on the schema
@@ -484,8 +489,16 @@ func grant(ctx context.Context, conn *sql.Conn, o Options) error {
 		if g.kind == onRoutine {
 			kind = "ROUTINE"
 		}
+		privilege := g.privilege
+		if g.columns != nil {
+			list := make([]string, len(g.columns))
+			for i, c := range g.columns {
+				list[i] = quote(c)
+			}
+			privilege += ` (` + strings.Join(list, ", ") + `)`
+		}
 		for _, obj := range objects {
-			stmts = append(stmts, `GRANT `+g.privilege+` ON `+kind+` `+sch+`.`+quote(obj)+` TO `+quote(roles.Name(o.Prefix, g.role)))
+			stmts = append(stmts, `GRANT `+privilege+` ON `+kind+` `+sch+`.`+quote(obj)+` TO `+quote(roles.Name(o.Prefix, g.role)))
 		}
 	}
 

@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -243,23 +244,52 @@ func TestServedHoldsColoursAndProfileTogether(t *testing.T) {
 	wellbeing := core.ProfileSetting{Profile: core.ProfileWellbeing, CoursePosition: core.PositionShown}
 	teaching := core.ProfileSetting{Profile: core.ProfileTeaching}
 	const white, dark = "html:root{--bg:#ffffff;}\n", "html:root{--fg-1:#000000;}\n"
-	holds("before Set", "", none, false)
-	set := func(want error, colours map[string]string, setting *core.ProfileSetting) {
+	holds("before anything is served", "", none, false)
+
+	// serve makes what is served from a snapshot of the colours and the profile file, as the
+	// publisher does, and serves it when it may be. On a refusal nothing is set, so what was
+	// served stays, all of it.
+	serve := func(want error, word string, business map[string]any, profile []byte) {
 		t.Helper()
-		if err := s.Set(colours, setting); !errors.Is(err, want) {
-			t.Errorf("Set: %v, want %v", err, want)
+		body, err := json.Marshal(business)
+		if err != nil {
+			t.Fatal(err)
+		}
+		bodies := map[string][]byte{core.PathBusiness: body}
+		if profile != nil {
+			bodies[core.PathProfile] = profile
+		}
+		next, got, err := servable(core.Snapshot{Bodies: bodies}, "", core.Pack{}, func(p core.Pack, _ core.Overlays) (core.Pack, error) { return p, nil })
+		if !errors.Is(err, want) || got != word {
+			t.Errorf("servable: %v, %q; want %v, %q", err, got, want, word)
+		}
+		if err == nil {
+			s.Set(next)
 		}
 	}
-	set(nil, map[string]string{"bg": "#FFFFFF"}, &wellbeing)
+	file := func(setting core.ProfileSetting) []byte {
+		t.Helper()
+		body, err := core.Canonical(core.KindProfile, setting)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return body
+	}
+	colours := func(role, value string) map[string]any {
+		return map[string]any{"name": "Example Studio", "colours": map[string]string{role: value}}
+	}
+	serve(nil, "", colours("bg", "#FFFFFF"), file(wellbeing))
 	holds("after", white, wellbeing, true)
-	set(ErrServedColours, map[string]string{"link": "#e0e0e0"}, &teaching)
+	serve(ErrServedColours, wordColoursRefused, colours("link", "#e0e0e0"), file(teaching))
 	holds("a failing pair", white, wellbeing, true)
-	set(ErrServedColours, map[string]string{"bg": "white"}, &teaching)
+	serve(ErrServedColours, wordColoursRefused, colours("bg", "white"), file(teaching))
 	holds("no colour", white, wellbeing, true)
-	set(ErrServedProfile, map[string]string{"fg-1": "#000000"}, &core.ProfileSetting{Profile: core.ProfileWellbeing})
+	serve(ErrServedProfile, wordProfileRefused, colours("fg-1", "#000000"), []byte("{\n  \"schema\": {\n    \"profile\": \"wellbeing\"\n  }\n}\n"))
 	holds("half a setting", white, wellbeing, true)
-	set(nil, map[string]string{"fg-1": "#000000"}, &teaching)
+	serve(ErrServedProfile, wordProfileRefused, colours("fg-1", "#000000"), []byte("{}\n"))
+	holds("a profile file that does not read", white, wellbeing, true)
+	serve(nil, "", colours("fg-1", "#000000"), file(teaching))
 	holds("another snapshot", dark, teaching, true)
-	set(nil, map[string]string{"bg": "#FFFFFF"}, nil)
+	serve(nil, "", colours("bg", "#FFFFFF"), nil)
 	holds("a snapshot with no profile", white, none, false)
 }

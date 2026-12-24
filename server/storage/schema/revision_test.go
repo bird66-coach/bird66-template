@@ -105,9 +105,10 @@ func TestTheRevisionVocabularyIsHeld(t *testing.T) {
 				if _, err := tx.ExecContext(ctx, `ALTER TABLE revision DISABLE TRIGGER guard`); err != nil {
 					return err
 				}
-				r := good("third", hashOf("second"))
-				r.status = "live"
-				return insert(tx, r)
+				// With a commit, which 0007's CHECK asks of every row that is no draft.
+				_, err := tx.ExecContext(ctx, `INSERT INTO revision (revision_id, parent_id, author, change_kind, content_hash, status, commit_sha, created_at)
+					VALUES ($1, $2, $3, 'content', $1, 'live', $4, now())`, hashOf("third"), second.id, testAuthor, strings.Repeat("c", 40))
+				return err
 			})
 
 			// A history is one line.
