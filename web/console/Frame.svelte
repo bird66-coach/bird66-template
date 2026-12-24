@@ -3,6 +3,15 @@
   import { signOut } from './api';
   import { tabs } from './tabs';
   import Overview from './Overview.svelte';
+  import copy from './copy.json';
+
+  // Every word this component shows is a row of copy.json, its own or a tab's.
+  const t = {
+    eyebrow: copy['console.eyebrow'],
+    signOut: copy['console.frame.sign_out'],
+    navLabel: copy['console.frame.nav_label'],
+    emptyList: copy['console.frame.empty_list'],
+  };
 
   let { onSignedOut }: { onSignedOut: () => void } = $props();
 
@@ -39,16 +48,16 @@
 
 <header class="bar">
   <div class="identity">
-    <p class="eyebrow">console</p>
+    <p class="eyebrow">{t.eyebrow}</p>
     <span class="business"></span>
-    <button class="text" onclick={leave}>Sign out</button>
+    <button class="text" onclick={leave}>{t.signOut}</button>
   </div>
-  <nav aria-label="Console">
+  <nav aria-label={t.navLabel}>
     <ul>
-      {#each tabs as t (t.id)}
+      {#each tabs as row (row.id)}
         <li>
-          <a href={'#' + t.id} class:active={t.id === active} aria-current={t.id === active ? 'page' : undefined}>
-            {t.name}
+          <a href={'#' + row.id} class:active={row.id === active} aria-current={row.id === active ? 'page' : undefined}>
+            {row.name}
           </a>
         </li>
       {/each}
@@ -62,10 +71,10 @@
     <Overview onSignedOut={onSignedOut} />
   {:else}
     <div class="list-detail">
-      <section class="list card" aria-label={tab.name + ' list'}>
-        <p>Nothing here yet.</p>
+      <section class="list card" aria-label={tab.listLabel}>
+        <p>{t.emptyList}</p>
       </section>
-      <section class="detail card" aria-label={tab.name + ' detail'}>
+      <section class="detail card" aria-label={tab.detailLabel}>
         <p>{tab.holds}</p>
       </section>
     </div>

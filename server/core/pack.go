@@ -232,7 +232,7 @@ func checkLexicon(p Pack) error {
 		if len(l.Terms) == 0 {
 			return tableErr("lexicon", i, "holds no term")
 		}
-		folded := map[string]bool{}
+		folded, tokenised := map[string]bool{}, map[string]bool{}
 		for k, t := range l.Terms {
 			if t.Term == "" || !cleanLine(t.Term) {
 				return tableErr("lexicon", i, "term %d is empty, padded or holds a hidden character", k)
@@ -242,6 +242,13 @@ func checkLexicon(p Pack) error {
 				return tableErr("lexicon", i, "term %q appears twice when folded", t.Term)
 			}
 			folded[f] = true
+			// The copy checks read a term as its tokens, folded, so "Self-harm" beside
+			// "self harm" is one term written twice.
+			tok := strings.Join(foldedTokens(t.Term), " ")
+			if tokenised[tok] {
+				return tableErr("lexicon", i, "term %q appears twice when read as tokens", t.Term)
+			}
+			tokenised[tok] = true
 			if !sortedSubset(t.Profiles, packProfiles) {
 				return tableErr("lexicon", i, "term %q profiles %q are not a sorted subset of %q", t.Term, t.Profiles, packProfiles)
 			}

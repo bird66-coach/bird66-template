@@ -201,7 +201,7 @@ func TestBlockACarriesTheMClassSubstance(t *testing.T) {
 	low := strings.ToLower(methodBlock)
 	required := map[string]string{
 		"condition attribution": "do not name or imply a condition",
-		"named modality":        "named therapy or modality",
+		"named modality":        "named method of care or modality",
 		"not human":             "answer plainly and immediately that you are not",
 		"medication":            "do not mention medication",
 		"no numbers or names":   "telephone number",

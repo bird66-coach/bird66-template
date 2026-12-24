@@ -9,6 +9,8 @@ server/adapters/pack/pack/** -text
 server/transport/web/static/** -text
 web/public/licences/** -text
 
+# The lexicon lists as ruled wait here for the owner's signature, in the signer's exact bytes.
+pack-awaiting-signature/** -text
 # protocolcheck compares the protocol's schemas with their embedded copy byte for byte, and the
 # four sources written from them with a fresh rendering, so no checkout may convert a line
 # ending in any of them.
