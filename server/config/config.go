@@ -180,6 +180,25 @@ const (
 	DefaultClassifierTimeoutSeconds = 12
 )
 
+// windows is the size of each known coach model's context, in tokens, from the vendor's own
+// page of models (read on 25 December 2026).
+var windows = map[string]int{
+	DefaultCoachModel: 1_000_000,
+}
+
+// unknownWindow is what a model this build does not know is taken to have: the smallest
+// window on that page.
+const unknownWindow = 200_000
+
+// CoachWindow is the size of the configured coach model's context, in tokens, and whether
+// this build knows the model.
+func (m ModelConfig) CoachWindow() (tokens int, known bool) {
+	if tokens, known = windows[m.CoachModel]; known {
+		return tokens, true
+	}
+	return unknownWindow, false
+}
+
 // ConsoleConfig is the operator's console.
 type ConsoleConfig struct {
 	// Origin is the console's origin, a scheme and a host with an optional port, or empty

@@ -1,1 +1,0 @@
-import{H as e,S as t,b as n,v as r}from"./disclose-version-jgD5XG6O.js";e();var i=t(`<div class="ground-dark"></div>`);function a(e){var t=i();n(e,t)}var o={"embed.no_root":`the page has no root element`},s=document.getElementById(`root`);if(!s)throw Error(o[`embed.no_root`]);r(a,{target:s});

@@ -65,6 +65,8 @@ type fakeWriter struct {
 	reached *int
 	err     error
 	read    app.Business
+	tab     app.Knowledge
+	pages   int
 	author  app.Author
 	parent  string
 	change  app.Change
@@ -78,7 +80,7 @@ func (f *fakeWriter) Save(_ context.Context, author app.Author, parent string, c
 	if f.err != nil {
 		return app.Saved{}, f.err
 	}
-	return app.Saved{RevisionID: "r2"}, nil
+	return app.Saved{RevisionID: "r2", EmptyPages: f.pages}, nil
 }
 func (f *fakeWriter) Business(context.Context) (app.Business, error) {
 	*f.reached++
@@ -95,6 +97,20 @@ func (f *fakeWriter) DraftStylesheet(context.Context) (string, error) {
 	*f.reached++
 	return "html:root{--bg:#ffffff;}\n", f.err
 }
+func (f *fakeWriter) Knowledge(context.Context) (app.Knowledge, error) {
+	*f.reached++
+	return f.tab, f.err
+}
+func (f *fakeWriter) DocumentText(_ context.Context, id string) (string, bool, error) {
+	*f.reached++
+	if id != kept || f.err != nil {
+		return "", false, f.err
+	}
+	return "A <b>text</b>, kept.", true, nil
+}
+
+// kept is the identifier of the one document the fake holds.
+const kept = "abcdefghijklmnopqrstuvwxyz"
 
 var site = fstest.MapFS{
 	"console/index.html":  {Data: []byte("<!doctype html><title>Console</title>")},
@@ -135,6 +151,9 @@ func request(pattern string) *http.Request {
 	p = strings.ReplaceAll(p, "{$}", "")
 	if pattern == ImagePath {
 		p = strings.ReplaceAll(p, "{file}", "logo")
+	}
+	if pattern == DocumentTextPath {
+		p = strings.ReplaceAll(p, "{file}", kept+".txt")
 	}
 	p = strings.ReplaceAll(p, "{file}", "a.js")
 	if strings.HasPrefix(p, "/licences/") {
@@ -425,8 +444,8 @@ func unguarded(src string) []string {
 }
 
 func TestEveryRouteIsGuarded(t *testing.T) {
-	if len(Routes) != 25 {
-		t.Fatalf("%d routes, want twenty-five", len(Routes))
+	if len(Routes) != 29 {
+		t.Fatalf("%d routes, want twenty-nine", len(Routes))
 	}
 	// Every registration in the source passes through guard; a plant without it is found.
 	if got := unguarded("\tmux.Handle(StatePath, http.HandlerFunc(g.state))\n\tmux.HandleFunc(\"GET /x\", g.state)\n"); len(got) != 2 {

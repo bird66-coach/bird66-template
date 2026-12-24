@@ -1,0 +1,1 @@
+import{G as e,S as t,b as n,w as r}from"./disclose-version-BjSNk-Ll.js";e();var i=r(`<div class="ground-dark"></div>`);function a(e){var n=i();t(e,n)}var o={"embed.no_root":`the page has no root element`},s=document.getElementById(`root`);if(!s)throw Error(o[`embed.no_root`]);n(a,{target:s});
