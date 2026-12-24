@@ -334,3 +334,36 @@ func TestASnapshotSpansBothTables(t *testing.T) {
 		t.Errorf("a revision that is not there has the files %v, %v", files, err)
 	}
 }
+
+// TestAPathInBothTablesIsRefused holds that a path standing in both file tables of one
+// revision is not read as either: the head and the files both fail, and name the path.
+func TestAPathInBothTablesIsRefused(t *testing.T) {
+	super, store := setup(t)
+	ctx := context.Background()
+	const at = "configuration/profile.json"
+	profile, name := file(at, "a profile"), file("branding/business.json", "a name")
+	d := draftOn(t, "", []File{name, profile}, []File{name, profile}, nil)
+	if err := store.SaveDraft(ctx, d); err != nil {
+		t.Fatal(err)
+	}
+	if h, err := store.Head(ctx, []string{at}); err != nil || len(h.Files) != 2 {
+		t.Fatalf("before the stray: %+v, %v", h, err)
+	}
+	// The stray: the same path in content_file, which 0005's bound admits. Only the
+	// superuser can write it; the store never does.
+	if _, err := super.ExecContext(ctx,
+		`INSERT INTO content_file (revision_id, path, body, sha256) VALUES ($1, $2, 'astray', $3)`,
+		d.RevisionID, at, core.HashOf([]byte("astray"))); err != nil {
+		t.Fatal(err)
+	}
+	if h, err := store.Head(ctx, []string{at}); !errors.Is(err, ErrRevision) || !strings.Contains(err.Error(), at) || h.RevisionID != "" {
+		t.Errorf("the head over a path in both tables: %+v, %v; want ErrRevision naming the path and no head", h, err)
+	}
+	if files, err := store.Files(ctx, d.RevisionID); !errors.Is(err, ErrRevision) || !strings.Contains(err.Error(), at) || files != nil {
+		t.Errorf("the files over a path in both tables: %v, %v; want ErrRevision naming the path and no files", files, err)
+	}
+	// Another revision's rows are not read as this one's.
+	if files, err := store.Files(ctx, core.HashOf(nil)); err != nil || len(files) != 0 {
+		t.Errorf("a revision that is not there: %v, %v", files, err)
+	}
+}

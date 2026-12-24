@@ -65,6 +65,9 @@ func (s *Store) Head(ctx context.Context, bodies []string) (Head, error) {
 		if err := rows.Scan(&f.Path, &f.SHA256, &body); err != nil {
 			return Head{}, revisionErr(err)
 		}
+		if n := len(h.Files); n > 0 && h.Files[n-1].Path == f.Path {
+			return Head{}, twice(f.Path)
+		}
 		h.Files = append(h.Files, f)
 		if body != nil {
 			h.Bodies[f.Path] = body
@@ -76,8 +79,16 @@ func (s *Store) Head(ctx context.Context, bodies []string) (Head, error) {
 	return h, nil
 }
 
+// twice is the error for a path that stands in both file tables of one revision. Nothing
+// writes such a snapshot; one that is there cannot be read whole, so it is not read at all.
+func twice(path string) error {
+	return fmt.Errorf("%w: a path in both file tables: %s", ErrRevision, path)
+}
+
 // Files returns every file of a revision, by path: its whole snapshot, bodies and all. A
-// revision that is not there has none.
+// revision that is not there has none. A path met in both tables is an error, as it is in
+// Head: the database keeps every other path out of configuration_file (0006) and nothing out
+// of content_file, so this is where a stray would show.
 func (s *Store) Files(ctx context.Context, revisionID string) (map[string][]byte, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT path, body FROM content_file WHERE revision_id = $1
@@ -93,6 +104,9 @@ func (s *Store) Files(ctx context.Context, revisionID string) (map[string][]byte
 		var body []byte
 		if err := rows.Scan(&path, &body); err != nil {
 			return nil, revisionErr(err)
+		}
+		if _, seen := out[path]; seen {
+			return nil, twice(path)
 		}
 		out[path] = body
 	}

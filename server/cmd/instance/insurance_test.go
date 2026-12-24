@@ -34,20 +34,22 @@ func TestNoFieldHoldsInsurance(t *testing.T) {
 			path, body string
 			found      bool
 		}{
-			"a struct field":        {"server/config/x.go", "package config\ntype C struct{ Holds" + strings.ToUpper(word[:1]) + word[1:] + " bool }\n", true},
-			"a struct tag":          {"server/config/x.go", "package config\ntype C struct{ Cover bool `json:\"" + word + "_held\"` }\n", true},
-			"an environment name":   {"server/config/x.go", "package config\nvar v = get(\"INSTANCE_" + strings.ToUpper(word) + "\")\n", true},
-			"a route":               {"server/transport/x.go", "package transport\nconst p = \"GET /v1/console/" + word + "\"\n", true},
-			"another of the words":  {"server/core/x.go", "package core\nvar professional" + "Indem" + "nity bool\n", true},
-			"a scheduled field":     {schedulePath, `{"tables":[{"name":"` + word + `"}]}`, true},
-			"a column":              {"server/storage/schema/sql/0099_x.sql", "ALTER TABLE operator_user ADD COLUMN " + word + "_until date;\n", true},
-			"a copy key":            {"web/console/copy.json", `{"console.business.` + word + `.label":"Cover"}`, true},
-			"a string's name":       {"android/app/src/main/res/values/strings.xml", `<string name="` + word + `_label">Cover</string>`, true},
-			"a pack key":            {"pack/x.json", `{"a":[{"` + word + `":true}]}`, true},
-			"a protocol field":      {"protocol/x.json", `{"fields":["` + word + `_held"]}`, true},
-			"a workflow line":       {".github/workflows/x.yml", "        if: ${{ vars." + strings.ToUpper(word) + " == 'yes' }}\n", true},
-			"an image variable":     {"Dockerfile", "ENV INSTANCE_" + strings.ToUpper(word) + "=no\n", true},
-			"a component's binding": {"web/console/X.svelte", "let " + word + " = $state(false);\n", true},
+			"a struct field":         {"server/config/x.go", "package config\ntype C struct{ Holds" + strings.ToUpper(word[:1]) + word[1:] + " bool }\n", true},
+			"a struct tag":           {"server/config/x.go", "package config\ntype C struct{ Cover bool `json:\"" + word + "_held\"` }\n", true},
+			"an environment name":    {"server/config/x.go", "package config\nvar v = get(\"INSTANCE_" + strings.ToUpper(word) + "\")\n", true},
+			"a route":                {"server/transport/x.go", "package transport\nconst p = \"GET /v1/console/" + word + "\"\n", true},
+			"another of the words":   {"server/core/x.go", "package core\nvar professional" + "Indem" + "nity bool\n", true},
+			"a scheduled field":      {schedulePath, `{"tables":[{"name":"` + word + `"}]}`, true},
+			"a column":               {"server/storage/schema/sql/0099_x.sql", "ALTER TABLE operator_user ADD COLUMN " + word + "_until date;\n", true},
+			"a copy key":             {"web/console/copy.json", `{"console.business.` + word + `.label":"Cover"}`, true},
+			"a string's name":        {"android/app/src/main/res/values/strings.xml", `<string name="` + word + `_label">Cover</string>`, true},
+			"a pack key":             {"pack/x.json", `{"a":[{"` + word + `":true}]}`, true},
+			"a protocol field":       {"protocol/x.json", `{"fields":["` + word + `_held"]}`, true},
+			"a workflow line":        {".github/workflows/x.yml", "        if: ${{ vars." + strings.ToUpper(word) + " == 'yes' }}\n", true},
+			"an image variable":      {"Dockerfile", "ENV INSTANCE_" + strings.ToUpper(word) + "=no\n", true},
+			"a component's binding":  {"web/console/X.svelte", "let " + word + " = $state(false);\n", true},
+			"a camel-cased key":      {"server/transport/x.go", "package transport\nvar v = r.FormValue(\"" + word + "Held\")\n", true},
+			"a capitalised variable": {"server/config/x.go", "package config\nvar v = get(\"" + strings.ToUpper(word[:1]) + word[1:] + "_Held\")\n", true},
 
 			"a sentence in Go":        {"server/core/x.go", "package core\n// The operator's " + word + " is their own.\nconst s = \"CCR-61: the creator's " + word + " is attested or open.\"\n", false},
 			"a sentence in a copy":    {"web/console/copy.json", `{"console.report.ccr_61":"The creator's ` + word + ` is open."}`, false},
@@ -151,9 +153,11 @@ func namesIn(p string, body []byte) (group string, names []string, err error) {
 var (
 	resourceName = regexp.MustCompile(`\bname="([^"]*)"`)
 
-	// nameShape is a string literal that is a name and not prose: a column, a JSON key or a
-	// word; an environment variable; a route, with its method or without.
-	nameShape = regexp.MustCompile(`^(?:[a-z0-9_.-]+|[A-Z0-9_]+|(?:[A-Z]+ )?/\S*)$`)
+	// nameShape is a string literal that is a name and not prose: one word of letters, digits,
+	// `_`, `.` and `-`, in any case, which takes in a column, a JSON key, an environment
+	// variable and a camel-cased key; or a route, with its method or without. Prose has a
+	// space in it.
+	nameShape = regexp.MustCompile(`^(?:[A-Za-z0-9_.-]+|(?:[A-Z]+ )?/\S*)$`)
 )
 
 // goNames returns a Go file's identifiers, struct tags and name-shaped string literals.
