@@ -305,7 +305,7 @@ const supplierSentence = "The supplier receives nothing from Railway about you, 
 // Markdown's underscore emphasis, which a word boundary reads as part of the word, does
 // not hide it. In the third the apostrophe may be the typeset one.
 var refusedPhrases = []*regexp.Regexp{
-	regexp.MustCompile(`(?i)(?:^|[^a-z])eject`),
+	regexp.MustCompile(`(?:^|[^A-Za-z])(?i:eject)`),
 	regexp.MustCompile(`(?i)marketplace`),
 	regexp.MustCompile(`(?i)template(['’]s)?[ -]author`),
 }
@@ -423,6 +423,7 @@ func TestTheGuideWalksTheOperatorsOwnCopy(t *testing.T) {
 		{"the sentence reworded", replace("receives nothing from Railway", "receives no report from Railway"), "sentence missing"},
 		{"the sentence in capitals", replace(supplierSentence, strings.ToUpper(supplierSentence)), "sentence missing"},
 		{"the sentence with another end", replace("your project or your deploys.", "your project or your billing."), "sentence missing"},
+		{"the sentence with another opening", replace("The supplier receives nothing", "Your supplier's bank receives nothing"), "sentence missing"},
 		{"the sentence run on", replace(supplierSentence, strings.TrimSuffix(supplierSentence, ".")+" and so on."), "sentence missing"},
 		{"eject as a step, in underscore emphasis", add("1. __Eject both services to your own GitHub.__"), "refused phrase"},
 		{"eject as a button's name, in underscore emphasis", add("In each service's settings click _Eject_."), "refused phrase"},
