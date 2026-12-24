@@ -4,7 +4,7 @@ baseline_commit: 72dc4b1
 
 # Story 3.8: Markets, operator options and the floor shown as fixed
 
-Status: in-progress
+Status: review
 
 <!-- Created 25 December 2026 by bmad-create-story, in an unattended session, against 72dc4b1, which is `main` after Story 5.2's create step (#21). Every cite is against 72dc4b1 unless it names the archive or a branch; the archive is read at its own `main`, 0fe4d38.
 
@@ -42,6 +42,11 @@ The owner's standing instructions of 24 December 2026 say that no session waits 
 
 **Delegated ruling 7: one story or two.** The sprint file flags this story's size. Options: A, one; B, the floor table and its required check as a second story.
 - **Taken: A.** **Why:** the table's plants go through the fields built here, and options should not ship without the test that holds the floor.
+
+**Delegated ruling 8: the word for the third fixed option** (taken by the develop step, 25 December 2026). The acceptance text calls it "strict: no voiceprints". The forbidden-dependency scan refuses that word anywhere in the code, the copy table included, because a product that never makes one has no reason to name it. Options: A, say the same thing in other words; B, let the scan pass the word in the files that show the option; C, put the word together from parts, so that the scan does not see it.
+- **Taken: A.** The tab reads "Strict: nothing that recognises a member by voice", with the reason "Nothing in this build can recognise a member by voice." The option's name in code is `strict_no_voice_identity`, and its privacy sentence is "This service does not make or keep anything that can recognise a member by voice."
+- **Costs.** A: the tab's words differ from the acceptance text's, and mean the same. B: a safety scan gets its first exception, and the next use of the word in those files is not seen. C: works round a gate, which no session may do.
+- Decisions 11 and 18 below still show the older words.
 
 ## For the owner's read
 
@@ -327,10 +332,10 @@ No pack file changes, and no governing document.
 
 ### Preconditions
 
-- [ ] **P1.** Stories 3.2, 3.4 and 3.5 are on `main`: `git grep -n 'Writer) Save(' -- 'server/app/*.go'`, `git grep -n 'Publisher) Publish(' -- 'server/app/*.go'` and `git grep -n 'CheckSnapshot(' -- 'server/core/*.go'` each find the function. If one does not, stop: write `failed: Story 3.2, 3.4 or 3.5 is not on main` to the result file and change nothing else. Then read every name of fact 1 and record each difference.
-- [ ] **P2.** Whether Stories 3.6 and 3.7 are on `main`. If 3.6 is not, this story adds `Finding.Label` as 3.6's file has it. Whether Story 3.1's Group S is merged (3.2's task P9 says how to tell). If not, the walk, the `app` tests and the floor table hand in a lexicon of their own.
-- [ ] **P3.** The counts of the day: console routes, the seam check's routes, migrations, required checks.
-- [ ] **P4.** The branch is clean and cut from `main`; both gates exit 0 on that tip; Postgres, Node and Docker as 3.2's P5 to P7 ask. The acceptance text, read again at the heading "Story 3.8": the options line may have gained the approval words.
+- [x] **P1.** Stories 3.2, 3.4 and 3.5 are on `main`: `git grep -n 'Writer) Save(' -- 'server/app/*.go'`, `git grep -n 'Publisher) Publish(' -- 'server/app/*.go'` and `git grep -n 'CheckSnapshot(' -- 'server/core/*.go'` each find the function. If one does not, stop: write `failed: Story 3.2, 3.4 or 3.5 is not on main` to the result file and change nothing else. Then read every name of fact 1 and record each difference.
+- [x] **P2.** Whether Stories 3.6 and 3.7 are on `main`. If 3.6 is not, this story adds `Finding.Label` as 3.6's file has it. Whether Story 3.1's Group S is merged (3.2's task P9 says how to tell). If not, the walk, the `app` tests and the floor table hand in a lexicon of their own.
+- [x] **P3.** The counts of the day: console routes, the seam check's routes, migrations, required checks.
+- [x] **P4.** The branch is clean and cut from `main`; both gates exit 0 on that tip; Postgres, Node and Docker as 3.2's P5 to P7 ask. The acceptance text, read again at the heading "Story 3.8": the options line may have gained the approval words.
 
 ### Working rules
 
@@ -338,49 +343,49 @@ No pack file changes, and no governing document.
 
 ### Group A: the values (AC 1 to 5)
 
-- [ ] **A0.** The sprint row reads `in-progress`.
-- [ ] **A1.** `places.go` (decision 2).
-- [ ] **A2.** The limits, the options, the privacy section (decisions 3, 4 and 11).
-- [ ] **A3.** The overlay files, the contact and statement rules, the typed error (decisions 5 to 7 and 9).
-- [ ] **A4.** The markets and the coverage rule (decision 8); the registry, the paths, the statements.
+- [x] **A0.** The sprint row reads `in-progress`.
+- [x] **A1.** `places.go` (decision 2).
+- [x] **A2.** The limits, the options, the privacy section (decisions 3, 4 and 11).
+- [x] **A3.** The overlay files, the contact and statement rules, the typed error (decisions 5 to 7 and 9).
+- [x] **A4.** The markets and the coverage rule (decision 8); the registry, the paths, the statements.
 
 ### Group B: the environment (AC 8)
 
-- [ ] **B1.** The refusal, its tests, `TestMain`, the guide (decision 14).
+- [x] **B1.** The refusal, its tests, `TestMain`, the guide (decision 14).
 
 ### Group C: the schema and the store (AC 1, 5)
 
-- [ ] **C1.** The migration, its pin and the grants, in one commit (decision 13).
-- [ ] **C2.** The third table in the head, the carry and the manifest; the event in the save (decision 10).
+- [x] **C1.** The migration, its pin and the grants, in one commit (decision 13).
+- [x] **C2.** The third table in the head, the carry and the manifest; the event in the save (decision 10).
 
 ### Group D: `app` (AC 1 to 5)
 
-- [ ] **D1.** The fields, the members, the steps, the reasons, the checks record, a statement's revision, the day (decisions 1 and 5 to 9).
-- [ ] **D2.** `approval_words` in the save, the switch and `CheckSnapshot` (decision 4).
-- [ ] **D3.** `CheckOverlays` in `Publisher`, `Served` and `lexiconcheck` (decision 12). The tab's read.
+- [x] **D1.** The fields, the members, the steps, the reasons, the checks record, a statement's revision, the day (decisions 1 and 5 to 9).
+- [x] **D2.** `approval_words` in the save, the switch and `CheckSnapshot` (decision 4).
+- [x] **D3.** `CheckOverlays` in `Publisher`, `Served` and `lexiconcheck` (decision 12). The tab's read.
 
 ### Group E: the console (AC 1 to 7)
 
-- [ ] **E1.** The routes, the seam check's list, the log scan (decisions 15 and 20).
-- [ ] **E2.** The tab, the Overview's row, the copy (decisions 16 and 17). Rebuild, copy and commit the static site.
+- [x] **E1.** The routes, the seam check's list, the log scan (decisions 15 and 20).
+- [x] **E2.** The tab, the Overview's row, the copy (decisions 16 and 17). Rebuild, copy and commit the static site.
 
 ### Group F: the floor (AC 8, 9, 10)
 
-- [ ] **F1.** The table, its controls and its owed list (decision 18).
-- [ ] **F2.** The job, the row and the `needs:` entry (decision 19).
+- [x] **F1.** The table, its controls and its owed list (decision 18).
+- [x] **F2.** The job, the row and the `needs:` entry (decision 19).
 
 ### Group G: proofs
 
-- [ ] **G1.** The mutation table, by one script, each row both ways, in a scratch worktree.
-- [ ] **G2.** Every check CI runs, as 3.2's task G2 lists them, and the deploy check if Docker runs.
-- [ ] **G3.** The walk, by 3.2's decision 18's scratch command. Record what each showed: the tab with nothing chosen; `AU` refused, then its entry added and `AU` saved; its entry removed, refused; five French statements with their mark; a closure of `US-IL` and its line; a length of 61 in the refusal block and 30 saved; each option changed; approval words permitted, used, and refused again; the ceiling on the Overview; the page by keyboard alone.
-- [ ] **G4.** The scans and both gates over the tip and the pushed range.
+- [x] **G1.** The mutation table, by one script, each row both ways, in a scratch worktree.
+- [x] **G2.** Every check CI runs, as 3.2's task G2 lists them, and the deploy check if Docker runs.
+- [x] **G3.** The walk, by 3.2's decision 18's scratch command. Record what each showed: the tab with nothing chosen; `AU` refused, then its entry added and `AU` saved; its entry removed, refused; five French statements with their mark; a closure of `US-IL` and its line; a length of 61 in the refusal block and 30 saved; each option changed; approval words permitted, used, and refused again; the ceiling on the Overview; the page by keyboard alone.
+- [x] **G4.** The scans and both gates over the tip and the pushed range.
 
 ### Group H: the record
 
-- [ ] **H1.** The Dev Agent Record: what P1 to P3 found, each decision that changed, the sources of the lists, the walk, the mutation results.
-- [ ] **H2.** `deferred-work.md`: dw:239, dw:246 and dw:260 met for these files; dw:306 met; dw:307 and dw:308 met for operator rows and open for the pack's; every line of "Owed to later stories" below.
-- [ ] **H3.** The owner-queue file. Status and the sprint row `review`.
+- [x] **H1.** The Dev Agent Record: what P1 to P3 found, each decision that changed, the sources of the lists, the walk, the mutation results.
+- [x] **H2.** `deferred-work.md`: dw:239, dw:246 and dw:260 met for these files; dw:306 met; dw:307 and dw:308 met for operator rows and open for the pack's; every line of "Owed to later stories" below.
+- [x] **H3.** The owner-queue file. Status and the sprint row `review`.
 
 ## Guards made to fail on purpose — the mutation table
 
@@ -464,12 +469,168 @@ A row that turns another test red as well is recorded with that test's name, and
 
 ### Agent Model Used
 
+`claude-opus-5-6` for the work. The validation round's three agents ran on Sonnet.
+
 ### Debug Log References
+
+**Preconditions, 25 December 2026.**
+- P1: `Save`, `Publish` and `CheckSnapshot` are on `main` (3.2, 3.4 and 3.5 merged).
+- P2: 3.6 and 3.7 are not on `main`, so this story adds `Finding.Label`, in `core` and `app`. Story 3.1's Group S is not merged, so a running instance answers every save with 503 `checks_unavailable`; the tests, the floor table and the walk hand in a pack and a lexicon of their own.
+- P3, before this story: 23 console routes, 7 migrations, 15 required checks. After it and Story 4.1: 27, 9 and 16, and the seam check pins 35 routes.
+- P4: clean, both gates 0. Docker, Node and Postgres were there.
+
+**Mutation table.** One script, in a scratch worktree at the merge commit 7bdeff3. Each row: the named test green, the change made, the test red with the expected words, the file restored byte for byte, `git status` clean at the end. **All 27 rows held.** Row 23 was run against both of its guards. Three further guards were planted and held: `lexiconcheck` skipping `CheckOverlays`, the route taking an unknown key, and a floor row the CI job does not name.
+- **Row 2 was green at first.** The test planted an entry for `25_plus` alone, so a rule that read only `18_24` passed. The test now plants each band alone (d04ca08).
+- Row 13 (the event appended after the commit) is made by moving the append below the commit. Row 7 turns three file plants of the floor table red, not one. Row 22 turns `TestEveryJobIsARequiredCheck` red.
+- Rows 21 and 27 were run again at e5d099b, after the tab changed.
+
+**The walk (G3).** A headless browser on `localhost`, with a stand-in for the sign-in and for GitHub, the tests' own pack and lexicon, and the real routes, `Writer` and database. Run on the final build of the page.
+
+| Step | What the page showed |
+|---|---|
+| nothing chosen | "No market is chosen, so no member can sign up."; the seven fixed blocks hold no control |
+| `AU` alone | refused, naming Australia, CCR-19 |
+| its entry added | the keyboard is in the new row's country; saved; `AU` then saved |
+| the entry removed | refused, naming Australia; still there after a reload |
+| statements in French | four of five: "Row 1: Write all five statements…"; "Appelez le 555.": refused, CCR-20, labelled French; five: saved, with the "Not served yet…" mark |
+| `US-IL` closed | under teaching no mark; under wellbeing "The pack already closes this place for your profile…" |
+| `AU` closed too | its market says "You also close this country below, so its members are refused." |
+| break prompt | 61: the refusal block, CCR-31; 30: saved |
+| options | each of the three saved; approval words permitted, "Our endorsed method." saved as the tagline, then refused again: the passage listed under CCR-12, and "The option stays as it was." |
+| ceiling | "In your draft: 75 US dollars a day" with nothing served; "75 US dollars a day" once served; a later draft of 80 beside it |
+| keyboard alone | no stop in a fixed block; a length saved with Enter; Yukon, Canada added; a 2-pixel focus outline |
+| 360 pixels wide | no sideways scroll |
+| a list changed by another session | the form says so before and after a save, also when the tab was left and opened again; "Drop my changes and show the newer list" shows it |
+| a place chosen and not added | goes with the save |
+| a row removed under an answer that names a row | the answer goes too |
+| the tab left while a save runs | the new list is there on return |
+
+One fault was found by the first walk: with a pack that marks no approval words, the line "The words this is about" stood empty. It is not shown then (f7f35e1).
 
 ### Completion Notes List
 
+**What was built.** The Markets and safety tab and everything under it: six stored files behind nine fields of the one write path, the coverage rule, the typed overlay error, the option event inside the save's own transaction, the refusal of unknown `INSTANCE_` variables, the ceiling on the Overview, the floor switch-off table over three routes, and its required check.
+
+**Decisions made while building, none of them against a ruling.**
+- Lines and statements are trimmed at the save; a file with padding is refused as `bad_row`.
+- A text line that holds a web address is `not_a_web_address`; one with no letter or digit is `no_contact`. More than five services in a row is `too_many_rows`. Markets are stored sorted.
+- The closures reader lets another `decision` through, so that `Compose` answers it with `ErrOverlayWeakens` and the floor table sees the pack's own refusal.
+- An out-of-range length in a **file** is the reader's error, which names the key; the CCR-31 finding is the save's.
+- A served snapshot whose markets, limits, options or list file does not read is `snapshot_damaged`.
+- `lexiconcheck` exits 2 for a list the pack refuses or a market it does not cover, and says "under the pack in this tree".
+- The `floor` job also names `TestFloorItemsAreNotControls` and `TestTheFloorJobNamesEveryRow`; the second fails if a row of the table is not named in the job.
+- The export of Story 3.4 had left the configuration files out. It was mended here, and in Story 4.1 at the same time.
+- `README.md` has one sentence about left-over variables, beside the setup guide's two. The story did not name that file.
+- Sources of the lists: countries, `iso3166.tab` of the IANA time zone database 2026f (public domain); languages, the Library of Congress list `ISO-639-2_utf-8.txt`, read 25 December 2026.
+
+**The merge with Story 4.1,** which landed while this was built. Its migration keeps 0008 and this story's is 0009. A snapshot stands in four file tables. In `app`, a field's `shape` takes one `desk` (the pack and the time), `texts` gives one type of `part` (field, label, text), and one constant says where a day begins first. An empty list, like a removed record, records no `key_shapes`.
+
+**Validation: one round, three read-only agents, about 160 items.** Nothing outright wrong in the server. In the tab one real fault: a list begun on one draft could replace a newer one with nothing said. 12 findings in all:
+- **8 fixed** (e5d099b): the list above; a place chosen and not added read as saved; an answer that named a row by number stayed when a row left; the tab left during a save showed the old list; a pack that closed one place in two rows would have broken the page; the read's failure was not in a standing live region; two buttons were both called "Add"; two stale comments.
+- **4 left as they are:** the JSON decoder matches a key in any case and takes the last of a repeated one, which can open nothing; an unchanged markets list that a later pack no longer covers is refused and not "unchanged" (decision 8); a refused list in the tab's read is held by `TestTheOverlaysAreSaved` and not by `TestTheMarketsRead`; `app` compares whole bytes for one of the three lists, and `core` holds all three.
+- **Not re-checked by any independent agent:** all eight fixes. They were checked by the session's own walk and tests.
+
+**Verified on this machine:** the whole suite with the race detector and a database, 36 packages, at e5d099b; format, vet (also with `egressplant`), the seam check, both scans on the tree and the history, the schema and isolation gates, the pack job, the floor job, protocol drift, the web check and build, and the committed copy equal to the build. The deploy check passed at 7bdeff3, before the last two commits; its first run failed because an image it had just built was gone, while another session ran the same check on the same Docker, and the second passed.
+
+**Not verified:** no real instance, no signed pack, no real GitHub, no screen reader. The voice, iOS and Android jobs were not run here, because no file of theirs changed; CI runs them.
+
 ### File List
+
+New:
+- `server/app/markets.go`
+- `server/app/markets_test.go`
+- `server/cmd/instance/floor_test.go`
+- `server/cmd/instance/markets_test.go`
+- `server/core/floor.go`
+- `server/core/limits.go`
+- `server/core/markets.go`
+- `server/core/options.go`
+- `server/core/options_test.go`
+- `server/core/overlayfiles.go`
+- `server/core/overlayfiles_test.go`
+- `server/core/places.go`
+- `server/core/places_test.go`
+- `server/core/strictfile.go`
+- `server/storage/schema/sql/0009_overlay_vocabulary.sql`
+- `server/transport/console/markets.go`
+- `server/transport/console/markets_test.go`
+- `web/console/MarketsAndSafety.svelte`
+- `web/console/labels.ts`
+- `web/console/places.ts`
+
+Changed:
+- `.github/workflows/ci.yml`
+- `README.md`
+- `_bmad-output/implementation-artifacts/3-8-markets-operator-options-and-the-floor-shown-as-fixed.md`
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/implementation-artifacts/owner-queue/3-8-markets-operator-options-and-the-floor-shown-as-fixed.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `ci/required-checks.tsv`
+- `docs/setup-guide.md`
+- `server/app/processors.go`
+- `server/app/processors_test.go`
+- `server/app/profile_test.go`
+- `server/app/publish.go`
+- `server/app/publish_test.go`
+- `server/app/served.go`
+- `server/app/write.go`
+- `server/app/write_test.go`
+- `server/cmd/instance/business_test.go`
+- `server/cmd/instance/console.go`
+- `server/cmd/instance/console_test.go`
+- `server/cmd/instance/instance_test.go`
+- `server/cmd/instance/main.go`
+- `server/cmd/instance/main_test.go`
+- `server/cmd/instance/parties_test.go`
+- `server/cmd/instance/publish_test.go`
+- `server/cmd/lexiconcheck/content_test.go`
+- `server/cmd/lexiconcheck/main.go`
+- `server/cmd/requiredchecks/requiredchecks_test.go`
+- `server/cmd/requiredchecks/workflow_test.go`
+- `server/cmd/seamcheck/layout.go`
+- `server/cmd/seamcheck/seamcheck_test.go`
+- `server/config/config.go`
+- `server/config/config_test.go`
+- `server/core/compose.go`
+- `server/core/copy.go`
+- `server/core/kinds.go`
+- `server/core/kinds_test.go`
+- `server/core/manifest.go`
+- `server/core/shape.go`
+- `server/core/snapshot.go`
+- `server/core/snapshot_test.go`
+- `server/storage/console/publish.go`
+- `server/storage/console/publish_test.go`
+- `server/storage/console/revision.go`
+- `server/storage/console/revision_test.go`
+- `server/storage/isolationgate/isolationgate.go`
+- `server/storage/isolationgate/revision_test.go`
+- `server/storage/migrate/migrate.go`
+- `server/storage/migrate/migrate_test.go`
+- `server/storage/schema/pins_test.go`
+- `server/storage/schema/revision_test.go`
+- `server/storage/schema/schema_test.go`
+- `server/storage/schema/version_test.go`
+- `server/transport/console/business_test.go`
+- `server/transport/console/console.go`
+- `server/transport/console/console_test.go`
+- `server/transport/console/publish_test.go`
+- `server/transport/web/static/app/index.html`
+- `server/transport/web/static/console/index.html`
+- `server/transport/web/static/embed/index.html`
+- `web/console/Frame.svelte`
+- `web/console/Overview.svelte`
+- `web/console/Refusal.svelte`
+- `web/console/Revisions.svelte`
+- `web/console/api.ts`
+- `web/console/copy.json`
+- `web/console/tabs.ts`
+- `web/console/unsaved.svelte.ts`
+- `web/console/words.ts`
+- `server/transport/web/static/assets/`: the built files, replaced by the new build
 
 ### Change Log
 
 - 25 December 2026: created by an unattended session under the owner's standing instructions of 24 December 2026, against 72dc4b1. Seven rulings listed for the owner's read and each taken under delegation; no changeset; the owner-queue file started. Status ready-for-dev.
+- 25 December 2026, develop step: the story brought up to date against the tree. **Corrections:** the options line of the epics now also has "approval words in my own copy" (refused), as "For the owner's read" foretold, and the design already held it. The required checks were fifteen and are sixteen (`theFourteen` had become `theFifteen`). `CheckSnapshot` takes the lexicon, the profile and the files; `NewWriter` takes the whole verified pack, which `Compose` needs. The migration is `0009`. The word the scan refuses is replaced throughout (delegated ruling 8), so decision 18's last row plants `strict_no_voice_identity` and `INSTANCE_STRICT_NO_VOICE_IDENTITY`. A file plant is written in the kind's own form, or the reader refuses it before the pack is asked. `TestTheContentRow` in `lexiconcheck` gained three rows. The Library of Congress list is the source decision 2 left open.
+- 25 December 2026: developed on `story/3-8-develop`; `main` merged in after Story 4.1; one validation round, eight findings fixed; 27 mutation rows held. Status review.
