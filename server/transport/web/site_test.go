@@ -2,6 +2,7 @@ package web
 
 import (
 	"bytes"
+	"fmt"
 	"io/fs"
 	"os"
 	"path"
@@ -363,5 +364,124 @@ func TestEveryFontAndIconHasItsLicenceInTheSite(t *testing.T) {
 	}
 	if !slices.Contains(strings.Split(string(bundled), "\n"), "## svelte - 5.57.1 (MIT)") {
 		t.Errorf("licences/bundled.md does not carry Svelte's notice")
+	}
+}
+
+// ---------------------------------------------------------------- the built copy is the table
+
+// entryScript reads the module script a built page loads.
+var entryScript = regexp.MustCompile(`<script type="module"[^>]*\ssrc="/(assets/[^"]+\.js)"`)
+
+// holdsWholeString reports whether the bundle holds value as one whole string: written
+// out as it is in the table, with a quote of some kind directly before it and after it. A
+// value found only inside a longer string is not the table's string.
+func holdsWholeString(bundle, value string) bool {
+	if value == "" {
+		return false // the table-shape rule refuses it; to this check it is not a string the bundle holds
+	}
+	for from := 0; ; {
+		i := strings.Index(bundle[from:], value)
+		if i < 0 {
+			return false
+		}
+		i += from
+		end := i + len(value)
+		if i > 0 && strings.ContainsRune("`\"'", rune(bundle[i-1])) && end < len(bundle) && strings.ContainsRune("`\"'\\", rune(bundle[end])) {
+			return true
+		}
+		from = i + 1
+	}
+}
+
+// builtCopyFaults holds one surface's copy table to the site: every string of the table is
+// in the script the surface's page loads. The table is what the lexicon check reads, and
+// this is what makes the table the thing that was built.
+func builtCopyFaults(fsys fs.FS, surface string, table []byte) []string {
+	page, err := fs.ReadFile(fsys, surface+"/index.html")
+	if err != nil {
+		return []string{err.Error()}
+	}
+	m := entryScript.FindSubmatch(page)
+	if m == nil {
+		return []string{surface + "/index.html loads no module script from assets/"}
+	}
+	script := string(m[1])
+	bundle, err := fs.ReadFile(fsys, script)
+	if err != nil {
+		return []string{err.Error()}
+	}
+	keys, values, faults := readCopyTable(table)
+	if len(keys) == 0 && len(faults) == 0 {
+		faults = append(faults, "the table is empty")
+	}
+	for _, key := range keys {
+		if !holdsWholeString(string(bundle), values[key]) {
+			faults = append(faults, fmt.Sprintf("%s: %q is not in %s as one whole string", key, values[key], script))
+		}
+	}
+	return faults
+}
+
+func TestTheBuiltCopyIsTheTable(t *testing.T) {
+	t.Run("the check finds each plant", func(t *testing.T) {
+		site := func(bundle string) fstest.MapFS {
+			return fstest.MapFS{
+				"console/index.html":  {Data: []byte(`<!doctype html><html><head><script type="module" crossorigin src="/assets/console-x.js"></script></head><body></body></html>`)},
+				"assets/console-x.js": {Data: []byte(bundle)},
+			}
+		}
+		table := []byte(`{"console.a": "Sign out", "console.b": "Code"}`)
+		for _, c := range []struct {
+			name   string
+			site   fstest.MapFS
+			absent string // the key the check must name, or empty for a clean site
+		}{
+			{"the table as template literals", site("var c={\"console.a\":`Sign out`,\"console.b\":`Code`};"), ""},
+			{"the table as parsed text", site(`var c=JSON.parse("{\"console.a\":\"Sign out\",\"console.b\":\"Code\"}");`), ""},
+			{"a string absent from the bundle", site("var c={\"console.a\":`Sign off`,\"console.b\":`Code`};"), "console.a"},
+			{"a string found only inside a longer one", site("var c={\"console.a\":`Sign out`,\"console.b\":`Codes`};"), "console.b"},
+			{"a string found only as code", site("var c={\"console.a\":`Sign out`};function Code(){}"), "console.b"},
+		} {
+			faults := builtCopyFaults(c.site, "console", table)
+			switch {
+			case c.absent == "" && len(faults) > 0:
+				t.Errorf("%s: the check refused a site that holds the table: %q", c.name, faults)
+			case c.absent != "" && (len(faults) != 1 || !strings.HasPrefix(faults[0], c.absent+":")):
+				t.Errorf("%s: the check found %q, want one fault naming %s", c.name, faults, c.absent)
+			}
+		}
+		if faults := builtCopyFaults(fstest.MapFS{"console/index.html": {Data: []byte(`<!doctype html><html><head></head><body></body></html>`)}}, "console", table); len(faults) != 1 {
+			t.Errorf("a page that loads no script: the check found %q, want one fault", faults)
+		}
+		if faults := builtCopyFaults(site("var c={};"), "console", []byte(`{}`)); len(faults) != 1 {
+			t.Errorf("an empty table: the check found %q, want one fault", faults)
+		}
+	})
+	for _, surface := range copySurfaces {
+		table, err := os.ReadFile(sources + surface + "/copy.json")
+		if err != nil {
+			t.Errorf("web/%s/copy.json: %v", surface, err)
+			continue
+		}
+		for _, fault := range builtCopyFaults(Static(), surface, table) {
+			t.Errorf("web/%s/copy.json: %s: run npm run build in web/, then ci/copy-web.sh", surface, fault)
+		}
+	}
+}
+
+// TestAnEmptyTableValueIsNotInTheBundle holds the bundle check to a fault, and not a panic,
+// on a table value that is empty: the table-shape rule refuses it, and this check runs over
+// the same table (code review of 25 December 2026).
+func TestAnEmptyTableValueIsNotInTheBundle(t *testing.T) {
+	if holdsWholeString(`var c={"console.a":"Sign out"};`, "") {
+		t.Errorf("an empty value was found in the bundle as a whole string")
+	}
+	site := fstest.MapFS{
+		"console/index.html":  {Data: []byte(`<!doctype html><html><head><script type="module" crossorigin src="/assets/console-x.js"></script></head><body></body></html>`)},
+		"assets/console-x.js": {Data: []byte(`var c={"console.a":"Sign out","console.b":""};`)},
+	}
+	faults := builtCopyFaults(site, "console", []byte(`{"console.a": "Sign out", "console.b": ""}`))
+	if len(faults) != 1 || !strings.HasPrefix(faults[0], "console.b:") {
+		t.Errorf("the check found %q, want one fault naming console.b", faults)
 	}
 }

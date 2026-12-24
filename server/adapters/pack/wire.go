@@ -70,10 +70,14 @@ type lexiconWire struct {
 	Lists []listWire `json:"lists"`
 }
 
+// listWire's operator_option is the one optional field a pack file has: it is written only
+// when it is true, so a list without it, and every pack signed before the field existed,
+// keeps the bytes it had. An explicit false is read as absent and written back as absent.
 type listWire struct {
-	ID    string     `json:"id"`
-	Rule  string     `json:"rule"`
-	Terms []termWire `json:"terms"`
+	ID             string     `json:"id"`
+	Rule           string     `json:"rule"`
+	OperatorOption bool       `json:"operator_option,omitempty"`
+	Terms          []termWire `json:"terms"`
 }
 
 type termWire struct {
@@ -218,7 +222,7 @@ func strictDecode(b []byte, v any) error {
 }
 
 // presence holds the generic value g to the shape of t: every object has exactly t's
-// fields, and nothing is null.
+// fields, and nothing is null. A field tagged omitempty may be absent, and no other may.
 func presence(g any, t reflect.Type, at string) error {
 	if g == nil {
 		return fmt.Errorf("%s is null", at)
@@ -232,10 +236,14 @@ func presence(g any, t reflect.Type, at string) error {
 		var want []string
 		for i := range t.NumField() {
 			f := t.Field(i)
-			name := strings.Split(f.Tag.Get("json"), ",")[0]
+			tag := strings.Split(f.Tag.Get("json"), ",")
+			name := tag[0]
 			want = append(want, name)
 			v, ok := obj[name]
 			if !ok {
+				if slices.Contains(tag[1:], "omitempty") {
+					continue
+				}
 				return fmt.Errorf("%s.%s is missing", at, name)
 			}
 			if err := presence(v, f.Type, at+"."+name); err != nil {

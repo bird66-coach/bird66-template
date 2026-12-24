@@ -320,7 +320,7 @@ func fillTables(p *core.Pack, res resourcesWire, jur jurisdictionsWire, lex lexi
 		p.Register = append(p.Register, cj)
 	}
 	for _, l := range lex.Lists {
-		cl := core.LexiconList{ID: l.ID, Rule: l.Rule}
+		cl := core.LexiconList{ID: l.ID, Rule: l.Rule, OperatorOption: l.OperatorOption}
 		for _, t := range l.Terms {
 			cl.Terms = append(cl.Terms, core.LexiconTerm{Term: t.Term, Profiles: t.Profiles, ClaimPhraseOnly: t.ClaimPhraseOnly})
 		}

@@ -1,52 +1,80 @@
-// The console's ten tabs (EXPERIENCE.md §5.1), and what each empty one will hold. The words
-// are draft chrome copy the operator may edit.
-export type Tab = { id: string; name: string; holds: string };
+import copy from './copy.json';
+
+// The console's ten tabs (EXPERIENCE.md §5.1). Each row's words are rows of copy.json: the
+// tab's name, what the empty tab will hold, and the labels of its two cards. The Overview
+// holds its own detail, so it has no such sentence. The words are draft chrome copy the
+// operator may edit.
+export type Tab = { id: string; name: string; holds: string; listLabel: string; detailLabel: string };
 
 export const tabs: Tab[] = [
-  { id: 'overview', name: 'Overview', holds: '' },
+  {
+    id: 'overview',
+    name: copy['console.tabs.overview.name'],
+    holds: '',
+    listLabel: copy['console.tabs.overview.list_label'],
+    detailLabel: copy['console.tabs.overview.detail_label'],
+  },
   {
     id: 'business',
-    name: 'Business',
-    holds: 'Your business’s name, logo, colours and domain, its profile, its intended-purpose statement and a backdrop image will be set here.',
+    name: copy['console.tabs.business.name'],
+    holds: copy['console.tabs.business.holds'],
+    listLabel: copy['console.tabs.business.list_label'],
+    detailLabel: copy['console.tabs.business.detail_label'],
   },
   {
     id: 'knowledge-base',
-    name: 'Knowledge base',
-    holds: 'Your uploads will be listed here, with the room they take in the model’s context.',
+    name: copy['console.tabs.knowledge-base.name'],
+    holds: copy['console.tabs.knowledge-base.holds'],
+    listLabel: copy['console.tabs.knowledge-base.list_label'],
+    detailLabel: copy['console.tabs.knowledge-base.detail_label'],
   },
   {
     id: 'courses',
-    name: 'Courses',
-    holds: 'Your courses and their units will be built here, with the examples each gate is checked against.',
+    name: copy['console.tabs.courses.name'],
+    holds: copy['console.tabs.courses.holds'],
+    listLabel: copy['console.tabs.courses.list_label'],
+    detailLabel: copy['console.tabs.courses.detail_label'],
   },
   {
     id: 'persona-and-voice',
-    name: 'Persona and voice',
-    holds: 'The mentor’s persona, the model it runs on and the voice it speaks with will be chosen here.',
+    name: copy['console.tabs.persona-and-voice.name'],
+    holds: copy['console.tabs.persona-and-voice.holds'],
+    listLabel: copy['console.tabs.persona-and-voice.list_label'],
+    detailLabel: copy['console.tabs.persona-and-voice.detail_label'],
   },
   {
     id: 'markets-and-safety',
-    name: 'Markets and safety',
-    holds: 'The markets you serve, the crisis resources you add, your statements for uncovered markets and the session options will be set here.',
+    name: copy['console.tabs.markets-and-safety.name'],
+    holds: copy['console.tabs.markets-and-safety.holds'],
+    listLabel: copy['console.tabs.markets-and-safety.list_label'],
+    detailLabel: copy['console.tabs.markets-and-safety.detail_label'],
   },
   {
     id: 'vendors-and-processors',
-    name: 'Vendors and processors',
-    holds: 'A processor terms record for each vendor and processor will be kept here.',
+    name: copy['console.tabs.vendors-and-processors.name'],
+    holds: copy['console.tabs.vendors-and-processors.holds'],
+    listLabel: copy['console.tabs.vendors-and-processors.list_label'],
+    detailLabel: copy['console.tabs.vendors-and-processors.detail_label'],
   },
   {
     id: 'sign-in-and-hosts',
-    name: 'Sign-in and hosts',
-    holds: 'Sign-in clients, embed hosts, host keys and setup-agent tokens will be managed here.',
+    name: copy['console.tabs.sign-in-and-hosts.name'],
+    holds: copy['console.tabs.sign-in-and-hosts.holds'],
+    listLabel: copy['console.tabs.sign-in-and-hosts.list_label'],
+    detailLabel: copy['console.tabs.sign-in-and-hosts.detail_label'],
   },
   {
     id: 'member-requests',
-    name: 'Member requests',
-    holds: 'Verified correction and deletion requests from members will be acted on here.',
+    name: copy['console.tabs.member-requests.name'],
+    holds: copy['console.tabs.member-requests.holds'],
+    listLabel: copy['console.tabs.member-requests.list_label'],
+    detailLabel: copy['console.tabs.member-requests.detail_label'],
   },
   {
     id: 'revisions',
-    name: 'Revisions',
-    holds: 'Every revision of your content will be listed here, with its checks, its commit and its status.',
+    name: copy['console.tabs.revisions.name'],
+    holds: copy['console.tabs.revisions.holds'],
+    listLabel: copy['console.tabs.revisions.list_label'],
+    detailLabel: copy['console.tabs.revisions.detail_label'],
   },
 ];
