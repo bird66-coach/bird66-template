@@ -4,7 +4,7 @@ baseline_commit: 9e47392
 
 # Story 4.2: Members sign in with an emailed code
 
-Status: in-progress
+Status: review
 
 <!-- Created 25 December 2026 by bmad-create-story, in an unattended session, against 9e47392, which is `main` after Story 4.1's create step (#25). Every cite is against 9e47392 unless it names the archive, which is read at its own `main`, 855e1b3.
 
@@ -340,10 +340,10 @@ docs/setup-guide.md, README.md      the two variables, and the app's own domain
 
 ### Preconditions
 
-- [ ] **P1.** Story 4.1 is on `main`: `git grep -n 'MayServe(' -- 'server/app/*.go'` finds the method. If it does not, stop: write `failed: Story 4.1 is not on main` to the result file and change nothing else. Then read every name of fact 1 and record each difference.
-- [ ] **P2.** Which of Stories 3.4, 3.8, 5.3 and 5.4 are on `main`. If 3.4 is not, the walk and `TestAMemberSignsIn` fill `Served` themselves, as 4.1's walk does, and the record says that no running instance opens sign-in yet.
-- [ ] **P3.** The newest migration's number; the console's routes (12 at 9e47392), the seam check's patterns (19) and assertions (19). This story adds one migration and four patterns, and no assertion.
-- [ ] **P4.** The branch is clean and cut from `main`; both gates exit 0 on that tip; Postgres, Node and Docker as 3.2's P5 to P7 ask. The acceptance text, read again at the heading "Story 4.2".
+- [x] **P1.** Story 4.1 is on `main`: `git grep -n 'MayServe(' -- 'server/app/*.go'` finds the method. If it does not, stop: write `failed: Story 4.1 is not on main` to the result file and change nothing else. Then read every name of fact 1 and record each difference.
+- [x] **P2.** Which of Stories 3.4, 3.8, 5.3 and 5.4 are on `main`. If 3.4 is not, the walk and `TestAMemberSignsIn` fill `Served` themselves, as 4.1's walk does, and the record says that no running instance opens sign-in yet.
+- [x] **P3.** The newest migration's number; the console's routes (12 at 9e47392), the seam check's patterns (19) and assertions (19). This story adds one migration and four patterns, and no assertion.
+- [x] **P4.** The branch is clean and cut from `main`; both gates exit 0 on that tip; Postgres, Node and Docker as 3.2's P5 to P7 ask. The acceptance text, read again at the heading "Story 4.2".
 
 ### Working rules
 
@@ -351,44 +351,44 @@ docs/setup-guide.md, README.md      the two variables, and the app's own domain
 
 ### Group A0: the changeset (delegated ruling 2)
 
-- [ ] **A0.** Apply `docs/decisions/CHANGESET-member-lookup-at-sign-in-2026-12-25.md` with its checks, and change its status line as it says. If the write is refused, leave it, add it to the owner-queue file's acts and carry on: no code depends on it. The sprint row reads `in-progress`.
+- [x] **A0.** Apply `docs/decisions/CHANGESET-member-lookup-at-sign-in-2026-12-25.md` with its checks, and change its status line as it says. If the write is refused, leave it, add it to the owner-queue file's acts and carry on: no code depends on it. The sprint row reads `in-progress`.
 
 ### Group A: the schema, the store and the check (AC 3)
 
-- [ ] **A1.** `core.Pseudonym`. The migration, its pin, the version test's name and the chain-shape list; the four grants in the three places (decision 4).
-- [ ] **A2.** Assertion 13 with its test, then `storage/member` with its test (decision 3). Close dw:126 and dw:240.
+- [x] **A1.** `core.Pseudonym`. The migration, its pin, the version test's name and the chain-shape list; the four grants in the three places (decision 4).
+- [x] **A2.** Assertion 13 with its test, then `storage/member` with its test (decision 3). Close dw:126 and dw:240.
 
 ### Group B: shared parts and configuration (AC 5, AC 6)
 
-- [ ] **B1.** `transport/surface` and package `identity`'s functions, with the operator's tests untouched and the console's changed only as decision 2 says.
-- [ ] **B2.** The two variables and their tests; the README's table and local-run lines (decision 1).
+- [x] **B1.** `transport/surface` and package `identity`'s functions, with the operator's tests untouched and the console's changed only as decision 2 says.
+- [x] **B2.** The two variables and their tests; the README's table and local-run lines (decision 1).
 
 ### Group C: the sign-in (AC 1 to 4, 6)
 
-- [ ] **C1.** Challenges, sending and the limits (decisions 5 to 7).
-- [ ] **C2.** The key and the token (decision 9). The verify path (decision 8).
-- [ ] **C3.** `transport/member`, the seam check's patterns and the console's guard test (decisions 10 and 11).
-- [ ] **C4.** `cmd/instance/member.go`: the store, the relay's `Send`, `ready`, and a function that asks `Served.MayServe` for the relay's party. The service closes after the server's shutdown and before the pools. The logger's messages. `TestAMemberSignsIn`, the log scan's next path (3.4 takes 7) and `TestNoSupplierOnTheMemberPath` (decisions 12 and 14).
-- [ ] **C5.** The lexicon check's source (decision 15).
+- [x] **C1.** Challenges, sending and the limits (decisions 5 to 7).
+- [x] **C2.** The key and the token (decision 9). The verify path (decision 8).
+- [x] **C3.** `transport/member`, the seam check's patterns and the console's guard test (decisions 10 and 11).
+- [x] **C4.** `cmd/instance/member.go`: the store, the relay's `Send`, `ready`, and a function that asks `Served.MayServe` for the relay's party. The service closes after the server's shutdown and before the pools. The logger's messages. `TestAMemberSignsIn`, the log scan's next path (3.4 takes 7) and `TestNoSupplierOnTheMemberPath` (decisions 12 and 14).
+- [x] **C5.** The lexicon check's source (decision 15).
 
 ### Group D: the screen (AC 2, AC 8)
 
-- [ ] **D1.** `web/app/`, the copy rows, the build and its committed copy (decision 13).
-- [ ] **D2.** The guide: the two rows of the instance's table; a paragraph "The app's origin" after "The console's origin" (a second domain on the instance's service, port 8080, for the app alone); two lines in "As seen on a test deploy" (whether a client's own `X-Real-IP` is replaced; whether a service takes a second domain on the plan). `TestTheGuideMatchesConfig` stays green.
+- [x] **D1.** `web/app/`, the copy rows, the build and its committed copy (decision 13).
+- [x] **D2.** The guide: the two rows of the instance's table; a paragraph "The app's origin" after "The console's origin" (a second domain on the instance's service, port 8080, for the app alone); two lines in "As seen on a test deploy" (whether a client's own `X-Real-IP` is replaced; whether a service takes a second domain on the plan). `TestTheGuideMatchesConfig` stays green.
 
 ### Group E: proofs
 
-- [ ] **E1.** The mutation table, each row both ways, in a scratch worktree.
-- [ ] **E2.** The whole of 3.2's task G2, the lexicon check and the deploy check. The image runs with neither variable, as before.
-- [ ] **E3.** The walk, with 3.2's decision 18's scratch command: the real routes, service and store, `http://localhost:<port>` for the console and `http://app.localhost:<port>` for the app, `Served` holding a snapshot with the relay's record, and a sender that writes the mail to a file under `$SCRATCH`. In Chrome and in Firefox, record what each showed: sign-in not open, before the record is served; a bad address; the code step for a new and for a known address, and that the two look the same; a pasted code; each digit's focus by keyboard alone; four wrong and a right one; five wrong; "send a new code" at 30 seconds and the new code; the sixth code in an hour, which does not come; a code asked for in one browser and typed in the other; signed in, reloaded, and after a restart of the command; sign out; a member's row deleted while signed in; 200% zoom and a narrow window.
-- [ ] **E4.** The scans and both gates over the tip and the pushed range.
+- [x] **E1.** The mutation table, each row both ways, in a scratch worktree.
+- [x] **E2.** The whole of 3.2's task G2, the lexicon check and the deploy check. The image runs with neither variable, as before.
+- [x] **E3.** The walk, with 3.2's decision 18's scratch command: the real routes, service and store, `http://localhost:<port>` for the console and `http://app.localhost:<port>` for the app, `Served` holding a snapshot with the relay's record, and a sender that writes the mail to a file under `$SCRATCH`. In Chrome and in Firefox, record what each showed: sign-in not open, before the record is served; a bad address; the code step for a new and for a known address, and that the two look the same; a pasted code; each digit's focus by keyboard alone; four wrong and a right one; five wrong; "send a new code" at 30 seconds and the new code; the sixth code in an hour, which does not come; a code asked for in one browser and typed in the other; signed in, reloaded, and after a restart of the command; sign out; a member's row deleted while signed in; 200% zoom and a narrow window.
+- [x] **E4.** The scans and both gates over the tip and the pushed range.
 
 ### Group F: the record
 
-- [ ] **F1.** The Dev Agent Record: what P1 found, each decision that changed in the building, the walk, the mutation table's results.
-- [ ] **F2.** `deferred-work.md`: dw:125 for this story's routes; dw:318's first words, for what this story mounted; dw:126, dw:240 and dw:335 closed; dw:162 for the structural test, its other parts open; dw:201 and dw:223 met for the sign-in key and open for the others; dw:246 and dw:260 met for `member`'s three columns and for `sealed_key`. One new line: the console refuses any cookie it did not set, so a cookie for the operator's whole domain locks the operator out of a console on it (decision 11).
-- [ ] **F3.** The owner-queue file: what the walk leaves, each with the screen and what should be seen.
-- [ ] **F4.** Status `review`; the sprint row. An unattended session leaves its pull request open, green and unmerged: the code review merges it.
+- [x] **F1.** The Dev Agent Record: what P1 found, each decision that changed in the building, the walk, the mutation table's results.
+- [x] **F2.** `deferred-work.md`: dw:125 for this story's routes; dw:318's first words, for what this story mounted; dw:126, dw:240 and dw:335 closed; dw:162 for the structural test, its other parts open; dw:201 and dw:223 met for the sign-in key and open for the others; dw:246 and dw:260 met for `member`'s three columns and for `sealed_key`. One new line: the console refuses any cookie it did not set, so a cookie for the operator's whole domain locks the operator out of a console on it (decision 11).
+- [x] **F3.** The owner-queue file: what the walk leaves, each with the screen and what should be seen.
+- [x] **F4.** Status `review`; the sprint row. An unattended session leaves its pull request open, green and unmerged: the code review merges it.
 
 ## Guards made to fail on purpose — the mutation table
 
@@ -489,12 +489,165 @@ Each is broken once, the named test is seen red, and the break is undone.
 
 ### Agent Model Used
 
+claude-opus-5-6, in an unattended session on 25 December 2026.
+
 ### Debug Log References
+
+- The mutation runs, the walk's command, its script and its output are in the session's scratch directory and are not committed. What they showed is below.
 
 ### Completion Notes List
 
+**What exists.** A member signs in to the operator's own app with a six-digit code sent through the operator's relay, on a host of the app's own. The first sign-in makes the member's row with its pseudonym. The sign-in is a token under a sealed Ed25519 key, good for thirty days, kept in a cookie no script reads, and checked against the member's row each time. The screen is M1 with the code step, and an empty signed-in view with "Sign out". Two variables configure it, and without them nothing is mounted.
+
+**No running instance opens sign-in yet.** `MayServe` answers from the published snapshot, and nothing can be published until Story 3.1's Group S is merged (the signed word lists; `lexicon()` is nil until then). Until that, every visitor reads "Sign-in is not open here yet."
+
+**What the preconditions found.**
+
+- P1: `MayServe` is at `server/app/served.go:73`, on `app.Served`. Stories 3.2, 3.4, 3.5 and 4.1 were on `main` as code when the branch was cut at 5499c19, so facts 1 and 2 are out of date. `GET /v1/theme.css` is `transport.Theme`, on the instance's own mux, and answers on the app's host. The log scan's path 7 was taken (Story 3.2), so this story's is a test of its own.
+- P2: Story 3.4 was there. Stories 3.8, 5.3 and 5.4 are `ready-for-dev`. The walk and `TestAMemberSignsIn` still fill `Served` themselves, for the reason above.
+- P3: the newest migration was 0008, so this one is 0009. Console routes were 25, the seam check's patterns 33 and its assertions 19. This story added four patterns to the list and no assertion.
+- P4: the branch was clean at 5499c19 and both gates exited 0 on it.
+- Story 3.6 reached `main` during the work and was merged in before the validation round. Its four console routes answer through `transport/surface` like the others, and the pinned list is 41 patterns.
+
+**Where the build differs from the decisions' wording.**
+
+- Decision 1: `INSTANCE_APP_ORIGIN` without a console is refused as `INSTANCE_CONSOLE_ORIGIN` missing.
+- Decision 2: a `Limiter` takes several rules and counts them in one step, so that the hour and the day of one address cannot disagree. A full one is swept only when something in it can be out of date.
+- Decision 3: the store seals and opens the key itself, since assertion 11 keeps `secret` out of `identity`. `identity/member/membertest` is a store in memory, added because no test in `transport` may import `storage`.
+- Decision 5: a new request drops the challenge before it only when it gets one of its own. A refused request (busy, too many, sign-in closed) leaves the earlier code good. "Whatever comes of the new one" is read as "with a code or without".
+- Decision 6: the fifteen seconds are the context each mail is given. The relay's client holds to that while it connects, and then gives each stage of the session as long again; see "Not mended".
+- Decision 8: whether sign-in is open is asked before the shape of the code. An address before the `@` is a dot-atom.
+- Decision 9: the signing key is kept in memory only once there is one, so a process that finds none looks again.
+- Decision 11: the app refuses every cookie whose name starts with `__Host-console-`.
+- Decision 12: the relay is made once, by `newRelay`, for the operator's door and the member's.
+- Decision 13: an unfinished code is not sent, since it would be refused, and the screen shows the words for a wrong one. A request the network lost reads "cannot reach its instance". Once a code is spent or gone, "Send a new code" is the main button and "Sign in" is hidden. A reload at the code step goes back to the email step. After a sign-out the focus is on the sign-in screen's heading.
+- Decision 14: a body that does not read is logged as `sign-in refused` with `bad_request`, like the door's own.
+
+**Verified, on this machine.**
+
+- On the commit before this record: gofmt, vet (with `egressplant` as well), `go test -race -count=1 -p 4 ./...` against Postgres with `INSTANCE_REQUIRE_DB=1` (42 packages), the seam, schema (24 tables, 124 columns), isolation, protocol, voice and pack checks, denyscan and the boundary gate over the tree and over the branch's commits, the forms scan over each commit, the web check and build with no difference from the committed copy, and the deploy check (migrated, ready, console served, nothing reached outside, 3 of 3 planted calls caught; the image ran with neither variable).
+- The same suite without `-p 4` failed twice in one test, `TestMainPassesOnTheChain`: the gate's findings were right, and dropping its scratch database took longer than its 30 seconds while another job was busy on the same machine. Alone it takes 4 seconds, and with `-p 4` it passes.
+- `lexiconcheck` run as a command still exits on the tree because the owner's lists are not signed; its tests pass, with the mail's words among the sources.
+
+**The mutation table: every row red.** Each named test was seen green first, then red with the break made, and each file was put back byte for byte.
+
+- All 39 rows were run at 776e87d. Row 20 is six cells, one for each figure; rows 2, 30 and 35 are each seen in two tests.
+- Row 16 (a key made at every start) stayed green the first time. The test now has a second process sign in first, and it is red.
+- After the merge and the mends, rows 2, 3, 9, 17, 18, 19, 22 to 29, 31, 35 and 39 were run again, since their code or tests had changed. All red. The others were not run again.
+- Two rows of the session's own, at the same time: the header that names the client is not handed on (red in `TestLogScanTheMemberApp`), and a body that does not read is logged with the token (red in the same).
+
+**The validation round.** One, with three independent agents on the cheaper model: the sign-in's logic, 3 findings; the transport, configuration and wiring, 4; the screen, 5. Twelve in all, two called outright wrong by the agents.
+
+- Mended, 6: a refused "Send a new code" still said that a code was on its way (outright wrong); the email field was called invalid when the fault was not the address; signing out lost the focus; a body that does not read left no log line; no test held the client's header to its wiring; the log scan did not go through the guard's refusals.
+- Not mended, 6, with the reason:
+  - The mail's time limit (called outright wrong, low). The relay's client asks its context only while it connects. A relay that answers each stage just inside fifteen seconds can hold one of the eight places for about a minute. Closing the connection from outside was tried in `infra/mail` and taken back: with a dialler of our own the client no longer knows that an implicit-TLS session is encrypted and refuses to authenticate. The comments now say what holds, and the rest is in `deferred-work.md`.
+  - A sign-up that fails in the database counts against the fifty an hour. The limit is read before the insert by decision 4.
+  - The challenge that a refused request leaves good: decision 5 as read above.
+  - An unfinished code is called "not right": there is no row of copy for it, and a new one is the owner's to ask for.
+  - No test holds that `run` closes the member service with a mail in hand: a running instance has no open sign-in, so there is no such mail to send. In `deferred-work.md`.
+  - Whether a screen reader reads "a code is on its way" the first time: in the owner's queue, with a screen reader.
+- **Not re-checked by any independent agent:** the six mends. They were tested, walked and mutated by this session.
+
+**The walk (task E3).** Chrome 159 and Firefox 149, both headless, at `http://app.localhost:8742` with the console at `http://localhost:8742`, by a scratch command with the real routes, service and store. Walked in full, and in full again after the merge and the mends, with the same output.
+
+| Step | What was seen, in both |
+|---|---|
+| Before the record is served | "Sign in", "Sign-in is not open here yet." and no form |
+| A bad address | "Give one email address, such as name@mail.example.", the focus on the field, the field marked invalid |
+| The code step, for a new and for a known address | The same words, letter for letter; the focus on "Digit 1 of 6"; the first field `one-time-code` |
+| By keyboard | A digit moves on; a letter is dropped; Backspace moves back; Tab goes on; an unfinished code is not sent and is told in words |
+| Four wrong and a right one | "That code is not right. Check it and try again." four times, then signed in |
+| A code pasted with words and a space round it, and one filled whole in the first field | Six digits spread, nothing sent until "Sign in" |
+| Signed in | "You are signed in", the focus on it; one cookie, `__Host-member`, HttpOnly, Secure, Strict, 30 days; a script reads no cookie and no storage |
+| Reloaded, and after a restart of the command | Still signed in; the console beside it unaffected |
+| Signed out | The sign-in screen, no cookie, the focus on its heading |
+| The member's row deleted while signed in | Signed out at the next load, the cookie cleared |
+| Five wrong | "That was the fifth wrong try, so this code no longer works. Send a new one."; the fields off; the focus on "Send a new code"; the new code works from there |
+| "Send a new code" | Appears after 30 seconds; the code before it is then wrong |
+| "Send a new code" with the instance gone | "This page cannot reach its instance right now.", and no word of a code on its way; with it back, the new code comes |
+| The sixth code in an hour | The same screen, no mail, and any code is "not right" |
+| A code asked for in one browser and typed in the other | "not right"; each browser's own code signs it in |
+| 320 pixels wide, and 200% zoom | No sideways scroll; every target at least 44 pixels |
+| Sign-in closed again while signed in | Still signed in |
+| The browser's console | No policy violation: a missing favicon, and the refusals the walk provoked |
+
+In the headless Firefox a button did not react to Enter or Space, and neither did one on a plain page of its own; the script clicked the buttons there. Enter in a field works.
+
+**Not verified.** No mail went through a real relay. Nothing ran on a deployed instance with an app origin, so whether Railway replaces a client's `X-Real-IP`, and whether a service takes a second domain on the plan, are open. No phone offered a code above its keyboard, no screen reader was used, and buttons by keyboard in a Firefox with a screen were not seen. The iOS, Android and voice image jobs were not run here, since nothing under them changed.
+
+**For the owner.** The changeset to AD-9 is applied and waits for ratification. No further ruling was taken in development. What waits is in the owner-queue file.
+
 ### File List
+
+**New**
+
+- `server/cmd/instance/member.go`
+- `server/cmd/instance/member_test.go`
+- `server/config/app_test.go`
+- `server/identity/identity.go`
+- `server/identity/identity_test.go`
+- `server/identity/member/member.go`
+- `server/identity/member/member_test.go`
+- `server/identity/member/membertest/membertest.go`
+- `server/identity/member/token.go`
+- `server/identity/member/token_test.go`
+- `server/storage/member/member.go`
+- `server/storage/member/member_test.go`
+- `server/storage/schema/member_test.go`
+- `server/storage/schema/sql/0009_member_sign_in.sql`
+- `server/transport/member/member.go`
+- `server/transport/member/member_test.go`
+- `server/transport/surface/surface.go`
+- `server/transport/surface/surface_test.go`
+- `web/app/Door.svelte`
+- `web/app/Home.svelte`
+- `web/app/api.ts`
+- `web/app/words.ts`
+
+**Changed**
+
+- `README.md`
+- `_bmad-output/implementation-artifacts/4-2-members-sign-in-with-an-emailed-code.md`
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/implementation-artifacts/owner-queue/4-2-members-sign-in-with-an-emailed-code.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/planning-artifacts/architecture/architecture-mentor-scaffold-2026-09-27/ARCHITECTURE-SPINE.md`
+- `docs/decisions/CHANGESET-member-lookup-at-sign-in-2026-12-25.md`
+- `docs/setup-guide.md`
+- `server/cmd/instance/business_test.go`
+- `server/cmd/instance/console.go`
+- `server/cmd/instance/logger.go`
+- `server/cmd/instance/main.go`
+- `server/cmd/instance/parties.go`
+- `server/cmd/instance/publish_test.go`
+- `server/cmd/lexiconcheck/check_test.go`
+- `server/cmd/lexiconcheck/content_test.go`
+- `server/cmd/lexiconcheck/main.go`
+- `server/cmd/seamcheck/assertion13_test.go`
+- `server/cmd/seamcheck/layout.go`
+- `server/cmd/seamcheck/main.go`
+- `server/cmd/seamcheck/seamcheck_test.go`
+- `server/config/config.go`
+- `server/config/config_test.go`
+- `server/core/core.go`
+- `server/identity/doc.go`
+- `server/identity/operator/operator.go`
+- `server/storage/isolationgate/isolationgate.go`
+- `server/storage/migrate/migrate.go`
+- `server/storage/migrate/migrate_test.go`
+- `server/storage/schema/pins_test.go`
+- `server/storage/schema/schema_test.go`
+- `server/storage/schema/version_test.go`
+- `server/transport/console/console.go`
+- `server/transport/console/console_test.go`
+- `server/transport/console/processors.go`
+- `server/transport/console/publish.go`
+- `web/app/App.svelte`
+- `web/app/copy.json`
+- `server/transport/web/static/`: the build of `web/`, its hashed assets and three pages
 
 ### Change Log
 
 - 25 December 2026: created by an unattended session under the owner's standing instructions of 24 December 2026, against 9e47392. Four rulings listed for the owner's read and each taken under delegation; one changeset, to AD-9, written and not applied; the owner-queue file started. Status ready-for-dev.
+- 25 December 2026, development, corrections where the tree has moved since 9e47392 (the text above is left as written): Stories 3.2, 3.4, 3.5, 3.6 and 4.1 are on `main` as code (facts 1 and 2); `MayServe` is on `app.Served`, at `server/app/served.go:73`; the migration is 0009; the console had 25 routes and the seam check 33 patterns, not 12 and 19, and the list is 41 with Story 3.6's and this story's; the console's origin check in `config.go` is `surfaceOrigin`, now used for both origins; path 7 of the log scan was taken; what keeps a running instance's sign-in closed is Story 3.1's Group S, not Story 3.4.
+- 25 December 2026: developed by an unattended session. The changeset to AD-9 applied, awaiting ratification. 39 mutation rows red, two more of the session's own, one validation round with 12 findings, 6 of them mended. Walked in Chrome and Firefox. Status review.

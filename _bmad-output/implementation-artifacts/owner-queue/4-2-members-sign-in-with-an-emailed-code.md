@@ -15,7 +15,7 @@ Four, each taken under the standing instructions of 24 December 2026. Each is in
 
 Five things to know:
 
-- **Sign-in stays closed until your mail relay's record is published** (Story 4.1), and until Story 3.4 is built. The screen then says "Sign-in is not open here yet."
+- **Sign-in stays closed until your mail relay's record is published** (Story 4.1). Nothing can be published before the signed word lists of Story 3.1 are on `main`, which waits for you there. Until then the screen says "Sign-in is not open here yet."
 - **A code works only in the browser that asked for it.** So nobody can use up a member's code by guessing. A member who asks on a laptop cannot type the code on a phone.
 - **A member's row is made at the first sign-in, before the disclosure and the terms.** Somebody who stops there has an email address in your database. Story 4.5 decides what happens to it.
 - **The limits are the story's own figures** (its decision 7). They leave somebody who keeps guessing at one member's address 1 chance in 20,000 a day. A group behind one internet connection can sign up at most 50 people an hour. Nothing limits the mail your whole instance sends.
@@ -23,17 +23,17 @@ Five things to know:
 
 ## Changesets to ratify
 
-1. `docs/decisions/CHANGESET-member-lookup-at-sign-in-2026-12-25.md`: one sentence of the architecture's AD-9. Written and not applied. Story 4.2's development applies it.
+1. `docs/decisions/CHANGESET-member-lookup-at-sign-in-2026-12-25.md`: one sentence of the architecture's AD-9. **Applied on 25 December 2026** by Story 4.2's development, under delegation. It waits for your ratification. If you refuse it, the sentence comes out again, and the seam check's exception and `storage/member`'s lookup need another answer before sign-in can stay.
 
 ## Acts waiting
 
-None can be done before the story is built. Then:
+The story is built (25 December 2026). Once it is on `main` and deployed:
 
-1. **Give the member app its own address.** In Railway, open the instance's service, then **Settings**, then **Networking**, and add a second domain on port 8080, such as `app.<your domain>`. Add the DNS record it shows you. Then set two variables on the instance: `INSTANCE_APP_ORIGIN` to `https://app.<your domain>`, and `INSTANCE_CLIENT_IP_HEADER` to `X-Real-IP`. The guide will carry these steps.
+1. **Give the member app its own address.** In Railway, open the instance's service, then **Settings**, then **Networking**, and add a second domain on port 8080, such as `app.<your domain>`. Add the DNS record it shows you. Then set two variables on the instance: `INSTANCE_APP_ORIGIN` to `https://app.<your domain>`, and `INSTANCE_CLIENT_IP_HEADER` to `X-Real-IP`. The guide carries these steps, under "The app's origin". If Railway refuses a second domain on your plan, say so: the guide has a line open for it.
 
 ## Tests waiting
 
-Each needs the story built and deployed, the act above, Story 3.4, and your relay's published record.
+Development added tests 4 to 6 on 25 December 2026. It walked every screen in Chrome and Firefox without a window, with a stand-in for the relay. Tests 1 to 3 need the story deployed, the act above, and your relay's published record; tests 4 to 6 need the same, or a session that starts the app locally for you.
 
 1. **A real code.** Open the app's address, give an address of your own and press "Send code". A mail with the subject "Your sign-in code" should come within a minute. Type the code: the screen should read "You are signed in". If no mail comes, look for `sign-in code not sent` in the instance's log. It is not yet known whether mail leaves Railway on every plan.
 2. **Whether Railway replaces a client's own `X-Real-IP`.** Its page does not say. From a terminal, run this 61 times within an hour, with an address of your own as the email and a different last number in `192.0.2.1` each time. At most five mails come:
@@ -46,3 +46,6 @@ Each needs the story built and deployed, the act above, Story 3.4, and your rela
 
    The last should print 429. If it still prints 202, the header can be written by anyone, and the limits by internet address do not hold on Railway.
 3. **The screen on your own phone.** The code should be offered above the keyboard on an iPhone, and a pasted code should fill all six fields.
+4. **A screen reader through the sign-in.** With VoiceOver on, send a code. It should read "If that address can receive mail, a code is on its way", then "Digit 1 of 6". The sentence appears at the same moment as the new screen, and some screen readers miss one that does. Then type a wrong code: it should read "That code is not right. Check it and try again."
+5. **Firefox by keyboard alone.** On the sign-in screen use Tab, Enter and Space only. Each button should react to both keys. A Firefox without a window reacted to neither, on this page and on a plain one, so this could not be seen.
+6. **Signing out.** Press "Sign out" on the signed-in screen. The sign-in screen should come back, and a screen reader should read its heading, "Sign in".
