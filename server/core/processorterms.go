@@ -191,10 +191,14 @@ func MayServeMembers(p Party, records []ProcessorTerms) (bool, []TermsItem) {
 }
 
 // RecordFor is the record that speaks for a party: the same role and vendor, and a host that
-// covers the party's. Of several the longest host speaks, complete or not.
+// covers the party's. Of several the longest host speaks, complete or not. None speaks for a
+// host that is no host name.
 func RecordFor(p Party, records []ProcessorTerms) (ProcessorTerms, bool) {
 	var best ProcessorTerms
 	found := false
+	if !partyHost(p.Host) {
+		return best, false
+	}
 	for _, r := range records {
 		if r.Role == p.Role && r.Vendor == p.Vendor && covers(r.Host, p.Host) && (!found || len(r.Host) > len(best.Host)) {
 			best, found = r, true
@@ -244,23 +248,31 @@ func isDay(text string) bool {
 	return err == nil
 }
 
-// Fault holds a record to its party's row of the table and to its bounds, in one order, and
-// returns the first part at fault with why. An unfinished record has no fault: what it must
-// have is a party and a name.
-func (r ProcessorTerms) Fault() (part string, fault error) {
-	i := kindOf(r.Party)
-	if i < 0 {
-		if slices.ContainsFunc(partyKinds, func(k PartyKind) bool { return k.Role == r.Role }) {
+// Fault holds a party to the table and to a host's form, in that order, and returns the
+// first part at fault with why.
+func (p Party) Fault() (part string, fault error) {
+	if kindOf(p) < 0 {
+		if slices.ContainsFunc(partyKinds, func(k PartyKind) bool { return k.Role == p.Role }) {
 			return PartVendor, FaultNotAParty
 		}
 		return PartRole, FaultNotAParty
 	}
-	kind := partyKinds[i]
-	if host, err := PartyHost(r.Host); err != nil {
+	if host, err := PartyHost(p.Host); err != nil {
 		return PartHost, err
-	} else if host != r.Host {
+	} else if host != p.Host {
 		return PartHost, FaultNotAHostName
 	}
+	return "", nil
+}
+
+// Fault holds a record to its party, to that party's row of the table and to its bounds, in
+// one order, and returns the first part at fault with why. An unfinished record has no
+// fault: what it must have is a party and a name.
+func (r ProcessorTerms) Fault() (part string, fault error) {
+	if part, fault := r.Party.Fault(); fault != nil {
+		return part, fault
+	}
+	kind := partyKinds[kindOf(r.Party)]
 	if err := textShape(r.Name, maxName, false); err != nil {
 		return PartName, err
 	}

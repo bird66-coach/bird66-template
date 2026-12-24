@@ -115,7 +115,11 @@ func TestNoRecordIsANo(t *testing.T) {
 		"-mail.example", "mail-.example", "mail.example:25", "https://mail.example", "mail.7", "é.example", strings.Repeat("a", 254),
 	} {
 		p := Party{RoleMailRelay, "", host}
-		answers(t, "the host "+host, p, []ProcessorTerms{completeTerms(p), completeTerms(relay)}, ItemHostName)
+		records := []ProcessorTerms{completeTerms(p), completeTerms(relay), completeTerms(Party{RoleMailRelay, "", "example"})}
+		answers(t, "the host "+host, p, records, ItemHostName)
+		if r, ok := RecordFor(p, records); ok {
+			t.Errorf("the host %s has the record %+v", host, r)
+		}
 	}
 	for _, host := range []string{"localhost", "mail.example", "a--b.gpu.example", "7.example", strings.Repeat("a", 253)} {
 		p := Party{RoleMailRelay, "", host}

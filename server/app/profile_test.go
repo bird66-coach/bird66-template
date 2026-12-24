@@ -246,7 +246,7 @@ func TestServedHoldsColoursAndProfileTogether(t *testing.T) {
 	holds("before Set", "", none, false)
 	set := func(want error, colours map[string]string, setting *core.ProfileSetting) {
 		t.Helper()
-		if err := s.Set(colours, setting); !errors.Is(err, want) {
+		if err := s.Set(colours, setting, nil); !errors.Is(err, want) {
 			t.Errorf("Set: %v, want %v", err, want)
 		}
 	}
