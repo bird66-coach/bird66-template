@@ -35,6 +35,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"mentor.example/server/core"
 )
 
 // historyHit names the commit, file and rule of a key in an added line. Like secretHit,
@@ -91,9 +93,9 @@ func runHistory(root, rev string, exclude *string, stdout, stderr io.Writer) int
 
 	var hits []historyHit
 	commits, added, parseErr := parsePatches(bufio.NewReader(out), func(commit, path string, line []byte) {
-		for _, r := range secretRules {
-			for range r.find(line) {
-				hits = append(hits, historyHit{rule: r.id, commit: commit, path: path})
+		for _, r := range core.KeyRules {
+			for range r.Find(line) {
+				hits = append(hits, historyHit{rule: r.ID, commit: commit, path: path})
 			}
 		}
 	})
@@ -170,9 +172,9 @@ func scanMessages(root string, revs []string) ([]historyHit, int, error) {
 		}
 		read++
 		sha, message, _ := strings.Cut(entry, "\n")
-		for _, r := range secretRules {
-			for range r.find([]byte(message)) {
-				hits = append(hits, historyHit{rule: r.id, commit: sha})
+		for _, r := range core.KeyRules {
+			for range r.Find([]byte(message)) {
+				hits = append(hits, historyHit{rule: r.ID, commit: sha})
 			}
 		}
 	}

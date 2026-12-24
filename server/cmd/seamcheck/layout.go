@@ -245,9 +245,9 @@ func checkStandardLibraryOnly(t *sourceTree) []failure {
 // coreImports are the standard packages core may import: they read and write nothing.
 var coreImports = map[string]bool{
 	"bytes": true, "cmp": true, "context": true, "crypto/sha256": true, "embed": true,
-	"encoding/hex": true, "encoding/json": true, "errors": true, "fmt": true, "maps": true,
-	"math": true, "regexp": true, "slices": true, "sort": true, "strconv": true,
-	"strings": true, "sync": true, "time": true, "unicode": true, "unicode/utf8": true,
+	"encoding/hex": true, "encoding/json": true, "errors": true, "fmt": true,
+	"image": true, "image/jpeg": true, "image/png": true, "maps": true, "math": true,
+	"regexp": true, "slices": true, "sort": true, "strconv": true, "strings": true, "sync": true, "time": true, "unicode": true, "unicode/utf8": true,
 }
 
 // clockNames are the names core may not use: the clock, sleeping, timers, the host's zone,

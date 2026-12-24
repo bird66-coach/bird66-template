@@ -19,6 +19,11 @@ func valueFor(t *testing.T, kind Kind, text string) any {
 		return text
 	case KindTranscript:
 		return Transcript{Turns: []TranscriptTurn{{Speaker: SpeakerMentor, Text: text}}}
+	case KindBusiness:
+		return Business{Tagline: text}
+	case KindBrandImage:
+		// An image holds no text: the same picture whatever text is asked for.
+		return BrandImage{Slot: SlotLogo, Bytes: pngOf(t, 2, 2)}
 	}
 	t.Fatalf("the kind %q is registered and this test has no value for it: add one", kind)
 	return nil
@@ -38,10 +43,17 @@ func checkKind(t *testing.T, l *CompiledLexicon, kind Kind, profile Profile, val
 // rule there and the outcome list's everywhere else.
 func TestTheRuleFollowsTheKind(t *testing.T) {
 	l := compile(t, testLists())
-	if len(Kinds()) < 4 {
-		t.Fatalf("the registry holds %d kinds, want the four this story registers", len(Kinds()))
+	if len(Kinds()) < 6 {
+		t.Fatalf("the registry holds %d kinds, want at least six", len(Kinds()))
 	}
 	for _, e := range Kinds() {
+		if e.Kind == KindBrandImage {
+			// No text to read: its check finds nothing, whatever it is handed.
+			if got := checkKind(t, l, e.Kind, ProfileWellbeing, valueFor(t, e.Kind, "")); len(got) != 0 {
+				t.Errorf("%s: %v, want no finding", e.Kind, rulesOf(got))
+			}
+			continue
+		}
 		got := checkKind(t, l, e.Kind, ProfileWellbeing, valueFor(t, e.Kind, say("a page about", "depression", "today.")))
 		if len(got) != 1 || got[0].Rule != "CCR-24" || got[0].List != listCondition {
 			t.Errorf("%s: a condition term gave %v, want one CCR-24 finding", e.Kind, rulesOf(got))
@@ -65,10 +77,10 @@ func TestTheRuleFollowsTheKind(t *testing.T) {
 	// A kind that is not registered is refused, and so is a value of the wrong type:
 	// neither is read as something else, and neither is read as empty.
 	claim := say("a page about", "depression", "today.")
-	if got, err := l.CheckKind("business", ProfileWellbeing, claim); !errors.Is(err, ErrUnknownKind) || got != nil {
+	if got, err := l.CheckKind("no_such_kind", ProfileWellbeing, claim); !errors.Is(err, ErrUnknownKind) || got != nil {
 		t.Errorf("an unregistered kind: %v, %v; want ErrUnknownKind and no finding", got, err)
 	}
-	if _, err := Canonical("business", claim); !errors.Is(err, ErrUnknownKind) {
+	if _, err := Canonical("no_such_kind", claim); !errors.Is(err, ErrUnknownKind) {
 		t.Errorf("Canonical on an unregistered kind: %v, want ErrUnknownKind", err)
 	}
 	for _, e := range Kinds() {
@@ -157,8 +169,8 @@ func TestTheApprovalListScope(t *testing.T) {
 	}
 }
 
-// TestEveryKindHasOneCheckAndOneSerialisation holds the registry's shape and the two
-// canonical forms.
+// TestEveryKindHasOneCheckAndOneSerialisation holds the registry's shape and the canonical
+// forms.
 func TestEveryKindHasOneCheckAndOneSerialisation(t *testing.T) {
 	seen := map[Kind]bool{}
 	for _, e := range Kinds() {
@@ -187,6 +199,14 @@ func TestEveryKindHasOneCheckAndOneSerialisation(t *testing.T) {
 		}
 		if !bytes.Equal(first, second) {
 			t.Errorf("%s: two encodings of one value differ", e.Kind)
+		}
+		if e.Kind == KindBrandImage {
+			// The one kind whose form is the stored bytes as they are: it escapes nothing
+			// and ends in no newline of its own.
+			if !bytes.Equal(first, value.(BrandImage).Bytes) {
+				t.Errorf("%s: the canonical form is not the stored bytes", e.Kind)
+			}
+			continue
 		}
 		if !bytes.Contains(first, []byte("Ben & Co <b>write</b> here")) {
 			t.Errorf("%s: the canonical form escaped HTML:\n%s", e.Kind, first)
@@ -239,7 +259,7 @@ func TestEveryKindHasOneCheckAndOneSerialisation(t *testing.T) {
 // TestEveryIdentifierHasItsStatement holds that a refusal can always state its rule.
 func TestEveryIdentifierHasItsStatement(t *testing.T) {
 	rules := findingRules()
-	for _, want := range []string{"CCR-09", "CCR-10", "CCR-11", "CCR-12", "CCR-18", "CCR-24"} {
+	for _, want := range []string{"CCR-09", "CCR-10", "CCR-11", "CCR-12", "CCR-18", "CCR-24", "WCAG 2.2 SC 1.4.3", "WCAG 2.2 SC 1.4.11", "key_shape"} {
 		found := false
 		for _, r := range rules {
 			found = found || r == want
@@ -255,7 +275,7 @@ func TestEveryIdentifierHasItsStatement(t *testing.T) {
 			continue
 		}
 		if !strings.HasSuffix(s, ".") || strings.Contains(s, "\n") {
-			t.Errorf("%s's statement is not one plain sentence: %q", rule, s)
+			t.Errorf("%s's statement is not plain sentences on one line: %q", rule, s)
 		}
 	}
 	if _, ok := RuleStatement("CCR-99"); ok {
