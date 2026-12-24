@@ -693,7 +693,7 @@
           <fieldset aria-describedby="about-{option.id} answer-{option.field}">
             <legend>{optionNames[option.id] ?? option.id}</legend>
             <p class="note" id={'about-' + option.id}>{option.reason} {t.standard}{optionWords[option.default] ?? option.default}{boundsEnd}</p>
-            {#if option.field === 'approval_words'}
+            {#if option.field === 'approval_words' && data.approval_list.length > 0}
               <p class="note">{t.optionWords}<span class="value">{data.approval_list.join(', ')}</span></p>
             {/if}
             <div class="actions">
