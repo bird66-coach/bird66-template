@@ -13,9 +13,7 @@ The planning documents in this tree are the architecture spine, the epics and th
 
 ## Deploy
 
-[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/mentor-scaffold)
-
-The template is `mentor-scaffold` on Railway's marketplace, at https://railway.com/deploy/mentor-scaffold, published from the supplier's workspace. The instance deploys on Railway from a template with three services: Postgres 18, the one-shot migrator and the instance, both built from the `Dockerfile` at the root. `docs/setup-guide.md` records every setting and variable of the template, walks the first steps after a deploy (ejecting to your own GitHub, Wait for CI and the branch protection), and lists what Railway tells the template's author. The same image runs with plain Docker and Postgres; CI's deploy check does that on every push.
+An operator the supplier has accepted generates their own private repository from this template, a copy that starts with one commit and none of the supplier's history, and deploys it into their own Railway project by following `docs/setup-guide.md`. The guide walks it in order: generating the repository; creating Postgres 18, the one-shot migrator and the instance from it, the last two built from the `Dockerfile` at the root, with every service setting and variable; Wait for CI; and the protection of the default branch. It also says what the supplier receives from Railway about an operator, which is nothing, and that no change in the template reaches your copy or your project without your own action. The same image runs with plain Docker and Postgres; CI's deploy check does that on every push.
 
 ## Web
 
@@ -173,7 +171,7 @@ The migrator reads these, and nothing else:
 | `INSTANCE_SECRET_PREVIOUS` | none | no | as for the instance |
 | `INSTANCE_LOG_LEVEL` | `info` | no | as for the instance |
 
-The instance secret derives every database role's password and the key that seals stored keys. On Railway the template sets the instance's secret as a reference to the migrator's, and step 1 below replaces it with a value of the instance's own (see `docs/setup-guide.md`). To rotate it, in this order:
+The instance secret derives every database role's password and the key that seals stored keys. On Railway you generate the secret once, on the migrator, and the setup guide sets the instance's as a reference to it; step 1 below replaces that reference with a value of the instance's own (see `docs/setup-guide.md`). To rotate it, in this order:
 
 1. On the instance, set `INSTANCE_SECRET_PREVIOUS` to the old value and `INSTANCE_SECRET` to a new one, and wait until it logs `previous secret in use`.
 2. Then set the same two on the migrator. Its next run moves the roles' passwords and every sealed value to the new secret in one step, and ends the sessions opened with the old one.

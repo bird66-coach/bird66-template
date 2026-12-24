@@ -3,7 +3,7 @@
 # The build context is the repository's root, cut by .dockerignore to server/ and pack/.
 # Nothing is fetched but Go modules, which go.sum pins, and the web build and the pack are
 # the committed copies the binaries embed, so no Node runs here. The setup guide
-# (docs/setup-guide.md) records how a Railway template runs this image.
+# (docs/setup-guide.md) records how an operator's Railway project runs this image.
 
 FROM golang:1.26.8-trixie@sha256:f9ba8b46015c33f916fbd7120a2a105dd4b8e77d739ec0642a659ac4f4efae24 AS build
 
