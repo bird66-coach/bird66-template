@@ -227,10 +227,15 @@ class Service:
                     task.result()  # raises: none of the three ends on its own
         finally:
             await stop(*tasks)
+            # An error holds this frame, which holds the tasks, which hold the error and all
+            # the audio not yet read: a circle that only a later collection would free.
+            task = None
+            tasks.clear()
 
     async def _listen(self, socket: ServerConnection, heard: asyncio.Queue) -> None:
         loop = asyncio.get_running_loop()
-        listener = listen.Listener(self.ears)
+        # In the thread: it loads this connection's own speech detector from its file.
+        listener = await loop.run_in_executor(self._listening, listen.Listener, self.ears)
         while True:
             samples = await heard.get()
             for words in await loop.run_in_executor(self._listening, listener.hear, samples):

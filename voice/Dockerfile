@@ -6,8 +6,9 @@
 # gpu-libs is the GPU build without its weights: its last step shows that the recogniser's
 # CUDA runtime loads on the libraries torch brings, with no GPU.
 #
-# Every package is a wheel held to a hash, and every weight a file held to a revision and a
-# SHA-256 (AD-28). Nothing is fetched when the service runs. Linux on x86-64 only.
+# Every package is a wheel held to a hash, and every weight a file held to a SHA-256, at a
+# revision if it is fetched and in its package's version if not (AD-28). Nothing is fetched
+# when the service runs. Linux on x86-64 only.
 # Unlike the instance's Dockerfile, this one's build context is its own directory.
 
 FROM python:3.12.16-slim-trixie@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76 AS base

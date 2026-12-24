@@ -1,13 +1,18 @@
+import asyncio
 import base64
+import gc
 import json
 import threading
 import typing
 import unittest
+import weakref
+from unittest import mock
 
 from websockets.asyncio.client import connect
 from websockets.exceptions import ConnectionClosed, InvalidStatus
 
 import standins
+import listen
 import server
 import speak
 import voice_v1
@@ -91,6 +96,58 @@ class Server(unittest.IsolatedAsyncioTestCase):
         ):
             with self.assertRaisesRegex(RuntimeError, "no weights"):
                 await server.run(it, "127.0.0.1", 0)
+
+    async def test_a_connection_that_ends_leaves_no_audio(self):
+        """However it ends, in the middle of a turn, its audio is gone with it and does not wait
+        for the garbage collector."""
+
+        def broken(audio):
+            raise MemoryError
+
+        async def leave(c):
+            await c.socket.close()
+
+        async def offend(c):
+            await c.send(type="nonsense")
+            self.assertEqual(await c.next(), {"type": "error", "code": "message_invalid"})
+
+        async def fail(c):
+            await c.hear(standins.silence(7))
+            self.assertEqual(await c.next(), {"type": "error", "code": "internal_error"})
+
+        held = []
+
+        def samples_of(message, real=server.samples_of):
+            samples = real(message)
+            held.append(weakref.ref(samples))
+            return samples
+
+        def listener(ears, real=listen.Listener):
+            it = real(ears)
+            held.append(weakref.ref(it))
+            return it
+
+        self.addCleanup(gc.enable)
+        for end in (leave, offend, fail):
+            with self.subTest(end.__name__):
+                held.clear()
+                gc.collect()
+                gc.disable()
+                ears = standins.Ears(words=broken)
+                with mock.patch.object(server, "samples_of", samples_of), mock.patch.object(listen, "Listener", listener):
+                    async with running(service(ears)) as address, client(address) as c:
+                        await c.hear(standins.speech(20))
+                        async with asyncio.timeout(5):
+                            while len(held) < 2:  # the Listener, and the audio
+                                await asyncio.sleep(0.01)
+                        self.assertTrue(any(h() is not None for h in held), "control: something is held")
+                        await end(c)
+                        for _ in range(100):
+                            if not any(h() is not None for h in held):
+                                break
+                            await asyncio.sleep(0.02)
+                        self.assertEqual([type(h()).__name__ for h in held if h() is not None], [])
+                gc.enable()
 
     async def test_what_is_refused(self):
         hello = {"type": "hello", "protocol": 1}

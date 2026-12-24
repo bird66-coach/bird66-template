@@ -5,14 +5,16 @@ speech. The end-of-turn detector (Smart Turn) says of a pause whether the member
 yes or no. The recogniser (Parakeet, on onnx-asr) turns a turn's audio into words.
 
 One Listener serves one connection and holds the only copy of the member's audio. The audio is
-dropped as soon as it has been read. The end-of-turn answer is used on the line that asks for it
-and kept nowhere: it is in no field, no message and no log. Nothing here works out anything
-about the member (AD-7; FR-15, FR-17).
+dropped as soon as it has been read, but for the last eight seconds of a turn still going on:
+the end-of-turn detector may hear those again, and they go when the turn ends. The end-of-turn
+answer is used on the line that asks for it and kept nowhere: it is in no field, no message and
+no log. Nothing here works out anything about the member (AD-7; FR-15, FR-17).
 
 Time is counted in samples, never by a clock.
 """
 
 import collections
+import itertools
 import pathlib
 from collections.abc import Callable
 
@@ -65,6 +67,7 @@ class Listener:
         self._rest = np.empty(0, np.float32)  # less than a frame, waiting for the rest of it
         self._frames: collections.deque[np.ndarray] = collections.deque()  # the audio held
         self._held = 0  # samples in _frames
+        self._tail: list[np.ndarray] = []  # of the open turn, its last frames already read
         self._open = False  # a turn is open
         self._run = 0  # frames of speech in a row, before a turn opens
         self._silence = 0  # frames of silence in a row, inside a turn
@@ -117,9 +120,9 @@ class Listener:
             self._held -= FRAME
 
     def _last(self, samples: int) -> np.ndarray:
-        """The end of the audio held. After a long turn was cut, that is what came since."""
+        """The end of the turn's audio, with what was read before a long turn was cut."""
         frames: list[np.ndarray] = []
-        for frame in reversed(self._frames):
+        for frame in reversed([*self._tail, *self._frames]):
             frames.append(frame)
             if len(frames) * FRAME >= samples:
                 break
@@ -137,8 +140,9 @@ class Listener:
 
     def _read_a_piece(self) -> list[str]:
         """A long turn: reads up to its last pause or, with none, all that is held."""
-        paused = self._cut
-        self._read(paused or len(self._frames))
+        cut = self._cut or len(self._frames)
+        self._tail = [*self._tail, *itertools.islice(self._frames, cut)][-TURN_CONTEXT // FRAME :]
+        self._read(cut)
         # What is left after a pause that has ended is speech. After any other cut nothing is
         # left, and the turn has speech in it again when the detector next hears some.
         self._spoken = bool(self._frames)
@@ -149,6 +153,7 @@ class Listener:
     def _end(self) -> list[str]:
         self._read(len(self._frames))
         self._open, self._silence, self._spoken = False, 0, False
+        self._tail = []
         return self._send()
 
     def _send(self) -> list[str]:

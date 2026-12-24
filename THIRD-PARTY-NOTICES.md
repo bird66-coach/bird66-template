@@ -316,8 +316,8 @@ for any other purpose.
 ## The voice service's models
 
 The repository carries none of these. The voice service's image (`voice/Dockerfile`) fetches them
-when it is built, at the revisions and SHA-256 hashes in `voice/weights.json`, and whoever builds
-that image holds a copy. Each is used as it is published, unchanged. Each licence's text is at its
+when it is built, held to the SHA-256 hashes in `voice/weights.json`, each at the revision or in
+the version of its package that is named there, and whoever builds that image holds a copy. Each is used as it is published, unchanged. Each licence's text is at its
 source.
 
 - **Parakeet TDT 0.6B v2**, the recogniser. By NVIDIA

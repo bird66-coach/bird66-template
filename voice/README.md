@@ -9,7 +9,7 @@ It turns a member's speech into text and the mentor's text into speech, on the o
 ## What it does not do
 
 - **It is told no member, pseudonym or session.** The schema has no field for one.
-- **It writes nothing.** From the moment it prints `voice: ready`, its standard output and error point at the null device. If the process dies it writes one word, the kind of error. So a session that failed shows in the instance's log and not here. A member's audio is dropped once it has been read, and the end-of-turn answer is kept nowhere.
+- **It writes nothing.** From the moment it prints `voice: ready`, its standard output and error point at the null device. If an error ends it, it writes one word, the kind of error; if the system kills it, nothing. So a session that failed shows in the instance's log and not here. A member's audio is dropped once it has been read, all of it by the end of the turn, and the end-of-turn answer is kept nowhere.
 - **It does not filter.** The instance's output filter runs before text arrives here.
 - **It clones no other voice yet.** A `hello` with a `reference_sample` is refused.
 - **It guards no door of its own** beyond refusing browsers, which send an `Origin`. It listens on loopback unless told otherwise. On a GPU host, the host's own token stands in front of it.
@@ -63,7 +63,7 @@ The images are for Linux on x86-64. On an Apple silicon Mac add `--platform linu
 
 ## Changing a package or a model
 
-Every package is held to a hash and every weight to a revision and a SHA-256.
+Every package is held to a hash and every weight to a SHA-256: those that are fetched at a revision, and the two that come inside a package at its version.
 
 - **A package.** Change its pin in `requirements.in`, or in `constraints.txt` if something else asks for it, and run `./lock.sh`. It writes the three locks: `requirements-cpu.txt`, `requirements-gpu.txt` and `requirements-macos.txt`. `overrides.txt` leaves out two packages the voice engine declares and never uses, so `pip check` reports them missing. Before a new release of the engine, check that they are still unused and that its `watermarker` is still where `speak.py` replaces it.
 - **The recogniser's package** stays at `onnx-asr` 0.10.2, the last release with no speaker model in it. `smoke.py` holds its list of files.

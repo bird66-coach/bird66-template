@@ -21,7 +21,7 @@ import time
 
 VOICE = pathlib.Path(__file__).resolve().parent.parent
 
-TESTS_AT_LEAST = 31  # the unit tests there are; raise it with them
+TESTS_AT_LEAST = 32  # the unit tests there are; raise it with them
 # The recogniser's package at 0.10.2, the last release that carries no speaker model: how many
 # source files it has, and the SHA-256 of their sorted paths, one to a line. No name is written
 # here, since the dependency scan reads this file too.
@@ -194,8 +194,8 @@ def judge(found: dict) -> None:
     if n < WORDS_HEARD * len(want):
         raise Finding(f"the service heard {n} of the passage's {len(want)} words in order: {found['heard']}")
     say(f"heard {n} of {len(want)} words in order, in {len(found['heard'])} transcripts, {found['heard_in']:.1f} s after they were sent")
-    if len(found["spoke"]) != 4:
-        raise CannotRun(f"the probe asked for {len(found['spoke'])} texts, want 4")
+    if (texts := len({s["name"] for s in found["spoke"] if not s["again"]})) != 4:
+        raise CannotRun(f"the probe asked for {texts} texts, want 4")
     for s in found["spoke"]:
         name, sizes = s["name"], s["sizes"]
         if set(s["utterances"]) != {s["utterance"]}:
@@ -204,7 +204,8 @@ def judge(found: dict) -> None:
             raise Finding(f"{name}: `last` is {s['lasts']}")
         if not all(0 < b <= CHUNK_BYTES and b % 2 == 0 for b in sizes):
             raise Finding(f"{name}: the chunks hold {sizes} bytes")
-        if len(s["marks"]) != s["want_pieces"]:
+        # Only the piece count may be asked for again, and only when two pieces ran together.
+        if len(s["marks"]) != s["want_pieces"] and not (s["again"] and 0 < len(s["marks"]) < s["want_pieces"]):
             raise Finding(f"{name}: {len(s['marks'])} pieces were spoken, want {s['want_pieces']}")
         floor = MARKED if " " in s["text"] else MARKED_ONE_WORD
         if min(s["marks"]) < floor:
@@ -310,7 +311,7 @@ class Reading:
 
     def files(self) -> dict:
         diff = docker("diff", self.it.name).stdout.decode().splitlines()
-        changed = [line.split(" ", 1)[1] for line in diff if line[:1] in "AC"]
+        changed = [line.split(" ", 1)[1] for line in diff if line[:1] in "ACD"]
         return self.it.run(HASHES, changed, "0")
 
     def findings(self) -> list[str]:
@@ -336,11 +337,11 @@ class Reading:
 
 def end_with_the_service(it: Container, probe: subprocess.Popen) -> None:
     """The probe waits for the service for as long as it takes, so one that has ended must end
-    the probe too. No time limit is set here: the job's own is the limit."""
+    the probe too: again and again, since the probe's container may not be there yet. No time
+    limit is set here: the job's own is the limit."""
     while probe.poll() is None:
         if not it.running():
             docker("rm", "-f", f"{it.name}-probe", ok=False)
-            return
         time.sleep(2)
 
 

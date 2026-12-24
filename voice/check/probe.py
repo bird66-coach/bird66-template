@@ -139,19 +139,20 @@ def session(address: str) -> None:
         spoke, utterance = [], 0
         for name, text in TEXTS.items():
             want = len(speak.cut(text))
-            for _ in range(3):
+            for attempt in (1, 2, 3):  # two pieces may run together: see pieces_of
                 utterance += 1
                 got, first, took = s.ask(utterance, text)
                 pcm = [base64.b64decode(m["audio"], validate=True) for m in got]
                 pieces = pieces_of(pcm)
-                if len(pieces) == want:
+                again = len(pieces) != want and attempt < 3
+                spoke.append({
+                    "name": name, "text": text, "want_pieces": want, "utterance": utterance, "again": again,
+                    "utterances": [m["utterance"] for m in got], "lasts": [m["last"] for m in got],
+                    "sizes": [len(p) for p in pcm], "marks": [reading(marker, p) for p in pieces],
+                    "first_seconds": first, "seconds": took, "audio": base64.b64encode(b"".join(pcm)).decode(),
+                })
+                if not again:
                     break
-            spoke.append({
-                "name": name, "text": text, "want_pieces": want, "utterance": utterance,
-                "utterances": [m["utterance"] for m in got], "lasts": [m["last"] for m in got],
-                "sizes": [len(p) for p in pcm], "marks": [reading(marker, p) for p in pieces],
-                "first_seconds": first, "seconds": took, "audio": base64.b64encode(b"".join(pcm)).decode(),
-            })
         say(passage=PASSAGE, heard=s.heard, heard_in=heard_in, spoke=spoke, sent=base64.b64encode(s.sent).decode())
 
 

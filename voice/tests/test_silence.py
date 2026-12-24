@@ -47,6 +47,8 @@ async def run(service, host, port):
     async with standins.client(f"ws://127.0.0.1:{{await found}}{{server.PATH}}") as c:
         await c.send(type="speech_request", utterance=1, text=SECRET)
         assert (await c.next())["last"]
+    import resource
+    assert resource.getrlimit(resource.RLIMIT_CORE)[0] == 0, "a core dump would hold a member's audio"
     {ending}
 server.run = run
 server.main()

@@ -54,6 +54,21 @@ class Listen(unittest.TestCase):
         lead = len(turn) - len(said) - 7 * FRAME
         self.assertTrue(0.5 * RATE <= lead < 0.5 * RATE + FRAME, "the half second before a turn is read with it")
 
+        # A turn over 24 seconds has been read and cut by the time it pauses. The detector
+        # still hears its last eight seconds, wherever the cut fell.
+        said = np.arange(30 * RATE, dtype=np.int64) % 30_000 + 1
+        for name, frames in {"cut just before the pause": 750, "cut a while before": 800}.items():
+            for pause in ((), (400,)):
+                with self.subTest(name, pause=pause):
+                    turn = said[: frames * FRAME].astype("<i2")
+                    for at in pause:
+                        turn[at * FRAME : (at + 8) * FRAME] = 0
+                    ears = Ears(finished=False)
+                    hear(listen.Listener(ears), turn, silence(7))
+                    self.assertTrue(ears.read, "control: the turn was cut")
+                    sent = np.concatenate([turn, silence(7)]).astype(np.float32) / 32768.0
+                    np.testing.assert_array_equal(ears.asked[-1], sent[-8 * RATE :])
+
     def test_no_speech_no_words(self):
         ears = Ears()
         l = listen.Listener(ears)
@@ -97,7 +112,7 @@ class Listen(unittest.TestCase):
                     sent += len(second)
                     most = max(most, self.held(l))
                 got += hear(l, silence(94))
-                self.assertLessEqual(most, 24.5 * RATE)
+                self.assertLessEqual(most, 32.5 * RATE, "a piece, and the eight seconds before it")
                 self.assertGreater(most, 10 * RATE, "control: the audio was seen")
                 self.assertTrue(got and all(len(t) <= 16_000 for t in got))
 

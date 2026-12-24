@@ -8,7 +8,7 @@ The planning documents in this tree are the architecture spine, the epics and th
 
 - Go, at the version in `server/go.mod`.
 - Postgres 18.
-- Docker, for the deploy check only.
+- Docker, for the deploy check and the voice service's image.
 - Node 24, at 24.13.0 or later and below 25 (CI uses the version in `web/.node-version`), and the npm it ships with, for the web build.
 
 ## Deploy
@@ -70,6 +70,8 @@ go build -o /tmp/protocolcheck ./cmd/protocolcheck
 /tmp/protocolcheck ..
 go vet -tags egressplant ./cmd/instance
 go run ./cmd/deploysmoke run ..
+docker build --target cpu -t voice:cpu ../voice
+python3 -I ../voice/check/smoke.py voice:cpu
 ../ci/build-identity.sh git
 ```
 
@@ -86,6 +88,8 @@ cd web && npm ci && npm run check && npm run build && ../ci/copy-web.sh
 The deploy check needs Docker. It builds the image twice, once as released and once with three planted outbound calls, and runs each on an internal Docker network with Postgres 18, a recorder that logs every name looked up and every connection to its ports with its source, and a probe, which ends by looking up a canary name and connecting to the recorder so the run shows the recorder recording. It also reads the instance's own count of packets sent with no route, which catches a dial to a bare address that no name would show. Its window is the instance's start, the probe's requests and two maintenance ticks; a call on a longer schedule or a later event is outside it, and the story that adds one adds its plant. It prints one line per step and a verdict. Docker must be able to bind-mount from the system's temporary directory; where it cannot, as with a virtual machine that shares only the home directory, pass `-work` naming a directory it can.
 
 The deploy check also holds the image's build identity to the tree's, so it needs `bash` and a git work tree with no untracked file in it that `.dockerignore` does not name: such a file enters the image's build context and changes the image's answer. `ci/build-identity.sh git` prints the tree's identity as CI computes it, `ci/build-identity.sh walk` prints it over every file present outside `content/`, and either with `list` after the mode prints the hashes behind it, one line per file, to find the one that differs. The tests of the workflow's own scripts, in `server/cmd/requiredchecks`, run them with `bash` and `git` and fail on a machine without either.
+
+The voice service's check needs Docker with 8 GB of memory and 15 GB of disk free, and Python 3 on the machine. Its image is for Linux on x86-64 and holds 3.6 GB of model files, which the build fetches. `voice/README.md` says what the check does, and how to run the service on a Mac without Docker.
 
 The schema gate and the isolation gate each make a scratch database and its roles on the server `DATABASE_URL` names, and drop both when they end, so their user must be a superuser, as the migrator's is.
 
@@ -106,12 +110,13 @@ The schema gate and the isolation gate each make a scratch database and its role
 - Its web job builds `web/` from the lockfile on Linux, type-checks it, copies the build into `server/transport/web/static/`, and fails unless the committed copy is unchanged.
 - Its pack signature check verifies the signed pack in the tree under the compiled supplier keys, checks that a pack issued ten years ago verifies as one issued today does, and fires every refusal. It fails unless `testran` reads that the pack test and each of its named subtests ran and passed, that nothing was skipped and that no package failed.
 - Its protocol drift check fails unless the Go, TypeScript and Python sources written from the schemas in `protocol/`, and the copy the instance embeds, are exactly what the schemas make them. It plants a difference of each kind first and fails if it does not see one (see "The protocol" below).
+- Its voice service check builds the voice service's processor image, holds one session with the real models on a network with no route out, and fails unless the service hears the stock sample, marks every utterance it speaks, and leaves no word or sample of the session in the container or its log. It then plants three things and fails if its own search misses one. It prints how long the voice takes. It fetches 3.6 GB on every run, so a failure of the model host turns it red.
 - Its deploy check builds the image with plain Docker and runs it on an internal network against Postgres 18: the migrator must exit 0, the instance become ready and serve the console's sign-in, and within the check's window nothing be looked up, connected to or sent off the network, while the recorder is shown recording. The image's build identity must be the one CI computes for the tree. The same image built with three planted outbound calls and a bare-address dial must have each caught.
 - The workflow needs none of the owner's secrets.
 
 ## The protocol
 
-`protocol/` holds every message between a client, the instance and the voice service, as JSON Schemas versioned by major number: `session.v1.json` for a client and the instance, `voice.v1.json` for the instance and the voice service. Each file's description says what may change within a major. Nothing speaks either protocol yet.
+`protocol/` holds every message between a client, the instance and the voice service, as JSON Schemas versioned by major number: `session.v1.json` for a client and the instance, `voice.v1.json` for the instance and the voice service. Each file's description says what may change within a major. The voice service in `voice/` speaks the voice protocol; the instance speaks neither yet.
 
 The Go, TypeScript and Python types are written from the schemas and are never edited by hand, and the instance embeds a copy of the schemas. Each source carries the schema's limits as constants beside its types, so a receiver that holds a frame to one writes no number of its own. After any change to a schema, write both again. From `server/`:
 
