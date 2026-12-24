@@ -4,6 +4,7 @@
   import { forget } from './connection.svelte';
   import { tabs } from './tabs';
   import Business from './Business.svelte';
+  import MarketsAndSafety from './MarketsAndSafety.svelte';
   import Overview from './Overview.svelte';
   import Revisions from './Revisions.svelte';
   import copy from './copy.json';
@@ -103,6 +104,8 @@
     <Overview onSignedOut={onSignedOut} />
   {:else if tab.id === 'business'}
     <Business {draft} {unavailable} {read} {onSignedOut} />
+  {:else if tab.id === 'markets-and-safety'}
+    <MarketsAndSafety head={read} {onSignedOut} />
   {:else if tab.id === 'revisions'}
     <Revisions {onSignedOut} />
   {:else}

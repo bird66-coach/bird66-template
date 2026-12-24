@@ -2,6 +2,7 @@
   import { onMount, tick } from 'svelte';
   import { exportPath, publish, Refused, revisions, standing, type Finding, type Revision, type Standing } from './api';
   import Connect from './Connect.svelte';
+  import { businessLabels, marketsLabels } from './labels';
   import Refusal from './Refusal.svelte';
   import { sentence, short } from './words';
   import copy from './copy.json';
@@ -45,14 +46,7 @@
 
   // Each field's label: a publish refusal quotes passages of the whole snapshot, so every
   // finding is shown under the field it stands in.
-  const fieldLabels: Record<string, string> = {
-    name: copy['console.business.name.label'],
-    tagline: copy['console.business.tagline.label'],
-    domain: copy['console.business.domain.label'],
-    intended_purpose: copy['console.business.purpose.label'],
-    colours: copy['console.business.colours.heading'],
-    profile: copy['console.business.profile.heading'],
-  };
+  const fieldLabels = { ...businessLabels, ...marketsLabels };
   const authors: Record<string, string> = {
     operator: copy['console.revisions.author.operator'],
     setup_agent: copy['console.revisions.author.setup_agent'],

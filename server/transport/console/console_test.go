@@ -137,8 +137,13 @@ func request(pattern string) *http.Request {
 	}
 	var body io.Reader
 	if method == http.MethodPost {
-		// Every POST's handler can parse it: each reads its own members.
-		body = strings.NewReader(`{"code":"123456","parent":"","field":"name","value":"x","data":"","revision_id":"r1","organisation":false,"state":"s"}`)
+		// Every POST's handler can parse it: each reads its own members, and the markets
+		// route takes no other.
+		text := `{"code":"123456","parent":"","field":"name","value":"x","data":"","revision_id":"r1","organisation":false,"state":"s"}`
+		if pattern == MarketsSavePath {
+			text = `{"parent":"","field":"no_decision_turn","value":"on"}`
+		}
+		body = strings.NewReader(text)
 	}
 	r := httptest.NewRequest(method, "https://"+host+p, body)
 	if method == http.MethodPost {
@@ -395,8 +400,8 @@ func unguarded(src string) []string {
 }
 
 func TestEveryRouteIsGuarded(t *testing.T) {
-	if len(Routes) != 23 {
-		t.Fatalf("%d routes, want twenty-three", len(Routes))
+	if len(Routes) != 25 {
+		t.Fatalf("%d routes, want twenty-five", len(Routes))
 	}
 	// Every registration in the source passes through guard; a plant without it is found.
 	if got := unguarded("\tmux.Handle(StatePath, http.HandlerFunc(g.state))\n\tmux.HandleFunc(\"GET /x\", g.state)\n"); len(got) != 2 {

@@ -1,3 +1,5 @@
+import type { ResourceRow, StatementSet } from './api';
+
 // What the operator has typed or chosen on the Business tab and not yet saved. It is held here, and
 // not in the form, because a session that ends puts the door in the form's place: after the
 // sign-in the form finds it again. It is held in memory only, never in the browser's
@@ -14,4 +16,18 @@ export const unsaved = $state<{
   texts: {},
   choices: {},
   colours: null,
+});
+
+// The same for the Markets and safety tab. A list is null until the operator changes a row of
+// it, and is then the whole list as the form shows it.
+export type Lists = {
+  markets: string[];
+  crisis_resources: ResourceRow[];
+  crisis_statements: StatementSet[];
+  closures: string[];
+};
+
+export const unsavedMarkets = $state<{ lists: { [F in keyof Lists]: Lists[F] | null }; texts: Record<string, string> }>({
+  lists: { markets: null, crisis_resources: null, crisis_statements: null, closures: null },
+  texts: {},
 });

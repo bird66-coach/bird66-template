@@ -1,11 +1,12 @@
 <script lang="ts">
   import type { Finding } from './api';
+  import { placed } from './places';
   import copy from './copy.json';
 
   // The refusal block: for each passage the checks refused, the passage as it was written,
   // the rule's identifier, and the rule stated. A passage shaped like a key is not repeated.
   // A passage that stands in another field than the one saved is shown under that field's
-  // label. opening is a line said before the first.
+  // label, and one that stands in a row of a list under the row's. opening is a line said before the first.
   let {
     findings,
     more,
@@ -34,6 +35,9 @@
     <div class="finding">
       {#if finding.field !== field}
         <p class="field">{labels[finding.field] ?? finding.field}</p>
+      {/if}
+      {#if finding.label}
+        <p class="field">{placed(finding.label)}</p>
       {/if}
       {#if finding.withheld}
         <p>{t.withheld}</p>
