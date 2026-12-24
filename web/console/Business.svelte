@@ -89,12 +89,23 @@
 
   const colours = $derived(ownColours ?? draft?.colours ?? {});
 
+  // edited takes "saved as draft" away from a field that no longer shows what was saved. A
+  // refusal stays while the operator mends what it quotes.
+  function edited(field: string) {
+    const given = answers[field];
+    if (given && 'message' in given && given.message === t.saved) {
+      delete answers[field];
+    }
+  }
+
   function type(field: TextField, value: string) {
+    edited(field);
     typed[field] = value;
     unsaved.texts[field] = value;
   }
 
   function setColour(role: string, value: string | null) {
+    edited('colours');
     const next = { ...colours };
     if (value === null) {
       delete next[role];
@@ -272,7 +283,10 @@
           type="file"
           accept="image/png,image/jpeg"
           aria-describedby={'answer-' + row.field}
-          onchange={(event) => (files[row.field] = event.currentTarget.files?.[0])}
+          onchange={(event) => {
+            edited(row.field);
+            files[row.field] = event.currentTarget.files?.[0];
+          }}
         />
         <p class="note">
           {t.limitBytes}{draft.limits[row.field].bytes / 1024}{t.limitSide}{draft.limits[row.field].side}{t.limitEnd}
