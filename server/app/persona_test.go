@@ -172,7 +172,7 @@ func TestAPersonaIsARevision(t *testing.T) {
 		t.Error("a later save of the name does not carry the persona's file")
 	}
 	switched := b.save(Change{Field: "profile", Text: "teaching_profile"}).RevisionID
-	wantRuns := slices.Concat(run("profile", "shape"), run("business", "lexicon", "contrast"), run("persona", "lexicon", "persona_rules"))
+	wantRuns := slices.Concat(run("profile", "shape"), run("business", "lexicon", "contrast"), run("model", "shape"), run("persona", "lexicon", "persona_rules"))
 	if _, _, checks := row(switched); checks != record("teaching_profile", "profile", wantRuns...) {
 		t.Errorf("the switch's record is\n%s\nwant\n%s", checks, record("teaching_profile", "profile", wantRuns...))
 	}
