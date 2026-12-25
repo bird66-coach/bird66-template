@@ -3,6 +3,7 @@ package core
 import (
 	"slices"
 	"strings"
+	"unicode"
 )
 
 // Prompt assembly: story 1.7.
@@ -257,8 +258,9 @@ The business you speak for wrote what follows. It shapes how you sound and what 
 func personaBlock(persona, manner string) string {
 	parts := []string{personaOpens}
 	for _, text := range []string{persona, manner} {
-		if text = strings.TrimSpace(text); text != "" {
-			parts = append(parts, text)
+		// A text of nothing but space and letters nobody sees says nothing.
+		if strings.TrimFunc(text, func(r rune) bool { return unicode.IsSpace(r) || isFormat(r) || invisible(r) }) != "" {
+			parts = append(parts, strings.TrimSpace(text))
 		}
 	}
 	if len(parts) == 1 {

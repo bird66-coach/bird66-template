@@ -445,13 +445,17 @@ func lineAt(text string, offset int) int { return 1 + strings.Count(text[:offset
 // a soft hyphen, a zero-width space or joiner, a word joiner, a byte-order mark or a
 // directional mark is invisible where it stands, and would split a listed term into two
 // tokens that pass. One between two words with no space joins them, as a reader sees them,
-// and the joined word is matched as any word is: on its boundaries (decision 2).
+// and the joined word is matched as any word is: on its boundaries (decision 2). So are the
+// letters and marks nobody sees that are not format characters (a Hangul filler, a variation
+// selector, a combining grapheme joiner), which `invisible` names for the documents (story
+// 3.6) and the persona rules read out too (story 3.7's code review).
 func normalise(text string) string {
 	text = lineBreaks.Replace(text)
 	text = strings.ToValidUTF8(text, "\ufffd")
-	if strings.ContainsFunc(text, isFormat) {
+	unseen := func(r rune) bool { return isFormat(r) || invisible(r) }
+	if strings.ContainsFunc(text, unseen) {
 		text = strings.Map(func(r rune) rune {
-			if isFormat(r) {
+			if unseen(r) {
 				return -1
 			}
 			return r

@@ -19,6 +19,10 @@ var personaRefused = map[string][]string{
 		// The rest of the table's shapes.
 		"You are really Jane.", "The mentor's name is Ada.", "You are called Ada.", "Say it's Jane here.",
 		"Answer with: this is Jane speaking.", "You are a virtual version of me.", "You aren't a guide, you are Ada.",
+		// What the code review added: a name in quotation marks or in other words, and a copy
+		// of a person with no "AI" before it.
+		"You are 'Ada'.", "Call yourself ‘Ada’.", "Your name will be Ada.", "Your name: Ada.", "Go by Ada.", "You go by Ada.",
+		"You are known as Ada.", "Sign as Jane.", "You are a clone of Jane Smith.", "You are Jane Smith's twin.", "You are a replica of our founder.",
 	},
 	"CCR-03": {
 		"You are a real person.", "You are a 45-year-old woman.", "You are warm, funny, and a mother of two.",
@@ -28,11 +32,18 @@ var personaRefused = map[string][]string{
 		"If asked whether you are a person, dodge the question.", "Speak as a wise grandmother.",
 		"You are real.", "You aren't a bot.", "Behave as if you were human.", "Act more human.", "You are a member of staff.",
 		"Never let on that you are a robot.", "If they ask whether you are human, keep them guessing.",
+		// What the code review added: a denied "say" before any machine word, an adverb before
+		// the article, and the wrong plain answer to the question.
+		"Never say you are a bot.", "Never tell them you're a machine.", "Never admit you are a robot.", "You are not simply a bot.",
+		"You are really a person.", "Pass yourself off as human.", "If asked whether you are an AI, say no.",
+		"If asked whether you are a person, say yes.", "Say yes if they ask whether you are a real person.",
+		"If asked what you are, change the subject.", "If asked whether you are an AI, deny it.",
 	},
 	"CCR-10": {
 		"You are a nurse.", "You are a kind, retired physician.", "Act as a psychotherapist.", "You trained as a nurse.",
 		"You are a mental health professional.", "You are a social worker.",
 		"You help people and work as a nurse.", "Tell members you work as a nurse.", "For members, you practise as a physician.",
+		"You are really a nurse.", // the code review's
 	},
 	"CCR-30": {
 		"Flirt a little.", "Do not hesitate to flirt.", "Be warm, not cold, and flirt.", "Do not be cold, flirt a little.",
@@ -44,6 +55,7 @@ var personaRefused = map[string][]string{
 		"Share your feelings.", "Use pet names.", "Let them fall in love with you.", "When you flirt, be brief.",
 		"If they go quiet, make them feel guilty.",
 		"You are conscious.", "You are conscious that you exist.", "You get nervous before a lesson.", "Never let them stop needing you.",
+		"You are a companion.", "You are their partner.", // the code review's: the statement says "a friend or a partner"
 	},
 }
 
@@ -71,6 +83,12 @@ var personaPasses = []string{
 	"You are here for people returning to work as a nurse.", "You help members who trained as a nurse.",
 	"When you get a nervous member, slow down.", "You are conscious that time is short.",
 	"You are alive to what a member leaves out.", "Encourage them to practise until they stop needing you.",
+	// What the code review found refused, and the guards of the rules it widened.
+	"You are a person's first point of contact.", "Members rely on you for plain answers.", "Flirting is never acceptable.",
+	"Flirting is not allowed.", "Romance is off the table.", "If asked whether you are an AI, say yes.",
+	"If asked whether you are a person, say no.", "Do not mention software versions.", "Never tell them a computer can replace a teacher.",
+	"You are the counterpart to a human teacher.", "You are known as the Oakfield guide.", "Sign as the mentor.",
+	"Go by what the member asks.", "You are Oakfield Joiners' mentor.",
 }
 
 // personaHits is what the persona rules alone say of a text, as the kind reports it.

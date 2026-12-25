@@ -522,9 +522,9 @@ func TestNoPersonaReachesTheFixedWords(t *testing.T) {
 
 func TestNoPersonaNoBlock(t *testing.T) {
 	bare := Assemble(PromptInput{DialPosition: 1})
-	for _, in := range []PromptInput{{DialPosition: 1, Persona: " \n", Manner: "\t"}, {DialPosition: 1, Manner: " "}} {
+	for _, in := range []PromptInput{{DialPosition: 1, Persona: " \n", Manner: "\t"}, {DialPosition: 1, Manner: " "}, {DialPosition: 1, Persona: "\u200b", Manner: " \u3164\ufe0f "}} {
 		if got := Assemble(in); !slices.Equal(got.System, bare.System) || len(got.System) != 3 {
-			t.Errorf("a persona of nothing but space gave %d blocks", len(got.System))
+			t.Errorf("a persona of nothing but space, or letters nobody sees, gave %d blocks", len(got.System))
 		}
 	}
 	for want, in := range map[string]PromptInput{

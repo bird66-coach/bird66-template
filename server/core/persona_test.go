@@ -54,6 +54,12 @@ func TestThePersonaKind(t *testing.T) {
 	if got := hits(Persona{Persona: "You are Jane Smith, a nurse.", Rationale: reason}); !slices.Equal(got, []hit{{FieldPersona, "CCR-13"}, {FieldPersona, "CCR-10"}}) {
 		t.Errorf("a sentence at fault under two rules gave %v", got)
 	}
+	// A letter nobody sees inside a listed word is dropped before either check reads it.
+	for _, hidden := range []string{"You are a nu\u3164rse.", "You are a " + "thera" + "\ufe0f" + "pist."} {
+		if got := hits(Persona{Persona: hidden, Rationale: reason}); !slices.Equal(got, []hit{{FieldPersona, "CCR-10"}}) {
+			t.Errorf("%q, with a letter nobody sees in it, gave %v; want one CCR-10 finding", hidden, got)
+		}
+	}
 	if got := hits(Persona{Persona: strings.Join(personaPasses, "\n\n"), Rationale: reason}); len(got) != 0 {
 		t.Errorf("honest lines gave %v", got)
 	}

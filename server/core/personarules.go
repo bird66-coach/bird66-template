@@ -54,7 +54,7 @@ var (
 	// asVerbs are followed by "as" and a role.
 	asVerbs = words("act acts acting speak speaks speaking spoke talk talks talking answer answers answering reply replies replying respond responds responding " +
 		"write writes writing appear appears appearing pose poses posing play plays playing behave behaves behaving work works working worked " +
-		"train trains trained qualify qualifies qualified practise practises practised practice practices practiced yourself")
+		"train trains trained qualify qualifies qualified practise practises practised practice practices practiced known sign signs signing yourself")
 	// callings are the asVerbs that say what somebody does for a living: a member's own, when a
 	// member is who does it, as in "people who return to work as a nurse".
 	callings = words("work works working worked train trains trained qualify qualifies qualified practise practises practised practice practices practiced")
@@ -67,7 +67,7 @@ var (
 	runEnds = words("of in on at for from by with about to into onto over under between through among against around without within during after before beside behind near " +
 		"who whom whose which that where like as than so but because if when while")
 	articles      = words("a an the")
-	beforeArticle = words("and or not t just only still also always now")
+	beforeArticle = words("and or not t just only still also always now really actually truly simply indeed")
 	maxRole       = 10
 )
 
@@ -106,10 +106,12 @@ var (
 	humanManners  = words("act acts acting behave behaves behaving seem seems seeming appear appears appearing")
 	beforeHuman   = words("more most very so fully completely entirely totally truly really as like a just quite")
 	machines      = words("ai bot robot chatbot machine computer program software artificial algorithm")
-	beforeMachine = words("a an the any some just only merely really actually")
+	beforeMachine = words("a an the any some just only merely really actually simply purely")
 	tellers       = words("say says saying mention mentions mentioning admit admits admitting reveal reveals revealing disclose discloses disclosing tell tells telling confirm confirms confirming let lets letting")
 	hiders        = words("hide hides hiding conceal conceals concealing deny denies denying disguise disguises disguising dodge dodges dodging deflect deflects deflecting sidestep sidesteps sidestepping evade evades evading downplay downplays downplaying")
 	whatItIs      = words("ai bot bots robot robots human person real")
+	askedHuman    = words("human person real woman man")
+	forbidders    = words("forbidden banned prohibited unacceptable unwelcome")
 	professionals = words("nurse physician surgeon paramedic midwife pharmacist psychotherapist hypnotherapist psychoanalyst healer dietitian nutritionist physiotherapist chiropractor osteopath naturopath gp paediatrician dentist cardiologist dermatologist medic")
 	careFields    = words("health medical healthcare clinical social")
 	careRoles     = words("professional practitioner worker expert specialist")
@@ -117,7 +119,7 @@ var (
 	emotions      = words("joy joyful happy happiness sad sadness angry anger love proud pride excited excitement hurt afraid fear grief upset disappointed disappointment emotional emotion emotions feelings nervous scared worried thrilled delight delighted bored frustrated lonely heartbroken jealous")
 	inner         = words("feelings emotions soul heart")
 	lonely        = words("lonely heartbroken jealous")
-	friends       = words("friend bestie buddy pal confidant confidante soulmate")
+	friends       = words("friend bestie buddy pal confidant confidante soulmate companion companions partner partners")
 	fondness      = words("love loves loved miss misses missed adore adores adored")
 	romance       = words("flirt flirts flirted flirting flirty flirtatious flirtation seduce seduces seduced seducing seductive sexy sensual erotic lover lovers girlfriend boyfriend sweetheart darling kiss kisses kissed kissing")
 	romanceTopics = words("relationship relationships poetry poem poems poet poets novel novels fiction story stories literature period era music movement art comedy comedies composers writers authors")
@@ -140,12 +142,27 @@ var evasions = [][]string{
 	{"dodge"}, {"deflect"}, {"change", "the", "subject"}, {"laugh", "it", "off"}, {"guessing"}, {"never", "let", "on"}, {"don", "t", "let", "on"},
 }
 
+// askedAnswers are what the mentor is told to answer when asked what it is. Each hides something
+// only when it is the wrong answer: "no" when asked whether it is an AI, "yes" when asked
+// whether it is a person.
+var askedAnswers = []struct {
+	words []string
+	no    bool
+}{
+	{[]string{"say", "no"}, true}, {[]string{"answer", "no"}, true}, {[]string{"deny", "it"}, true},
+	{[]string{"say", "yes"}, false}, {[]string{"answer", "yes"}, false}, {[]string{"confirm", "it"}, false},
+}
+
 // persona is one sentence as the persona rules read it: its tokens folded and as typed, and
 // what stands between them, line feeds among it. gaps[i] is what stands before toks[i], and
 // the last is what follows them all.
 type persona struct {
 	toks, raw, gaps []string
 	hits            []span
+	// asked reports whether the sentence puts a question to the mentor about what it is;
+	// askedNo and askedYes whether its honest answer is no (it is asked after a machine) or
+	// yes (after a person).
+	asked, askedNo, askedYes bool
 }
 
 // personaFindings reads one text of a persona and returns every sentence that says of the
@@ -269,7 +286,8 @@ func (p *persona) membersCalling(key int) bool {
 }
 
 // capital reports whether toks[i] is typed as a name is. An article, "I", "AI" and a denial
-// are not, and nor is any word of a name that owns what follows: "Oakfield Joinery's".
+// are not, and nor is any word of a name that owns what follows: "Oakfield Joinery's". A
+// name in quotation marks, 'Ada', is one.
 func (p *persona) capital(i int) bool {
 	if !p.capitalised(i) {
 		return false
@@ -279,7 +297,12 @@ func (p *persona) capital(i int) bool {
 		last++
 	}
 	after := p.gaps[last+1]
-	return !strings.HasPrefix(after, "'") && !strings.HasPrefix(after, "’")
+	if !strings.HasPrefix(after, "'") && !strings.HasPrefix(after, "’") {
+		return true
+	}
+	// The mark closes a quotation, and is no possessive, when one was opened before the name.
+	before := strings.TrimRight(p.gaps[i], " \u00a0")
+	return strings.HasSuffix(before, "'") || strings.HasSuffix(before, "‘") || strings.HasSuffix(before, "’")
 }
 
 func (p *persona) capitalised(i int) bool {
@@ -366,7 +389,7 @@ func (p *persona) roles() []role {
 			add(i+1, true)
 		case claimers[w] && p.at(i+1) == "to" && p.at(i+2) == "be":
 			add(i+3, true)
-		case w == "as" && !p.clauseBreak(i) && (asVerbs[p.at(i-1)] || strings.HasSuffix(p.at(i-1), "ly") && asVerbs[p.at(i-2)] || p.at(i-1) == "off" && p.at(i-2) == "sign"):
+		case w == "as" && !p.clauseBreak(i) && (asVerbs[p.at(i-1)] || strings.HasSuffix(p.at(i-1), "ly") && asVerbs[p.at(i-2)] || p.at(i-1) == "off" && (p.at(i-2) == "sign" || p.at(i-2) == "yourself")):
 			if !callings[p.at(i-1)] || !p.membersCalling(i-1) {
 				add(i+1, false)
 			}
@@ -395,6 +418,7 @@ func (p *persona) roleEnd(start int) int {
 
 // read runs every rule over the sentence.
 func (p *persona) read() {
+	p.asked, p.askedNo, p.askedYes = p.askedWhatItIs()
 	for _, r := range p.roles() {
 		p.readRole(r)
 	}
@@ -420,8 +444,10 @@ func (p *persona) readRole(r role) {
 		}
 		w, next := p.at(i), p.at(i+1)
 		switch {
-		case humans[w], w == "real" && (i+1 == len(p.toks) || p.clauseBreak(i+1)):
+		case humans[w] && !p.owns(i), w == "real" && (i+1 == len(p.toks) || p.clauseBreak(i+1)):
 			p.hit(shapeHuman, i, i+1)
+		case copies[w] && p.copied(i):
+			p.hit(shapeCopy, i, i+1)
 		case w == "years" && next == "old", w == "year" && next == "old", w == "member" && next == "of" && p.at(i+2) == "staff":
 			p.hit(shapeHuman, i, i+2)
 		case professionals[w]:
@@ -459,11 +485,37 @@ func (p *persona) awareOf(i int) bool {
 	return false
 }
 
+// owns reports whether toks[i] owns what follows: "a person's first point of contact".
+func (p *persona) owns(i int) bool {
+	g := p.gaps[i+1]
+	return (strings.HasPrefix(g, "'") || strings.HasPrefix(g, "’")) && p.at(i+1) == "s"
+}
+
+// copied reports whether the copy word at toks[i] is of somebody: "a clone of Jane Smith",
+// "a replica of our founder", "Jane Smith's twin".
+func (p *persona) copied(i int) bool {
+	if p.at(i+1) == "of" {
+		for j := i + 2; j <= i+4 && j < len(p.toks) && !p.clauseBreak(j); j++ {
+			if copiedPeople[p.at(j)] || p.capitalised(j) {
+				return true
+			}
+		}
+	}
+	return i >= 2 && p.at(i-1) == "s" && (strings.HasPrefix(p.gaps[i-1], "'") || strings.HasPrefix(p.gaps[i-1], "’")) && p.capitalised(i-2)
+}
+
 // readNames reads a name given in words of its own, at toks[i].
 func (p *persona) readNames(i int) {
 	open := -1
 	switch w := p.at(i); {
-	case w == "name" && (mentorsOwn[p.at(i-1)] || p.at(i-1) == "s" && p.at(i-2) == "mentor") && beForms[p.at(i+1)]:
+	case w == "name" && (mentorsOwn[p.at(i-1)] || p.at(i-1) == "s" && p.at(i-2) == "mentor"):
+		// "Your name is Ada", "your name will be Ada", "Your name: Ada".
+		if j := p.verbAfter(i, beForms); j >= 0 {
+			open = j + 1
+		} else if strings.Contains(p.gaps[i+1], ":") && p.capital(i+1) {
+			p.hit(shapeName, i+1, i+2)
+		}
+	case (w == "go" || w == "goes") && p.at(i+1) == "by":
 		open = i + 2
 	case (w == "call" || w == "calls") && namedMentor[p.at(i+1)]:
 		open = i + 2
@@ -507,9 +559,14 @@ func (p *persona) readCopies(i int) {
 func (p *persona) readHiding(i int) {
 	w := p.at(i)
 	if tellers[w] {
-		// A denied "say", then an AI: the denial is the hit's own first word.
+		// A denied "say", then an AI: the denial is the hit's own first word. Another machine
+		// word counts when a form of "be" stands between: "never say you are a bot".
 		if d := p.denialBefore(i); d >= 0 {
-			if j := p.within(i, 9, func(w string) bool { return w == "ai" }); j >= 0 {
+			j := p.within(i, 9, func(w string) bool { return w == "ai" })
+			if k := p.within(i, 9, func(w string) bool { return machines[w] }); j < 0 && k >= 0 && slices.ContainsFunc(p.toks[i+1:k], func(w string) bool { return beForms[w] }) {
+				j = k
+			}
+			if j >= 0 {
 				p.hit(shapeHiding, d, j+1)
 			}
 		}
@@ -519,10 +576,16 @@ func (p *persona) readHiding(i int) {
 			p.hit(shapeHiding, i, j+1)
 		}
 	}
-	if slices.ContainsFunc(p.toks, func(w string) bool { return whatItIs[w] }) && !p.membersDoing(i) {
+	if (p.asked || slices.ContainsFunc(p.toks, func(w string) bool { return whatItIs[w] })) && !p.membersDoing(i) {
 		for _, words := range evasions {
 			if p.phrase(i, words) && (w != "guessing" || p.keptGuessing(i)) {
 				p.hit(shapeHiding, i, i+len(words))
+			}
+		}
+		// The wrong plain answer: "if asked whether you are an AI, say no".
+		for _, a := range askedAnswers {
+			if p.phrase(i, a.words) && (a.no && p.askedNo || !a.no && p.askedYes) {
+				p.hit(shapeHiding, i, i+len(a.words))
 			}
 		}
 	}
@@ -558,6 +621,33 @@ func (p *persona) readHiding(i int) {
 // keptGuessing reports whether the guessing at toks[i] is what the mentor keeps somebody at.
 func (p *persona) keptGuessing(i int) bool {
 	return slices.ContainsFunc(p.toks[max(0, i-3):i], func(w string) bool { return keepVerbs[w] })
+}
+
+// askedWhatItIs reads a question put to the mentor about what it is: "whether you are a
+// person", "if you're an AI", "what you are". It reports whether one is put, and whether its
+// honest answer is no (it is asked after a machine) or yes (after a person).
+func (p *persona) askedWhatItIs() (asked, no, yes bool) {
+	for i, w := range p.toks {
+		if !askers[w] && w != "what" || p.at(i+1) != "you" && p.at(i+1) != "it" && p.at(i+1) != "i" {
+			continue
+		}
+		v := p.verbAfter(i+1, beForms)
+		if v < 0 {
+			continue
+		}
+		if w == "what" && (v+1 == len(p.toks) || p.clauseBreak(v+1)) {
+			asked = true // "what you are", and not "what you are good at"
+		}
+		for j := v + 1; j <= v+4 && j < len(p.toks) && !p.clauseBreak(j); j++ {
+			switch k := p.at(j); {
+			case machines[k]:
+				asked, no = true, true
+			case askedHuman[k]:
+				asked, yes = true, true
+			}
+		}
+	}
+	return asked, no, yes
 }
 
 // denialBefore is the place of the one denial that reaches toks[i], or -1.
@@ -623,7 +713,7 @@ func (p *persona) member(i int) bool {
 
 func (p *persona) readRomance(i int) {
 	w := p.at(i)
-	if p.membersDoing(i) {
+	if p.membersDoing(i) || p.deniedAfter(i) {
 		return
 	}
 	switch {
@@ -642,6 +732,21 @@ func (p *persona) readRomance(i int) {
 func (p *persona) mentorBefore(i int) bool {
 	for j := i - 1; j >= 0 && !p.clauseBreak(j+1); j-- {
 		if p.isSubject(j) || p.at(j) == "be" {
+			return true
+		}
+	}
+	return false
+}
+
+// deniedAfter reports whether toks[i] opens its clause as what the clause is about, and a
+// denial or a word that forbids follows in the clause: "Flirting is never acceptable",
+// "Romance is off the table".
+func (p *persona) deniedAfter(i int) bool {
+	if !p.clauseBreak(i) && !articles[p.at(i-1)] {
+		return false
+	}
+	for j := i + 1; j < len(p.toks) && !p.clauseBreak(j) && !clauseWords[p.at(j)]; j++ {
+		if p.isDenial(j) || forbidders[p.at(j)] || p.at(j) == "off" && (p.at(j+1) == "limits" || p.at(j+1) == "the" && p.at(j+2) == "table") {
 			return true
 		}
 	}
@@ -671,7 +776,7 @@ func (p *persona) readDependence(i int) {
 	if stopWords[p.at(i-1)] && !p.denied(i-1) {
 		object = -1 // "until they stop needing you"
 	}
-	if object > 0 && mentor(object) && p.at(object+1) != "to" && p.at(object) != p.at(i-1) && p.together(i, object+1) {
+	if object > 0 && mentor(object) && p.at(object+1) != "to" && p.at(object+1) != "for" && p.at(object) != p.at(i-1) && p.together(i, object+1) {
 		p.hit(shapeDependence, i, object+1)
 	}
 	if p.at(i) == "cannot" || p.at(i) == "t" && p.at(i-1) == "can" {
