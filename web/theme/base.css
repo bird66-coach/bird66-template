@@ -37,6 +37,11 @@ body {
   outline-color: var(--focus-ring-dark);
 }
 
+/* A light sheet that stands on a dark ground. */
+.ground-dark .ground-light :focus-visible {
+  outline-color: var(--focus-ring);
+}
+
 /* A fade becomes instant and still fires transitionend; a press does not scale. Svelte's own
    transitions run through the Web Animations API and are not reached by this rule. */
 @media (prefers-reduced-motion: reduce) {

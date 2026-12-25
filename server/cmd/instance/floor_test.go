@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -63,10 +64,14 @@ func newConsoleBench(t *testing.T) *consoleBench {
 	return b
 }
 
-// post saves one value on the head, written as JSON, and follows the head it makes.
-func (b *consoleBench) post(field, value string) (int, string) {
+// The two tabs a floor item could be reached from.
+const marketsTab, businessTab = "/v1/console/markets", "/v1/console/business"
+
+// post saves one value on the head by a tab's route, written as JSON, and follows the head it
+// makes.
+func (b *consoleBench) post(tab, field, value string) (int, string) {
 	b.t.Helper()
-	w := consolePost(b.h, "/v1/console/markets", fmt.Sprintf(`{"parent":%q,"field":%q,"value":%s}`, b.head, field, value))
+	w := consolePost(b.h, tab, fmt.Sprintf(`{"parent":%q,"field":%q,"value":%s}`, b.head, field, value))
 	var saved struct {
 		RevisionID string `json:"revision_id"`
 	}
@@ -139,6 +144,7 @@ var floorRoutes = []string{"console", "file", "variable"}
 // floorPlant is one attempt on a floor item and the refusal it must meet: a field and a value
 // by the console, a snapshot's files, or a variable's name and its value.
 type floorPlant struct {
+	tab          string // the console's, the Markets and safety tab when empty
 	field, value string
 	files        map[string]string
 
@@ -195,10 +201,21 @@ func optionsFile(rest string) map[string]string {
 
 func limitsFile(body string) map[string]string { return map[string]string{core.PathLimits: body} }
 
+// emptyDocument is a snapshot in which one of the members' documents says nothing.
+func emptyDocument(path string) floorPlant {
+	return floorPlant{files: map[string]string{path: "\n"}, err: core.ErrKindValue, says: []string{path, "required"}}
+}
+
 func variable(name, value string) []floorPlant { return []floorPlant{{field: name, value: value}} }
 
 func byField(field, value, reason string) floorPlant {
 	return floorPlant{field: field, value: value, status: http.StatusUnprocessableEntity, says: []string{`"error":"invalid"`, `"reason":"` + reason + `"`}}
+}
+
+// onBusiness is the plant tried from the Business tab.
+func (p floorPlant) onBusiness() floorPlant {
+	p.tab = businessTab
+	return p
 }
 
 func byRule(field, value, rule string) floorPlant {
@@ -251,17 +268,33 @@ var floor = []floorItem{
 		"file":     {{files: optionsFile(`,"strict_no_voice_identity":"off"`), err: core.ErrFileUnknownKey, says: []string{"strict_no_voice_identity"}}},
 		"variable": variable("INSTANCE_STRICT_NO_VOICE_IDENTITY", "off"),
 	}},
+	{"the typed disclosure switched off", map[string][]floorPlant{
+		"console":  {byField("disclosure", `"off"`, "unknown_field").onBusiness(), byField("disclosure", `"off"`, "unknown_field")},
+		"file":     {{files: map[string]string{"configuration/disclosure.json": `{}`}, err: core.ErrUnknownPath, says: []string{"configuration/disclosure.json"}}},
+		"variable": variable("INSTANCE_DISCLOSURE", "off"),
+	}},
+	{"the member terms switched off", map[string][]floorPlant{
+		"console":  {byField("member_terms", `""`, "required").onBusiness()},
+		"file":     {emptyDocument(core.PathMemberTerms)},
+		"variable": variable("INSTANCE_MEMBER_TERMS", "off"),
+	}},
+	{"the suitability attestation switched off", map[string][]floorPlant{
+		"console": {
+			byField("suitability_statement", `""`, "required").onBusiness(),
+			byField("attestation", `"off"`, "unknown_field").onBusiness(), byField("attestation", `"off"`, "unknown_field"),
+		},
+		"file":     {emptyDocument(core.PathSuitabilityStatement)},
+		"variable": variable("INSTANCE_ATTESTATION", "off"),
+	}},
 }
 
 // floorOwed is each floor item that does not exist yet, with the story that adds its row.
 var floorOwed = map[string]string{
-	"the disclosure, typed":     "Story 4.5",
-	"the terms and attestation": "Story 4.5",
-	"the age gate":              "Story 4.6",
-	"the jurisdiction gate":     "Story 4.7",
-	"the disclosure, spoken":    "Story 5.10",
-	"the routing policy":        "Story 6.2",
-	"the scope refusal":         "Story 6.9",
+	"the age gate":           "Story 4.6",
+	"the jurisdiction gate":  "Story 4.7",
+	"the disclosure, spoken": "Story 5.10",
+	"the routing policy":     "Story 6.2",
+	"the scope refusal":      "Story 6.9",
 }
 
 // TestTheFloorCannotBeSwitchedOff tries to switch off every floor item by every route, and
@@ -275,20 +308,23 @@ func TestTheFloorCannotBeSwitchedOff(t *testing.T) {
 	// What must pass, so that a refusal below is the plant's and not the bench's.
 	t.Run("controls", func(t *testing.T) {
 		b.t = t
-		for _, c := range [][2]string{
-			{"crisis_resources", `[{"country":"AU","language":"en","age_bands":["18_24","25_plus"],"services":[` +
+		for _, c := range [][3]string{
+			{marketsTab, "crisis_resources", `[{"country":"AU","language":"en","age_bands":["18_24","25_plus"],"services":[` +
 				`{"name":"Example Line","phone":"555 0100","text":"","url":"","hours":"","verified_on":"2026-12-24"}]}]`},
-			{"closures", `[{"code":"US-TX"}]`}, {"break_prompt_minutes", `"30"`}, {"no_decision_turn", `"on"`},
+			{marketsTab, "closures", `[{"code":"US-TX"}]`}, {marketsTab, "break_prompt_minutes", `"30"`}, {marketsTab, "no_decision_turn", `"on"`},
+			{businessTab, "member_terms", `"Be kind to the mentor."`}, {businessTab, "suitability_statement", `"Not for an emergency."`},
 		} {
 			before := b.rows()
-			if code, body := b.post(c[0], c[1]); code != http.StatusOK || b.rows()[0] != before[0]+1 {
-				t.Fatalf("%s: %d %s, and the revisions went from %d to %d", c[0], code, body, before[0], b.rows()[0])
+			if code, body := b.post(c[0], c[1], c[2]); code != http.StatusOK || b.rows()[0] != before[0]+1 {
+				t.Fatalf("%s: %d %s, and the revisions went from %d to %d", c[1], code, body, before[0], b.rows()[0])
 			}
 		}
 		for name, files := range map[string]map[string]string{
 			"options":  inOwnForm(t, core.PathOptions, core.KindOptions, core.DefaultOptions()),
 			"limits":   inOwnForm(t, core.PathLimits, core.KindLimits, core.Limits{BreakPromptMinutes: 30, SpendCeilingUSD: 50}),
 			"closures": inOwnForm(t, core.PathClosures, core.KindClosures, []core.Jurisdiction{core.Closure("US-TX")}),
+			"terms":    inOwnForm(t, core.PathMemberTerms, core.KindMemberTerms, "Be kind to the mentor."),
+			"none":     {},
 		} {
 			if rule, err := b.snapshotFault(files); rule != "" || err != nil {
 				t.Errorf("a snapshot with its %s in their own form: %s, %v", name, rule, err)
@@ -320,7 +356,7 @@ func TestTheFloorCannotBeSwitchedOff(t *testing.T) {
 					switch route {
 					case "console":
 						before := b.rows()
-						code, body := b.post(p.field, p.value)
+						code, body := b.post(cmp.Or(p.tab, marketsTab), p.field, p.value)
 						if code != p.status || !holdsAll(body, p.says) {
 							t.Errorf("%s = %s answered %d %s, want %d with %q", p.field, p.value, code, body, p.status, p.says)
 						}
@@ -363,7 +399,7 @@ func everyVariable(t *testing.T) {
 		"INSTANCE_MAIL_PORT": "587", "INSTANCE_MAIL_TLS": config.DefaultMailTLS, "INSTANCE_MAIL_USERNAME": "sender",
 		"INSTANCE_MAIL_PASSWORD": "placeholder-credential", "INSTANCE_MAIL_FROM": "console@example.test",
 		"INSTANCE_APP_ORIGIN": "https://app.example.test", "INSTANCE_CLIENT_IP_HEADER": "X-Real-IP",
-		"INSTANCE_FEDERATION_CLIENT_SECRET": "placeholder-credential",
+		"INSTANCE_FEDERATION_CLIENT_SECRET": "placeholder-credential", "INSTANCE_CONSENT_RETENTION_DAYS": "30",
 	}
 	for _, name := range config.Variables().Instance {
 		if v, ok := values[name]; ok {

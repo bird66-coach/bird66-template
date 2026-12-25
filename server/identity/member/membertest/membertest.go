@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"maps"
 	"sync"
 	"time"
 
@@ -30,12 +31,18 @@ type Store struct {
 	Hold    chan struct{}
 	Entered chan struct{}
 	Lose    storemember.MemberID
+
+	// Front is each member's newest version of each front-door event, and Consents the
+	// consent pseudonym of each acceptance, in order.
+	Front    map[storemember.MemberID]map[string]string
+	Consents []storemember.Pseudonym
 }
 
 // New is a store that holds nothing.
 func New() *Store {
 	return &Store{Rows: map[storemember.LoginIdentifier]storemember.MemberID{}, Names: map[storemember.MemberID]storemember.Pseudonym{},
 		Links: map[storemember.HostIdentity]storemember.MemberID{}, Keys: map[storemember.KeyPurpose][]storemember.SigningKey{},
+		Front:  map[storemember.MemberID]map[string]string{},
 		Passes: map[storemember.MemberID][]storemember.Passkey{}, Entered: make(chan struct{}, 100)}
 }
 
@@ -272,4 +279,45 @@ func (f *Store) Linked(issuer, subject string) string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return string(f.Links[storemember.HostIdentity{Issuer: issuer, Subject: subject}])
+}
+
+// FrontDoorEvents, AppendFrontDoorEvent and AcceptTerms are storage/member's.
+func (f *Store) FrontDoorEvents(_ context.Context, id storemember.MemberID) (map[string]string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.Calls++
+	if f.Err != nil {
+		return nil, f.Err
+	}
+	if _, there := f.loginOf(id); !there {
+		return nil, storemember.ErrNoMember
+	}
+	return maps.Clone(f.Front[id]), nil
+}
+
+func (f *Store) AppendFrontDoorEvent(_ context.Context, id storemember.MemberID, event, _, version string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.Calls++
+	if f.Err != nil {
+		return f.Err
+	}
+	if _, there := f.loginOf(id); !there {
+		return storemember.ErrNoMember
+	}
+	if f.Front[id] == nil {
+		f.Front[id] = map[string]string{}
+	}
+	f.Front[id][event] = version
+	return nil
+}
+
+func (f *Store) AcceptTerms(ctx context.Context, id storemember.MemberID, consent storemember.Pseudonym, version string, _ time.Time) error {
+	if err := f.AppendFrontDoorEvent(ctx, id, "terms", "", version); err != nil {
+		return err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.Consents = append(f.Consents, consent)
+	return nil
 }

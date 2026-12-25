@@ -157,7 +157,7 @@ Desktop-first, on its own origin, on the `neutral-surface` ground. The first ope
 | Tab | Holds | FRs |
 |---|---|---|
 | **Overview** | pack version and hash, and the reason if the pack failed verification; GPU state and provider; the consent retention period, read-only and labelled provisional (G-7); the last conformance report's headline ("N of M checks passed") with a link to the report branch; publish state; the spend ceiling and the spend drivers the operator controls | FR-7, FR-8, FR-58, FR-89, NFR-6 |
-| **Business** | name, logo, colours, domain; profile (teaching or wellbeing); intended-purpose statement; backdrop image | FR-31, FR-32, FR-58 |
+| **Business** | name, logo, colours, domain; profile (teaching or wellbeing); intended-purpose statement; member terms, privacy notice and suitability statement; backdrop image | FR-31, FR-32, FR-58 |
 | **Knowledge base** | uploads list; upload with a refusal on failure; corpus size against the model's context budget | FR-36, FR-37 |
 | **Courses** | course list; unit editor (title, content, gate requirement, sequential flag); labelled examples, at least three "met" and three "not met" per gate; optional checkpoints | FR-38, FR-40 |
 | **Persona and voice** | persona and manner with a design rationale field; model vendor and pinned model; voice (stock, clone with licence and consent documents, or the vendor); crisis statement audio (recorded, or synthesised once and frozen) | FR-9, FR-11, FR-28, FR-34 |

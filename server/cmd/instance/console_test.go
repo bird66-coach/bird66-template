@@ -44,7 +44,7 @@ func consoleMux(t *testing.T, log *slog.Logger) (*http.ServeMux, *[]string) {
 	transport.Health(mux, func() error { return nil })
 	consolehttp.Register(mux, consolehttp.Settings{
 		Host: consoleHost, Origin: consoleOrigin, Door: door, Log: log,
-		Overview: overviewOf(&packState{}, false, noState, notServed, noDraft), Write: plantedWriter{},
+		Overview: overviewOf(&packState{}, false, noState, notServed, noDraft, signUpState{}), Write: plantedWriter{},
 	})
 	return mux, &sent
 }
@@ -89,7 +89,7 @@ func TestTheHostSplitKeepsThePattern(t *testing.T) {
 
 func TestTheOverviewReadsThePackAndTheVoice(t *testing.T) {
 	verified := &packState{pack: core.Pack{Version: "2026-10-04.2", Hash: strings.Repeat("ab", 32), Draft: true}}
-	o := overviewOf(verified, false, noState, notServed, noDraft)(context.Background())
+	o := overviewOf(verified, false, noState, notServed, noDraft, signUpState{})(context.Background())
 	if o.Pack != (consolehttp.Pack{State: "verified", Version: "2026-10-04.2", Hash: strings.Repeat("ab", 32), Draft: true}) {
 		t.Errorf("a verified draft pack: %+v", o.Pack)
 	}
@@ -97,7 +97,7 @@ func TestTheOverviewReadsThePackAndTheVoice(t *testing.T) {
 		t.Errorf("no voice configured: %+v", o)
 	}
 	refused := &packState{err: errors.Join(pack.ErrAltered)}
-	o = overviewOf(refused, true, noState, notServed, noDraft)(context.Background())
+	o = overviewOf(refused, true, noState, notServed, noDraft, signUpState{})(context.Background())
 	if o.Pack != (consolehttp.Pack{State: "refused", Reason: "pack_altered"}) {
 		t.Errorf("a refused pack: %+v", o.Pack)
 	}
@@ -138,7 +138,7 @@ func TestLogScanPath6TheSuccessLines(t *testing.T) {
 	mux := http.NewServeMux()
 	consolehttp.Register(mux, consolehttp.Settings{
 		Host: consoleHost, Origin: consoleOrigin, Door: plantedDoor{}, Log: newLogger(&out, slog.LevelDebug),
-		Overview: overviewOf(&packState{}, false, noState, notServed, noDraft), Write: plantedWriter{},
+		Overview: overviewOf(&packState{}, false, noState, notServed, noDraft, signUpState{}), Write: plantedWriter{},
 	})
 	post := func(path, body string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(http.MethodPost, "https://"+consoleHost+path, strings.NewReader(body))

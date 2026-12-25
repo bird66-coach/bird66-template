@@ -33,6 +33,9 @@ func (s *Service) SignInByHost(ctx context.Context, who HostIdentity, verified, 
 				return "", ErrUnavailable
 			}
 		}
+		if !s.settings.SignUpOpen() {
+			return "", ErrSignUpClosed
+		}
 		if !s.signUpsByIP.Allow(ip, s.settings.Now()) {
 			return "", ErrTooMany
 		}

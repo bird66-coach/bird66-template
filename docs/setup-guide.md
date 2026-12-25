@@ -165,7 +165,7 @@ Its variables:
 
 The instance does not start while a variable whose name begins `INSTANCE_` is set and is not one it reads: its log names the variable, and you remove it or correct its spelling. This also happens when you go back to an older version after setting a variable that only the newer one reads.
 
-`INSTANCE_MAIL_PORT` and `INSTANCE_MAIL_TLS` are not set: they keep their defaults, `587` and `starttls`. Set them on the instance if your relay uses implicit TLS on another port. The three `INSTANCE_GITHUB_` variables come later, in "Connect GitHub". `INSTANCE_FEDERATION_CLIENT_SECRET` comes later too, in "Sign-in with your own identity provider". Every other variable the instance reads keeps its default; the README's "Configuration" lists them.
+`INSTANCE_MAIL_PORT` and `INSTANCE_MAIL_TLS` are not set: they keep their defaults, `587` and `starttls`. Set them on the instance if your relay uses implicit TLS on another port. The three `INSTANCE_GITHUB_` variables come later, in "Connect GitHub". `INSTANCE_FEDERATION_CLIENT_SECRET` comes later too, in "Sign-in with your own identity provider", and `INSTANCE_CONSENT_RETENTION_DAYS` in "What members agree to": until you set it, nobody new can sign up. Every other variable the instance reads keeps its default; the README's "Configuration" lists them.
 
 ### Connect the repository and deploy
 
@@ -278,6 +278,26 @@ A push made by a member of your repository who has no linked Railway account is 
 **The app's origin.** The member app has an origin of its own, for the app alone, and never the console's host: the instance does not start when the two host names are the same. Add a second domain to the instance's service, serving port 8080 like the first (networking/domains/working-with-domains), then set `INSTANCE_APP_ORIGIN` to it, `https://app.<your domain>`, and apply. Members' codes go out through the mail relay you gave for the console. The app says that sign-in by email is not open until you have recorded the relay's terms under **Vendors and processors** in the console and a published revision that holds them is served. Choose the app's address before members use it: a sign-in belongs to one origin, so moving the app to another signs everybody out.
 
 **Members' passkeys.** After signing in with a code a member can add a passkey, and sign in with it from then on. A member's passkey belongs to the app's exact address, as yours belongs to the console's. If you move the app to another address, no passkey your members have works there: they sign in with a code and add a new one. The old ones still count towards the ten a member can have, and nobody can take one off in the app, so a member who has ten goes on with codes.
+
+## What members agree to
+
+A new member passes four sheets before anything else: that they are talking with an AI whose voice is synthetic, your terms, that the service is for adults only, and that nothing in your suitability statement applies to them. Until everything below is there, nobody new can sign up. The app's origin must be set first.
+
+1. In the console, open **Business**. Choose a profile and write the intended-purpose statement, if you have not yet: members read that statement above your terms.
+2. Write the **Member terms**, the **Privacy notice** and the **Suitability statement**. Each field starts with a draft. Replace every part in square brackets and take out the line that begins `DRAFT`: the console refuses a text that still has either. The drafts are not legal advice. Have a lawyer read the terms and the notice, and write the suitability statement from your own risk assessment.
+3. With your counsel, decide how long the record of who accepted your terms is kept, and set it on the instance and apply:
+
+   | Variable | Value | What it is |
+   |---|---|---|
+   | `INSTANCE_CONSENT_RETENTION_DAYS` | yours: a whole number of days, from 1 to 36500 | The consent retention period. Counsel sets this period (G-7), so there is no default and no suggestion here. |
+
+4. Publish, and wait until the revision passes and is served.
+5. On the **Overview**, look at **New members**. It says that they can sign up, or names what is still missing of the parts above. They also need a way in: sign-in by email, which waits for your relay's record, or your own identity provider.
+6. Sign up in the app once yourself, and read each sheet as a member would.
+
+The period counts from the day of each acceptance. A change to it holds for the acceptances after it and for none before, so a period set too short cannot be repaired for the people who have already accepted.
+
+When you publish new terms, or a new intended-purpose statement, every member is asked to accept them before their next session. A new suitability statement is asked again in the same way. A new privacy notice is not asked about: members can read it on the sign-in screen and beside the terms.
 
 ## Sign-in for another platform
 

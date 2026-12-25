@@ -96,6 +96,7 @@
       <p>{named(held.signed_in ? t.again : t.first)}</p>
       <Door
         open={current.open}
+        signUp={current.sign_up}
         provider={current.provider}
         {came}
         onCode={byCode}

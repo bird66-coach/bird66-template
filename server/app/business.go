@@ -33,6 +33,32 @@ type Business struct {
 	Defaults        []Role
 	LogoLimits      Limits
 	BackdropLimits  Limits
+	Documents       MemberDocuments
+}
+
+// MemberDocuments is what the tab shows of the three texts a member reads: the head draft's,
+// each empty while none is stored, the scaffold's drafts, which no member sees, and the
+// versions the draft's would be recorded with. The notice has none here: the instance writes a
+// part of it.
+type MemberDocuments struct {
+	Terms, PrivacyNotice, Suitability                      string
+	TermsDefault, PrivacyNoticeDefault, SuitabilityDefault string
+	TermsVersion, SuitabilityVersion                       string // empty while there is no such text
+}
+
+func memberDocuments(stored core.MemberDocuments) MemberDocuments {
+	drafts := core.DraftDocuments()
+	d := MemberDocuments{
+		Terms: stored.Terms, PrivacyNotice: stored.PrivacyNotice, Suitability: stored.Suitability,
+		TermsDefault: drafts.Terms, PrivacyNoticeDefault: drafts.PrivacyNotice, SuitabilityDefault: drafts.Suitability,
+	}
+	if stored.Terms != "" {
+		d.TermsVersion = core.TermsVersion(stored.Purpose, stored.Terms)
+	}
+	if stored.Suitability != "" {
+		d.SuitabilityVersion = core.SuitabilityVersion(stored.Suitability)
+	}
+	return d
 }
 
 // Business reads the head draft.
@@ -49,6 +75,7 @@ func (w *Writer) Business(ctx context.Context) (Business, error) {
 		Logo:            holds(head, core.SlotLogo), Backdrop: holds(head, core.SlotBackdrop),
 		Profile: string(v.setting.Profile), CoursePosition: string(v.setting.CoursePosition),
 		LogoLimits: limits(core.SlotLogo), BackdropLimits: limits(core.SlotBackdrop),
+		Documents: memberDocuments(v.forMembers),
 	}
 	maps.Copy(b.Colours, v.business.Colours)
 	for _, r := range core.ThemeRoles() {

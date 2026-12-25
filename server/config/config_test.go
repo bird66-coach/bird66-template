@@ -133,6 +133,7 @@ var refusals = []struct{ name, value string }{
 	{"INSTANCE_APP_ORIGIN", "ftp://app.example.test"},
 	{"INSTANCE_CLIENT_IP_HEADER", "X Real IP"},
 	{"INSTANCE_FEDERATION_CLIENT_SECRET", "a\tb"},
+	{"INSTANCE_CONSENT_RETENTION_DAYS", "0"},
 }
 
 func TestEachRefusedValueIsInvalid(t *testing.T) {
@@ -165,6 +166,7 @@ var echoes = []struct{ name, value string }{
 	{"INSTANCE_APP_ORIGIN", "ftp://ECHO-0024.example.test"},
 	{"INSTANCE_CLIENT_IP_HEADER", "ECHO-0025:"},
 	{"INSTANCE_FEDERATION_CLIENT_SECRET", "ECHO-0026-\u00e9"},
+	{"INSTANCE_CONSENT_RETENTION_DAYS", "ECHO-0027"},
 }
 
 func TestNoErrorHoldsTheValueItRefused(t *testing.T) {

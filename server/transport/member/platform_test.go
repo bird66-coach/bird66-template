@@ -59,7 +59,7 @@ func newPlatforms(t *testing.T) *platforms {
 	s, err := door.New(p.store, func(_ context.Context, _, _, body string) error {
 		p.codes <- strings.TrimSuffix(strings.Fields(body)[4], ".")
 		return nil
-	}, door.Settings{Origin: origin, RPID: host, Ready: ready, Open: func() bool { return true }, Log: log, Now: now})
+	}, door.Settings{Origin: origin, RPID: host, Ready: ready, Open: func() bool { return true }, SignUpOpen: func() bool { return true }, Log: log, Now: now})
 	if err != nil {
 		t.Fatal(err)
 	}

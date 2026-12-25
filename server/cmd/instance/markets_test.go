@@ -33,7 +33,7 @@ func TestTheOverviewShowsTheCeiling(t *testing.T) {
 	}
 	save := func(field, value string) {
 		t.Helper()
-		if code, body := b.post(field, value); code != http.StatusOK {
+		if code, body := b.post(marketsTab, field, value); code != http.StatusOK {
 			t.Fatalf("%s = %s answered %d %s", field, value, code, body)
 		}
 	}
@@ -55,7 +55,7 @@ func TestTheOverviewShowsTheCeiling(t *testing.T) {
 	save("spend_ceiling_usd", `"80"`)
 	ceilings("with a later draft", 75.0, 80.0)
 
-	o := overviewOf(&packState{}, false, noState, notServed, noDraft)(context.Background())
+	o := overviewOf(&packState{}, false, noState, notServed, noDraft, signUpState{})(context.Background())
 	if o.Ceiling.Served != nil || o.Ceiling.Draft != nil {
 		t.Errorf("with no store the ceiling reads %+v", o.Ceiling)
 	}
@@ -87,7 +87,7 @@ func TestLogScanPath8TheOverlays(t *testing.T) {
 		{"closures", `[{"code":"` + place + `"}]`, http.StatusOK, ""},
 		{"closures", `[{"code":"` + place + `"},{"code":"` + place + `"}]`, http.StatusUnprocessableEntity, "duplicate_row"},
 	} {
-		if code, body := b.post(c.field, c.value); code != c.status || !strings.Contains(body, c.quotes) {
+		if code, body := b.post(marketsTab, c.field, c.value); code != c.status || !strings.Contains(body, c.quotes) {
 			t.Fatalf("path 8 control: %s answered %d %s, want %d with %q", c.field, code, body, c.status, c.quotes)
 		}
 	}

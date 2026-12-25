@@ -248,7 +248,7 @@ func memberToken(t *testing.T) string {
 	t.Helper()
 	mails := make(chan string, 1)
 	members, err := member.New(membertest.New(), func(_ context.Context, _, _, body string) error { mails <- body; return nil }, member.Settings{
-		Origin: "https://app.example.test", RPID: "app.example.test", Ready: func() error { return nil }, Open: func() bool { return true }, Log: slog.New(slog.DiscardHandler),
+		Origin: "https://app.example.test", RPID: "app.example.test", Ready: func() error { return nil }, Open: func() bool { return true }, SignUpOpen: func() bool { return true }, Log: slog.New(slog.DiscardHandler),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -262,6 +262,30 @@ func memberToken(t *testing.T) string {
 		t.Fatal(err)
 	}
 	return token
+}
+
+// TestTheRetentionPeriodIsLabelledProvisional holds the words beside the period, which the
+// story gives exactly, to the console's copy table, and the Overview to showing that row.
+func TestTheRetentionPeriodIsLabelledProvisional(t *testing.T) {
+	raw, err := os.ReadFile("../../../web/console/copy.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var copy map[string]string
+	if err := json.Unmarshal(raw, &copy); err != nil {
+		t.Fatal(err)
+	}
+	const key = "console.overview.retention.provisional"
+	if got, want := copy[key], "provisional \u2014 counsel sets this period (G-7)"; got != want {
+		t.Errorf("the label is %q, want %q", got, want)
+	}
+	page, err := os.ReadFile("../../../web/console/Overview.svelte")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(page), "provisional: copy['"+key+"']") || !strings.Contains(string(page), "<dd>{t.provisional}</dd>") {
+		t.Error("the Overview does not show the label")
+	}
 }
 
 func TestEveryConsoleRouteRefusesAMemberCredential(t *testing.T) {
@@ -526,5 +550,32 @@ func TestEveryRouteIsGuarded(t *testing.T) {
 	// Nothing else is registered: a path the table does not hold is not found.
 	if _, pattern := mux.Handler(httptest.NewRequest("GET", "https://"+host+"/v1/turn", nil)); pattern != "" {
 		t.Errorf("an unlisted path resolves to %q", pattern)
+	}
+}
+
+// TestTheOverviewsSignUpRowsOnTheWire holds the names the Overview's two rows of sign-up travel
+// under to the names the page reads them by: both states of each row.
+func TestTheOverviewsSignUpRowsOnTheWire(t *testing.T) {
+	for want, o := range map[string]Overview{
+		`"consent_retention_days":0,"sign_up":{"open":false,"missing":["retention","terms"]}}`: {SignUp: &SignUp{Missing: []string{"retention", "terms"}}},
+		`"consent_retention_days":30,"sign_up":{"open":true,"missing":[]}}`:                    {ConsentRetentionDays: 30, SignUp: &SignUp{Open: true, Missing: []string{}}},
+		`"consent_retention_days":30,"sign_up":null}`:                                          {ConsentRetentionDays: 30},
+	} {
+		raw, err := json.Marshal(o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.HasSuffix(string(raw), want) {
+			t.Errorf("the Overview travels as %s, want it to end %s", raw, want)
+		}
+	}
+	page, err := os.ReadFile("../../../web/console/api.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"consent_retention_days: number", "sign_up: { open: boolean; missing: string[] } | null"} {
+		if !strings.Contains(string(page), name) {
+			t.Errorf("the page does not read %q", name)
+		}
 	}
 }

@@ -11,9 +11,15 @@ export type Overview = {
   sessions: string;
   publishing: { known: boolean; gate: string; page: string; served: string; unserved: string };
   spend_ceiling: { served: number | null; draft: number | null };
+  consent_retention_days: number; // 0 while the variable is not set
+  sign_up: { open: boolean; missing: string[] } | null; // null where the instance runs no app
 };
 
 export type Image = 'logo' | 'backdrop';
+
+// The three texts the operator writes for members. default is the scaffold's own draft of one,
+// and version what the draft's text would be recorded as, empty where none is.
+export type DocumentField = 'member_terms' | 'privacy_notice' | 'suitability_statement';
 
 export type Business = {
   revision_id: string;
@@ -29,6 +35,7 @@ export type Business = {
   defaults: { role: string; ground: 'light' | 'dark' | 'dark_card'; value: string }[];
   limits: Record<Image, { bytes: number; side: number }>;
   host: string;
+  documents: Record<DocumentField, { text: string; default: string; version: string }>;
 };
 
 // Knowledge is the Knowledge base tab's read. Every size is in words, and an estimate.

@@ -4,7 +4,7 @@
   import { arrival } from './arrival';
   import Continue from './Continue.svelte';
   import Door from './Door.svelte';
-  import Home from './Home.svelte';
+  import FrontDoor from './FrontDoor.svelte';
   import Offer from './Offer.svelte';
   import Return from './Return.svelte';
   import copy from './copy.json';
@@ -94,10 +94,11 @@
   {:else if continuing || waiting.waiting}
     <Continue {current} {waiting} {came} onCode={() => offer('email')} onSignedIn={signedIn} />
   {:else if current.signed_in}
-    <Home onSignedOut={signedOut} />
+    <FrontDoor onSignedOut={signedOut} />
   {:else}
     <Door
       open={current.open}
+      signUp={current.sign_up}
       provider={current.provider}
       {came}
       onCode={() => offer('email')}

@@ -5,8 +5,8 @@
 // ROOT is the repository. The command loads the pack the binary embeds, compiles its
 // lexicon lists, and reads every source in its table with the same function the instance
 // uses on an operator's content, core's CheckKind: the coach prompt under the prompt kind,
-// and each surface's copy table and page title, and the mail a member's sign-in code comes
-// in, under the scaffold-copy kind. The published
+// and each surface's copy table and page title, the mail a member's sign-in code comes in, the
+// front door's fixed texts and the drafts of the member documents, under the scaffold-copy kind. The published
 // snapshot under content/, where there is one, is held to its manifest and each of its files
 // read under its own kind, and its overlay lists and markets are held to the pack in the
 // tree: a pack that refuses a stored list, or no longer covers a served market, stops the
@@ -55,6 +55,7 @@ func main() {
 		compile: compile,
 		prompts: core.PromptTexts,
 		mail:    mailWords,
+		texts:   memberTexts,
 	}, os.Stdout, os.Stderr))
 }
 
@@ -78,13 +79,15 @@ func compile(lists []core.LexiconList) (lexicon, error) {
 }
 
 // check is one run's inputs. main gives it the embedded pack under the compiled keys; a
-// test gives it a pack of its own, and the prompts, the mail or the compiled lists it needs.
+// test gives it a pack of its own, and the prompts, the mail, the member's texts or the compiled
+// lists it needs.
 type check struct {
 	root    string
 	loader  pack.Loader
 	compile func([]core.LexiconList) (lexicon, error)
 	prompts func() []string
 	mail    map[string]string
+	texts   map[string]map[string]string // memberTexts' in main
 }
 
 // The profile the check passes. Both kinds it reads take every profile's terms, since one
@@ -114,6 +117,12 @@ var sources = []source{
 	{name: "the coach prompt", kind: core.KindPrompt, unit: "texts", read: promptTexts},
 	{name: "the web copy tables and titles", kind: core.KindScaffoldCopy, unit: "strings", read: webCopy},
 	{name: "the member's sign-in mail", kind: core.KindScaffoldCopy, unit: "strings", read: signInMail},
+	{name: theDisclosure, kind: core.KindScaffoldCopy, unit: "strings", read: memberText(theDisclosure)},
+	{name: adultsOnly, kind: core.KindScaffoldCopy, unit: "strings", read: memberText(adultsOnly)},
+	{name: noticeAddition, kind: core.KindScaffoldCopy, unit: "strings", read: memberText(noticeAddition)},
+	{name: draftTerms, kind: core.KindScaffoldCopy, unit: "strings", read: memberText(draftTerms)},
+	{name: draftNotice, kind: core.KindScaffoldCopy, unit: "strings", read: memberText(draftNotice)},
+	{name: draftSuitability, kind: core.KindScaffoldCopy, unit: "strings", read: memberText(draftSuitability)},
 	{name: "fixture transcripts", kind: core.KindTranscript, until: "Story 12.1"},
 	{name: "the published snapshot", unit: "files", snapshot: true},
 	{name: "the shells' copy", kind: core.KindScaffoldCopy, until: "Epic 10"},
@@ -144,6 +153,40 @@ func signInMail(c check) ([]part, error) {
 		return nil, errors.New("the mail has no words")
 	}
 	return []part{{where: "server/identity/member", value: c.mail, count: len(c.mail)}}, nil
+}
+
+// The texts the scaffold ships for a member to read, or for an operator to start from.
+const (
+	theDisclosure    = "the AI disclosure"
+	adultsOnly       = "the adults-only statement"
+	noticeAddition   = "the privacy notice's written section"
+	draftTerms       = "the draft member terms"
+	draftNotice      = "the draft privacy notice"
+	draftSuitability = "the draft suitability statement"
+)
+
+// memberTexts are those texts by their sources' names.
+var memberTexts = map[string]map[string]string{
+	theDisclosure:    fixedText(core.Disclosure()),
+	adultsOnly:       fixedText(core.AdultsOnly()),
+	noticeAddition:   fixedText(core.NoticeAddition()),
+	draftTerms:       {"text": core.DraftDocuments().Terms},
+	draftNotice:      {"text": core.DraftDocuments().PrivacyNotice},
+	draftSuitability: {"text": core.DraftDocuments().Suitability},
+}
+
+func fixedText(t core.FixedText) map[string]string {
+	return map[string]string{"heading": t.Heading, "body": t.Body}
+}
+
+func memberText(name string) func(c check) ([]part, error) {
+	return func(c check) ([]part, error) {
+		table := c.texts[name]
+		if len(table) == 0 {
+			return nil, errors.New("the text has no words")
+		}
+		return []part{{where: "server/core", value: table, count: len(table)}}, nil
+	}
 }
 
 var pageTitle = regexp.MustCompile(`(?is)<title(?:\s[^>]*)?>(.*?)</title>`)

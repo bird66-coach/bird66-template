@@ -17,7 +17,8 @@
 //     four file tables its two, a sealed key its guard, held the same way, and no other table
 //     carries a trigger;
 //   - the schema holds exactly the eight functions of 0003, the guard of 0005, the one
-//     question of 0007, and the number and the guard of 0012, with their signatures, owners, definer flags and settings;
+//     question of 0007, the number and the guard of 0012, and the front door's question of
+//     0013, with their signatures, owners, definer flags and settings;
 //   - every text column of a log carries one bound of its column's class, and no log
 //     column has a type that could hold text unbounded, so no log holds free text;
 //   - no role the migration creates is privileged, or outside the shape the tests use.
@@ -249,6 +250,11 @@ func Expected(prefix, schemaName string, sched schedule.Schedule) Matrix {
 	add(roles.Conversation, "routine", "append_suppression_log", "EXECUTE")
 	add(roles.Console, "routine", "append_event_log", "EXECUTE")
 	add(roles.Identity, "routine", "append_consent_record", "EXECUTE")
+	// The front door (Story 4.5) writes the member's first events, asks which it holds, and
+	// writes the key a consent record is found by. It reads neither log and no key.
+	add(roles.Identity, "routine", "append_event_log", "EXECUTE")
+	add(roles.Identity, "routine", "front_door_events", "EXECUTE")
+	add(roles.Identity, "table", "consent_key", "INSERT")
 	add(roles.Identity, "table", "operator_user", "SELECT")
 	add(roles.Identity, "table", "operator_user", "INSERT")
 	add(roles.Identity, "table", "operator_credential", "SELECT")
@@ -678,7 +684,7 @@ var fileTriggers = []expectedTrigger{
 }
 
 // expectedFunction is one function the chain makes: 0003's eight, 0005's guard, 0007's
-// question, and 0012's number and guard.
+// question, 0012's number and guard, and 0013's question.
 type expectedFunction struct {
 	arguments, result string
 	definer, utc      bool
@@ -698,6 +704,7 @@ var functions = map[string]expectedFunction{
 	"sealed_key_guard":    {"", "trigger", false, false, false},
 	"next_revocation_seq": {"", "bigint", true, false, true},
 	"revision_was_served": {"p_revision_id text, p_prompt_hash text", "boolean", true, false, false},
+	"front_door_events":   {"p_pseudonym text", "TABLE(event_type text, version text)", true, false, false},
 	"append_event_log": {"p_pseudonym text, p_session_id text, p_event_type text, p_modality text, p_version text, p_prompt_hash text, p_pack_hash text",
 		"void", true, false, false},
 	"append_safety_log": {"p_pseudonym text, p_event_type text, p_classifier_route text, p_statement_id text, p_served_country text, p_served_region text",
@@ -1305,7 +1312,7 @@ func chainOnce(ctx context.Context, sdb *sql.DB, prefix string) error {
 		{`SELECT append_safety_log($1, 'gate_check', NULL, NULL, NULL, NULL)`, []any{id(1)}},
 		{`SELECT append_suppression_log($1, 'gate.check')`, []any{id(2)}},
 		{`SET LOCAL ROLE ` + quote(roles.Name(prefix, roles.Identity)), nil},
-		{`SELECT append_consent_record($1, 'gate_check', 'v1')`, []any{id(3)}},
+		{`SELECT append_consent_record($1, 'member_terms', 'v1')`, []any{id(3)}},
 		{`SET LOCAL ROLE ` + quote(roles.Name(prefix, roles.Owner)), nil},
 	}
 	for _, s := range steps {

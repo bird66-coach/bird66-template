@@ -2,11 +2,13 @@
   import { onDestroy, onMount, tick } from 'svelte';
   import { askCode, Refused, signInWithPasskey, toProvider, verifyCode } from './api';
   import copy from './copy.json';
+  import Notice from './Notice.svelte';
   import { supported } from '../passkey/passkey';
   import { wordsFor } from './words';
 
   let {
     open,
+    signUp,
     onCode,
     onPasskey,
     announce,
@@ -15,6 +17,7 @@
     within = false,
   }: {
     open: boolean;
+    signUp: boolean; // somebody new can make an account here now
     onCode: () => void;
     onPasskey: () => Promise<void>;
     announce: boolean;
@@ -33,6 +36,7 @@
     email: copy['sign_in.email'],
     send: copy['sign_in.send'],
     closed: copy['sign_in.closed'],
+    noSignUp: copy['sign_in.no_sign_up'],
     codeHeading: copy['sign_in.code_heading'],
     sent: copy['sign_in.sent'],
     share: copy['sign_in.share'],
@@ -241,6 +245,9 @@
 <svelte:element this={within ? 'section' : 'main'} class="door" class:within>
   {#if step === 'email'}
     <svelte:element this={within ? 'h2' : 'h1'} class="title" bind:this={heading} tabindex="-1">{t.heading}</svelte:element>
+    {#if !signUp && (open || provider) && came !== t.noSignUp}
+      <p>{t.noSignUp}</p>
+    {/if}
     {#if open}
       <p>{t.intro}</p>
       <form novalidate onsubmit={send}>
@@ -277,6 +284,7 @@
     {:else if came}
       <p class="problem" role="status">{came}</p>
     {/if}
+    <Notice />
   {:else}
     <svelte:element this={within ? 'h2' : 'h1'} class="title">{t.codeHeading}</svelte:element>
     <p class="sent" role="status">{sent}</p>

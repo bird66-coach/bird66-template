@@ -113,6 +113,18 @@ type Overview struct {
 	Sessions   string     `json:"sessions"`
 	Publishing Publishing `json:"publishing"`
 	Ceiling    Ceiling    `json:"spend_ceiling"`
+
+	// ConsentRetentionDays is the period the operator set, or 0 while it is not set. It is a
+	// variable of the instance, so the console shows it and cannot change it (D-2).
+	ConsentRetentionDays int     `json:"consent_retention_days"`
+	SignUp               *SignUp `json:"sign_up"`
+}
+
+// SignUp is whether anybody new may sign up, and what that waits for when they may not. It is
+// null where there is no app for them to sign up in.
+type SignUp struct {
+	Open    bool     `json:"open"`
+	Missing []string `json:"missing"`
 }
 
 // Ceiling is the instance's spend ceiling in whole US dollars a UTC day: the one in force,
@@ -524,7 +536,17 @@ type businessBody struct {
 		Logo     limitsBody `json:"logo"`
 		Backdrop limitsBody `json:"backdrop"`
 	} `json:"limits"`
-	Host string `json:"host"`
+	Host      string                        `json:"host"`
+	Documents map[string]memberDocumentBody `json:"documents"`
+}
+
+// memberDocumentBody is one text the operator writes for members: the draft's, empty while there is
+// none, the scaffold's draft of it, and the version the text would be recorded with, empty for
+// a text that is not recorded.
+type memberDocumentBody struct {
+	Text    string `json:"text"`
+	Default string `json:"default"`
+	Version string `json:"version"`
 }
 
 type roleBody struct {
@@ -557,6 +579,12 @@ func (g *group) business(w http.ResponseWriter, r *http.Request) {
 		body.Defaults = append(body.Defaults, roleBody(d))
 	}
 	body.Limits.Logo, body.Limits.Backdrop = limitsBody(b.LogoLimits), limitsBody(b.BackdropLimits)
+	d := b.Documents
+	body.Documents = map[string]memberDocumentBody{
+		"member_terms":          {d.Terms, d.TermsDefault, d.TermsVersion},
+		"privacy_notice":        {d.PrivacyNotice, d.PrivacyNoticeDefault, ""},
+		"suitability_statement": {d.Suitability, d.SuitabilityDefault, d.SuitabilityVersion},
+	}
 	surface.Reply(w, body)
 }
 

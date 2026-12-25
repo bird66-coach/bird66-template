@@ -71,6 +71,11 @@ type Config struct {
 	// is a setting of the console, not of the environment.
 	FederationClientSecret string
 
+	// ConsentRetentionDays is how long the key to an acceptance's record is kept, counted from
+	// the acceptance. 0 means that it is not set, and then nobody new may sign up: counsel sets
+	// this period (G-7), and the tree suggests none.
+	ConsentRetentionDays int
+
 	// GitHub is the operator's repository and the App the instance publishes with. An empty
 	// Repository means publishing is not set up.
 	GitHub GitHubConfig
@@ -462,6 +467,17 @@ var variables = []variable{
 			return ErrInvalid
 		}
 		c.FederationClientSecret = v
+		return nil
+	}},
+	{name: "INSTANCE_CONSENT_RETENTION_DAYS", apply: func(c *Config, v string) error {
+		if v == "" {
+			return nil
+		}
+		n, ok := days(v)
+		if !ok {
+			return ErrInvalid
+		}
+		c.ConsentRetentionDays = n
 		return nil
 	}},
 	{name: gitHubRepositoryVariable, apply: func(c *Config, v string) error {
@@ -1184,6 +1200,20 @@ func seconds(v string) (int, bool) {
 		return 0, false
 	}
 	return n, true
+}
+
+// maxRetentionDays is about a hundred years.
+const maxRetentionDays = 36_500
+
+var wholeDays = regexp.MustCompile(`^[1-9][0-9]{0,4}$`)
+
+// days reads a whole number of days from 1 to the most a period may be, in digits alone.
+func days(v string) (int, bool) {
+	if !wholeDays.MatchString(v) {
+		return 0, false
+	}
+	n, err := strconv.Atoi(v)
+	return n, err == nil && n <= maxRetentionDays
 }
 
 var voiceName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)

@@ -178,7 +178,7 @@ func TestCompareReportsEachKind(t *testing.T) {
 				}
 			}
 		}, Trigger, "event_log.refuse_row"},
-		{"a function outside the nine", func(c *Catalogue, want Matrix) {
+		{"a function outside the chain", func(c *Catalogue, want Matrix) {
 			c.Functions = append(c.Functions, FunctionRow{Name: "gate_read", Arguments: "", Result: "SETOF safety_log", Kind: "f", Owner: want.Owner, Definer: true})
 		}, Function, "gate_read"},
 		{"a loosened bound", func(c *Catalogue, _ Matrix) {

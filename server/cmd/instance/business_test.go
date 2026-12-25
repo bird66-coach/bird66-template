@@ -75,7 +75,7 @@ func TestLogScanPath7ARefusedDraft(t *testing.T) {
 	mux := http.NewServeMux()
 	consolehttp.Register(mux, consolehttp.Settings{
 		Host: consoleHost, Origin: consoleOrigin, Door: plantedDoor{}, Log: newLogger(&out, slog.LevelDebug),
-		Overview: overviewOf(&packState{}, false, noState, notServed, noDraft), Write: plantedWriter{},
+		Overview: overviewOf(&packState{}, false, noState, notServed, noDraft, signUpState{}), Write: plantedWriter{},
 	})
 	w := consolePost(mux, "/v1/console/business", `{"parent":"","field":"tagline","value":"`+planted["body"]+`"}`)
 	if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), planted["words"]) || !strings.Contains(w.Body.String(), planted["body"]) {
@@ -117,7 +117,7 @@ func TestLogScanPath7ARefusedPersona(t *testing.T) {
 	mux := http.NewServeMux()
 	consolehttp.Register(mux, consolehttp.Settings{
 		Host: consoleHost, Origin: consoleOrigin, Door: plantedDoor{}, Log: newLogger(&out, slog.LevelDebug),
-		Overview: overviewOf(&packState{}, false, noState, notServed, noDraft), Write: plantedWriter{},
+		Overview: overviewOf(&packState{}, false, noState, notServed, noDraft, signUpState{}), Write: plantedWriter{},
 	})
 	texts := []string{planted["words"], planted["body"], planted["nonce"]}
 	body, err := json.Marshal(map[string]string{"parent": "", "persona": texts[0], "manner": texts[1], "rationale": texts[2]})

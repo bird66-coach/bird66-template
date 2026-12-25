@@ -1,6 +1,6 @@
 // Package member is the identity role's typed store over the member row, its passkeys, its host
-// links and the keys that sign the sign-in token and the ID token. The operator's own records are another package's
-// (storage/operator), on the same pool, so that neither door holds the other's statements.
+// links, what the front door records of it, and the keys that sign the sign-in token and the ID
+// token. The operator's own records are another package's (storage/operator), on the same pool, so that neither door holds the other's statements.
 //
 // It holds the two statements that find a member without a MemberID (AD-9): ByLogin, which
 // takes a LoginIdentifier, and ByHostIdentity, which takes a HostIdentity. The seam check admits

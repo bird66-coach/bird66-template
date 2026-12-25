@@ -49,6 +49,8 @@ func openHosting(t *testing.T, log *slog.Logger, appOrigin string, change ...fun
 		Console:   config.ConsoleConfig{Origin: consoleOrigin, Host: consoleHost, RPID: consoleHost, OperatorEmail: operatorAddress, Mail: config.MailConfig{Host: relayHost}},
 		App:       config.AppConfig{Origin: appOrigin, Host: u.Host, RPID: u.Hostname(), ClientIPHeader: "X-Real-IP"},
 		AllowList: []string{"api.anthropic.com", relayHost},
+
+		ConsentRetentionDays: retentionDays,
 	}
 	for _, c := range change {
 		c(&cfg)
@@ -134,7 +136,7 @@ func (h *hosting) serve() {
 	if err != nil {
 		h.t.Fatal(err)
 	}
-	h.served.Set(app.Snapshot{RevisionID: h.parent, ProcessorTerms: records, Platforms: platforms, Provider: provider})
+	h.served.Set(forMembers(app.Snapshot{RevisionID: h.parent, ProcessorTerms: records, Platforms: platforms, Provider: provider}))
 	h.side.follow(h.t.Context())
 }
 
@@ -429,7 +431,7 @@ func TestTheProviderSignsAMemberIn(t *testing.T) {
 	b := h.browser("192.0.2.1")
 	state := func(b *browser, provider string, in bool) {
 		t.Helper()
-		want, _ := json.Marshal(map[string]any{"open": true, "provider": provider, "signed_in": in})
+		want, _ := json.Marshal(map[string]any{"open": true, "provider": provider, "sign_up": true, "signed_in": in})
 		b.want(memberhttp.StatePath, "", 200, string(want))
 	}
 	state(b, "", false)

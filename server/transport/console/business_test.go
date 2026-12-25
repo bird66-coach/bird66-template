@@ -143,9 +143,14 @@ func TestTheReadAnswersTheTabsKeys(t *testing.T) {
 		"revision_id": "", "name": "", "tagline": "", "domain": "", "intended_purpose": "",
 		"colours": map[string]any{}, "logo": false, "backdrop": false, "profile": "", "course_position": "", "defaults": defaults, "host": host,
 		"limits": map[string]any{"logo": map[string]any{"bytes": 1.0, "side": 2.0}, "backdrop": map[string]any{"bytes": 3.0, "side": 4.0}},
+		"documents": map[string]any{
+			"member_terms":          map[string]any{"text": "", "default": "", "version": ""},
+			"privacy_notice":        map[string]any{"text": "", "default": "", "version": ""},
+			"suitability_statement": map[string]any{"text": "", "default": "", "version": ""},
+		},
 	}
-	if len(want) != 13 {
-		t.Fatalf("%d keys are wanted, not thirteen", len(want))
+	if len(want) != 14 {
+		t.Fatalf("%d keys are wanted, not fourteen", len(want))
 	}
 	if got := read(); !reflect.DeepEqual(got, want) {
 		t.Errorf("an empty read is %v, want %v", got, want)
@@ -156,6 +161,13 @@ func TestTheReadAnswersTheTabsKeys(t *testing.T) {
 	want["colours"], want["logo"], want["backdrop"] = map[string]any{"bg": "#ffffff"}, true, true
 	f.read.Profile, f.read.CoursePosition = "teaching_profile", "hidden"
 	want["profile"], want["course_position"] = "teaching_profile", "hidden"
+	f.read.Documents = app.MemberDocuments{Terms: "t", PrivacyNotice: "p", Suitability: "s", TermsDefault: "td", PrivacyNoticeDefault: "pd",
+		SuitabilityDefault: "sd", TermsVersion: "tv", SuitabilityVersion: "sv"}
+	want["documents"] = map[string]any{
+		"member_terms":          map[string]any{"text": "t", "default": "td", "version": "tv"},
+		"privacy_notice":        map[string]any{"text": "p", "default": "pd", "version": ""},
+		"suitability_statement": map[string]any{"text": "s", "default": "sd", "version": "sv"},
+	}
 	if got := read(); !reflect.DeepEqual(got, want) {
 		t.Errorf("the read is %v, want %v", got, want)
 	}

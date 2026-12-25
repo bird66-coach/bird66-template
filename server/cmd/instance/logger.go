@@ -39,6 +39,9 @@ var allowedKeys = map[string]bool{
 	"model": true,
 	// Which key was rotated or retired: one of storage's two words.
 	"purpose": true,
+	// A front-door step, one of core's four words, and what sign-up waits for, app's six.
+	"step":    true,
+	"missing": true,
 }
 
 // fixedMessages are the messages the logger writes. Any other message is replaced with
@@ -101,6 +104,11 @@ var fixedMessages = map[string]bool{
 	"signing key rotated":              true,
 	"signing key retired":              true,
 	"outbound hosts":                   true,
+	"front door step recorded":         true,
+	"front door refused":               true,
+	"front door declined":              true,
+	"member sign-up open":              true,
+	"member sign-up closed":            true,
 }
 
 // newLogger is the standard library's text handler to w, keeping only the allowed keys and

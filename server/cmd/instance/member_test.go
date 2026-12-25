@@ -46,8 +46,20 @@ const (
 )
 
 // withTheRelay is a snapshot that holds a complete record of the relay's terms.
-var withTheRelay = app.Snapshot{ProcessorTerms: []core.ProcessorTerms{{Party: core.Party{Role: core.RoleMailRelay, Host: "mail.example"},
-	Name: "Example Mail", TermsVersion: "v1", Training: "off", HumanAccess: "none", DPA: "2026-01-01"}}}
+var withTheRelay = forMembers(app.Snapshot{ProcessorTerms: []core.ProcessorTerms{{Party: core.Party{Role: core.RoleMailRelay, Host: "mail.example"},
+	Name: "Example Mail", TermsVersion: "v1", Training: "off", HumanAccess: "none", DPA: "2026-01-01"}}})
+
+// forMembers is a snapshot with what the front door and sign-up need of one: a profile and the
+// four texts. With retentionDays in the configuration, somebody new may sign up.
+func forMembers(s app.Snapshot) app.Snapshot {
+	s.Profile, s.HasProfile = core.ProfileSetting{Profile: core.ProfileTeaching, CoursePosition: "hidden"}, true
+	s.Documents = core.MemberDocuments{
+		Purpose: "A place to practise.", Terms: "Be kind to the mentor.", PrivacyNotice: "We keep little.", Suitability: "Not for an emergency.",
+	}
+	return s
+}
+
+const retentionDays = 30
 
 // post is one the relay was given, with the code in it.
 type post struct{ to, code string }
@@ -79,8 +91,9 @@ func openMembers(t *testing.T, log *slog.Logger) *members {
 func openDoors(t *testing.T, log *slog.Logger, consoleAt, appAt string) *members {
 	t.Helper()
 	return openWith(t, log, config.Config{
-		Console: config.ConsoleConfig{Origin: "https://" + consoleAt, Host: consoleAt, RPID: consoleAt, OperatorEmail: operatorAddress, Mail: config.MailConfig{Host: relayHost}},
-		App:     config.AppConfig{Origin: "https://" + appAt, Host: appAt, RPID: appAt, ClientIPHeader: "X-Real-IP"},
+		Console:              config.ConsoleConfig{Origin: "https://" + consoleAt, Host: consoleAt, RPID: consoleAt, OperatorEmail: operatorAddress, Mail: config.MailConfig{Host: relayHost}},
+		App:                  config.AppConfig{Origin: "https://" + appAt, Host: appAt, RPID: appAt, ClientIPHeader: "X-Real-IP"},
+		ConsentRetentionDays: retentionDays,
 	}, nil)
 }
 
@@ -202,8 +215,10 @@ const requested, signedIn = `{"status":"requested"}`, `{"status":"signed_in"}`
 func errorIs(code string) string { return `{"error":"` + code + `"}` }
 func asking(email string) string { return `{"email":"` + email + `"}` }
 func typing(code string) string  { return `{"code":"` + code + `"}` }
+
+// stateIs is the state's answer. In these tests what opens sign-in opens sign-up with it.
 func stateIs(open, in bool) string {
-	return fmt.Sprintf(`{"open":%v,"provider":"","signed_in":%v}`, open, in)
+	return fmt.Sprintf(`{"open":%[1]v,"provider":"","sign_up":%[1]v,"signed_in":%[2]v}`, open, in)
 }
 func (b *browser) ask(email string) {
 	b.m.t.Helper()

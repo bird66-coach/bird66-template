@@ -6,6 +6,9 @@ export const businessLabels: Record<string, string> = {
   tagline: copy['console.business.tagline.label'],
   domain: copy['console.business.domain.label'],
   intended_purpose: copy['console.business.purpose.label'],
+  member_terms: copy['console.business.documents.terms'],
+  privacy_notice: copy['console.business.documents.privacy'],
+  suitability_statement: copy['console.business.documents.suitability'],
   colours: copy['console.business.colours.heading'],
   profile: copy['console.business.profile.heading'],
 };
