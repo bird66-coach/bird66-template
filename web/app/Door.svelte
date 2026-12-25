@@ -238,7 +238,7 @@
   }
 </script>
 
-<svelte:element this={within ? 'section' : 'main'} class={within ? 'door within' : 'door'}>
+<svelte:element this={within ? 'section' : 'main'} class="door" class:within>
   {#if step === 'email'}
     <svelte:element this={within ? 'h2' : 'h1'} class="title" bind:this={heading} tabindex="-1">{t.heading}</svelte:element>
     {#if open}
