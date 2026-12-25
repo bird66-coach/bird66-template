@@ -4,7 +4,7 @@ baseline_commit: 0614afb
 
 # Story 4.3: Members register and use a passkey
 
-Status: review
+Status: done
 
 <!-- Created 25 December 2026 by bmad-create-story, in an unattended session, against 0614afb, which is `main` after Story 4.2's create step (#26). Every cite is against 0614afb unless it names the archive, which is read at its own `main`, 855e1b3.
 
@@ -163,6 +163,7 @@ docs/setup-guide.md                 one paragraph
    | More than 20 begun by this member in an hour | 429 `too_many_requests` |
    | The member has ten passkeys | 409 `passkey_full` |
    | 10,000 registrations are live | 503 `busy` |
+   | The member's row has gone since the guard read the token | 401 `signed_out`, the cookie cleared (added at the code review, 25 December 2026: the build had it, the table not) |
    | The database fails | 503 `unavailable` |
    | Otherwise | 200 `{"ceremony": …, "options": …}` |
 
@@ -470,6 +471,32 @@ In Firefox: the door, the offer, "Not now", both sizes, and the button with no a
 
 **Not verified.** No real authenticator, phone or password manager was used, no Safari, and no screen reader. Nothing ran on a deployed instance. The iOS, Android and voice image jobs were not run here, since nothing under them changed.
 
+### Code review
+
+**Reviewed 25 December 2026 by an unattended session on Fable 5.1 (claude-fable-5-1), on `story/4-3-develop`, pull request #46,** in two sessions: the first ran the three reviewers and wrote the patches, and stopped at a usage limit before committing anything; the second read its transcript and its uncommitted patches, checked each against the tree, and ran every check again. The change reviewed is `git diff origin/main...HEAD`, with `main` at b2e925e (Story 3.7) merged in at 2370af5 before the record.
+
+**One round** (`.autopilot/rounds-review`, 12:39): the skill's three parallel readers, each on Fable 5.1, over the whole diff against this file. 15 findings, 13 distinct (two were raised by two readers). No second round: nothing was outright wrong in what a member can do.
+
+- **Patched, 7,** each with the test that would have found it (89868d5):
+  - The seam check's rule that `passkeytest` is for tests alone skipped the trees under `cmd` and `storage` along with the store limb, and `cmd` is what becomes the binary. It reads every non-test file now; two planted files hold it. (Two readers.)
+  - `relyingParty` read a numeric last label by `ParseUint` in base 0 alone, which lets `08` and a label past uint64 through. A numeric label is now digits alone, however many, or what Go reads as an integer in any base: the library's own check (`protocol.ValidateRPID`). Rows for both, and the console's origin is held to the same refusals as the app's, with rows of its own. (Two readers.)
+  - The shared `FinishGet` handed a find that named nobody, with no error, to the library as a nil pointer, which the library would have taken as a user. It is refused; `TestNobodyFoundIsRefused`.
+  - The routes' body test named `verify` where the table above says `code`; it names both, and reads 64 KiB exactly and refuses one byte over.
+  - The two-doors test's comment named AC 3; it holds AC 4.
+  - The console's origin had no test rows for the refusals the record claims for both doors.
+  - Decision 5's `begin` table lacked the `signed_out` row the build has; added above.
+- **Deferred, 2,** in `deferred-work.md` under this review: no index on `member_credential.member_id`, which every lookup filters by; and `Fresh` measures a sign-in's age by the wall clock, so a host clock stepped back reopens the five minutes by as much.
+- **To the owner, 1:** inside the five minutes, a browser left signed in or a cookie stolen then can add a passkey nobody can remove, and the member is not told. Written under decision 3 in the owner-queue file, to be read with decision 1.
+- **Dismissed, 3.** That refusing a one-label host misreads the library and tightens the console undocumented: the library's `ValidateRPID` refuses a one-label host but `localhost`, a numeric last label, a label over 63 and a name over 253 (`protocol/utils.go`, `validateDomainString`), so the settings only move a refusal the instance would make anyway to one that names the variable, and the guide's path for the console is `console.<your domain>`. That a browser-side failure at a registration is not logged: it never reaches the instance, and the owner's first test shows a misconfigured origin. That the door writes state after a passkey sign-in may have unmounted it: Svelte 5 drops the write, and the words show only where the door still stands.
+
+**Checked by the second session, on the merged tree:** gofmt, vet, `go test -race -count=1 -p 4 ./...` against Postgres with `INSTANCE_REQUIRE_DB=1` (43 packages ok), the seam check (20 assertions), schema (24 tables, 124 columns), isolation, protocol and pack checks, denyscan and the boundary gate over the tree and over the branch's commits, the forms scan before each commit, the web check and build with the committed copy identical to it. Not run here: the deploy check and the iOS, Android and voice jobs, which CI runs on the head commit.
+
+**The mutation table, run again by the second session:** 58 rows, every one red with the FAIL line of its named test, in two scratch worktrees at 2370af5, each left clean. The developer's 29 rows as 43 breaks, every row, since nearly every one guards a refusal, a gate or a floor item; 8 for the tests the table named no row for (`TestEveryAppResponseCarriesItsHeaders`, `TestNoTokenLeavesButInItsCookie`, `TestTheRouteListIsPinned`, `TestNoSupplierOnTheMemberPath`, `TestAPartyNeedsItsSettings`, `TestTheConsoleOffersTheLibrarysAlgorithms`, `TestEveryMigrationIsPinned`, and the identifier CHECK dropped against `TestThePasskeyStore`); 7 for the review's patches (the seam check skipping `cmd` again; the numeric label by `ParseUint` alone; a nil user handed on; `code` taking 8 KiB; one label, a label over 63 and no numeric label admitted for the console).
+
+**The walk, repeated on the merged tree** with the development's driver, in headless Chrome with a virtual authenticator and in Firefox without one: every row of the table above showed the same words, and the console's door made and used its passkey with Story 3.7's Persona and voice tab now in its menu. Nothing on a real device, in Safari or with a screen reader.
+
+**Not re-checked by any independent agent:** the patches. The session that wrote them stopped before committing; the second read each, ran its tests and its mutation rows, and committed them.
+
 ### File List
 
 New:
@@ -542,3 +569,4 @@ And this file, `deferred-work.md`, `sprint-status.yaml` and the owner-queue file
 
 - 25 December 2026: created by an unattended session under the owner's standing instructions of 24 December 2026, against 0614afb. Four rulings listed for the owner's read and each taken under delegation; no changeset; the owner-queue file started. Status ready-for-dev.
 - 25 December 2026: developed by an unattended session (claude-opus-5-6) on `story/4-3-develop`, from af574c2. Corrected against the tree: facts 1 and 10; the migration's number is 0011; mutation rows 11 and 20 name every test that holds them. Every task done; the owner's three tests wait in the owner-queue file. No further ruling. Status review.
+- 25 December 2026: reviewed by an unattended session (claude-fable-5-1) on `story/4-3-develop`, PR #46: 13 findings, 7 patched, 2 deferred, 1 to the owner, 3 dismissed; 58 mutation rows red; `main` with Story 3.7 merged in; the walk repeated. Decision 5's `begin` table gains its `signed_out` row. No ruling taken. Status done.

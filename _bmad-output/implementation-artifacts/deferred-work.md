@@ -698,6 +698,11 @@ The first eight are the story's own list, "Owed to later stories"; a ruling or a
 - **Story 6.7 and Story 12.1, with the figures.** A second blind trial, in the development, refused 25 of 60 planted lines by the persona rules alone, and 29 or 30 with the prepared lists. Some that passed were plain statements. The filter and the fixtures carry more of CCR-03, CCR-13 and CCR-30 than the save does.
 - **Whichever story next changes the persona rules: two honest sentences they refuse** [`server/core/personarules.go`, `roles` and `clauseBreak`]. "Speak as British English speakers do." reads as a name, by the capital after "as"; "You are not a doctor, nurse or therapist." ends its denial at the first comma. Both follow decision 3 as written. A change needs its example in `personarules_test.go`, and must still refuse "Speak as Jane Smith would." and "Do not be cold, flirt a little."
 
+## Deferred from: code review of 4-3-members-register-and-use-a-passkey (2026-12-25)
+
+- **Story 8.4, or whichever story first reads `member_credential` by member at scale.** The table's one index is its primary key on `credential_id`; `PasskeyIDs` and `Passkey` filter by `member_id`, and a member's deletion makes PostgreSQL scan the table for the foreign key. Harmless at ten passkeys a member and today's counts. An index on `member_id` is a migration of its own when it is wanted.
+- **Story 8.1, which reuses `Fresh`.** It measures a sign-in's age by the wall clock, the token's `iat` against `Now`, with no monotonic reading. A host clock stepped back after the five minutes reopens them by as much, for adding a passkey today and for what 8.1 guards tomorrow. `Check` refuses a token from the future, so the step must be smaller than the sign-in's age. A line, not a patch.
+
 ## Deferred from: code review of 3-7-write-the-persona-and-manner (2026-12-25)
 
 Found at the code review and left, each with where it sits. A decision or a ruling cited by number alone is Story 3.7's. The rules are fixed word rules by ruling 1, so each of these is a line they let through or refuse at their stated edge, and each needs its example in `personarules_test.go` when it is taken up.
