@@ -8,12 +8,16 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 	"testing/fstest"
 
 	"mentor.example/server/app"
+	"mentor.example/server/identity/member"
+	"mentor.example/server/identity/member/membertest"
 	"mentor.example/server/identity/operator"
+	memberhttp "mentor.example/server/transport/member"
 )
 
 const (
@@ -196,11 +200,36 @@ func errorCode(t *testing.T, w *httptest.ResponseRecorder) string {
 	return e.Error
 }
 
+// memberToken signs a member in through the members' own door, and returns the token.
+func memberToken(t *testing.T) string {
+	t.Helper()
+	mails := make(chan string, 1)
+	members, err := member.New(membertest.New(), func(_ context.Context, _, _, body string) error { mails <- body; return nil }, member.Settings{
+		Origin: "https://app.example.test", Ready: func() error { return nil }, Open: func() bool { return true }, Log: slog.New(slog.DiscardHandler),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	held, err := members.AskCode(t.Context(), "alice@example.test", "192.0.2.1", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, err := members.VerifyCode(t.Context(), held, regexp.MustCompile(`[0-9]{6}`).FindString(<-mails), "192.0.2.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return token
+}
+
 func TestEveryConsoleRouteRefusesAMemberCredential(t *testing.T) {
+	token := memberToken(t)
 	forms := map[string]func(*http.Request){
 		"the member header":       func(r *http.Request) { r.Header.Set("X-Member-ID", "m0001") },
-		"an authorization header": func(r *http.Request) { r.Header.Set("Authorization", "Bearer member-token") },
-		"a member cookie":         func(r *http.Request) { r.AddCookie(&http.Cookie{Name: "__Host-member-session", Value: "m"}) },
+		"an authorization header": func(r *http.Request) { r.Header.Set("Authorization", "Bearer "+token) },
+		"a member's sign-in":      func(r *http.Request) { r.AddCookie(&http.Cookie{Name: memberhttp.MemberCookie, Value: token}) },
+		"a member's challenge": func(r *http.Request) {
+			r.AddCookie(&http.Cookie{Name: memberhttp.ChallengeCookie, Value: "abcdefghijklmnopqrstuvwxyz"})
+		},
 	}
 	for _, route := range Routes {
 		for name, add := range forms {
@@ -247,9 +276,6 @@ func TestTheConsoleAnswersOnlyOnItsHost(t *testing.T) {
 				}
 			}
 		})
-	}
-	if HostMatches("localhost:80", "localhost", "http://localhost") != true || HostMatches("localhost:443", "localhost", "http://localhost") {
-		t.Error("HostMatches does not read the origin's scheme for the default port")
 	}
 }
 

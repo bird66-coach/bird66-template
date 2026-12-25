@@ -318,7 +318,7 @@ func TestLogScanPath7GitHub(t *testing.T) {
 	unconnected.GitHub = config.GitHubConfig{Repository: githubtest.Repository}
 	store := console.New(pools.DB(roles.Console))
 	mount := func(cfg config.Config) http.Handler {
-		return routes(cfg, draftDoor{}, store, ps, testLexicon(t),
+		return routes(cfg, draftDoor{}, nil, store, ps, testLexicon(t),
 			newPublishing(context.Background(), always, cfg, hub.URL, store, ps, testLexicon(t), instanceBuild, time.Now, log), false, func() error { return nil }, time.Now, log)
 	}
 	on, off := mount(cfg), mount(unconnected)

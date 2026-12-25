@@ -17,7 +17,7 @@ An operator the supplier has accepted generates their own private repository fro
 
 ## Web
 
-The web app, the embed frame and the console are one Svelte, Vite and TypeScript codebase in `web/`. It needs Node 24 and npm, as above. `.npmrc` refuses another Node major and runs no package's install script. The build is committed in `server/transport/web/static/`, which the instance embeds. The console is served on its own origin (see "The console" below); the app and the embed frame are not served yet. The commands are under "Test" below.
+The web app, the embed frame and the console are one Svelte, Vite and TypeScript codebase in `web/`. It needs Node 24 and npm, as above. `.npmrc` refuses another Node major and runs no package's install script. The build is committed in `server/transport/web/static/`, which the instance embeds. The console and the member app are each served on their own origin (see "The console" and "The member app" below); the embed frame is not served yet. The commands are under "Test" below.
 
 ## Run the server
 
@@ -46,6 +46,16 @@ The operator's console is served only on its own origin, `INSTANCE_CONSOLE_ORIGI
 On the first visit the console offers to send a six-digit code to `INSTANCE_OPERATOR_EMAIL` through the relay. The code works once, for ten minutes, and sets up a passkey on the device. Later visits sign in with the passkey. The code path stays open, to set up a passkey on another device. The relay is used over TLS only: STARTTLS that must succeed, or implicit TLS.
 
 Locally, run the instance with `INSTANCE_CONSOLE_ORIGIN=http://localhost:<port>`, the port of `INSTANCE_ADDR`, and open that address in Chromium or Firefox. They treat `localhost` as secure, so its `__Host-` cookies and passkeys work over plain HTTP. The console refuses `127.0.0.1`: a passkey's relying-party ID cannot be an IP address. Codes, passkey challenges and sessions live in the instance's memory: a restart signs the operator out.
+
+## The member app
+
+Members sign in on the app's own origin, `INSTANCE_APP_ORIGIN`, which is never the console's host. With it unset no member route is mounted, and the instance logs `member app not configured`. A member gives an email address and gets a six-digit code through the operator's relay. The code works once, for ten minutes, in the browser that asked for it, and five wrong tries spend it. The first sign-in makes the member's row in the instance's own database. A member stays signed in on that browser for thirty days, or until they sign out.
+
+Sign-in is open only while the served revision holds a complete record of the mail relay's terms (the console's **Vendors and processors** tab). Until then the page says that sign-in is not open here yet.
+
+The limits on codes, attempts and new members are kept in memory, and a restart forgets them. They count by address and by the client's internet address, which is never logged or stored. Behind a proxy, set `INSTANCE_CLIENT_IP_HEADER` to the header in which that proxy gives the client's address: without it every visitor counts as one. Set it only to a header the proxy writes itself, since a client can send any header.
+
+Locally, run the instance with the console on `http://localhost:<port>` and `INSTANCE_APP_ORIGIN=http://app.localhost:<port>`, the same port, and open both in Chromium or Firefox. Cookies ignore ports, so `localhost` on another port would share the console's.
 
 ## Test
 
@@ -193,6 +203,8 @@ The instance reads these. It also refuses to start while any variable, under any
 | `INSTANCE_MAIL_USERNAME` | none: no authentication | no | — |
 | `INSTANCE_MAIL_PASSWORD` | none | with a username | it is set without a username, or unset with one |
 | `INSTANCE_MAIL_FROM` | none | with the console | it is not one plain address |
+| `INSTANCE_APP_ORIGIN` | none: no member app | no | as `INSTANCE_CONSOLE_ORIGIN`, except that `http://` is also taken for a name under `.localhost`; or its host name is the console's, on any port; or it is the supplier's domain or sits under one; or it is set without `INSTANCE_CONSOLE_ORIGIN`, since codes go out through the console's relay |
+| `INSTANCE_CLIENT_IP_HEADER` | none: the connection's own address | no | it is not a header name of letters, digits and hyphens, at most 64 |
 | `INSTANCE_GITHUB_REPOSITORY` | none: nothing can be published | with either of the two below | it is not `owner/name` as GitHub writes them. With it set, `api.github.com` joins the outbound allow-list |
 | `INSTANCE_GITHUB_APP_ID` | none: no GitHub App is connected | with the private key | it is not a number, or it is set without the private key |
 | `INSTANCE_GITHUB_APP_PRIVATE_KEY` | none | with the App's id | it is not the PEM text of an RSA private key of at least 2048 bits, or it is set without the id. A value on one line may write its line breaks as `\n` |

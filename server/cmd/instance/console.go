@@ -11,6 +11,7 @@ import (
 	"mentor.example/server/app"
 	"mentor.example/server/config"
 	"mentor.example/server/core"
+	"mentor.example/server/identity/member"
 	"mentor.example/server/identity/operator"
 	"mentor.example/server/infra/extract"
 	"mentor.example/server/infra/mail"
@@ -19,6 +20,7 @@ import (
 	"mentor.example/server/storage/roles"
 	"mentor.example/server/transport"
 	consolehttp "mentor.example/server/transport/console"
+	"mentor.example/server/transport/surface"
 )
 
 // consoleDoor is the operator's door as the console's routes use it. transport/console keeps
@@ -36,18 +38,24 @@ type consoleDoor interface {
 	SignOut(id string)
 }
 
-// newDoor builds the operator's door, or returns nil when no console is configured.
-func newDoor(cfg config.Config, pools *roles.Pools) (consoleDoor, error) {
+// newRelay builds the client of the mail relay, which both doors send their codes by, or
+// returns nil when no console is configured: an app is refused without one.
+func newRelay(cfg config.Config) (*mail.Relay, error) {
 	if !cfg.Console.Enabled() {
 		return nil, nil
 	}
 	m := cfg.Console.Mail
-	relay, err := mail.New(mail.Settings{
+	return mail.New(mail.Settings{
 		Host: m.Host, Port: m.Port, TLS: m.TLS, Username: m.Username, Password: m.Password,
 		From: m.From, HELO: cfg.Console.RPID, Timeout: 15 * time.Second,
 	})
-	if err != nil {
-		return nil, err
+}
+
+// newDoor builds the operator's door, or returns nil when there is no relay, and so no
+// console.
+func newDoor(cfg config.Config, pools *roles.Pools, relay *mail.Relay) (consoleDoor, error) {
+	if relay == nil {
+		return nil, nil
 	}
 	door, err := operator.New(storeop.New(pools.DB(roles.Identity)), relay.Send, operator.Settings{
 		RPID: cfg.Console.RPID, Origin: cfg.Console.Origin, OperatorEmail: cfg.Console.OperatorEmail,
@@ -58,21 +66,23 @@ func newDoor(cfg config.Config, pools *roles.Pools) (consoleDoor, error) {
 	return door, nil
 }
 
-// routes returns the root handler: the member surfaces' routes and, when there is a door,
-// the console's own origin split off to the console's. The probes answer on both. The write
+// routes returns the root handler: the member surfaces' routes, the app's among them when
+// there is one, and, when there is a door, the console's own origin split off to the
+// console's. The probes answer on both. The write
 // path is built here, once, over the console store; lexicon is asked at every save.
 //
 // The member surfaces read what the publisher serves, and nothing else sets it: a draft
 // never reaches one.
-func routes(cfg config.Config, door consoleDoor, store *console.Store, ps *packState,
+func routes(cfg config.Config, door consoleDoor, members *member.Service, store *console.Store, ps *packState,
 	lexicon func() *core.CompiledLexicon, pub publishing, voiceConfigured bool, ready func() error,
 	now func() time.Time, log *slog.Logger) http.Handler {
-	member := http.NewServeMux()
-	transport.Health(member, ready)
-	transport.Theme(member, pub.publisher.Served)
+	surfaces := http.NewServeMux()
+	transport.Health(surfaces, ready)
+	transport.Theme(surfaces, pub.publisher.Served)
+	mountMember(surfaces, cfg, members, log)
 	if door == nil {
 		log.Info("console not configured")
-		return member
+		return surfaces
 	}
 	window, known := cfg.Model.CoachWindow()
 	write, inUse := app.NewWriter(store, lexicon, ps.verified, now,
@@ -89,14 +99,14 @@ func routes(cfg config.Config, door consoleDoor, store *console.Store, ps *packS
 		},
 	})
 	log.Info("console mounted")
-	return split(cfg.Console.Host, cfg.Console.Origin, mux, member)
+	return split(cfg.Console.Host, cfg.Console.Origin, mux, surfaces)
 }
 
 // split sends a request for the console's host to console and every other to app. It hands
 // on the same request, so the access log around it still reads the matched route.
 func split(consoleHost, consoleOrigin string, console, app http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if consolehttp.HostMatches(r.Host, consoleHost, consoleOrigin) {
+		if surface.HostMatches(r.Host, consoleHost, consoleOrigin) {
 			console.ServeHTTP(w, r)
 			return
 		}

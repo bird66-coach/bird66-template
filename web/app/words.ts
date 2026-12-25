@@ -1,0 +1,18 @@
+import { Refused } from './api';
+import copy from './copy.json';
+
+const words: Record<string, string> = {
+  bad_address: copy['sign_in.bad_address'],
+  code_wrong: copy['sign_in.code_wrong'],
+  code_spent: copy['sign_in.code_spent'],
+  code_gone: copy['sign_in.code_gone'],
+  too_many_requests: copy['sign_in.too_many'],
+  sign_in_closed: copy['sign_in.closed'],
+  not_ready: copy['app.unreachable'],
+  unavailable: copy['app.unreachable'],
+};
+
+// wordsFor is what the page says of a call that failed.
+export function wordsFor(err: unknown): string {
+  return (err instanceof Refused && words[err.code]) || copy['sign_in.failed'];
+}

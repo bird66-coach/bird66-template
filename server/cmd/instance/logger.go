@@ -79,6 +79,13 @@ var fixedMessages = map[string]bool{
 	"publish pass failed":              true,
 	"github call failed":               true,
 	"export cut short":                 true,
+	"member app mounted":               true,
+	"member app not configured":        true,
+	"sign-in code sent":                true,
+	"sign-in code not sent":            true,
+	"member signed in":                 true,
+	"sign-in refused":                  true,
+	"sign-in key created":              true,
 }
 
 // newLogger is the standard library's text handler to w, keeping only the allowed keys and

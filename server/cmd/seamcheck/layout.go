@@ -918,6 +918,12 @@ var routes = []string{
 	"POST /v1/console/publish",
 	"POST /v1/console/github/begin",
 	"POST /v1/console/github/finish",
+	// The member app, served only on its own origin (AD-17). Its page, assets and licences
+	// have the console's three patterns, on another host.
+	"GET /v1/member/state",
+	"POST /v1/sign-in/code",
+	"POST /v1/sign-in/verify",
+	"POST /v1/sign-out",
 	// The served theme's stylesheet, which the member surfaces link.
 	"GET /v1/theme.css",
 }

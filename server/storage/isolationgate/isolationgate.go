@@ -252,6 +252,12 @@ func Expected(prefix, schemaName string, sched schedule.Schedule) Matrix {
 	add(roles.Identity, "table", "operator_user", "INSERT")
 	add(roles.Identity, "table", "operator_credential", "SELECT")
 	add(roles.Identity, "table", "operator_credential", "INSERT")
+	// Sign-in with an emailed code (Story 4.2) finds and makes the member row, and makes and
+	// reads the key that signs the sign-in token.
+	add(roles.Identity, "table", "member", "SELECT")
+	add(roles.Identity, "table", "member", "INSERT")
+	add(roles.Identity, "table", "sealed_key", "SELECT")
+	add(roles.Identity, "table", "sealed_key", "INSERT")
 	for _, t := range sched.MemberLinkedTables() {
 		add(roles.Export, "table", t, "SELECT")
 		add(roles.Deletion, "table", t, "DELETE")
