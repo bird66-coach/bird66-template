@@ -65,6 +65,7 @@ type fakeWriter struct {
 	reached *int
 	err     error
 	read    app.Business
+	safety  app.Safety
 	tab     app.Knowledge
 	pages   int
 	author  app.Author
@@ -92,6 +93,10 @@ func (f *fakeWriter) Image(_ context.Context, slot string) (string, []byte, erro
 		return "", nil, f.err
 	}
 	return "image/png", []byte("a png"), nil
+}
+func (f *fakeWriter) Safety(context.Context) (app.Safety, error) {
+	*f.reached++
+	return f.safety, f.err
 }
 func (f *fakeWriter) DraftStylesheet(context.Context) (string, error) {
 	*f.reached++
@@ -161,11 +166,16 @@ func request(pattern string) *http.Request {
 	}
 	var body io.Reader
 	if method == http.MethodPost {
-		// Every POST's handler can parse it: each reads its own members.
-		body = strings.NewReader(`{"code":"123456","parent":"","field":"name","value":"x","data":"","revision_id":"r1","organisation":false,"state":"s"}`)
-		if pattern == ProcessorsSavePath { // which takes its own members and no other
-			body = strings.NewReader(`{"parent":"","field":"processor_terms","value":{"role":"mail_relay","vendor":"","host":"mail.example","record":null}}`)
+		// Every POST's handler can parse it: each reads its own members, and two routes take no
+		// other.
+		text := `{"code":"123456","parent":"","field":"name","value":"x","data":"","revision_id":"r1","organisation":false,"state":"s"}`
+		switch pattern {
+		case MarketsSavePath:
+			text = `{"parent":"","field":"no_decision_turn","value":"on"}`
+		case ProcessorsSavePath:
+			text = `{"parent":"","field":"processor_terms","value":{"role":"mail_relay","vendor":"","host":"mail.example","record":null}}`
 		}
+		body = strings.NewReader(text)
 	}
 	r := httptest.NewRequest(method, "https://"+host+p, body)
 	if method == http.MethodPost {
@@ -444,8 +454,8 @@ func unguarded(src string) []string {
 }
 
 func TestEveryRouteIsGuarded(t *testing.T) {
-	if len(Routes) != 29 {
-		t.Fatalf("%d routes, want twenty-nine", len(Routes))
+	if len(Routes) != 31 {
+		t.Fatalf("%d routes, want thirty-one", len(Routes))
 	}
 	// Every registration in the source passes through guard; a plant without it is found.
 	if got := unguarded("\tmux.Handle(StatePath, http.HandlerFunc(g.state))\n\tmux.HandleFunc(\"GET /x\", g.state)\n"); len(got) != 2 {

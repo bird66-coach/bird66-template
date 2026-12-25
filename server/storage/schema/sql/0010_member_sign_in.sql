@@ -1,4 +1,4 @@
--- 0009: the member row and the sealed keys are held as sign-in writes them (Story 4.2; AD-9,
+-- 0010: the member row and the sealed keys are held as sign-in writes them (Story 4.2; AD-9,
 -- AD-10, AD-17). 0002 made both tables with their keys alone and left their vocabulary to
 -- the first writer.
 --

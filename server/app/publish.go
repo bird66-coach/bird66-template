@@ -38,6 +38,7 @@ const (
 	wordBranchMoved      = "branch_moved"
 	wordRerunNeeded      = "rerun_needed"
 	wordOverlayRefused   = "overlay_refused"
+	wordMarketUncovered  = "market_uncovered"
 	wordColoursRefused   = "colours_refused"
 	wordProfileRefused   = "profile_refused"
 	wordTermsRefused     = "processor_terms_refused"
@@ -131,7 +132,7 @@ type fault struct{ revision, word string }
 // in hand ends when life does.
 func NewPublisher(life context.Context, s PublisherSettings) *Publisher {
 	return &Publisher{
-		PublisherSettings: s, store: s.Store, compose: core.Compose, life: life,
+		PublisherSettings: s, store: s.Store, compose: core.CheckOverlays, life: life,
 		turn: make(chan struct{}, 1), wake: make(chan struct{}, 1), look: look{word: wordNotReadYet},
 		reasons: map[string]verdict{}, since: map[string]time.Time{}, judged: map[string]time.Time{},
 	}
@@ -467,7 +468,8 @@ func (p *Publisher) whole(ctx context.Context, id string) (core.Snapshot, []byte
 	return snap, manifest, err
 }
 
-// checked runs every check over every file of a snapshot, and composes it with the pack.
+// checked runs every check over every file of a snapshot, and composes it with the pack. A
+// list the pack refuses and a market with no cover are findings, as they are at a save.
 func (p *Publisher) checked(snap core.Snapshot) error {
 	lexicon := p.Lexicon()
 	if lexicon == nil {
@@ -487,6 +489,12 @@ func (p *Publisher) checked(snap core.Snapshot) error {
 			out = append(out, finding(f))
 		}
 		return refusal(out, maxFindings)
+	}
+	if _, err := p.compose(p.Pack(), snap.Bodies); err != nil {
+		if one, ok := composedFinding(err, snap.Bodies); ok {
+			return refusal([]Finding{one}, maxFindings)
+		}
+		return &Blocked{Word: overlayWord(err)}
 	}
 	if _, word, err := servable(snap, "", p.Pack(), p.compose); err != nil {
 		return &Blocked{Word: word}

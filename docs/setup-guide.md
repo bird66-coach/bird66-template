@@ -163,6 +163,8 @@ Its variables:
 | `INSTANCE_APP_ORIGIN` | yours, once the app has a domain: its origin, such as `https://app.<your domain>` | The member app's origin. Leave it off until then ("The app's origin", below): the instance starts without it and serves no member app. |
 | `INSTANCE_CLIENT_IP_HEADER` | `X-Real-IP` | The header in which Railway gives a visitor's address. The limits on sign-in count by it. |
 
+The instance does not start while a variable whose name begins `INSTANCE_` is set and is not one it reads: its log names the variable, and you remove it or correct its spelling. This also happens when you go back to an older version after setting a variable that only the newer one reads.
+
 `INSTANCE_MAIL_PORT` and `INSTANCE_MAIL_TLS` are not set: they keep their defaults, `587` and `starttls`. Set them on the instance if your relay uses implicit TLS on another port. The three `INSTANCE_GITHUB_` variables come later, in "Connect GitHub". Every other variable the instance reads keeps its default; the README's "Configuration" lists them.
 
 ### Connect the repository and deploy

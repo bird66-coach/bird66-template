@@ -651,7 +651,7 @@ In the headless Firefox a button did not react to Enter or Space, and neither di
 - `server/storage/member/member.go`
 - `server/storage/member/member_test.go`
 - `server/storage/schema/member_test.go`
-- `server/storage/schema/sql/0009_member_sign_in.sql`
+- `server/storage/schema/sql/0010_member_sign_in.sql` (0009 until the code review merged `main`, where Story 3.8's 0009 had landed first)
 - `server/transport/member/member.go`
 - `server/transport/member/member_test.go`
 - `server/transport/surface/surface.go`
@@ -709,3 +709,4 @@ In the headless Firefox a button did not react to Enter or Space, and neither di
 - 25 December 2026, development, corrections where the tree has moved since 9e47392 (the text above is left as written): Stories 3.2, 3.4, 3.5, 3.6 and 4.1 are on `main` as code (facts 1 and 2); `MayServe` is on `app.Served`, at `server/app/served.go:73`; the migration is 0009; the console had 25 routes and the seam check 33 patterns, not 12 and 19, and the list is 41 with Story 3.6's and this story's; the console's origin check in `config.go` is `surfaceOrigin`, now used for both origins; path 7 of the log scan was taken; what keeps a running instance's sign-in closed is Story 3.1's Group S, not Story 3.4.
 - 25 December 2026: developed by an unattended session. The changeset to AD-9 applied, awaiting ratification. 39 mutation rows red, two more of the session's own, one validation round with 12 findings, 6 of them mended. Walked in Chrome and Firefox. Status review.
 - 25 December 2026: reviewed by an unattended session on Fable 5.1. 24 findings: 2 patched in code (a full limiter makes room for a new key instead of refusing it; a member route is refused before readiness), 3 in the record, 2 deferred to Story 4.4, 17 dismissed. 66 mutation rows red, the review's 20 among them. Three rulings under delegation. Status done.
+- 25 December 2026, at the code review's merge of `main` before shipping: Story 3.8 had landed with migration 0009, so this story's became 0010 (its header, pin and the version test with it; the grants and CHECKs unchanged); the web bundle was rebuilt from the merged sources and the stale assets removed by name; the console's new markets routes call the shared `surface` helpers this story moved; the seam check's pinned route count is 43.

@@ -85,13 +85,13 @@ func routes(cfg config.Config, door consoleDoor, members *member.Service, store 
 		return surfaces
 	}
 	window, known := cfg.Model.CoachWindow()
-	write, inUse := app.NewWriter(store, lexicon, ps.identity, now,
+	write, inUse := app.NewWriter(store, lexicon, ps.verified, now,
 		app.DocumentSettings{Extract: extract.Text, Window: window, ModelKnown: known, Random: rand.Reader}), partiesInUse(cfg)
 	mux := http.NewServeMux()
 	transport.Health(mux, ready)
 	consolehttp.Register(mux, consolehttp.Settings{
 		Host: cfg.Console.Host, Origin: cfg.Console.Origin, Door: door, Log: log,
-		Overview: overviewOf(ps, voiceConfigured, pub.publisher.State),
+		Overview: overviewOf(ps, voiceConfigured, pub.publisher.State, pub.publisher.Served.Current, write.DraftCeiling),
 		Write:    write,
 		Publish:  pub.publisher, Connect: pub.connector,
 		Processors: func(ctx context.Context) (app.Processors, error) {
@@ -116,8 +116,10 @@ func split(consoleHost, consoleOrigin string, console, app http.Handler) http.Ha
 
 // overviewOf is the Overview's state: the pack this process loaded, or why it was refused;
 // whether a GPU is configured; that no member session can start, since no session route is
-// mounted; and where publishing stands.
-func overviewOf(ps *packState, voiceConfigured bool, state func(context.Context) (app.PublishState, error)) func(context.Context) consolehttp.Overview {
+// mounted; where publishing stands; and the spend ceiling, the one in force beside the
+// draft's. Only what is served is in force.
+func overviewOf(ps *packState, voiceConfigured bool, state func(context.Context) (app.PublishState, error),
+	served func() (app.Snapshot, bool), draftCeiling func(context.Context) (int, error)) func(context.Context) consolehttp.Overview {
 	return func(ctx context.Context) consolehttp.Overview {
 		o := consolehttp.Overview{GPU: consolehttp.GPU{Configured: voiceConfigured}, Sessions: "unavailable"}
 		if ps.err != nil {
@@ -127,6 +129,12 @@ func overviewOf(ps *packState, voiceConfigured bool, state func(context.Context)
 		}
 		if st, err := state(ctx); err == nil {
 			o.Publishing = consolehttp.Publishing{Known: true, Gate: st.Gate, Page: st.GatePage, Served: st.Served, Unserved: st.Unserved}
+		}
+		if s, ok := served(); ok {
+			o.Ceiling.Served = &s.Limits.SpendCeilingUSD
+		}
+		if usd, err := draftCeiling(ctx); err == nil {
+			o.Ceiling.Draft = &usd
 		}
 		return o
 	}

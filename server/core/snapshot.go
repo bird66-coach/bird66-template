@@ -110,9 +110,20 @@ func contentPath(path string) (ContentPath, error) {
 //
 // An image is at the path of the format its bytes are in, or it would be served as another
 // type than it is; and a slot holds one image.
+//
+// Whether the operator's own copy may hold the words of the approval list is read from the
+// snapshot's own options, so a publish, a start and CI agree with the save that stored it.
 func CheckSnapshot(l *CompiledLexicon, profile Profile, files map[string][]byte) (found []Finding, ran []CheckRun, err error) {
 	if err := l.compiled(); err != nil {
 		return nil, nil, err // a snapshot of no text would otherwise pass with no lists
+	}
+	options, err := SnapshotOptions(files)
+	if err != nil {
+		return nil, nil, err
+	}
+	var opts []CheckOption
+	if options.PermitsApprovalWords() {
+		opts = append(opts, ApprovalWordsPermitted)
 	}
 	slots := map[string]bool{}
 	for _, path := range slices.Sorted(maps.Keys(files)) {
@@ -124,7 +135,7 @@ func CheckSnapshot(l *CompiledLexicon, profile Profile, files map[string][]byte)
 		if err != nil {
 			return nil, nil, err
 		}
-		own, err := l.CheckKind(p.Kind, profile, value)
+		own, err := l.CheckKind(p.Kind, profile, value, opts...)
 		if err != nil {
 			return nil, nil, err
 		}

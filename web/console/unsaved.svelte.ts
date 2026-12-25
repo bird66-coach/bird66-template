@@ -1,4 +1,4 @@
-import type { Finding, Knowledge, ProcessorRecord } from './api';
+import type { Finding, Knowledge, ProcessorRecord, ResourceRow, StatementSet } from './api';
 
 // What the operator has typed or chosen on a tab and not yet saved. It is held here, and not
 // in the form, because a session that ends puts the door in the form's place: after the
@@ -22,6 +22,27 @@ export const unsaved = $state<{
   colours: null,
   records: {},
   adding: {},
+});
+
+// The same for the Markets and safety tab. A list is null until the operator changes a row of
+// it, and is then the whole list as the form shows it.
+export type Lists = {
+  markets: string[];
+  crisis_resources: ResourceRow[];
+  crisis_statements: StatementSet[];
+  closures: string[];
+};
+
+// began is the draft's list, as text, that the operator started from: a draft that holds
+// another one by now was changed somewhere else, and the form says so before it is saved over.
+export const unsavedMarkets = $state<{
+  lists: { [F in keyof Lists]: Lists[F] | null };
+  began: Partial<Record<keyof Lists, string>>;
+  texts: Record<string, string>;
+}>({
+  lists: { markets: null, crisis_resources: null, crisis_statements: null, closures: null },
+  began: {},
+  texts: {},
 });
 
 // The Knowledge base tab's own: the list as it was last read, the file chosen and its name,

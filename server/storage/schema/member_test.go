@@ -11,7 +11,7 @@ import (
 	"mentor.example/server/storage/dbtest"
 )
 
-// TestTheSignInVocabularyIsHeld tries the five CHECKs of 0009, each by its name.
+// TestTheSignInVocabularyIsHeld tries the five CHECKs of 0010, each by its name.
 func TestTheSignInVocabularyIsHeld(t *testing.T) {
 	db := dbtest.Open(t)
 	ctx := context.Background()

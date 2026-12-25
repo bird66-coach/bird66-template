@@ -72,8 +72,11 @@ func addRevision(t *testing.T, x execer, parent string) string {
 func addFiles(t *testing.T, x execer, revision string) {
 	t.Helper()
 	for _, table := range fileTables {
-		path := "configuration/a.json" // which every table's own bound takes but the one below
-		if table == "processor_terms_file" {
+		path := "configuration/a.json" // which every table's own bound takes but the two below
+		switch table {
+		case "overlay_file":
+			path = "overlays/a.json"
+		case "processor_terms_file":
 			path = "processor-terms/a.json"
 		}
 		mustExec(t, x, `INSERT INTO `+table+` (revision_id, path, body, sha256) VALUES ($1, $2, 'x', $3)`, revision, path, digest(t))

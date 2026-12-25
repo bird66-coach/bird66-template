@@ -16,6 +16,8 @@ const words: Record<string, string> = {
   branch_moved: copy['console.publish.word.branch_moved'],
   rerun_needed: copy['console.publish.word.rerun_needed'],
   overlay_refused: copy['console.publish.word.overlay_refused'],
+  market_uncovered: copy['console.publish.word.market_uncovered'],
+  profile_refused: copy['console.publish.word.profile_refused'],
   colours_refused: copy['console.publish.word.colours_refused'],
   processor_terms_refused: copy['console.publish.word.processor_terms_refused'],
   snapshot_damaged: copy['console.publish.word.snapshot_damaged'],

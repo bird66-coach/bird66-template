@@ -20,7 +20,8 @@ var pins = map[string]string{
 	"0006_configuration_vocabulary.sql":    "845bed9f4b901b617f5a97b018b403abf2ca9161971be17a60232bb0e2ce37e6",
 	"0007_published_commit.sql":            "10f2ba94a54bd5fd9afad45fcf0347ea9bd965f8569aae06e51d803ada99b9ba",
 	"0008_processor_terms_vocabulary.sql":  "cf346a78d4fdd3f3cbbbc6b75f2e4e279033551633742fd7849f9afdf266054a",
-	"0009_member_sign_in.sql":              "94f41689f45208518cb23bbdd38a11870dbb059dbf1d08081f774e999b1d2207",
+	"0009_overlay_vocabulary.sql":          "b7ff53a9075fcdaf7c4b80bfbabd386b42c3e0165b9584196f017a138d8ccc78",
+	"0010_member_sign_in.sql":              "d4eb3f07d310d3c78072360080c3bbc64b524449df2f9f0e0221e4027ac41d74",
 }
 
 func TestEveryMigrationIsPinned(t *testing.T) {

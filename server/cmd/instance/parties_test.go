@@ -33,9 +33,10 @@ func TestThePartiesInUse(t *testing.T) {
 		{"the same in the new form", map[string]string{"INSTANCE_TTS_ENDPOINT": "http://[::1]:9000"}, []core.Party{model}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
+			onlyOwnVariables(t)
 			env := map[string]string{
-				"DATABASE_URL": "", "INSTANCE_DATABASE_URL": "postgres://localhost:5432/app",
-				"INSTANCE_SECRET": "PARTIES-TEST-A-0001-xxxxxxxxxxxxxxxxxxxx", "INSTANCE_VENDOR_API_KEY": "placeholder-credential",
+				"INSTANCE_DATABASE_URL": "postgres://localhost:5432/app",
+				"INSTANCE_SECRET":       "PARTIES-TEST-A-0001-xxxxxxxxxxxxxxxxxxxx", "INSTANCE_VENDOR_API_KEY": "placeholder-credential",
 			}
 			for name, v := range c.env {
 				env[name] = v

@@ -103,8 +103,8 @@ func (s *Store) History(ctx context.Context, limit int) ([]Row, error) {
 }
 
 // EachRevision calls each with every revision, oldest first, and the path and hash of each
-// of its files, from the three file tables. The rows are read as they are handed on, from one statement and so from one
-// moment. An error of each ends the reading and is returned as it is.
+// of its files, from the four file tables. The rows are read as they are handed on, from one
+// statement and so from one moment. An error of each ends the reading and is returned as it is.
 func (s *Store) EachRevision(ctx context.Context, each func(Row, []core.SnapshotFile) error) error {
 	rows, err := s.db.QueryContext(ctx,
 		`WITH RECURSIVE line AS (
@@ -118,6 +118,8 @@ func (s *Store) EachRevision(ctx context.Context, each func(Row, []core.Snapshot
 				SELECT path, sha256 FROM content_file WHERE revision_id = r.revision_id
 				UNION ALL
 				SELECT path, sha256 FROM configuration_file WHERE revision_id = r.revision_id
+				UNION ALL
+				SELECT path, sha256 FROM overlay_file WHERE revision_id = r.revision_id
 				UNION ALL
 				SELECT path, sha256 FROM processor_terms_file WHERE revision_id = r.revision_id
 			) f), '[]')
@@ -148,7 +150,7 @@ func (s *Store) EachRevision(ctx context.Context, each func(Row, []core.Snapshot
 	return nil
 }
 
-// Snapshot returns one revision with the bytes of its files, from the three file tables, as
+// Snapshot returns one revision with the bytes of its files, from the four file tables, as
 // they are stored: the caller verifies them. A path met in two tables is an error, as it is
 // in Head.
 func (s *Store) Snapshot(ctx context.Context, id string) (core.Snapshot, error) {
@@ -162,6 +164,8 @@ func (s *Store) Snapshot(ctx context.Context, id string) (core.Snapshot, error) 
 			SELECT path, sha256, body FROM content_file WHERE revision_id = $1
 			UNION ALL
 			SELECT path, sha256, body FROM configuration_file WHERE revision_id = $1
+			UNION ALL
+			SELECT path, sha256, body FROM overlay_file WHERE revision_id = $1
 			UNION ALL
 			SELECT path, sha256, body FROM processor_terms_file WHERE revision_id = $1
 		 ) f ORDER BY path COLLATE "C"`, id)
