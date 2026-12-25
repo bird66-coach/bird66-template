@@ -12,7 +12,7 @@
     came,
     onCode,
     onSignedIn,
-  }: { current: State; waiting: Waiting; came: string; onCode: () => void; onSignedIn: () => Promise<void> } = $props();
+  }: { current: State; waiting: Waiting; came: string; onCode: () => Promise<void>; onSignedIn: () => Promise<void> } = $props();
 
   // Every word this component shows is a row of copy.json.
   const t = {
@@ -71,6 +71,13 @@
     await toHeading();
   }
 
+  // With no passkey to offer, the page stays, and the question takes the door's place.
+  async function byCode() {
+    await onCode();
+    again = false;
+    await toHeading();
+  }
+
   async function signedIn() {
     await onSignedIn();
     again = false;
@@ -91,7 +98,7 @@
         open={current.open}
         provider={current.provider}
         {came}
-        {onCode}
+        onCode={byCode}
         onPasskey={signedIn}
         announce={false}
         within

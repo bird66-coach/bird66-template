@@ -138,7 +138,9 @@ func (s *Service) exchange(r *http.Request, form url.Values) Answer {
 	r = r.Clone(s.issued(r.Context()))
 	r.URL.RawQuery, r.Form, r.PostForm = "", form, form
 	a := newAnswer()
-	op.CodeExchange(a, r, s.library)
+	if !answered(func() { op.CodeExchange(a, r, s.library) }) {
+		return refusal(http.StatusBadRequest, string(oidc.InvalidRequest))
+	}
 	return Answer{Status: a.status, Body: a.body.Bytes()}
 }
 
@@ -153,8 +155,7 @@ func (s *Service) Userinfo(r *http.Request) Answer {
 	r = r.Clone(s.issued(r.Context()))
 	r.URL.RawQuery, r.Form, r.PostForm = "", url.Values{}, url.Values{}
 	a := newAnswer()
-	op.Userinfo(a, r, s.library)
-	if a.status != http.StatusOK {
+	if !answered(func() { op.Userinfo(a, r, s.library) }) || a.status != http.StatusOK {
 		return no
 	}
 	return Answer{Status: a.status, Body: a.body.Bytes()}

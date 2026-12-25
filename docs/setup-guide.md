@@ -281,7 +281,7 @@ A push made by a member of your repository who has no linked Railway account is 
 
 ## Sign-in for another platform
 
-A course platform or a community that can sign its people in through an OpenID Connect provider can use this instance as that provider. Its members come to your app, sign in there, say yes once, and go back signed in to the platform. The app's origin must be set first.
+A course platform or a community that can sign its people in through an OpenID Connect provider can use this instance as that provider. Its members come to your app, sign in there, say yes, and go back signed in to the platform. The app's origin must be set first.
 
 1. In the platform's sign-in settings, find the return address it gives. It may call it a redirect or callback address. It starts with `https`.
 2. In the console, open **Sign-in and hosts**. Under **Platforms that sign members in through this instance**, give the name members will see and the return address, one on each line if there are several, exactly as the platform gives them. Press **save draft and make a secret**.
@@ -291,7 +291,7 @@ A course platform or a community that can sign its people in through an OpenID C
 6. Give the platform the client identifier, the client secret and the four addresses the tab lists: discovery, authorization, token and user information. Many platforms need only the discovery address and read the others from it.
 7. Sign in through the platform once yourself, as a member would.
 
-The platform must send PKCE with the method S256. One that cannot is refused. It receives an identifier for the member that is its own, so that two platforms cannot match their members by it, and the member's email address only when the platform asks for it and the member leaves that ticked.
+The platform must send PKCE with the method S256. One that cannot is refused. It receives an identifier for the member that is its own, so that two platforms cannot match their members by it, and the member's email address only when the platform asks for it and the member chooses to share it. The member is asked each time they sign in to a platform.
 
 **The signing keys.** The same tab has the key that signs what platforms receive, and the key that keeps members signed in. **Make a new key** takes effect at once, with no draft. The old key is still accepted for a day for platforms and for thirty days for members, so nobody has to do anything. **Stop accepting the old key now** is for a key that somebody may have seen. For the members' key it signs out everybody who signed in before the new key was made.
 

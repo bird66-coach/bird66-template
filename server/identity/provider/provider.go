@@ -23,6 +23,7 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -178,8 +179,9 @@ var challengeForm = regexp.MustCompile(`^[A-Za-z0-9_-]{43}$`)
 
 // Authorize begins a sign-in for the query a platform sent the browser with. A platform that
 // is not served, or an address not byte for byte one of its own, gets nothing at all: the
-// browser goes to the app's page, which says there is no sign-in to finish. Every other fault
-// goes back to the platform, as the protocol says.
+// browser goes to the app's page, which says there is no sign-in to finish. So does a query that
+// is too long or does not read as one. Every other fault goes back to the platform, as the
+// protocol says.
 func (s *Service) Authorize(r *http.Request, ip string) (Begun, error) {
 	if s.settings.Ready() != nil {
 		return Begun{}, ErrNotReady
@@ -202,9 +204,19 @@ func (s *Service) Authorize(r *http.Request, ip string) (Begun, error) {
 		s.refused(reasonRedirectURI)
 		return nowhere, nil
 	}
+	asked, no := readable(query)
+	if no != nil {
+		s.refused(reasonBadRequest)
+		return s.back(query["redirect_uri"][0], query.Get("state"), no)
+	}
 	var begun start
 	answer := newAnswer()
-	op.Authorize(answer, r.WithContext(context.WithValue(s.issued(r.Context()), startKey{}, &begun)), s.library)
+	r = r.Clone(context.WithValue(s.issued(r.Context()), startKey{}, &begun))
+	r.URL.RawQuery, r.Form = asked.Encode(), nil
+	if !answered(func() { op.Authorize(answer, r, s.library) }) {
+		s.refused(reasonBadRequest)
+		return s.back(asked.Get("redirect_uri"), asked.Get("state"), oidc.ErrInvalidRequest())
+	}
 	location := answer.header.Get("Location")
 	switch {
 	case begun.browser != "" && location == ContinuePath:
@@ -219,6 +231,71 @@ func (s *Service) Authorize(r *http.Request, ip string) (Begun, error) {
 	}
 	s.refused(begun.reason)
 	return Begun{Location: location}, nil
+}
+
+// parameters are those of an authorization request the library is handed. It would read any
+// spelling of a name, one that is given in two of them by chance, and an id_token_hint that
+// brings it down; the rest, that hint among them, have no meaning here and may be ignored.
+var parameters = []string{
+	"client_id", "redirect_uri", "response_type", "response_mode", "scope", "state", "nonce",
+	"code_challenge", "code_challenge_method", "prompt", "max_age",
+}
+
+// readable is a query as the library is handed it, or the protocol's refusal of what the
+// library would take, or would refuse with a line of text or another word.
+func readable(query url.Values) (url.Values, *oidc.Error) {
+	out := url.Values{}
+	for _, name := range parameters {
+		if len(query[name]) > 1 {
+			return nil, oidc.ErrInvalidRequest().WithDescription("a parameter is given twice")
+		}
+		if len(query[name]) == 1 {
+			out.Set(name, query.Get(name))
+		}
+	}
+	switch kind := out.Get("response_type"); {
+	case query.Has("request"):
+		return nil, &oidc.Error{ErrorType: "request_not_supported"}
+	case query.Has("request_uri"):
+		return nil, &oidc.Error{ErrorType: "request_uri_not_supported"}
+	case kind == "":
+		return nil, oidc.ErrInvalidRequest().WithDescription("response_type is required")
+	case kind != string(oidc.ResponseTypeCode):
+		return nil, &oidc.Error{ErrorType: "unsupported_response_type", Description: "response_type must be code"}
+	}
+	if age := out.Get("max_age"); age != "" {
+		if _, err := strconv.ParseUint(age, 10, 64); err != nil {
+			return nil, oidc.ErrInvalidRequest().WithDescription("max_age must be a number of seconds")
+		}
+	}
+	return out, nil
+}
+
+// back sends the browser to the platform with a refusal.
+func (s *Service) back(redirectURI, state string, no *oidc.Error) (Begun, error) {
+	location, err := s.refusalAt(redirectURI, state, no)
+	return Begun{Location: location}, err
+}
+
+func (s *Service) refusalAt(redirectURI, state string, no *oidc.Error) (string, error) {
+	no.State = state
+	location, err := op.AuthResponseURL(redirectURI, oidc.ResponseTypeCode, oidc.ResponseModeQuery, no, s.library.Encoder())
+	if err != nil {
+		return "", ErrUnavailable
+	}
+	return location, nil
+}
+
+// answered runs one of the library's handlers and reports whether it came to its end. A token
+// whose claims are the word null brings the library down (v3.51.6), and anybody can send one.
+func answered(handle func()) (ok bool) {
+	defer func() {
+		if !ok {
+			_ = recover()
+		}
+	}()
+	handle()
+	return true
 }
 
 // start is what the store tells of a request it was asked to hold.
@@ -324,8 +401,8 @@ func (s *Service) address(ctx context.Context, id storemember.MemberID) (string,
 
 // Continue answers a request with yes, and returns the platform's address with a code. asked
 // is the request the member's screen named: another platform may have begun a sign-in in this
-// browser since, and a yes to one is never given to another. On ErrSignInAgain, ErrClosed,
-// ErrNotReady and ErrUnavailable the request is still there.
+// browser since, and a yes to one is never given to another. On ErrSignInAgain, ErrClosed and
+// ErrNotReady the request is still there, and on ErrUnavailable unless the code was not kept.
 func (s *Service) Continue(ctx context.Context, browser, asked string, who member.Session, shareEmail bool) (string, error) {
 	if s.settings.Ready() != nil {
 		return "", ErrNotReady
@@ -374,11 +451,5 @@ func (s *Service) Cancel(browser, asked string) (string, error) {
 	if !ok {
 		return "", ErrGone
 	}
-	no := oidc.ErrAccessDenied().WithDescription("the member said no")
-	no.State = req.state
-	location, err := op.AuthResponseURL(req.redirectURI, oidc.ResponseTypeCode, oidc.ResponseModeQuery, no, s.library.Encoder())
-	if err != nil {
-		return "", ErrUnavailable
-	}
-	return location, nil
+	return s.refusalAt(req.redirectURI, req.state, oidc.ErrAccessDenied().WithDescription("the member said no"))
 }

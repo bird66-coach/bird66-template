@@ -37,12 +37,16 @@
       unreachable = true;
     }
   }
-  const signedIn = () => refresh(true);
+  function signedIn() {
+    came = '';
+    return refresh(true);
+  }
 
   // offer offers a passkey first, after a code and after the operator's provider. Only this
   // page remembers it: a reload goes on.
   async function offer(by: 'email' | 'provider') {
     returning = false;
+    came = '';
     if (supported()) offering = by;
     else await signedIn();
   }
@@ -63,6 +67,7 @@
 
   function signedOut() {
     left = true;
+    came = '';
     offering = '';
     void refresh();
   }

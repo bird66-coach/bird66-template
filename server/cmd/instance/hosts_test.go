@@ -558,6 +558,24 @@ func TestTheOutboundListFollowsTheServedSnapshot(t *testing.T) {
 
 // TestTheLoopFollowsWhatIsServed: the list and the provider's document are looked at after
 // each look at the store.
+func TestTheProvidersAddressesAreHeld(t *testing.T) {
+	cfg := config.Config{App: config.AppConfig{Origin: appOrigin}, Console: config.ConsoleConfig{Origin: consoleOrigin}}
+	may := providerAddress(cfg)
+	for uri, want := range map[string]bool{
+		"https://login.example.com/token": true, appOrigin + "/token": false, consoleOrigin + "/keys": false,
+		"https://" + strings.ToUpper(appHost) + ":8443/": false,
+		"http://login.example.com/token":                 false, "http://localhost/token": false, "https://192.0.2.1/token": false,
+	} {
+		if may(uri) != want {
+			t.Errorf("%q: %v, want %v", uri, !want, want)
+		}
+	}
+	cfg.App.Origin = "http://app.localhost"
+	if !providerAddress(cfg)("http://login.localhost/token") {
+		t.Error("a local instance takes no local provider")
+	}
+}
+
 func TestTheLoopFollowsWhatIsServed(t *testing.T) {
 	h := openHosting(t, slog.New(slog.DiscardHandler), appOrigin)
 	pub := newPublishing(t.Context(), always, h.cfg, "", console.New(h.pools.DB(roles.Console)), &packState{}, h.served, testLexicon(t), noIdentity, time.Now, slog.New(slog.DiscardHandler))

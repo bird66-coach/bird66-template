@@ -184,12 +184,16 @@ func (h *held) RoundTrip(r *http.Request) (*http.Response, error) {
 		h.s.unanswered.Add(1)
 		return nil, err
 	}
-	if res.StatusCode >= 500 || r.Method == http.MethodGet && res.StatusCode != http.StatusOK {
+	if noAnswer(res.StatusCode) || r.Method == http.MethodGet && res.StatusCode != http.StatusOK {
 		h.s.unanswered.Add(1)
 	}
 	res.Body = &bounded{ReadCloser: res.Body, left: maxAnswer, over: func() { h.s.unanswered.Add(1) }}
 	return res, nil
 }
+
+// noAnswer reports a status that says nothing of what was asked: the provider is in trouble, or
+// has too much to do.
+func noAnswer(status int) bool { return status >= 500 || status == http.StatusTooManyRequests }
 
 // bounded fails a read past its bound, so that an answer that is too long is no answer, and
 // not one cut short.
@@ -207,6 +211,9 @@ func (b *bounded) Read(p []byte) (int, error) {
 	if b.left -= int64(n); b.left < 0 {
 		b.over()
 		return 0, errHeld
+	}
+	if err != nil && !errors.Is(err, io.EOF) { // cut short, or too slow
+		b.over()
 	}
 	return n, err
 }
@@ -292,6 +299,9 @@ func (s *Service) read(ctx context.Context, of Provider, wait time.Duration) (*d
 		doc = nil
 	}
 	if doc != nil && now.Before(doc.readAt.Add(DocumentLifetime)) {
+		if last == nil || last.issuer != of.Issuer { // another was served in between
+			s.tried.Store(&try{issuer: of.Issuer, at: doc.readAt})
+		}
 		return doc, nil
 	}
 	if last == nil || last.issuer != of.Issuer || !last.failed || !now.Before(last.at.Add(wait)) {
@@ -406,11 +416,12 @@ func (s *Service) Finish(ctx context.Context, browser, code, state string) (Pers
 	if err != nil {
 		return Person{}, err
 	}
-	ctx = gooidc.ClientContext(ctx, s.client)
+	// Somebody who leaves now is no failure of the provider's.
+	ctx = gooidc.ClientContext(context.WithoutCancel(ctx), s.client)
 	tokens, err := s.config(of, doc).Exchange(ctx, code, oauth2.VerifierOption(one.verifier))
 	if err != nil {
 		var said *oauth2.RetrieveError
-		if errors.As(err, &said) && said.Response.StatusCode/100 == 4 {
+		if errors.As(err, &said) && said.Response.StatusCode/100 == 4 && !noAnswer(said.Response.StatusCode) {
 			return Person{}, ErrRefused
 		}
 		return Person{}, s.unavailable()

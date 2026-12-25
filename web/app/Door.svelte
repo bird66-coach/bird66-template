@@ -139,7 +139,7 @@
       onCode();
       return;
     } catch (err) {
-      problem = wordsFor(err);
+      problem = wordsFor(err, provider);
       const code = err instanceof Refused ? err.code : '';
       spent = code === 'code_spent' || code === 'code_gone';
       if (spent || code === 'code_wrong') {

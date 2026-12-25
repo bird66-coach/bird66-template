@@ -274,6 +274,9 @@ func (b *bench) logged(line string) {
 	b.log.Reset()
 }
 
+// nullToken is a token whose claims are the word null: the library reads it as a signed one.
+var nullToken = strings.Join([]string{base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"RS256"}`)), base64.RawURLEncoding.EncodeToString([]byte("null")), "c2ln"}, ".")
+
 func TestThePlatformsRequestIsHeld(t *testing.T) {
 	b := newBench(t)
 	nowhere := func(name, raw, reason string) {
@@ -306,20 +309,24 @@ func TestThePlatformsRequestIsHeld(t *testing.T) {
 		change      url.Values
 		err, reason string
 	}{
-		"no challenge":       {url.Values{"code_challenge": nil, "code_challenge_method": nil}, "invalid_request", "no_pkce"},
-		"no method":          {url.Values{"code_challenge_method": nil}, "invalid_request", "no_pkce"},
-		"the plain method":   {url.Values{"code_challenge": {verifier[:43]}, "code_challenge_method": {"plain"}}, "invalid_request", "no_pkce"},
-		"42 characters":      {url.Values{"code_challenge": {challengeOf(verifier)[1:]}}, "invalid_request", "no_pkce"},
-		"another alphabet":   {url.Values{"code_challenge": {"+" + challengeOf(verifier)[1:]}}, "invalid_request", "no_pkce"},
-		"form_post":          {url.Values{"response_mode": {"form_post"}}, "invalid_request", "bad_request"},
-		"no openid":          {url.Values{"scope": {"email"}}, "invalid_scope", "bad_request"},
-		"no scope":           {url.Values{"scope": nil}, "invalid_request", "bad_request"},
-		"another type":       {url.Values{"response_type": {"token"}}, "unauthorized_client", "bad_request"},
-		"no type":            {url.Values{"response_type": nil}, "invalid_request", "bad_request"},
-		"a request object":   {url.Values{"request": {"abc"}}, "request_not_supported", "bad_request"},
-		"prompt=none":        {url.Values{"prompt": {"none"}}, "login_required", "prompt_none"},
-		"none and another":   {url.Values{"prompt": {"none login"}}, "invalid_request", "bad_request"},
-		"an ID token's hint": {url.Values{"id_token_hint": {"abc"}}, "login_required", "bad_request"},
+		"no challenge":      {url.Values{"code_challenge": nil, "code_challenge_method": nil}, "invalid_request", "no_pkce"},
+		"no method":         {url.Values{"code_challenge_method": nil}, "invalid_request", "no_pkce"},
+		"the plain method":  {url.Values{"code_challenge": {verifier[:43]}, "code_challenge_method": {"plain"}}, "invalid_request", "no_pkce"},
+		"42 characters":     {url.Values{"code_challenge": {challengeOf(verifier)[1:]}}, "invalid_request", "no_pkce"},
+		"another alphabet":  {url.Values{"code_challenge": {"+" + challengeOf(verifier)[1:]}}, "invalid_request", "no_pkce"},
+		"form_post":         {url.Values{"response_mode": {"form_post"}}, "invalid_request", "bad_request"},
+		"no openid":         {url.Values{"scope": {"email"}}, "invalid_scope", "bad_request"},
+		"no scope":          {url.Values{"scope": nil}, "invalid_request", "bad_request"},
+		"another type":      {url.Values{"response_type": {"token"}}, "unsupported_response_type", "bad_request"},
+		"two types":         {url.Values{"response_type": {"code id_token"}}, "unsupported_response_type", "bad_request"},
+		"a request address": {url.Values{"request_uri": {"https://x.example/r"}}, "request_uri_not_supported", "bad_request"},
+		"an age in words":   {url.Values{"max_age": {"abc"}}, "invalid_request", "bad_request"},
+		"an age below none": {url.Values{"max_age": {"-1"}}, "invalid_request", "bad_request"},
+		"two scopes":        {url.Values{"scope": {"openid", "openid"}}, "invalid_request", "bad_request"},
+		"no type":           {url.Values{"response_type": nil}, "invalid_request", "bad_request"},
+		"a request object":  {url.Values{"request": {"abc"}}, "request_not_supported", "bad_request"},
+		"prompt=none":       {url.Values{"prompt": {"none"}}, "login_required", "prompt_none"},
+		"none and another":  {url.Values{"prompt": {"none login"}}, "invalid_request", "bad_request"},
 	} {
 		got, err := b.authorize(asking(c.change).Encode())
 		u, bad := url.Parse(got.Location)
@@ -342,6 +349,9 @@ func TestThePlatformsRequestIsHeld(t *testing.T) {
 	b.logged("reason=no_record")
 	delete(b.closed, strings.Repeat("a", 26))
 
+	// What has no meaning here is ignored, and so is another spelling of what has: the library
+	// would take either, by chance, and a hint with no claims would bring it down.
+	b.begin(url.Values{"id_token_hint": {nullToken}, "ui_locales": {"en"}, "Code_Challenge_Method": {"plain"}, "Redirect_Uri": {"https://evil.example/"}})
 	b.begin(nil)
 	b.begin(url.Values{"response_mode": {"query"}, "prompt": {"consent"}, "scope": {"openid profile offline_access"}})
 
@@ -617,6 +627,22 @@ func TestACodeWorksOnce(t *testing.T) {
 	}
 }
 
+// TestATokenWithNoClaimsIsRefused holds that what brings the library down is an answer here.
+func TestATokenWithNoClaimsIsRefused(t *testing.T) {
+	b := newBench(t)
+	for name, change := range map[string]url.Values{
+		"an assertion":                {"client_assertion": {nullToken}, "client_assertion_type": {"urn:ietf:params:oauth:client-assertion-type:jwt-bearer"}},
+		"an assertion with no client": {"client_id": nil, "client_secret": nil, "client_assertion": {nullToken}, "client_assertion_type": {"urn:ietf:params:oauth:client-assertion-type:jwt-bearer"}},
+	} {
+		if status, got := b.token(exchanging(b.code(nil, false), change)); status/100 != 4 || got["error"] == nil {
+			t.Errorf("%s: %d %v", name, status, got)
+		}
+	}
+	if answered(func() { panic("PLANTED") }) || !answered(func() {}) {
+		t.Error("answered does not tell a handler that came down from one that ended")
+	}
+}
+
 func TestEachThingExpires(t *testing.T) {
 	b := newBench(t)
 	ctx := context.Background()
@@ -667,7 +693,7 @@ func TestUserinfo(t *testing.T) {
 	if status, got := b.userinfo(kept["access_token"].(string)); status != 200 || !reflect.DeepEqual(got, map[string]any{"sub": subject}) {
 		t.Errorf("not shared: %d %v", status, got)
 	}
-	for name, token := range map[string]string{"an ID token": shared["id_token"].(string), "an unknown one": "abc", "none": ""} {
+	for name, token := range map[string]string{"an ID token": shared["id_token"].(string), "an unknown one": "abc", "none": "", "one with no claims": nullToken} {
 		if status, got := b.userinfo(token); status != 401 || got["sub"] != nil || got["error"] != "invalid_token" {
 			t.Errorf("%s: %d %v", name, status, got)
 		}

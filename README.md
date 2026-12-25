@@ -51,7 +51,7 @@ Locally, run the instance with `INSTANCE_CONSOLE_ORIGIN=http://localhost:<port>`
 
 Members sign in on the app's own origin, `INSTANCE_APP_ORIGIN`, which is never the console's host. With it unset no member route is mounted, and the instance logs `member app not configured`. A member gives an email address and gets a six-digit code through the operator's relay. The code works once, for ten minutes, in the browser that asked for it, and five wrong tries spend it. The first sign-in makes the member's row in the instance's own database. A member stays signed in on that browser for thirty days, or until they sign out.
 
-After signing in with a code a member is offered a passkey, and can add up to ten. A passkey signs in with no email. It belongs to the app's exact host, and the console refuses it, as the app refuses the operator's. The instance stores the passkey's identifier and public key; its challenges are held in memory only.
+After signing in with a code, or with the operator's own identity provider, a member is offered a passkey, and can add up to ten. A passkey signs in with no email. It belongs to the app's exact host, and the console refuses it, as the app refuses the operator's. The instance stores the passkey's identifier and public key; its challenges are held in memory only.
 
 Sign-in is open only while the served revision holds a complete record of the mail relay's terms (the console's **Vendors and processors** tab). Until then no code can be asked for, and the page says so. A member who has a passkey can still use it.
 

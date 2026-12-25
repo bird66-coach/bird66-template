@@ -62,7 +62,6 @@ func newMembers(cfg config.Config, pools *roles.Pools, secrets secret.Secrets, s
 		return nil, err
 	}
 	side := &memberSide{Service: members, platforms: platforms, served: served, base: cfg.AllowList, listed: cfg.AllowList, log: log}
-	local := strings.HasPrefix(cfg.App.Origin, "http://")
 	side.provider = federation.New(federation.Settings{
 		ReturnURL: cfg.App.Origin + memberhttp.ReturnPath, ClientSecret: cfg.FederationClientSecret, Ready: ready, Log: log, Now: now,
 		Provider: func() (federation.Provider, bool) {
@@ -70,13 +69,22 @@ func newMembers(cfg config.Config, pools *roles.Pools, secrets secret.Secrets, s
 			may, _ := served.MayServe(f.Party())
 			return federation.Provider{Issuer: f.Issuer, ClientID: f.ClientID, Open: there && may}, there
 		},
-		Address: func(uri string) bool {
-			return core.Address(uri, local) == nil && !config.SupplierHost(core.AddressHost(uri))
-		},
+		Address:  providerAddress(cfg),
 		Outbound: side.outbound,
 		Read:     func() { side.outbound() },
 	})
 	return side, nil
+}
+
+// providerAddress holds an address of the operator's provider to the rule a save holds its
+// issuer to: its form, and that its host is neither the supplier's nor this instance's own.
+func providerAddress(cfg config.Config) func(uri string) bool {
+	local := strings.HasPrefix(cfg.App.Origin, "http://")
+	return func(uri string) bool {
+		host := core.AddressHost(uri)
+		return core.Address(uri, local) == nil && !config.SupplierHost(host) &&
+			host != core.AddressHost(cfg.App.Origin) && host != core.AddressHost(cfg.Console.Origin)
+	}
 }
 
 // memberSide is what the app's routes stand on, and the hosts the instance may call, which

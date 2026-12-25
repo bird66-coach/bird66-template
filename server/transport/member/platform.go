@@ -160,12 +160,12 @@ func (g *group) cancel(w http.ResponseWriter, r *http.Request) {
 		Asked string `json:"request"`
 	}
 	if !surface.Decode(r, &body) {
-		refuse(w, errBadBody)
+		g.refusePlatform(w, errBadBody)
 		return
 	}
 	location, err := g.Platforms.Cancel(cookie(r, ContinueCookie), body.Asked)
 	if err != nil {
-		refuse(w, err)
+		g.refusePlatform(w, err)
 		return
 	}
 	surface.ClearCookie(w, ContinueCookie)

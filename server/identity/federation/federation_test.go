@@ -304,6 +304,24 @@ func TestTheProviderIsHeld(t *testing.T) {
 	}
 	b.theirs.sign = good
 
+	// An answer that says nothing of the person is no answer.
+	for name, c := range map[string]struct {
+		path   string
+		answer http.HandlerFunc
+	}{
+		"the keys cut short": {"/keys", func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Length", "500")
+			_, _ = w.Write([]byte(`{"keys":[`))
+		}},
+		"too much to do": {"/token", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(429) }},
+	} {
+		one := newBench(t, "")
+		one.theirs.answers[c.path] = c.answer
+		if _, err := one.finish(); !errors.Is(err, ErrUnavailable) {
+			t.Errorf("%s: %v, want ErrUnavailable", name, err)
+		}
+	}
+
 	// What the operator, or the instance, changes meanwhile.
 	for name, c := range map[string]struct {
 		change func()
@@ -570,6 +588,13 @@ func TestTheDocumentIsReadAgain(t *testing.T) {
 	reads("another issuer", 1)
 	if got := b.Hosts(); got != nil {
 		t.Errorf("another issuer has the hosts %v of the last one", got)
+	}
+	// The one before is served again within the day: what was read of it still stands.
+	b.provider.Issuer = issuer
+	b.Look(ctx)
+	reads("the first issuer again", 0)
+	if got := b.Status(); !got.Asked || !got.Answered || len(got.Hosts) != 2 {
+		t.Errorf("the first issuer again: %+v", got)
 	}
 	b.provider = nil
 	b.Look(ctx)
