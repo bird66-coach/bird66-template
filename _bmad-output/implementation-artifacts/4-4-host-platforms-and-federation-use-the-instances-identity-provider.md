@@ -716,14 +716,14 @@ claude-opus-5-6, in an unattended session on 25 December 2026.
 
 ### Code Review Record
 
-**Reviewer.** claude-fable-5-2, in an unattended session on 25 December 2026; the story was developed on claude-opus-5-6. The review was made on the development's own branch and pull request, before anything of this story reached `main`. `main` had not moved since the development.
+**Reviewer.** claude-fable-5-2, in an unattended session on 25 December 2026; the story was developed on claude-opus-5-6. The review was made on the development's own branch and pull request, before anything of this story reached `main`. `main` had not moved when the review began, and moved once while it ran; it was merged in before the last run of the suite.
 
 **The three reviewers** (Blind Hunter, Edge Case Hunter, Acceptance Auditor) ran once, at once, on the reviewer's model. The Acceptance Auditor found no criterion and no delegated ruling broken. **Counts:** 48 findings raised, 42 distinct, and 1 of the review's own; 5 taken as rulings and patched, 7 more patched, 9 deferred, 22 dismissed. No finding was of high severity, and none is left that makes the story unsafe to build on.
 
 **Run by the reviewer, on this machine.**
 
 - Before any patch: gofmt, vet, and `go test -race -count=1 -p 4 ./...` against Postgres with `INSTANCE_REQUIRE_DB=1`: all 45 packages with tests passed.
-- After the patches: the same suite again, the gates, and the web check and build, whose copy is committed. The results are in the pull request's last commit message.
+- After the patches, and again after `main` was merged in (it had moved by one change, to the deploy check): gofmt, vet, and the same suite, all 45 packages passed; the seam check (20 assertions), the schema gate (24 tables, 124 columns), the protocol check, the boundary gate and denyscan; the web check and build, equal to the committed copy.
 - **The mutation table, by one script over two scratch worktrees, each file put back byte for byte: 111 rows, all red in the end.** 76 are the development's breaks, every one run again on the patched tree (the sample the instruction asks for was not drawn: the whole table ran in under five minutes). 16 are for the review's patches. 19 are for tests the development added with no row. On the first pass 109 were red. `TestAKeyOfAnotherKindIsNotRead` stayed green when the check of the key's length was taken out: it tried only bytes that are no key, and it is mended above. One of the review's own rows was red at a later line than the one it named, because two guards hold the same thing; it was rewritten to take both out, and is red at its line.
 - **The walk, again,** with the development's driver and scratch command on the patched tree, in headless Chrome and Firefox: every line the development recorded was seen again, word for word, but for dates and identifiers. One step was added for the reload patch: back from the provider with a platform's request waiting, the page is at the app's own address and offers a passkey; opened again there, it shows the platform's question in both browsers. In Firefox the one press by keyboard timed out, as the development found; the test for it waits in the owner-queue file.
 
