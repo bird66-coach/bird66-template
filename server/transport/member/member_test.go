@@ -693,12 +693,16 @@ func TestThePasskeyRoutes(t *testing.T) {
 	}
 
 	// A passkey's answer is longer than any other body, and has a bound of its own.
-	for _, path := range []string{PasskeyFinishPath, PasskeySignInFinishPath, VerifyPath} {
+	const frame = len(`{"credential":""}`)
+	for _, path := range []string{PasskeyFinishPath, PasskeySignInFinishPath, VerifyPath, CodePath} {
 		mux, _ := server()
+		small := path == VerifyPath || path == CodePath // 4.2's routes keep their 4 KiB
 		for _, c := range []struct {
 			size int
 			ok   bool
-		}{{5 << 10, path != VerifyPath}, {6 << 10, path != VerifyPath}, {65 << 10, false}} {
+		}{{5 << 10, !small}, {6 << 10, !small}, {64<<10 - frame, !small}, {64<<10 - frame + 1, false}} {
+			// The body is the frame and the credential: at 64 KiB it is read, and one byte
+			// over it is not.
 			r := request(path)
 			r.Body = io.NopCloser(strings.NewReader(`{"credential":"` + strings.Repeat("x", c.size) + `"}`))
 			if w := serve(mux, r); (w.Code == 200) != c.ok || (!c.ok && errorCode(w) != "bad_request") {

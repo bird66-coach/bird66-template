@@ -869,6 +869,11 @@ func TestNoPackageOutsideCmdConstructsAStore(t *testing.T) {
 		"identity/member/planted.go": "package member\n\nimport _ \"" + scratchModule + "/identity/passkey/passkeytest\"\n"}), 1)
 	expect(t, "a door's test imports the software passkey", checkNoStoreConstruction, nameStores, withFiles(clean, map[string]string{
 		"identity/member/planted_test.go": "package member\n\nimport _ \"" + scratchModule + "/identity/passkey/passkeytest\"\n"}), 0)
+	// The trees the store limb skips are read for this one import: cmd is the binary.
+	expect(t, "a command imports the software passkey", checkNoStoreConstruction, nameStores, withFiles(clean, map[string]string{
+		"cmd/instance/planted.go": "package main\n\nimport _ \"" + scratchModule + "/identity/passkey/passkeytest\"\n"}), 1)
+	expect(t, "a store imports the software passkey", checkNoStoreConstruction, nameStores, withFiles(clean, map[string]string{
+		"storage/member/planted.go": "package member\n\nimport _ \"" + scratchModule + "/identity/passkey/passkeytest\"\n"}), 1)
 
 	// The store-literal limb: a store is built only by its package's constructor, even in cmd.
 	withStore := withFiles(clean, map[string]string{

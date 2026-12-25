@@ -38,7 +38,8 @@ func TestTheAppOrigin(t *testing.T) {
 		"https://app.example.test/app", "https://app.example.test?x", "https://app.example.test#x", "https://u@app.example.test",
 		"https://app.example.test:0", "https://app.example.test:", "https://app.example.test.", "https://äpp.example.test", "app.example.test",
 		// No relying-party ID: one label, a last label that is a number, a label or a name too long.
-		"https://intranet", "https://app.host.1", "https://app.host.0x1f", "https://" + strings.Repeat("a", 64) + ".example.test",
+		"https://intranet", "https://app.host.1", "https://app.host.0x1f", "https://app.host.08", "https://app.host.99999999999999999999",
+		"https://" + strings.Repeat("a", 64) + ".example.test",
 		"https://" + strings.Repeat(strings.Repeat("a", 60)+".", 4) + "example.test",
 		// The console's own host name, on its port and on any other: cookies ignore ports.
 		"https://console.example.test", "https://console.example.test:8443", "https://CONSOLE.example.test:9",

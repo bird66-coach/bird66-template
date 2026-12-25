@@ -71,7 +71,7 @@ func (d passkeyDoor) try(a *passkeytest.Authenticator) (int, string) {
 	return w.Code, w.Body.String()
 }
 
-// TestTheTwoDoorsRefuseEachOthersPasskeys is AC 3, over the instance's own wiring: a passkey
+// TestTheTwoDoorsRefuseEachOthersPasskeys is AC 4, over the instance's own wiring: a passkey
 // of one door does not sign in at the other, whichever of its two bindings is put right, and
 // though the other door's table names it. With both put right it does, so the refusals are
 // the bindings' and not the plant's.

@@ -122,7 +122,7 @@ func (p *Party) BeginGet() (options any, held webauthn.SessionData, err error) {
 // FinishGet reads a browser's answer to a sign-in. find looks up whom the answer names, by
 // the passkey's identifier and the user handle; both are the browser's claims until this
 // returns. An error of find's is returned as it is, so that a store that fails is not read
-// as a passkey that is refused.
+// as a passkey that is refused; nobody, with no error, is refused.
 func (p *Party) FinishGet(held webauthn.SessionData, answer []byte, find func(id, handle []byte) (*User, error)) (*User, *webauthn.Credential, error) {
 	parsed, err := protocol.ParseCredentialRequestResponseBytes(answer)
 	if err != nil {
@@ -134,6 +134,10 @@ func (p *Party) FinishGet(held webauthn.SessionData, answer []byte, find func(id
 		found, notFound = find(id, handle)
 		if notFound != nil {
 			return nil, notFound
+		}
+		if found == nil {
+			// Returned as it is, the nil pointer would be a user to the library.
+			return nil, ErrRefused
 		}
 		return found, nil
 	}, held, parsed)

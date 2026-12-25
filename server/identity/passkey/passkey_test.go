@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/go-webauthn/webauthn/webauthn"
+
+	"mentor.example/server/identity/passkey/passkeytest"
 )
 
 func TestACeremonyIsAnsweredOnce(t *testing.T) {
@@ -81,5 +83,29 @@ func TestAPartyNeedsItsSettings(t *testing.T) {
 		if _, err := NewParty(s); err == nil {
 			t.Errorf("a party with %s was taken", name)
 		}
+	}
+}
+
+// TestNobodyFoundIsRefused: a find that names nobody, with no error, refuses the answer, where
+// the nil pointer handed on would have been a user to the library.
+func TestNobodyFoundIsRefused(t *testing.T) {
+	const host, origin = "app.example.test", "https://app.example.test"
+	p, err := NewParty(Settings{Host: host, Origin: origin, Name: host})
+	if err != nil {
+		t.Fatal(err)
+	}
+	options, held, err := p.BeginGet()
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := passkeytest.New(t, host, origin)
+	a.UserHandle = []byte("somebody")
+	_, _, err = p.FinishGet(held, a.Get(t, raw), func(id, handle []byte) (*User, error) { return nil, nil })
+	if !errors.Is(err, ErrRefused) {
+		t.Errorf("a find that names nobody and no error: %v, want ErrRefused", err)
 	}
 }

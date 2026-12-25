@@ -1033,8 +1033,17 @@ func relyingParty(name string) bool {
 			return false
 		}
 	}
-	_, err := strconv.ParseUint(labels[len(labels)-1], 0, 64)
-	return len(name) <= 253 && err != nil && (len(labels) > 1 || name == "localhost")
+	return len(name) <= 253 && !numericLabel(labels[len(labels)-1]) && (len(labels) > 1 || name == "localhost")
+}
+
+// numericLabel is a label that is a number as the library reads one: digits alone, however
+// many, or what Go reads as an integer in any base.
+func numericLabel(l string) bool {
+	if strings.Trim(l, "0123456789") == "" {
+		return true
+	}
+	_, err := strconv.ParseUint(l, 0, 64)
+	return err == nil
 }
 
 // headerName is an HTTP header's name.
