@@ -75,7 +75,8 @@ func publishServer(t *testing.T) (http.Handler, *fakePublisher, *fakeConnector) 
 	mux := http.NewServeMux()
 	Register(mux, Settings{Host: host, Origin: origin, Door: &fakeDoor{}, Site: site, Write: &fakeWriter{reached: n}, Publish: p, Connect: c,
 		Log: slog.New(slog.DiscardHandler), Overview: func(context.Context) Overview { return Overview{} },
-		Processors: func(context.Context) (app.Processors, error) { return app.Processors{}, nil }})
+		Processors: func(context.Context) (app.Processors, error) { return app.Processors{}, nil },
+		Hosts:      func(context.Context) (app.Hosts, error) { return app.Hosts{}, nil }})
 	return mux, p, c
 }
 

@@ -285,3 +285,67 @@ func TestAPlatformServesByTheServedRecords(t *testing.T) {
 		}
 	}
 }
+
+func TestTheHostsRead(t *testing.T) {
+	b := newBench(t)
+	b.ServedAt(hostSettings("https://app.oakfield.example"))
+	ctx, served := context.Background(), &Served{}
+	read := func() Hosts {
+		t.Helper()
+		h, err := b.Hosts(ctx, served)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return h
+	}
+	if got := read(); got.Platforms == nil || len(got.Platforms) != 0 || got.Provider != nil || got.AppOrigin != "https://app.oakfield.example" || got.MaxPlatforms != 20 || got.MaxAddresses != 10 {
+		t.Errorf("an empty draft reads as %+v", got)
+	}
+	save := func(c Change) {
+		t.Helper()
+		if _, err := b.try(c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save(onPlatform(PlatformChange{Act: PlatformAdd, Name: "Oakfield", Addresses: []string{"https://a.example.com/cb", "https://b.example.org/cb", "https://a.example.com/two"}}))
+	save(onProvider(ProviderChange{Issuer: "https://login.example.net/realm", ClientID: "mentor"}))
+	save(recordOf("oidc_client", "", "a.example.com", ProcessorRecord{Name: "A", TermsVersion: "v", Training: "off", HumanAccess: "none", DPA: "2026-01-01"}))
+	got := read()
+	if len(got.Platforms) != 1 || got.Provider == nil {
+		t.Fatalf("the draft reads as %+v", got)
+	}
+	p := got.Platforms[0]
+	if len(p.Hosts) != 2 || p.Hosts[0].Host != "a.example.com" || !p.Hosts[0].Draft.MayServe || p.Hosts[0].Served.MayServe || p.Hosts[1].Draft.MayServe || p.Served || len(p.Addresses) != 3 {
+		t.Errorf("the platform reads as %+v", p)
+	}
+	if got.Provider.Host.Host != "login.example.net" || got.Provider.Host.Draft.MayServe || got.Provider.Served || got.Provider.ClientID != "mentor" {
+		t.Errorf("the provider reads as %+v", got.Provider)
+	}
+
+	// Both are parties in use from the draft on, each once, whether they are served or not.
+	inUse := func() (out []string) {
+		t.Helper()
+		tab := b.processors([]core.Party{{Role: core.RoleMailRelay, Host: "smtp.mail.example"}}, served)
+		for _, row := range tab.Parties {
+			if row.InUse {
+				out = append(out, row.Role+" "+row.Host)
+			}
+		}
+		return out
+	}
+	drafted := []string{"mail_relay smtp.mail.example", "oidc_client a.example.com", "oidc_client b.example.org", "identity_provider login.example.net"}
+	if got := inUse(); !slices.Equal(got, drafted) {
+		t.Errorf("the parties of the draft are %v, want %v", got, drafted)
+	}
+	served.Set(Snapshot{Platforms: []core.OIDCClient{{ClientID: p.ClientID, RedirectURIs: []string{"https://a.example.com/cb", "https://old.example.org/cb"}}},
+		Provider: core.Federation{Issuer: "https://login.example.net/realm", ClientID: "mentor"}})
+	if got := inUse(); !slices.Equal(got, append(slices.Clone(drafted), "oidc_client old.example.org")) {
+		t.Errorf("with one served, the parties are %v", got)
+	}
+	if got := read(); !got.Platforms[0].Served || !got.Provider.Served {
+		t.Errorf("what is served reads as %+v, %+v", got.Platforms[0], got.Provider)
+	}
+	if got := served.Hosts(); !slices.Equal(got, []string{"a.example.com", "old.example.org", "login.example.net"}) {
+		t.Errorf("the served hosts are %v", got)
+	}
+}

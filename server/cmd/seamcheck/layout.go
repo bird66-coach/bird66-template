@@ -920,6 +920,10 @@ var routes = []string{
 	"POST /v1/console/publish",
 	"POST /v1/console/github/begin",
 	"POST /v1/console/github/finish",
+	"GET /v1/console/hosts",
+	"POST /v1/console/hosts",
+	"POST /v1/console/keys/rotate",
+	"POST /v1/console/keys/retire",
 	// The member app, served only on its own origin (AD-17). Its page, assets and licences
 	// have the console's three patterns, on another host.
 	"GET /v1/member/state",
@@ -931,6 +935,20 @@ var routes = []string{
 	"POST /v1/sign-in/passkey/finish",
 	"POST /v1/member/passkey/begin",
 	"POST /v1/member/passkey/finish",
+	// A platform's request waiting for the member's answer, the operator's own provider as a
+	// way in, and the five addresses a platform calls (AD-17).
+	"GET /continue",
+	"GET /v1/continue",
+	"POST /v1/continue",
+	"POST /v1/continue/cancel",
+	"GET /sign-in/return",
+	"POST /v1/sign-in/provider/begin",
+	"POST /v1/sign-in/provider/finish",
+	"GET /.well-known/openid-configuration",
+	"GET /oidc/keys",
+	"GET /oidc/authorize",
+	"POST /oidc/token",
+	"GET /oidc/userinfo",
 	// The served theme's stylesheet, which the member surfaces link.
 	"GET /v1/theme.css",
 }

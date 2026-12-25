@@ -58,6 +58,10 @@ const (
 	PublishPath              = "POST /v1/console/publish"
 	GitHubBeginPath          = "POST /v1/console/github/begin"
 	GitHubFinishPath         = "POST /v1/console/github/finish"
+	HostsPath                = "GET /v1/console/hosts"
+	HostsSavePath            = "POST /v1/console/hosts"
+	KeyRotatePath            = "POST /v1/console/keys/rotate"
+	KeyRetirePath            = "POST /v1/console/keys/retire"
 	SessionCookie            = "__Host-console-session"
 	EnrolCookie              = "__Host-console-enrol"
 	maxBody            int64 = 64 << 10
@@ -99,6 +103,7 @@ var Routes = []struct {
 	{ProcessorsPath, Operator}, {ProcessorsSavePath, Operator},
 	{RevisionsPath, Operator}, {ExportPath, Operator}, {PublishStatePath, Operator}, {PublishPath, Operator},
 	{GitHubBeginPath, Operator}, {GitHubFinishPath, Operator},
+	{HostsPath, Operator}, {HostsSavePath, Operator}, {KeyRotatePath, Operator}, {KeyRetirePath, Operator},
 }
 
 // Overview is what the console's Overview shows.
@@ -155,9 +160,13 @@ type Settings struct {
 	// Processors is what the Vendors and processors tab reads: the write path's records
 	// beside the parties in use and what is served, which the composition root holds.
 	Processors func(ctx context.Context) (app.Processors, error)
-	Publish    publisher
-	Connect    connector
-	Log        *slog.Logger
+	// Hosts is what the Sign-in and hosts tab reads of the write path and of what is served,
+	// and SignIn the rest of it, nil where there is no app.
+	Hosts   func(ctx context.Context) (app.Hosts, error)
+	SignIn  *SignIn
+	Publish publisher
+	Connect connector
+	Log     *slog.Logger
 
 	// Site is the built web site; nil means web.Static().
 	Site fs.FS
@@ -231,6 +240,10 @@ func Register(mux *http.ServeMux, s Settings) {
 	mux.Handle(PublishPath, g.guard(Operator, http.HandlerFunc(g.publish)))
 	mux.Handle(GitHubBeginPath, g.guard(Operator, http.HandlerFunc(g.gitHubBegin)))
 	mux.Handle(GitHubFinishPath, g.guard(Operator, http.HandlerFunc(g.gitHubFinish)))
+	mux.Handle(HostsPath, g.guard(Operator, http.HandlerFunc(g.hosts)))
+	mux.Handle(HostsSavePath, g.guard(Operator, http.HandlerFunc(g.saveHosts)))
+	mux.Handle(KeyRotatePath, g.guard(Operator, g.keyAct(keyRing.Rotate)))
+	mux.Handle(KeyRetirePath, g.guard(Operator, g.keyAct(keyRing.Retire)))
 }
 
 // indexPolicy is the page's own, and differs in one word: its one form may be posted to
@@ -648,6 +661,9 @@ func (g *group) save(w http.ResponseWriter, r *http.Request, parent string, chan
 		if change.Document != nil {
 			body["empty_pages"] = saved.EmptyPages
 		}
+		if saved.Secret != "" { // of a platform: this answer is the one place it is ever shown
+			body["client_id"], body["secret"] = saved.ClientID, saved.Secret
+		}
 		surface.Reply(w, body)
 	case errors.As(err, &refusal):
 		// The write path refuses only a field it knows, so its name is not the caller's text.
@@ -657,6 +673,8 @@ func (g *group) save(w http.ResponseWriter, r *http.Request, parent string, chan
 		surface.ReplyStatus(w, http.StatusUnprocessableEntity, invalidBody(invalid))
 	case errors.Is(err, app.ErrDraftMoved):
 		surface.Refuse(w, http.StatusConflict, "draft_moved")
+	case errors.Is(err, app.ErrNoAppOrigin):
+		surface.Refuse(w, http.StatusConflict, "no_app_origin")
 	case errors.Is(err, app.ErrChecksUnavailable):
 		surface.Refuse(w, http.StatusServiceUnavailable, "checks_unavailable")
 	case errors.Is(err, app.ErrBusy):

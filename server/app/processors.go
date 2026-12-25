@@ -144,7 +144,9 @@ type Processors struct {
 }
 
 // Processors reads the head draft's records beside what is served. inUse is the parties this
-// instance is configured to reach.
+// instance is configured to reach. The platforms and the identity provider are in use too, of
+// the draft and of what is served: their terms can then be recorded in the draft that
+// registers them, and stay asked for until they are served no more.
 func (w *Writer) Processors(ctx context.Context, inUse []core.Party, served *Served) (Processors, error) {
 	head, v, err := w.head(ctx)
 	if err != nil {
@@ -152,7 +154,12 @@ func (w *Writer) Processors(ctx context.Context, inUse []core.Party, served *Ser
 	}
 	out := Processors{RevisionID: head.RevisionID}
 	shown := map[core.Party]bool{}
-	for _, p := range inUse {
+	servedProvider, _ := served.Provider()
+	inUse = slices.Concat(inUse, hostParties(v.platforms, v.provider), hostParties(served.Platforms(), servedProvider))
+	for i, p := range inUse {
+		if slices.Contains(inUse[:i], p) {
+			continue
+		}
 		row := partyRow(p, v.records, served)
 		row.InUse = true
 		out.Parties = append(out.Parties, row)

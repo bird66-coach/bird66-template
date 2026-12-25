@@ -824,6 +824,10 @@ func TestTheRouteListIsPinned(t *testing.T) {
 		"\tmux.Handle(\"POST /v1/console/publish\", h)",
 		"\tmux.Handle(\"POST /v1/console/github/begin\", h)",
 		"\tmux.Handle(\"POST /v1/console/github/finish\", h)",
+		"\tmux.Handle(\"GET /v1/console/hosts\", h)",
+		"\tmux.Handle(\"POST /v1/console/hosts\", h)",
+		"\tmux.Handle(\"POST /v1/console/keys/rotate\", h)",
+		"\tmux.Handle(\"POST /v1/console/keys/retire\", h)",
 		"\tmux.Handle(\"GET /v1/member/state\", h)",
 		"\tmux.Handle(\"POST /v1/sign-in/code\", h)",
 		"\tmux.Handle(\"POST /v1/sign-in/verify\", h)",
@@ -832,10 +836,22 @@ func TestTheRouteListIsPinned(t *testing.T) {
 		"\tmux.Handle(\"POST /v1/sign-in/passkey/finish\", h)",
 		"\tmux.Handle(\"POST /v1/member/passkey/begin\", h)",
 		"\tmux.Handle(\"POST /v1/member/passkey/finish\", h)",
+		"\tmux.Handle(\"GET /continue\", h)",
+		"\tmux.Handle(\"GET /v1/continue\", h)",
+		"\tmux.Handle(\"POST /v1/continue\", h)",
+		"\tmux.Handle(\"POST /v1/continue/cancel\", h)",
+		"\tmux.Handle(\"GET /sign-in/return\", h)",
+		"\tmux.Handle(\"POST /v1/sign-in/provider/begin\", h)",
+		"\tmux.Handle(\"POST /v1/sign-in/provider/finish\", h)",
+		"\tmux.Handle(\"GET /.well-known/openid-configuration\", h)",
+		"\tmux.Handle(\"GET /oidc/keys\", h)",
+		"\tmux.Handle(\"GET /oidc/authorize\", h)",
+		"\tmux.Handle(\"POST /oidc/token\", h)",
+		"\tmux.Handle(\"GET /oidc/userinfo\", h)",
 		"\tmux.HandleFunc(\"GET /v1/theme.css\", nil)",
 	}
-	expect(t, "the forty-seven routes, one through a constant", checkRoutes, nameRoutes, transport(listed...), 0)
-	expect(t, "a forty-eighth route", checkRoutes, nameRoutes, transport(append(listed, "\tmux.Handle(\"POST /v1/other\", h)")...), 1)
+	expect(t, "the sixty-five routes, one through a constant", checkRoutes, nameRoutes, transport(listed...), 0)
+	expect(t, "a sixty-sixth route", checkRoutes, nameRoutes, transport(append(listed, "\tmux.Handle(\"POST /v1/other\", h)")...), 1)
 	expect(t, "a missing route", checkRoutes, nameRoutes, transport(listed[:len(listed)-1]...), 1)
 	renamed := append([]string{}, listed...)
 	renamed[1] = "\tmux.Handle(\"POST /v1/pointer/hide\", h)"

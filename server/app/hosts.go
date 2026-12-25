@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
@@ -98,7 +99,7 @@ func (w *Writer) platform(c PlatformChange) (given, error) {
 	named := c.Act != PlatformAdd
 	written := c.Act == PlatformAdd || c.Act == PlatformEdit
 	if !slices.Contains([]string{PlatformAdd, PlatformEdit, PlatformNewSecret, PlatformRemove}, c.Act) ||
-		named != (c.ClientID != "") || !written && (c.Name != "" || c.Addresses != nil) {
+		named != (c.ClientID != "") || !written && (c.Name != "" || len(c.Addresses) > 0) {
 		return given{}, &Invalid{Reason: reasonWrongValue}
 	}
 	client := core.OIDCClient{ClientID: c.ClientID, DisplayName: c.Name, RedirectURIs: slices.Clone(c.Addresses)}
@@ -260,4 +261,85 @@ func (s *Served) TermsName(p core.Party) string {
 	snap, _ := s.Current()
 	r, _ := core.RecordFor(p, snap.ProcessorTerms)
 	return r.Name
+}
+
+// hostParties is every party that platforms and an identity provider are.
+func hostParties(platforms []core.OIDCClient, provider core.Federation) []core.Party {
+	var out []core.Party
+	for _, c := range platforms {
+		out = append(out, c.Parties()...)
+	}
+	if provider != (core.Federation{}) {
+		out = append(out, provider.Party())
+	}
+	return out
+}
+
+// Hosts is the hosts of the platforms and of the identity provider the served snapshot names,
+// which the outbound list gains (AD-4).
+func (s *Served) Hosts() []string {
+	provider, _ := s.Provider()
+	var out []string
+	for _, p := range hostParties(s.Platforms(), provider) {
+		out = append(out, p.Host)
+	}
+	return out
+}
+
+// PartyHost is one host a platform or the provider is, with what its records would let it do.
+type PartyHost struct {
+	Host          string
+	Draft, Served Standing
+}
+
+// HostPlatform is one of the draft's platforms. Served is whether it is in what is served.
+type HostPlatform struct {
+	ClientID, Name string
+	Addresses      []string // never nil
+	Served         bool
+	Hosts          []PartyHost
+}
+
+// HostProvider is the draft's identity provider.
+type HostProvider struct {
+	Issuer, ClientID string
+	Served           bool
+	Host             PartyHost
+}
+
+// Hosts is what the Sign-in and hosts tab reads of the write path. AppOrigin is empty where
+// there is no app, and then nothing here can be saved.
+type Hosts struct {
+	RevisionID, AppOrigin string
+	Platforms             []HostPlatform // never nil
+	Provider              *HostProvider
+	MaxPlatforms          int
+	MaxAddresses          int
+}
+
+// Hosts reads the head draft's platforms and provider beside what is served.
+func (w *Writer) Hosts(ctx context.Context, served *Served) (Hosts, error) {
+	head, v, err := w.head(ctx)
+	if err != nil {
+		return Hosts{}, err
+	}
+	hostOf := func(p core.Party) PartyHost {
+		row := partyRow(p, v.records, served)
+		return PartyHost{Host: row.Host, Draft: row.Draft, Served: row.Served}
+	}
+	out := Hosts{RevisionID: head.RevisionID, AppOrigin: w.hosts.AppOrigin, Platforms: []HostPlatform{}}
+	out.MaxPlatforms, out.MaxAddresses = core.PlatformLimits()
+	for _, c := range v.platforms {
+		p := HostPlatform{ClientID: c.ClientID, Name: c.DisplayName, Addresses: listed(c.RedirectURIs)}
+		p.Served = slices.ContainsFunc(served.Platforms(), func(s core.OIDCClient) bool { return s.ClientID == c.ClientID })
+		for _, party := range c.Parties() {
+			p.Hosts = append(p.Hosts, hostOf(party))
+		}
+		out.Platforms = append(out.Platforms, p)
+	}
+	if v.provider != (core.Federation{}) {
+		now, _ := served.Provider()
+		out.Provider = &HostProvider{Issuer: v.provider.Issuer, ClientID: v.provider.ClientID, Served: now == v.provider, Host: hostOf(v.provider.Party())}
+	}
+	return out, nil
 }

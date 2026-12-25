@@ -260,6 +260,10 @@ func run(ctx context.Context, cfg config.Config, log *slog.Logger, ln net.Listen
 	if err != nil {
 		return refuse(err)
 	}
+	var follow func(context.Context)
+	if members != nil {
+		follow = members.follow
+	}
 	root := routes(cfg, door, members, store, ps, ps.lexicon, pub, built.voice != nil, ready, time.Now, log)
 	hooks := plants()
 	srv := newServer(hooks.Request(root), log)
@@ -280,7 +284,7 @@ func run(ctx context.Context, cfg config.Config, log *slog.Logger, ln net.Listen
 	published := make(chan struct{})
 	go func() {
 		defer close(published)
-		publishLoop(loop, pub.publisher, ready, opts.Retry)
+		publishLoop(loop, pub.publisher, ready, opts.Retry, follow)
 		if opts.looped != nil {
 			opts.looped()
 		}

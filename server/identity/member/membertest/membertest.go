@@ -262,3 +262,14 @@ func (f *Store) Set(change func(*Store)) {
 	defer f.mu.Unlock()
 	change(f)
 }
+
+// Subject stands in for core.PairwiseSubject, for the tests of packages that import neither
+// core nor storage.
+func Subject(client string, id storemember.MemberID) string { return client + "/" + string(id) }
+
+// Linked is the member linked to a person at an issuer, or empty.
+func (f *Store) Linked(issuer, subject string) string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return string(f.Links[storemember.HostIdentity{Issuer: issuer, Subject: subject}])
+}

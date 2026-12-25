@@ -61,6 +61,7 @@ type members struct {
 	cfg    config.Config
 	keys   secret.Secrets
 	served *app.Served
+	side   *memberSide
 	h      http.Handler
 	posts  chan post
 
@@ -77,6 +78,16 @@ func openMembers(t *testing.T, log *slog.Logger) *members {
 // openDoors is openMembers with each door's host given.
 func openDoors(t *testing.T, log *slog.Logger, consoleAt, appAt string) *members {
 	t.Helper()
+	return openWith(t, log, config.Config{
+		Console: config.ConsoleConfig{Origin: "https://" + consoleAt, Host: consoleAt, RPID: consoleAt, OperatorEmail: operatorAddress, Mail: config.MailConfig{Host: relayHost}},
+		App:     config.AppConfig{Origin: "https://" + appAt, Host: appAt, RPID: appAt, ClientIPHeader: "X-Real-IP"},
+	}, nil)
+}
+
+// openWith is openMembers over a configuration, with a console's door of the test's own when
+// one is given.
+func openWith(t *testing.T, log *slog.Logger, cfg config.Config, operators consoleDoor) *members {
+	t.Helper()
 	super, base, prefix, superURL, schema := migrated(t)
 	s := secret.Secrets{Current: newSecret(t)}
 	runMigrator(t, superURL, schema, prefix, s)
@@ -85,14 +96,11 @@ func openDoors(t *testing.T, log *slog.Logger, consoleAt, appAt string) *members
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { pools.Close() })
-	cfg := config.Config{
-		Console: config.ConsoleConfig{Origin: "https://" + consoleAt, Host: consoleAt, RPID: consoleAt, OperatorEmail: operatorAddress, Mail: config.MailConfig{Host: relayHost}},
-		App:     config.AppConfig{Origin: "https://" + appAt, Host: appAt, RPID: appAt, ClientIPHeader: "X-Real-IP"},
-	}
 	m := &members{t: t, super: super, pools: pools, cfg: cfg, keys: s, posts: make(chan post, 200)}
-	operators, err := newDoor(cfg, pools, m.send)
-	if err != nil {
-		t.Fatal(err)
+	if operators == nil {
+		if operators, err = newDoor(cfg, pools, m.send); err != nil {
+			t.Fatal(err)
+		}
 	}
 	store, ps := console.New(pools.DB(roles.Console)), loadPack(goodPack(t), slog.New(slog.DiscardHandler))
 	pub := newPublishing(context.Background(), always, cfg, "", store, ps, &app.Served{}, testLexicon(t), noIdentity, time.Now, log)
@@ -106,6 +114,7 @@ func openDoors(t *testing.T, log *slog.Logger, consoleAt, appAt string) *members
 		cancel()
 		service.Close(ended)
 	})
+	m.side = service
 	m.h = transport.AccessLog(routes(cfg, operators, service, store, ps, testLexicon(t), pub, false, m.isReady, time.Now, log), log)
 	return m
 }
@@ -190,10 +199,12 @@ func (b *browser) want(pattern, body string, status int, answer string) {
 
 const requested, signedIn = `{"status":"requested"}`, `{"status":"signed_in"}`
 
-func errorIs(code string) string   { return `{"error":"` + code + `"}` }
-func asking(email string) string   { return `{"email":"` + email + `"}` }
-func typing(code string) string    { return `{"code":"` + code + `"}` }
-func stateIs(open, in bool) string { return fmt.Sprintf(`{"open":%v,"signed_in":%v}`, open, in) }
+func errorIs(code string) string { return `{"error":"` + code + `"}` }
+func asking(email string) string { return `{"email":"` + email + `"}` }
+func typing(code string) string  { return `{"code":"` + code + `"}` }
+func stateIs(open, in bool) string {
+	return fmt.Sprintf(`{"open":%v,"provider":"","signed_in":%v}`, open, in)
+}
 func (b *browser) ask(email string) {
 	b.m.t.Helper()
 	b.want(memberhttp.CodePath, asking(email), 202, requested)
@@ -697,7 +708,7 @@ func TestNoSupplierOnTheMemberPath(t *testing.T) {
 		}
 	}
 	read := 0
-	for _, dir := range []string{"identity", "identity/member", "identity/passkey", "storage/member", "transport/member", "transport/surface"} {
+	for _, dir := range []string{"identity", "identity/member", "identity/passkey", "identity/provider", "identity/federation", "storage/member", "transport/member", "transport/surface"} {
 		files, err := filepath.Glob(filepath.Join("..", "..", dir, "*.go"))
 		if err != nil {
 			t.Fatal(err)
@@ -713,6 +724,10 @@ func TestNoSupplierOnTheMemberPath(t *testing.T) {
 			}
 			read++
 			for _, use := range callsOut(t, file, string(src), config.SupplierDomains()) {
+				// The operator's own provider is called by the one client under identity.
+				if dir == "identity/federation" && (use == "net.Dialer" || use == "http.Client" || use == "http.Transport" || use == "http.RoundTripper") {
+					continue
+				}
 				t.Errorf("%s: %s", file, use)
 			}
 		}
