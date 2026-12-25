@@ -6,12 +6,15 @@ Everything Story 4.2 leaves for the owner, in one place. Started by the create s
 
 ## Decisions to ratify
 
-Four, each taken under the standing instructions of 24 December 2026. Each is in the story's section "Rulings taken under delegation", and set out with every option's cost in "For the owner's read". Read the first two first.
+Seven, each taken under the standing instructions of 24 December 2026. The first four are in the story's section "Rulings taken under delegation", and set out with every option's cost in "For the owner's read"; 5 to 7 were taken at the code review on 25 December 2026 and are in "Rulings taken under delegation at the code review". Read the first two first.
 
 1. **Someone who knows a member's address can use up that member's codes for a while** (delegated ruling 3). One address gets at most five codes an hour and ten a day, whoever asks. Past that the screen looks the same, no mail comes, and the new code step accepts nothing. A code already open in another browser still works. The screen states the limits to everybody. Saying more on the screen would tell a stranger that the address was used here within the hour or the day. A passkey, in Story 4.3, is the way round it.
 2. **A member stays signed in for thirty days** (delegated ruling 4), counted from the sign-in and not extended by use. On a shared computer that is long. The alternatives are a shorter time for everybody, or a "keep me signed in" choice, which can be added later.
 3. **This story builds the sign-in and not yet the way for other platforms to use it** (delegated ruling 1). Signing in to Circle or Thinkific through your instance comes whole with Story 4.4.
 4. **One exception is written into the rule about member data** (delegated ruling 2): at sign-in, or once a member has confirmed a request with a code, the instance may look for that member by email address. The changeset below carries it.
+5. **A counter that is full forgets its quietest entries instead of refusing new ones** (the code review's ruling 1). Each limit (codes per address, codes per internet address, and so on) is counted in memory for at most 50,000 addresses at a time. As developed, when all 50,000 places were taken, a new address was treated as over its limit: anyone with 50,000 addresses to type could have stopped every code to everybody not seen in the last day, with nothing on the screen and one line in the log. Now the quietest entries are forgotten to make room. The price: with 50,000 requests a stranger can make the instance forget how many codes one address has had, and ask for one more. Nobody can be stopped from signing in by filling the counter.
+6. **An unfinished code is told "That code is not right. Check it and try again."** (the code review's ruling 2). A member who presses "Sign in" with fewer than six digits reads the words for a wrong code, since no words of their own exist for this. If you want a line of its own (such as "Give all six digits."), it is a copy change to `web/app/copy.json` and the screen, with a rebuild.
+7. **A page for signed-in members answers "not ready" before the instance is ready** (the code review's ruling 3), as the sign-in screen's own state call already did, instead of "unavailable". No such page exists yet; Story 4.3 brings the first.
 
 Five things to know:
 

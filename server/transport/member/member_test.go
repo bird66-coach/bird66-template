@@ -31,14 +31,21 @@ var errPlanted = errors.New("planted")
 // fakeDoor answers every call and knows one live token. err, when set, is what every call
 // that can fail returns. reached counts the calls, and checked the tokens it was asked about.
 type fakeDoor struct {
-	reached int
-	checked int
-	err     error
-	closed  bool
+	reached  int
+	checked  int
+	err      error
+	closed   bool
+	notReady bool
 }
 
-func (f *fakeDoor) Ready() error { f.reached++; return nil }
-func (f *fakeDoor) Open() bool   { f.reached++; return !f.closed }
+func (f *fakeDoor) Ready() error {
+	f.reached++
+	if f.notReady {
+		return door.ErrNotReady
+	}
+	return nil
+}
+func (f *fakeDoor) Open() bool { f.reached++; return !f.closed }
 func (f *fakeDoor) AskCode(context.Context, string, string, string) (string, error) {
 	f.reached++
 	return "challenge", f.err
@@ -401,6 +408,13 @@ func TestASignedOutTokenClearsItsCookie(t *testing.T) {
 	}
 	if got != (door.Session{}) {
 		t.Error("a refused request reached the handler")
+	}
+	// An instance that is not ready refuses a member route as it refuses the state, before
+	// the token is read, and leaves the cookie.
+	d = &fakeDoor{notReady: true}
+	mine = memberRoute(d, &got)
+	if w := ask(mine, "GET /mine", live); w.Code != http.StatusServiceUnavailable || errorCode(w) != "not_ready" || set(w, MemberCookie) != nil || d.checked != 0 || got != (door.Session{}) {
+		t.Errorf("a member route before the instance is ready: %d %q %v, %d tokens checked", w.Code, w.Body.String(), w.Header(), d.checked)
 	}
 
 	mux, d := server()

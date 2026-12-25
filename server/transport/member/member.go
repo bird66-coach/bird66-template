@@ -127,6 +127,8 @@ func sessionOf(ctx context.Context) door.Session {
 //     refused; any other cookie is ignored, since the operator's ordinary website may set
 //     one for its whole domain;
 //   - a POST from another origin, or not carrying JSON, is refused;
+//   - a member route on an instance that is not ready is refused, as the state is, before
+//     the token is read;
 //   - a member route without a live sign-in is refused, and its dead cookie cleared.
 func (g *group) guard(aud Audience, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -143,6 +145,10 @@ func (g *group) guard(aud Audience, next http.Handler) http.Handler {
 			return
 		}
 		if aud == Member {
+			if err := g.Door.Ready(); err != nil {
+				refuse(w, err)
+				return
+			}
 			se, err := g.Door.Check(r.Context(), cookie(r, MemberCookie))
 			if err != nil {
 				if errors.Is(err, door.ErrSignedOut) {

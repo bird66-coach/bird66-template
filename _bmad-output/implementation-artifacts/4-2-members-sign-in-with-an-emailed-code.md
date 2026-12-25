@@ -4,7 +4,7 @@ baseline_commit: 9e47392
 
 # Story 4.2: Members sign in with an emailed code
 
-Status: review
+Status: done
 
 <!-- Created 25 December 2026 by bmad-create-story, in an unattended session, against 9e47392, which is `main` after Story 4.1's create step (#25). Every cite is against 9e47392 unless it names the archive, which is read at its own `main`, 855e1b3.
 
@@ -35,6 +35,17 @@ The owner's standing instructions of 24 December 2026 say that no session waits 
 
 **Delegated ruling 4: how long a member stays signed in.** Options: A, thirty days from sign-in, not extended by use; B, shorter for all, such as seven days; C, a "keep me signed in" choice, with a short session otherwise.
 - **Taken: A.** **Why:** AD-17 allows "at most thirty days" (spine:195) and each new sign-in costs a mail until passkeys exist (4.3). Downloading, correcting or deleting one's data asks for a fresh sign-in anyway (Story 8.1).
+
+## Rulings taken under delegation at the code review — 25 December 2026
+
+**Ruling 1: what a limiter does when it is full.** Decision 2 had it refuse a new key as one over its limit, and its cost line said that a sender with 50,000 addresses could stop the mail to every address not yet counted for a day, with nothing on the screen; two of the review's three readers found that route independently. Options: A, make room for the new key by dropping the keys past the window and then the quietest, in a batch of 500 so that a full limiter is not read through for each new key; B, keep the refusal and answer `busy` so that the outage is at least visible; C, keep the design.
+- **Taken: A.** **Why:** under C 50,000 requests buy a silent day-long outage of sign-in. Under B the outage is visible and still there. Under A the same 50,000 requests buy one key's early forgetting, so a stranger can ask for a code at one address more often than its share allows, at 50,000 requests a code; nobody is stopped from being counted or from being sent a code. The limiter's test holds both halves (nothing stale, some stale), and mutation rows 40 to 42.
+
+**Ruling 2: the words for an unfinished code.** The screen tells a member who presses "Sign in" with fewer than six digits "That code is not right. Check it and try again." (the row `sign_in.code_wrong`), and the record left a row of its own to the owner without putting it in the queue. Options: A, keep the shared row; B, a row of its own, such as "Give all six digits.", which changes `copy.json`, the screen and the committed build.
+- **Taken: A.** **Why:** the words are true of an unfinished code, the web build is not otherwise touched by this review, and the owner can ask for B as a copy change at any time. It is in the owner-queue file's decisions.
+
+**Ruling 3: a member route before the instance is ready.** The guard checked the token on a member route before asking whether the instance was ready, where the state asks first; a not-ready instance would have answered `unavailable` instead of `not_ready`. Options: A, ask readiness first on member routes too; B, leave it to Story 4.3, whose routes are the first with that audience.
+- **Taken: A.** **Why:** the guard is built and tested here for that audience, and the change is four lines with a test; leaving it would hand 4.3 an inconsistency to find.
 
 ## For the owner's read
 
@@ -147,9 +158,9 @@ docs/setup-guide.md, README.md      the two variables, and the app's own domain
    - **Rejected: the app on the console's host.** AD-17 and AD-19 keep the two origins apart.
    - **Cost:** the operator needs a second host name before a member can sign in. If the variable is unset behind a proxy, all visitors share one limit. If the proxy passes a client's own header through, the per-IP limits can be got round; the per-address limits still hold.
 
-2. **What the two surfaces share moves to `transport/surface`:** `HostMatches`, the headers (each surface gives its own `Permissions-Policy`), `Refuse`, `Reply`, `Decode`, the cookie writer, the check of a POST (`Origin`, JSON, and a body limit each surface gives), the file, asset and licence handlers, and `ClientIP`. Package `identity` gets `NewID` and `Digits` from the operator's door, and a new `Limiter`: at most n events in a window for each key, read and counted in one step under its lock, over at most 50,000 keys. When it is full it sweeps, and then treats a new key as one over its limit.
+2. **What the two surfaces share moves to `transport/surface`:** `HostMatches`, the headers (each surface gives its own `Permissions-Policy`), `Refuse`, `Reply`, `Decode`, the cookie writer, the check of a POST (`Origin`, JSON, and a body limit each surface gives), the file, asset and licence handlers, and `ClientIP`. Package `identity` gets `NewID` and `Digits` from the operator's door, and a new `Limiter`: at most n events in a window for each key, read and counted in one step under its lock, over at most 50,000 keys. When it is full it makes room for a new key: it drops the keys that are past the window, and when those are too few, the keys that have been quiet longest (the code review's ruling 1; it was "treats a new key as one over its limit").
    - **Rejected: `transport/member` importing `transport/console`.** The member's package would depend on the operator's.
-   - **Cost:** the console's code changes with no change in what it answers. Its tests prove that and stay as they are but for two changes: decision 11 plants real credentials in one, and the three lines that call `HostMatches` directly (`server/transport/console/console_test.go:165-167`) move to `surface` with the function, and `split` calls it there. The operator's door keeps its own send limits. A sender with 50,000 addresses to name can stop the mail to every address not yet counted, for a day, and the screen does not show it. One with 50,000 IP addresses, which a single large IPv6 allocation holds, can make every new visitor "too many" for an hour.
+   - **Cost:** the console's code changes with no change in what it answers. Its tests prove that and stay as they are but for two changes: decision 11 plants real credentials in one, and the three lines that call `HostMatches` directly (`server/transport/console/console_test.go:165-167`) move to `surface` with the function, and `split` calls it there. The operator's door keeps its own send limits. A sender with 50,000 addresses to name, or with 50,000 IP addresses, which a single large IPv6 allocation holds, can make the limiter forget a key sooner than its window would, and so ask for a code at an address more often than its share allows, at the price of 50,000 requests for each code; it cannot stop anyone from being counted, or from being sent a code.
 
 3. **The store, `storage/member`.** `type MemberID = core.MemberID`, `type Pseudonym = core.Pseudonym` and `type LoginIdentifier string`. `ByLogin(ctx, LoginIdentifier) (MemberID, error)`; `Create(ctx, MemberID, LoginIdentifier, Pseudonym, time.Time) error`; `Exists(ctx, MemberID) (bool, error)`; `SigningKeys(ctx)` and `AddSigningKey(ctx, …)` on `sealed_key` for purpose `sign_in_token`. Each statement is a literal in its call.
    - **Assertion 13 re-keyed:** in `storage/member` alone, a function with a parameter whose type is named `LoginIdentifier` passes when every statement in it names `member` and no other member-linked table. Everywhere else, and for a plain `string`, the rule is as before. The changeset says the same in AD-9's words, and leaves room for the lookup by host link, on the `host_link` table, which the story that adds it re-keys itself.
@@ -386,7 +397,7 @@ docs/setup-guide.md, README.md      the two variables, and the app's own domain
 ### Group F: the record
 
 - [x] **F1.** The Dev Agent Record: what P1 found, each decision that changed in the building, the walk, the mutation table's results.
-- [x] **F2.** `deferred-work.md`: dw:125 for this story's routes; dw:318's first words, for what this story mounted; dw:126, dw:240 and dw:335 closed; dw:162 for the structural test, its other parts open; dw:201 and dw:223 met for the sign-in key and open for the others; dw:246 and dw:260 met for `member`'s three columns and for `sealed_key`. One new line: the console refuses any cookie it did not set, so a cookie for the operator's whole domain locks the operator out of a console on it (decision 11).
+- [x] **F2.** `deferred-work.md`: dw:125 for this story's routes; dw:318's first words, for what this story mounted; dw:126, dw:240 and dw:335 closed; dw:162 for the structural test, its other parts open; dw:201 and dw:223 met for the sign-in key and open for the others; dw:246 and dw:260 met for `member`'s three columns and for `sealed_key`. Three new lines: the console refuses any cookie it did not set, so a cookie for the operator's whole domain locks the operator out of a console on it (decision 11); a mail may outlive its context in `infra/mail`; and the stop with a mail in hand, which no test sees until a running instance can open sign-in (the words "One new line" were corrected at the code review).
 - [x] **F3.** The owner-queue file: what the walk leaves, each with the screen and what should be seen.
 - [x] **F4.** Status `review`; the sprint row. An unattended session leaves its pull request open, green and unmerged: the code review merges it.
 
@@ -436,6 +447,31 @@ Each is broken once, the named test is seen red, and the break is undone.
 | 38 | a wrong attempt is counted after the lock is let go | `TestACodeAllowsFiveAttempts` |
 | 39 | signing out asks the store | `TestSigningOutNeedsNothing` |
 
+Added at the code review (25 December 2026), one for each test above that had no row, and four for the review's own patches:
+
+| # | The break | Goes red |
+|---|---|---|
+| 40 | a full limiter makes no room, and grows past 50,000 keys | `TestTheLimiter` |
+| 41 | a full limiter drops the loudest keys, not the quietest | `TestTheLimiter` |
+| 42 | the window does not slide: every event counts | `TestTheLimiter` |
+| 43 | a member route is not refused before readiness | `TestASignedOutTokenClearsItsCookie` |
+| 44 | a dead token's cookie is not cleared | `TestASignedOutTokenClearsItsCookie` |
+| 45 | the guard skips the host check | `TestTheAppAnswersOnlyOnItsHost` |
+| 46 | a POST from any origin is admitted | `TestPostsNeedTheAppOrigin` |
+| 47 | `code_spent` answers 401 | `TestTheDoorsRefusalsHaveTheirStatus` |
+| 48 | the header's name takes a colon | `TestTheClientIPHeader` |
+| 49 | `NewID` is 120 bits | `TestTheForms` |
+| 50 | the mail loses its empty line | `TestTheMail` |
+| 51 | a code is asked for while the instance is not ready or sign-in is closed | `TestWhatRefusesEveryAddressAlike` |
+| 52 | a stop does not wait for a send in hand | `TestAStopWaitsForASendInHand` |
+| 53 | the default ports are swapped between the schemes | `TestHostMatches` |
+| 54 | the pseudonym's CHECK is dropped from the migration | `TestTheSignInVocabularyIsHeld` |
+| 55 | the migration's text changes | `TestEveryMigrationIsPinned` |
+| 56 | a route leaves the pinned list | `TestTheRouteListIsPinned` |
+| 57 | the console's host takes every request | `TestEachHostServesItsOwnRoutes` |
+| 58 | the app is never mounted | `TestARunningInstanceMountsTheApp` |
+| 59 | the mail source is not read by the lexicon check | `TestTheCheckReadsEverySource` |
+
 ## Dev Notes
 
 ### Traps
@@ -469,8 +505,8 @@ Each is broken once, the named test is seen red, and the break is undone.
 
 ## Owed to later stories
 
-- **Story 4.3.** A passkey ends in the same token. The relying-party ID is the app origin's host, `app.localhost` locally. dw:336's two refusals. The first routes with the member audience.
-- **Story 4.4.** The OIDC library and endpoints, with this issuer (ruling 1); the rotation of the sign-in key, which its own text does not name (it speaks of the ID-token key), and the UPDATE grant for its retirement; assertion 13 if federation finds a member by issuer and subject; what a visit from another site's authorise request needs, since the cookie is `Strict`; `MayServe` for each client.
+- **Story 4.3.** A passkey ends in the same token. The relying-party ID is the app origin's host, `app.localhost` locally. dw:336's two refusals. The first routes with the member audience: the guard refuses them before readiness as it refuses the state, and `web/app/words.ts` has no row for `signed_out` yet, so a refused member call shows `sign_in.failed`'s words until that story brings the door back on it, as decision 13 says.
+- **Story 4.4.** The OIDC library and endpoints, with this issuer (ruling 1); the rotation of the sign-in key, which its own text does not name (it speaks of the ID-token key), and the UPDATE grant for its retirement, with what an operator does about a key row that does not open, which today stops every sign-in and which the identity role cannot mend; assertion 13 if federation finds a member by issuer and subject; what a visit from another site's authorise request needs, since the cookie is `Strict`; `MayServe` for each client.
 - **Story 4.5.** A member row may exist with no front door begun. Refuses sign-up until consent retention is set (dw:162), which has to come before the row is made. Adds the pseudonym's reader to `storage/member`, by `MemberID`: this story writes the field and reads it nowhere. Gives the signed-in view its first screen.
 - **Story 4.6.** The CHECKs for the member's age columns, and the grant to write them.
 - **Story 4.7.** `surface.ClientIP`, for the country lookup; the CHECKs for the place columns.
@@ -577,6 +613,27 @@ In the headless Firefox a button did not react to Enter or Space, and neither di
 
 **For the owner.** The changeset to AD-9 is applied and waits for ratification. No further ruling was taken in development. What waits is in the owner-queue file.
 
+### Code review
+
+**Model.** claude-fable-5-1, in an unattended session on 25 December 2026, on the development's own branch and pull request (#44); `main` had not moved since the development's last merge of it.
+
+**What was run.** The skill's three readers once, in parallel (the adversarial Blind Hunter, the Edge Case Hunter and the Acceptance Auditor), over `git diff origin/main...HEAD` and this file: the one line of `.autopilot/rounds-review`. Before any patch: gofmt, vet, and the story's own packages under the race detector against Postgres, all green. After the patches: the whole Go suite under the race detector against Postgres with `INSTANCE_REQUIRE_DB=1` (42 packages, all green), gofmt and vet, the seam, deny, boundary, protocol, schema and pack checks over the tree, deny and boundary over the pushed range, and the mutation table. Not run here: the deploy check, the voice image and the iOS and Android jobs, which nothing in the review touches and which CI runs on the pushed commit; the walk of the screens, which the review did not change; and the web build, since no web file changed.
+
+**Findings.** Blind Hunter 11, Edge Case Hunter 6, Acceptance Auditor 1 confirmed and 7 imprecisions; 24 distinct once the two readers' limiter finding was merged. Each was read in the code before it was rated. Patched in code 2, patched in the record 3, deferred 2, dismissed 17.
+
+- **Patched in code.**
+  1. **A full limiter refused every new key** (`identity.Limiter`), so 50,000 distinct addresses, posted within a day from a few dozen internet addresses, would have stopped the mail to every address not seen in that day, with the ordinary screen and one fixed log line; decision 2 had named it as a cost. The limiter now makes room for a new key, in batches of 500, dropping the keys past the window and then the quietest, so a sweep is not run for each new key either (the Edge Case Hunter's second finding). Ruling 1 below; `TestTheLimiter` holds both halves; rows 40 to 42.
+  2. **A member route checked the token before readiness** where the state asks readiness first, so a not-ready instance would have said `unavailable` on one and `not_ready` on the other. The guard asks first now, for Story 4.3's routes. Ruling 3; `TestASignedOutTokenClearsItsCookie`; row 43.
+- **Patched in the record.** The record said a row of copy for an unfinished code was the owner's to ask for, and the owner-queue file had no such item: ruling 2 takes it and the queue carries it. Decision 13's "`signed_out` shows the door" has no row in `words.ts` yet and no route can answer it: noted under what is owed to 4.3. Task F2's "One new line" in `deferred-work.md` was three: corrected.
+- **Deferred,** into "Owed to later stories": the signing keys are read once and kept, so a key retired or added while the process runs is seen at the next start, which is Story 4.4's rotation; and a key row that does not open stops every sign-in, and the identity role cannot mend it, which that story's retirement should answer.
+- **Dismissed, with the reason.** A client-address header the proxy writes in another form puts every visitor in one bucket: decision 1's cost, and the owner's test 2 is the check on the host. An empty job holds a place as long as the last mail took, failed mails included: a real mail holds one as long, so nothing is gained over sending real mails, and the next real mail resets it. The challenge and queue bounds answer `busy` to everyone when filled: decisions 5 and 6. The per-address and per-internet-address quotas are counted before the place and challenge refusals: the order decisions 6 and 8 give. A fresh instance with no key reads the store for every junk cookie on the state route: one indexed read, ended by the first sign-in. Signing out does not revoke a copied token: decision 9's cost. The `__Host-` cookie over `http://app.localhost` has no test here: the create step tried it and the development walked it. After a successful verify with the state still signed out the screen's buttons stay disabled: the two cookies have the same attributes, so a browser that kept the challenge's keeps the member's, and a state call that fails shows "cannot reach"; not reachable. Full-width digits and an IME's composition in the code fields: `inputmode="numeric"` on the devices that have them; a nicety that would need a web rebuild, left out. Decision 5's "whatever comes of the new one": the development's reading, that a refused request leaves the earlier code good, is the safer one and is recorded. `membertest` is not read by the structural test: a test-only store with no network import. "Use another address" stays beside "Send a new code" after a spent code: both lead to a new code. The mail's trailing newline; `TestAFailedSendCounts`'s third clause living in `TestAStopWaitsForASendInHand`; a header given twice read as not one address: wording.
+
+**The mutation table.** 66 rows run by one script, which applied each break, ran the one test, restored the file from the bytes it had read and checked the restore: the developer's 39 as 46 runs (rows 2, 15, 20 and 35 split by test, by store or by cell) and the 20 of the review's own above. Every row red, each with `--- FAIL: <its test>` in the output. Rows 40 and 57 did not compile at the first try (an unused variable, an unused import) and were rewritten and run again. `git status` showed only the review's own changes when it ended.
+
+**Rulings.** Three, under "Rulings taken under delegation at the code review", each in the owner-queue file's decisions as items 5 to 7.
+
+**Not re-checked by any independent agent:** the two code patches and the record's corrections. They were tested, mutated and gated by this session, and no second round was run.
+
 ### File List
 
 **New**
@@ -651,3 +708,4 @@ In the headless Firefox a button did not react to Enter or Space, and neither di
 - 25 December 2026: created by an unattended session under the owner's standing instructions of 24 December 2026, against 9e47392. Four rulings listed for the owner's read and each taken under delegation; one changeset, to AD-9, written and not applied; the owner-queue file started. Status ready-for-dev.
 - 25 December 2026, development, corrections where the tree has moved since 9e47392 (the text above is left as written): Stories 3.2, 3.4, 3.5, 3.6 and 4.1 are on `main` as code (facts 1 and 2); `MayServe` is on `app.Served`, at `server/app/served.go:73`; the migration is 0009; the console had 25 routes and the seam check 33 patterns, not 12 and 19, and the list is 41 with Story 3.6's and this story's; the console's origin check in `config.go` is `surfaceOrigin`, now used for both origins; path 7 of the log scan was taken; what keeps a running instance's sign-in closed is Story 3.1's Group S, not Story 3.4.
 - 25 December 2026: developed by an unattended session. The changeset to AD-9 applied, awaiting ratification. 39 mutation rows red, two more of the session's own, one validation round with 12 findings, 6 of them mended. Walked in Chrome and Firefox. Status review.
+- 25 December 2026: reviewed by an unattended session on Fable 5.1. 24 findings: 2 patched in code (a full limiter makes room for a new key instead of refusing it; a member route is refused before readiness), 3 in the record, 2 deferred to Story 4.4, 17 dismissed. 66 mutation rows red, the review's 20 among them. Three rulings under delegation. Status done.

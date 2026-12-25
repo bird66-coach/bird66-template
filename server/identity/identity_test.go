@@ -77,24 +77,50 @@ func TestTheLimiter(t *testing.T) {
 		}
 	})
 
-	t.Run("it is full", func(t *testing.T) {
-		l := NewLimiter(Rule{2, time.Hour})
+	fill := func(t *testing.T, l *Limiter) {
+		t.Helper()
 		for i := range MaxKeys {
 			if !l.Allow(strconv.Itoa(i), at(time.Duration(i)*time.Millisecond)) {
 				t.Fatalf("key %d was refused", i)
 			}
 		}
-		if l.Allow("one more", at(time.Hour-time.Millisecond)) {
-			t.Error("a new key was taken while none is stale")
+	}
+
+	t.Run("it is full and nothing is stale", func(t *testing.T) {
+		l := NewLimiter(Rule{2, time.Hour})
+		fill(t, l)
+		// A new key is never refused for want of room: the quietest keys make room for it.
+		if !l.Allow("one more", at(time.Hour-time.Millisecond)) {
+			t.Fatal("a new key was refused while none is stale")
 		}
-		if !l.Allow("7", at(time.Hour-time.Millisecond)) {
-			t.Error("a key already counted was refused as if it were new")
+		if got, want := len(l.events), MaxKeys-room+1; got != want {
+			t.Errorf("%d keys held, want %d: room is made once for many keys", got, want)
 		}
-		if !l.Allow("one more", at(time.Hour)) {
-			t.Error("a new key was refused once the first is stale")
+		if _, held := l.events[strconv.Itoa(room-1)]; held {
+			t.Error("the quietest key was kept")
 		}
-		if len(l.events) > MaxKeys {
-			t.Errorf("%d keys held", len(l.events))
+		if _, held := l.events[strconv.Itoa(room)]; !held {
+			t.Error("a key louder than the quietest was dropped")
+		}
+		// A key that was kept keeps its count.
+		when := at(time.Hour - time.Millisecond)
+		if !l.Allow(strconv.Itoa(room), when) || l.Allow(strconv.Itoa(room), when) {
+			t.Error("a key that was kept lost its count")
+		}
+	})
+
+	t.Run("it is full and some are stale", func(t *testing.T) {
+		l := NewLimiter(Rule{2, time.Hour})
+		fill(t, l)
+		// The keys whose one event is an hour old or more are stale, and they alone go.
+		if !l.Allow("one more", at(time.Hour+time.Duration(room)*time.Millisecond)) {
+			t.Fatal("a new key was refused once some are stale")
+		}
+		if got, want := len(l.events), MaxKeys-(room+1)+1; got != want {
+			t.Errorf("%d keys held, want %d: the stale keys and no other", got, want)
+		}
+		if _, held := l.events[strconv.Itoa(room+1)]; !held {
+			t.Error("a key not yet stale was dropped")
 		}
 	})
 }

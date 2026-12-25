@@ -1,10 +1,12 @@
 package identity
 
 import (
+	"cmp"
 	"crypto/rand"
 	"encoding/base32"
 	"fmt"
 	"math/big"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -54,7 +56,6 @@ type Limiter struct {
 
 	mu     sync.Mutex
 	events map[string][]int64 // each key's events, oldest first, in Unix nanoseconds
-	full   int64              // no key goes stale before this, as the last sweep read it
 }
 
 // NewLimiter returns a limiter over the rules.
@@ -70,8 +71,10 @@ func NewLimiter(rules ...Rule) *Limiter {
 // the event when it does. Reading and counting are one step, so events at once cannot pass a
 // limit together. An event that is refused is not counted.
 //
-// When the limiter is full it drops the keys whose events are all past the window. If it is
-// still full, a new key is refused as one over its limit.
+// A new key is always counted. When the limiter is full it makes room for it: it drops the
+// keys whose events are all past the window and, when those are too few, the keys that have
+// been quiet longest. So a sender with MaxKeys addresses or internet addresses can make the
+// limiter forget a key sooner than the window would, and cannot stop it counting anyone.
 func (l *Limiter) Allow(key string, now time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -89,10 +92,7 @@ func (l *Limiter) Allow(key string, now time.Time) bool {
 		}
 	}
 	if !known && len(l.events) >= MaxKeys {
-		l.sweep(at)
-		if len(l.events) >= MaxKeys {
-			return false
-		}
+		l.makeRoom(at)
 	}
 	if len(past) >= l.most {
 		past = past[len(past)-l.most+1:]
@@ -101,20 +101,33 @@ func (l *Limiter) Allow(key string, now time.Time) bool {
 	return true
 }
 
-// sweep drops every key whose newest event is past the longest window. A key's newest event
-// only moves later, so until the earliest of them goes stale there is nothing to drop, and a
-// full limiter is not read through again for each new key.
-func (l *Limiter) sweep(at int64) {
-	if at < l.full {
-		return
+// room is how many places makeRoom frees at least, so that a full limiter is not read
+// through again for each new key.
+const room = MaxKeys / 100
+
+// makeRoom frees at least room places. It drops every key whose newest event is past the
+// longest window, and when those are fewer than room, the keys whose newest event is oldest.
+// The caller holds the lock.
+func (l *Limiter) makeRoom(at int64) {
+	type held struct {
+		key    string
+		newest int64
 	}
-	l.full = at + int64(l.window)
+	live := make([]held, 0, len(l.events))
 	for key, events := range l.events {
-		stale := events[len(events)-1] + int64(l.window)
-		if stale <= at {
+		newest := events[len(events)-1]
+		if newest+int64(l.window) <= at {
 			delete(l.events, key)
 			continue
 		}
-		l.full = min(l.full, stale)
+		live = append(live, held{key, newest})
+	}
+	need := room - (MaxKeys - len(l.events))
+	if need <= 0 {
+		return
+	}
+	slices.SortFunc(live, func(a, b held) int { return cmp.Compare(a.newest, b.newest) })
+	for _, h := range live[:min(need, len(live))] {
+		delete(l.events, h.key)
 	}
 }
