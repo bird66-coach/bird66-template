@@ -42,6 +42,7 @@ const (
 	wordColoursRefused   = "colours_refused"
 	wordProfileRefused   = "profile_refused"
 	wordTermsRefused     = "processor_terms_refused"
+	wordModelRefused     = "model_refused"
 	wordSnapshotDamaged  = "snapshot_damaged"
 	wordNotLanded        = "not_landed"
 	wordStopping         = "stopping"
@@ -97,8 +98,11 @@ type PublisherSettings struct {
 	// Ready says why this copy may not write, or nil: it holds the lifetime lock and runs on
 	// its own schema. A copy that waits for the lock may be answering a browser.
 	Ready func() error
-	Now   func() time.Time
-	Log   *slog.Logger
+	// Fuller is the identifier a vendor has since published in the place of a model's, or
+	// empty. Nil is core's list; a test puts another in its place.
+	Fuller func(vendor, model string) string
+	Now    func() time.Time
+	Log    *slog.Logger
 }
 
 // Publisher publishes revisions, judges the commits they were published as, and decides
@@ -131,6 +135,9 @@ type fault struct{ revision, word string }
 // NewPublisher returns a publisher. It asks nobody anything until Pass is called. A publish
 // in hand ends when life does.
 func NewPublisher(life context.Context, s PublisherSettings) *Publisher {
+	if s.Fuller == nil {
+		s.Fuller = core.FullerModel
+	}
 	return &Publisher{
 		PublisherSettings: s, store: s.Store, compose: core.CheckOverlays, life: life,
 		turn: make(chan struct{}, 1), wake: make(chan struct{}, 1), look: look{word: wordNotReadYet},

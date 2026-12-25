@@ -56,6 +56,7 @@ const (
 // The paths of the files that are text.
 const (
 	PathBusiness        = "branding/business.json"
+	PathModel           = "configuration/model.json"
 	PathProfile         = "configuration/profile.json"
 	PathIntendedPurpose = "intended-purpose.txt"
 	PathProcessorTerms  = "processor-terms/records.json"
@@ -80,6 +81,7 @@ var contentPaths = []ContentPath{
 	imagePath("branding/logo.png", SlotLogo, "image/png"),
 	{Path: PathLimits, Kind: KindLimits, Table: TableConfiguration, Field: FieldBreakPrompt, Checks: []string{CheckShape}, Read: readLimits},
 	{Path: PathMarkets, Kind: KindMarkets, Table: TableConfiguration, Field: FieldMarkets, Checks: []string{CheckShape}, Read: readMarkets},
+	{Path: PathModel, Kind: KindModel, Table: TableConfiguration, Field: FieldModel, Checks: []string{CheckShape}, Read: readModel},
 	{Path: PathOptions, Kind: KindOptions, Table: TableConfiguration, Field: FieldApprovalWords, Checks: []string{CheckShape}, Read: readOptions},
 	{Path: PathProfile, Kind: KindProfile, Table: TableConfiguration, Field: FieldProfile, Checks: []string{CheckShape}, Read: readProfile},
 	{Path: PathIntendedPurpose, Kind: KindIntendedPurpose, Table: TableContent, Field: FieldPurpose, Checks: []string{CheckLexicon}, Read: readPurpose},

@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"mentor.example/server/app"
 	"mentor.example/server/config"
 	"mentor.example/server/core"
 	"mentor.example/server/infra/github/githubtest"
@@ -57,7 +58,7 @@ func newConsoleBench(t *testing.T) *consoleBench {
 		t.Fatal(ps.err)
 	}
 	b.pack = ps.pack
-	b.pub = newPublishing(context.Background(), always, cfg, b.hub.URL, store, ps, testLexicon(t), instanceBuild, time.Now, log)
+	b.pub = newPublishing(context.Background(), always, cfg, b.hub.URL, store, ps, &app.Served{}, testLexicon(t), instanceBuild, time.Now, log)
 	b.h = routes(cfg, draftDoor{}, nil, store, ps, testLexicon(t), b.pub, false, func() error { return nil }, time.Now, log)
 	return b
 }

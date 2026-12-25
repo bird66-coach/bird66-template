@@ -84,9 +84,8 @@ func routes(cfg config.Config, door consoleDoor, members *member.Service, store 
 		log.Info("console not configured")
 		return surfaces
 	}
-	window, known := cfg.Model.CoachWindow()
 	write, inUse := app.NewWriter(store, lexicon, ps.verified, now,
-		app.DocumentSettings{Extract: extract.Text, Window: window, ModelKnown: known, Random: rand.Reader}), partiesInUse(cfg)
+		app.DocumentSettings{Extract: extract.Text, Random: rand.Reader}), partiesInUse(cfg)
 	mux := http.NewServeMux()
 	transport.Health(mux, ready)
 	consolehttp.Register(mux, consolehttp.Settings{

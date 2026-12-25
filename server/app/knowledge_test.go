@@ -178,7 +178,7 @@ func TestAnUploadUsesTheStoredProfile(t *testing.T) {
 
 func TestTheBudgetRefusesAnUpload(t *testing.T) {
 	b := newBench(t)
-	b.documents.Window = 80 // a budget of 40 tokens, which is 100 bytes
+	b.window = func(core.ModelPin) int { return 80 } // a budget of 40 tokens, which is 100 bytes
 	// sized is a document of so many bytes as it is stored, with a name of one letter.
 	sized := func(name string, n int) Change { return uploading(name, strings.Repeat("a", n-len("n\n\n\n"))) }
 	b.save(sized("a", 50))
@@ -194,7 +194,7 @@ func TestTheBudgetRefusesAnUpload(t *testing.T) {
 		t.Errorf("a full draft reads %+v", k)
 	}
 
-	b.documents.Window = 40
+	b.window = func(core.ModelPin) int { return 40 }
 	k := b.knowledge()
 	if !k.OverBudget {
 		t.Errorf("a draft over its budget reads %+v", k)
@@ -281,12 +281,12 @@ func TestEveryUploadReasonStoresNothing(t *testing.T) {
 	check("a large file", "file_too_large", uploading("Notes", strings.Repeat("a", maxDocumentFile+1)))
 	check("no text", "no_text", uploading("Notes", " \n\t"))
 	check("symbols", "unreadable_text", uploading("Notes", "\ue000\ue001\ue002 a"))
-	b.documents.Window = 40
+	b.window = func(core.ModelPin) int { return 40 }
 	check("longer than the budget", "too_much_text", uploading("Notes", strings.Repeat("a", 60)))
 	// The text alone fits, and its name and its blank line do not.
 	check("longer once it is a file", "too_much_text", uploading("Notes", strings.Repeat("a", 48)))
 	check("no room", "over_budget", uploading("Notes", strings.Repeat("a", 40)))
-	b.documents.Window = 1_000_000
+	b.window = func(core.ModelPin) int { return 1_000_000 }
 
 	key := "AK" + "IA" + "QXMWRTKCVBNHJDFG"
 	for name, c := range map[string]Change{
@@ -377,13 +377,12 @@ func TestTheTabsRead(t *testing.T) {
 	b.save(uploading("beta", strings.Repeat("word ", 100)))
 	b.save(uploading("Alpha", "Two  words.\r\nAnd\u00adthree."))
 	last := b.save(uploading("Gamma", "x"))
-	b.documents.ModelKnown = false
 	k := b.knowledge()
 	var names []string
 	for _, d := range k.Documents {
 		names = append(names, d.Name)
 	}
-	if !slices.Equal(names, []string{"Alpha", "beta", "Gamma"}) || k.RevisionID != last.RevisionID || k.ModelKnown {
+	if !slices.Equal(names, []string{"Alpha", "beta", "Gamma"}) || k.RevisionID != last.RevisionID || !k.ModelKnown {
 		t.Errorf("the tab reads %+v", k)
 	}
 	// 506 bytes for beta, 29 for Alpha and 9 for Gamma, each rounded up to a token on its own.

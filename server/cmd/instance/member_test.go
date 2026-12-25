@@ -95,7 +95,7 @@ func openDoors(t *testing.T, log *slog.Logger, consoleAt, appAt string) *members
 		t.Fatal(err)
 	}
 	store, ps := console.New(pools.DB(roles.Console)), loadPack(goodPack(t), slog.New(slog.DiscardHandler))
-	pub := newPublishing(context.Background(), always, cfg, "", store, ps, testLexicon(t), noIdentity, time.Now, log)
+	pub := newPublishing(context.Background(), always, cfg, "", store, ps, &app.Served{}, testLexicon(t), noIdentity, time.Now, log)
 	m.served = pub.publisher.Served
 	service, err := newMembers(cfg, pools, s, m.send, m.served, m.isReady, time.Now, log)
 	if err != nil {

@@ -246,7 +246,7 @@ func TestNoStepIsSkipped(t *testing.T) {
 // review of 30 September 2026). The lines are compared trimmed.
 var checkingLines = map[string][]string{
 	"format": {`unformatted="$(gofmt -l .)"`, `echo "unformatted files:"; echo "$unformatted"; exit 1`},
-	"vet":    {"- run: go build ./...", "- run: go vet ./..."},
+	"vet":    {"- run: go build ./...", "- run: go vet ./...", "- run: go vet -tags live ./adapters/model"},
 	"test":   {"- run: go test -race -count=1 ./..."},
 	"seams":  {"- run: go run ./cmd/seamcheck ."},
 	"denyscan": {

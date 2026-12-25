@@ -196,9 +196,9 @@ func TestPublishCommitsTheWholeSnapshot(t *testing.T) {
 		x.pass()
 		x.serves(id)
 	}
-	check(id, 3)
+	check(id, 4) // the model's file is one
 	// A file dropped from the snapshot is dropped from the branch.
-	check(x.save(Change{Field: "intended_purpose", Text: ""}).RevisionID, 2)
+	check(x.save(Change{Field: "intended_purpose", Text: ""}).RevisionID, 3)
 
 	// A branch that already holds the snapshot is not given a second commit of it.
 	again := x.save(Change{Field: "name", Text: "Another"}).RevisionID
@@ -1080,7 +1080,7 @@ func TestWhatTheRevisionsTabIsTold(t *testing.T) {
 	x := newPress(t)
 	id, commit := x.land("Example Studio")
 	if r := x.shown(id); r.Label != "passed" || !r.Served || r.Reason != "" || r.Author != "operator" || r.Commit != commit ||
-		r.CommitPage != "https://github.com/"+githubtest.Repository+"/commit/"+commit || len(r.Checks) != 3 || r.Checks[0].Result != "passed" ||
+		r.CommitPage != "https://github.com/"+githubtest.Repository+"/commit/"+commit || len(r.Checks) != 4 || r.Checks[0].Result != "passed" ||
 		!r.CreatedAt.Equal(savedAt) || len(r.ContentHash) != 64 {
 		t.Errorf("a served revision is shown as %+v", r)
 	}
@@ -1153,10 +1153,10 @@ func TestTheExport(t *testing.T) {
 		commit any
 		status string
 		kind   string
-		files  int // of every file table
+		files  int // of every file table; the model's file is one of each
 	}{
-		{first, nil, commit, "passed", "content", 1}, {second, first, nil, "draft", "content", 2},
-		{third, second, nil, "draft", "overlay", 3}, {fourth, third, nil, "draft", "configuration", 4},
+		{first, nil, commit, "passed", "content", 2}, {second, first, nil, "draft", "content", 3},
+		{third, second, nil, "draft", "overlay", 4}, {fourth, third, nil, "draft", "configuration", 5},
 	} {
 		r := got.Revisions[i]
 		files, _ := r["files"].([]any)

@@ -203,10 +203,16 @@ func (p *Publisher) serveKnown(ctx context.Context, rows []console.Row) {
 	p.serve(next, r.Commit)
 }
 
+// serve puts a snapshot in the place of what is served. One whose model the vendor has since
+// given a fuller identifier is served all the same, and the log says so each time serving
+// begins: the operator is to choose the fuller one.
 func (p *Publisher) serve(next Snapshot, commit string) {
 	p.Served.Set(next)
 	p.locked(func() { p.fault = fault{} })
 	p.Log.Info("revision served", "revision", next.RevisionID, "commit", commit)
+	if next.HasModel && p.Fuller(next.Model.Vendor, next.Model.Model) != "" {
+		p.Log.Warn("model_pin_superseded", "model", next.Model.Model)
+	}
 }
 
 // unservable is a passed revision that this build may not serve. It is not tried again
