@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"mentor.example/server/app"
+	"mentor.example/server/transport/surface"
 )
 
 // personaBody is the Persona and voice tab's read.
@@ -25,10 +26,10 @@ type personaLimitsBody struct {
 func (g *group) persona(w http.ResponseWriter, r *http.Request) {
 	p, err := g.Write.Persona(r.Context())
 	if err != nil {
-		refuse(w, http.StatusServiceUnavailable, "store_unavailable")
+		surface.Refuse(w, http.StatusServiceUnavailable, "store_unavailable")
 		return
 	}
-	reply(w, personaBody{
+	surface.Reply(w, personaBody{
 		RevisionID: p.RevisionID, Persona: p.Persona, Manner: p.Manner, Rationale: p.Rationale,
 		Limits: personaLimitsBody(p.Limits),
 	})
@@ -43,7 +44,7 @@ func (g *group) savePersona(w http.ResponseWriter, r *http.Request) {
 		Manner    json.RawMessage `json:"manner"`
 		Rationale json.RawMessage `json:"rationale"`
 	}
-	ok := decode(r, &body)
+	ok := surface.Decode(r, &body)
 	var p app.PersonaTexts
 	for _, text := range []struct {
 		raw  json.RawMessage
@@ -52,7 +53,7 @@ func (g *group) savePersona(w http.ResponseWriter, r *http.Request) {
 		ok = ok && startsWith(text.raw, '"') && json.Unmarshal(text.raw, text.into) == nil
 	}
 	if !ok {
-		refuse(w, http.StatusBadRequest, "bad_request")
+		surface.Refuse(w, http.StatusBadRequest, "bad_request")
 		return
 	}
 	g.save(w, r, body.Parent, app.Change{Field: "persona", Persona: &p})
