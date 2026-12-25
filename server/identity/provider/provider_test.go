@@ -468,6 +468,7 @@ func TestAPlatformCanAskForANewerSignIn(t *testing.T) {
 	}{
 		"nothing asked":               {nil, 29 * 24 * time.Hour, false, false},
 		"prompt=login":                {url.Values{"prompt": {"login"}}, 2 * time.Second, true, true},
+		"max_age sent empty":          {url.Values{"max_age": {""}, "request": {""}, "request_uri": {""}}, time.Hour, false, false},
 		"max_age=0":                   {url.Values{"max_age": {"0"}}, 2 * time.Second, true, true},
 		"older than max_age":          {url.Values{"max_age": {"60"}}, 62 * time.Second, true, true},
 		"younger than max_age":        {url.Values{"max_age": {"60"}}, 50 * time.Second, false, true},

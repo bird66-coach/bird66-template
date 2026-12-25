@@ -249,14 +249,14 @@ func readable(query url.Values) (url.Values, *oidc.Error) {
 		if len(query[name]) > 1 {
 			return nil, oidc.ErrInvalidRequest().WithDescription("a parameter is given twice")
 		}
-		if len(query[name]) == 1 {
-			out.Set(name, query.Get(name))
+		if value := query.Get(name); value != "" { // one sent empty counts as not sent
+			out.Set(name, value)
 		}
 	}
 	switch kind := out.Get("response_type"); {
-	case query.Has("request"):
+	case query.Get("request") != "":
 		return nil, &oidc.Error{ErrorType: "request_not_supported"}
-	case query.Has("request_uri"):
+	case query.Get("request_uri") != "":
 		return nil, &oidc.Error{ErrorType: "request_uri_not_supported"}
 	case kind == "":
 		return nil, oidc.ErrInvalidRequest().WithDescription("response_type is required")
