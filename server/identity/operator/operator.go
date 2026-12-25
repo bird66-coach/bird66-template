@@ -16,10 +16,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
 
 	"mentor.example/server/identity"
+	"mentor.example/server/identity/passkey"
 	storeop "mentor.example/server/storage/operator"
 )
 
@@ -31,7 +31,7 @@ const (
 	SendInterval     = time.Minute
 	SendsPerHour     = 5
 	TicketLifetime   = 10 * time.Minute
-	CeremonyLifetime = 5 * time.Minute
+	CeremonyLifetime = passkey.Lifetime
 	SessionLifetime  = 8 * time.Hour
 
 	// MaxCeremonies bounds the ceremonies live at once. Anyone at the door can begin one,
@@ -80,17 +80,17 @@ type Sender func(ctx context.Context, to, subject, body string) error
 
 // Service is the operator's door.
 type Service struct {
-	store    store
-	send     Sender
-	settings Settings
-	web      *webauthn.WebAuthn
+	store      store
+	send       Sender
+	settings   Settings
+	party      *passkey.Party
+	ceremonies *passkey.Ceremonies[registration]
 
-	mu         sync.Mutex
-	code       *liveCode
-	sends      []time.Time
-	tickets    map[string]time.Time
-	ceremonies map[string]ceremony
-	sessions   map[string]session
+	mu       sync.Mutex
+	code     *liveCode
+	sends    []time.Time
+	tickets  map[string]time.Time
+	sessions map[string]session
 }
 
 type liveCode struct {
@@ -99,12 +99,8 @@ type liveCode struct {
 	attempts int
 }
 
-type ceremony struct {
-	data       webauthn.SessionData
-	expires    time.Time
-	ticket     string // set for a registration
-	operatorID string // set for a registration
-}
+// registration is what a ceremony that adds a passkey keeps; it is empty for a sign-in.
+type registration struct{ ticket, operatorID string }
 
 type session struct {
 	operatorID string
@@ -116,24 +112,14 @@ func New(s store, send Sender, set Settings) (*Service, error) {
 	if set.Now == nil {
 		set.Now = time.Now
 	}
-	timeout := webauthn.TimeoutConfig{Enforce: true, Timeout: CeremonyLifetime, TimeoutUVD: CeremonyLifetime}
-	web, err := webauthn.New(&webauthn.Config{
-		RPID:                  set.RPID,
-		RPDisplayName:         "console",
-		RPOrigins:             []string{set.Origin},
-		AttestationPreference: protocol.PreferNoAttestation,
-		AuthenticatorSelection: protocol.AuthenticatorSelection{
-			ResidentKey:      protocol.ResidentKeyRequirementRequired,
-			UserVerification: protocol.VerificationRequired,
-		},
-		Timeouts: webauthn.TimeoutsConfig{Login: timeout, Registration: timeout},
-	})
+	party, err := passkey.NewParty(passkey.Settings{Host: set.RPID, Origin: set.Origin, Name: "console"})
 	if err != nil {
-		return nil, fmt.Errorf("operator: the relying party: %w", err)
+		return nil, fmt.Errorf("operator: %w", err)
 	}
 	return &Service{
-		store: s, send: send, settings: set, web: web,
-		tickets: map[string]time.Time{}, ceremonies: map[string]ceremony{}, sessions: map[string]session{},
+		store: s, send: send, settings: set, party: party,
+		ceremonies: passkey.NewCeremonies[registration](MaxCeremonies, set.Now),
+		tickets:    map[string]time.Time{}, sessions: map[string]session{},
 	}, nil
 }
 
@@ -264,46 +250,41 @@ func (s *Service) BeginRegistration(ctx context.Context, ticket string) (json.Ra
 	if err != nil {
 		return nil, "", err
 	}
-	creation, data, err := s.web.BeginRegistration(u,
-		webauthn.WithResidentKeyRequirement(protocol.ResidentKeyRequirementRequired),
-		webauthn.WithConveyancePreference(protocol.PreferNoAttestation),
-		webauthn.WithExclusions(webauthn.Credentials(u.creds).CredentialDescriptors()),
-	)
+	options, held, err := s.party.BeginCreate(u)
 	if err != nil {
 		return nil, "", ErrCeremony
 	}
-	return s.startCeremony(creation, ceremony{data: *data, ticket: ticket, operatorID: op.ID})
+	return s.startCeremony(options, held, registration{ticket: ticket, operatorID: op.ID})
 }
 
 // FinishRegistration completes a registration: it stores the credential, creates the
 // operator row on the first one, spends the ticket and returns a session.
 func (s *Service) FinishRegistration(ctx context.Context, ticket, ceremonyID string, body []byte) (string, error) {
-	c, ok := s.takeCeremony(ceremonyID)
+	held, c, ok := s.ceremonies.Take(ceremonyID)
 	if !ok || c.ticket == "" || c.ticket != ticket || !s.TicketLive(ticket) {
 		return "", ErrNoTicket
 	}
-	parsed, err := protocol.ParseCredentialCreationResponseBytes(body)
-	if err != nil {
+	var op storeop.Operator
+	cred, err := s.party.FinishCreate(held, body, func() (*passkey.User, error) {
+		var err error
+		op, err = s.store.Operator(ctx)
+		switch {
+		case errors.Is(err, storeop.ErrNoOperator):
+			op = storeop.Operator{ID: c.operatorID, LoginIdentifier: s.settings.OperatorEmail, Role: Role}
+		case err != nil:
+			return nil, ErrStore
+		case op.LoginIdentifier != s.settings.OperatorEmail:
+			return nil, ErrEmailChanged
+		case op.ID != c.operatorID:
+			return nil, ErrCeremony
+		}
+		return s.user(ctx, op)
+	})
+	if errors.Is(err, passkey.ErrRefused) {
 		return "", ErrCeremony
 	}
-	op, err := s.store.Operator(ctx)
-	switch {
-	case errors.Is(err, storeop.ErrNoOperator):
-		op = storeop.Operator{ID: c.operatorID, LoginIdentifier: s.settings.OperatorEmail, Role: Role}
-	case err != nil:
-		return "", ErrStore
-	case op.LoginIdentifier != s.settings.OperatorEmail:
-		return "", ErrEmailChanged
-	case op.ID != c.operatorID:
-		return "", ErrCeremony
-	}
-	u, err := s.user(ctx, op)
 	if err != nil {
 		return "", err
-	}
-	cred, err := s.web.CreateCredential(u, c.data, parsed)
-	if err != nil {
-		return "", ErrCeremony
 	}
 	created, err := s.store.CreateOperator(ctx, op)
 	if err != nil {
@@ -328,63 +309,51 @@ func (s *Service) FinishRegistration(ctx context.Context, ticket, ceremonyID str
 
 // BeginSignIn starts a discoverable passkey sign-in.
 func (s *Service) BeginSignIn() (json.RawMessage, string, error) {
-	assertion, data, err := s.web.BeginDiscoverableLogin(webauthn.WithUserVerification(protocol.VerificationRequired))
+	options, held, err := s.party.BeginGet()
 	if err != nil {
 		return nil, "", ErrCeremony
 	}
-	return s.startCeremony(assertion, ceremony{data: *data})
+	return s.startCeremony(options, held, registration{})
 }
 
 // FinishSignIn completes a sign-in and returns a session.
 func (s *Service) FinishSignIn(ctx context.Context, ceremonyID string, body []byte) (string, error) {
-	c, ok := s.takeCeremony(ceremonyID)
+	held, c, ok := s.ceremonies.Take(ceremonyID)
 	if !ok || c.ticket != "" {
 		return "", ErrCeremony
 	}
-	parsed, err := protocol.ParseCredentialRequestResponseBytes(body)
-	if err != nil {
-		return "", ErrCeremony
-	}
-	var refused error
-	handler := func(rawID, userHandle []byte) (webauthn.User, error) {
+	u, cred, err := s.party.FinishGet(held, body, func(id, handle []byte) (*passkey.User, error) {
 		op, err := s.store.Operator(ctx)
-		switch {
-		case errors.Is(err, storeop.ErrNoOperator) || (err == nil && op.ID != string(userHandle)):
-			refused = ErrUnknownCredential
-		case err != nil:
-			refused = ErrStore
+		if errors.Is(err, storeop.ErrNoOperator) || (err == nil && op.ID != string(handle)) {
+			return nil, ErrUnknownCredential
 		}
-		if refused == nil {
-			switch _, err := s.store.Credential(ctx, rawID); {
-			case errors.Is(err, storeop.ErrNoCredential):
-				refused = ErrUnknownCredential
-			case err != nil:
-				refused = ErrStore
-			}
+		if err != nil {
+			return nil, ErrStore
 		}
-		if refused != nil {
-			return nil, refused
+		_, err = s.store.Credential(ctx, id)
+		if errors.Is(err, storeop.ErrNoCredential) {
+			return nil, ErrUnknownCredential
+		}
+		if err != nil {
+			return nil, ErrStore
 		}
 		return s.user(ctx, op)
-	}
-	u, cred, err := s.web.ValidatePasskeyLogin(handler, c.data, parsed)
-	if refused != nil {
-		return "", refused
+	})
+	if errors.Is(err, passkey.ErrRefused) {
+		return "", ErrCeremony
 	}
 	if err != nil {
-		return "", ErrCeremony
+		return "", err
 	}
 	if err := checkClone(cred); err != nil {
 		return "", err
 	}
-	return s.startSession(string(u.WebAuthnID()))
+	return s.startSession(string(u.ID))
 }
 
-// checkClone refuses a credential the library flagged as cloned: its counter did not
-// advance. The library only flags it, so the refusal is here. No sign count is stored
-// (decision 5), so today the flag can rise only once one is.
+// checkClone refuses a credential the library flagged as cloned.
 func checkClone(cred *webauthn.Credential) error {
-	if cred.Authenticator.CloneWarning {
+	if passkey.Cloned(cred) {
 		return ErrCloneWarning
 	}
 	return nil
@@ -409,38 +378,15 @@ func (s *Service) SignOut(id string) {
 	delete(s.sessions, id)
 }
 
-func (s *Service) startCeremony(options any, c ceremony) (json.RawMessage, string, error) {
-	raw, err := json.Marshal(options)
+func (s *Service) startCeremony(options any, held webauthn.SessionData, r registration) (json.RawMessage, string, error) {
+	raw, name, err := s.ceremonies.Begin(options, held, r, nil)
+	if errors.Is(err, passkey.ErrFull) {
+		return nil, "", ErrRateLimited
+	}
 	if err != nil {
 		return nil, "", ErrCeremony
 	}
-	id, err := identity.NewID()
-	if err != nil {
-		return nil, "", err
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	now := s.settings.Now()
-	s.sweep(now)
-	if len(s.ceremonies) >= MaxCeremonies {
-		return nil, "", ErrRateLimited
-	}
-	c.expires = now.Add(CeremonyLifetime)
-	s.ceremonies[id] = c
-	return raw, id, nil
-}
-
-// takeCeremony removes a ceremony and returns it if it was live: a challenge is answered
-// once.
-func (s *Service) takeCeremony(id string) (ceremony, bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	c, ok := s.ceremonies[id]
-	delete(s.ceremonies, id)
-	if !ok || !s.settings.Now().Before(c.expires) {
-		return ceremony{}, false
-	}
-	return c, true
+	return raw, name, nil
 }
 
 func (s *Service) startSession(operatorID string) (string, error) {
@@ -456,16 +402,11 @@ func (s *Service) startSession(operatorID string) (string, error) {
 	return id, nil
 }
 
-// sweep drops every expired ticket, ceremony and session. The caller holds the lock.
+// sweep drops every expired ticket and session. The caller holds the lock.
 func (s *Service) sweep(now time.Time) {
 	for k, exp := range s.tickets {
 		if !now.Before(exp) {
 			delete(s.tickets, k)
-		}
-	}
-	for k, c := range s.ceremonies {
-		if !now.Before(c.expires) {
-			delete(s.ceremonies, k)
 		}
 	}
 	for k, se := range s.sessions {
@@ -476,31 +417,14 @@ func (s *Service) sweep(now time.Time) {
 }
 
 // user is the operator as the relying party sees it, with its stored credentials rebuilt.
-// A credential is rebuilt with a sign count of 0, since none is stored: a counter-reporting
-// authenticator then never trips the clone warning on its first count, and a synced passkey,
-// which reports 0, works.
-func (s *Service) user(ctx context.Context, op storeop.Operator) (*user, error) {
+func (s *Service) user(ctx context.Context, op storeop.Operator) (*passkey.User, error) {
 	stored, err := s.store.Credentials(ctx, op.ID)
 	if err != nil {
 		return nil, ErrStore
 	}
-	u := &user{id: []byte(op.ID), name: op.LoginIdentifier}
+	u := &passkey.User{ID: []byte(op.ID), Name: op.LoginIdentifier}
 	for _, c := range stored {
-		u.creds = append(u.creds, webauthn.Credential{
-			ID: c.ID, PublicKey: c.PublicKey, AttestationType: "none",
-			Flags: webauthn.CredentialFlags{UserPresent: true, UserVerified: true, BackupEligible: c.BackupEligible},
-		})
+		u.Passkeys = append(u.Passkeys, passkey.Stored(c.ID, c.PublicKey, c.BackupEligible))
 	}
 	return u, nil
 }
-
-type user struct {
-	id    []byte
-	name  string
-	creds []webauthn.Credential
-}
-
-func (u *user) WebAuthnID() []byte                         { return u.id }
-func (u *user) WebAuthnName() string                       { return u.name }
-func (u *user) WebAuthnDisplayName() string                { return u.name }
-func (u *user) WebAuthnCredentials() []webauthn.Credential { return u.creds }

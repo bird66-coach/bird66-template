@@ -861,6 +861,10 @@ func TestNoPackageOutsideCmdConstructsAStore(t *testing.T) {
 		"app/planted.go": "package app\n\nimport st \"" + scratchModule + "/storage/schema\"\n\nvar _ = st.OpenPool()\n"}), 1)
 	expect(t, "app imports the test-database helper", checkNoStoreConstruction, nameStores, withFiles(clean, map[string]string{
 		"app/planted.go": "package app\n\nimport _ \"" + scratchModule + "/storage/dbtest\"\n"}), 1)
+	expect(t, "a door imports the software passkey", checkNoStoreConstruction, nameStores, withFiles(clean, map[string]string{
+		"identity/member/planted.go": "package member\n\nimport _ \"" + scratchModule + "/identity/passkey/passkeytest\"\n"}), 1)
+	expect(t, "a door's test imports the software passkey", checkNoStoreConstruction, nameStores, withFiles(clean, map[string]string{
+		"identity/member/planted_test.go": "package member\n\nimport _ \"" + scratchModule + "/identity/passkey/passkeytest\"\n"}), 0)
 
 	// The store-literal limb: a store is built only by its package's constructor, even in cmd.
 	withStore := withFiles(clean, map[string]string{

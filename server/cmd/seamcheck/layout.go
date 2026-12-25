@@ -1042,11 +1042,19 @@ func checkNoStoreConstruction(t *sourceTree) []failure {
 			continue
 		}
 		for _, imp := range f.imports() {
-			if rel, ok := t.modulePackage(imp); ok && (rel == "storage/dbtest" || strings.HasPrefix(rel, "storage/dbtest/")) {
+			rel, ok := t.modulePackage(imp)
+			if ok && (rel == "storage/dbtest" || strings.HasPrefix(rel, "storage/dbtest/")) {
 				out = append(out, failure{
 					assertion: nameStores,
 					pos:       f.pos(f.ast),
 					detail:    fmt.Sprintf("%s imports the test-database helper; stores are constructed only in cmd", f.rel),
+				})
+			}
+			if ok && rel == "identity/passkey/passkeytest" {
+				out = append(out, failure{
+					assertion: nameStores,
+					pos:       f.pos(f.ast),
+					detail:    fmt.Sprintf("%s imports the software passkey, which is for tests alone", f.rel),
 				})
 			}
 		}
