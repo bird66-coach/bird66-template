@@ -3,7 +3,11 @@ package provider
 import (
 	"bytes"
 	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"crypto/rsa"
 	"crypto/sha256"
+	"crypto/x509"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -607,6 +611,10 @@ func TestACodeWorksOnce(t *testing.T) {
 			return func() { b.platforms = was }
 		},
 		"the store down": func() func() { b.people.err = errors.New("down"); return func() { b.people.err = nil } },
+		"its address withdrawn": func() func() {
+			b.platforms[0].RedirectURIs = []string{back + "2"}
+			return func() { b.platforms[0].RedirectURIs = []string{back} }
+		},
 	} {
 		code := b.code(nil, false)
 		undo := change()
@@ -628,6 +636,88 @@ func TestACodeWorksOnce(t *testing.T) {
 	}
 }
 
+// TestTheAddressIsLeftAsRegistered holds that a platform gets the member back at the address
+// it registered, byte for byte, with the answer after it: the library would sort a query in
+// it, spell it anew and drop what it could not read.
+func TestTheAddressIsLeftAsRegistered(t *testing.T) {
+	b := newBench(t)
+	ctx := context.Background()
+	for _, c := range []struct{ registered, join string }{
+		{"https://members.example.com/return?b=2&a=1&flag&to=/a/b&x=a;b&state=theirs&code=theirs&error=theirs", "&"},
+		{"https://members.example.com/return?", ""},
+		{back, "?"},
+	} {
+		b.platforms[0].RedirectURIs = []string{c.registered}
+		at := url.Values{"redirect_uri": {c.registered}}
+		ask := func(more url.Values) url.Values {
+			for k, v := range at {
+				more[k] = v
+			}
+			return more
+		}
+		browser, request := b.begin(ask(url.Values{}))
+		location, err := b.Continue(ctx, browser, request, b.signedIn(), false)
+		code, rest, _ := strings.Cut(strings.TrimPrefix(location, c.registered+c.join+"code="), "&")
+		if err != nil || !strings.HasPrefix(location, c.registered+c.join+"code=") || code == "" || rest != "state=the-state" {
+			t.Errorf("%s, yes: %q, %v", c.registered, location, err)
+		}
+		if status, got := b.token(exchanging(code, at)); status != 200 {
+			t.Errorf("%s, its code: %d %v", c.registered, status, got)
+		}
+		browser, request = b.begin(ask(url.Values{}))
+		if location, err := b.Cancel(browser, request); err != nil || location != c.registered+c.join+"error=access_denied&error_description=the+member+said+no&state=the-state" {
+			t.Errorf("%s, no: %q, %v", c.registered, location, err)
+		}
+		for name, c2 := range map[string]struct {
+			change url.Values
+			want   string
+		}{
+			"refused before the library": {url.Values{"response_type": {"token"}}, "error=unsupported_response_type&error_description=response_type+must+be+code&state=the-state"},
+			"refused in the store":       {url.Values{"code_challenge": nil}, "error=invalid_request&error_description=PKCE+with+S256+is+required&state=the-state"},
+			"with no state":              {url.Values{"code_challenge": nil, "state": nil}, "error=invalid_request&error_description=PKCE+with+S256+is+required"},
+		} {
+			if got, err := b.authorize(asking(ask(c2.change)).Encode()); err != nil || got.Location != c.registered+c.join+c2.want || got.Browser != "" {
+				t.Errorf("%s, %s: %+v, %v", c.registered, name, got, err)
+			}
+		}
+		want := c.registered + "#error=invalid_request&error_description=response_mode+must+be+query&state=the-state"
+		if got, err := b.authorize(asking(ask(url.Values{"response_mode": {"fragment"}})).Encode()); err != nil || got.Location != want {
+			t.Errorf("%s, in the fragment: %+v, %v", c.registered, got, err)
+		}
+	}
+}
+
+// TestNothingIsAnsweredWhileNotReady holds that an instance that is not ready tells a platform's
+// server nothing, makes no key, and leaves a code where it is.
+func TestNothingIsAnsweredWhileNotReady(t *testing.T) {
+	b := newBench(t)
+	code := b.code(nil, false)
+	access := b.tokens(nil, false)["access_token"].(string)
+	b.ready = errors.New("no")
+	if status, got := b.token(exchanging(code, nil)); status != 503 || got["error"] != "temporarily_unavailable" {
+		t.Errorf("an exchange: %d %v", status, got)
+	}
+	if status, got := b.userinfo(access); status != 503 || got["error"] != "temporarily_unavailable" {
+		t.Errorf("userinfo: %d %v", status, got)
+	}
+	fresh := newBench(t)
+	fresh.ready = errors.New("no")
+	if _, err := fresh.KeySet(httptest.NewRequest("GET", KeysPath, nil)); !errors.Is(err, ErrNotReady) {
+		t.Errorf("the keys: %v", err)
+	}
+	fresh.ready = nil
+	if live, err := fresh.Keys.Live(context.Background(), false); err != nil || len(live) != 0 {
+		t.Errorf("a key was made while not ready: %d, %v", len(live), err)
+	}
+	b.ready = nil
+	if status, got := b.token(exchanging(code, nil)); status != 200 {
+		t.Errorf("the same code once ready: %d %v", status, got)
+	}
+	if status, got := b.userinfo(access); status != 200 {
+		t.Errorf("userinfo once ready: %d %v", status, got)
+	}
+}
+
 // TestATokenWithNoClaimsIsRefused holds that what brings the library down is an answer here.
 func TestATokenWithNoClaimsIsRefused(t *testing.T) {
 	b := newBench(t)
@@ -639,9 +729,17 @@ func TestATokenWithNoClaimsIsRefused(t *testing.T) {
 			t.Errorf("%s: %d %v", name, status, got)
 		}
 	}
-	if answered(func() { panic("PLANTED") }) || !answered(func() {}) {
+	b.log.Reset()
+	if !b.answered(func() {}) || b.log.Len() != 0 {
+		t.Errorf("a handler that ended: the log has %s", b.log.String())
+	}
+	if b.answered(func() { panic("PLANTED") }) {
 		t.Error("answered does not tell a handler that came down from one that ended")
 	}
+	if strings.Contains(b.log.String(), "PLANTED") {
+		t.Errorf("the log holds what brought the handler down:\n%s", b.log.String())
+	}
+	b.logged(`level=WARN msg="platform sign-in refused" reason=library_fault`)
 }
 
 func TestEachThingExpires(t *testing.T) {
@@ -971,5 +1069,23 @@ func TestAKeyOfAnotherKindIsNotRead(t *testing.T) {
 	}
 	if _, ok := kind.Read("k", []byte("no key")); ok {
 		t.Error("no key reads")
+	}
+	// A key of another length, and one of another kind, as PKCS #8 holds them.
+	short, err := rsa.GenerateKey(rand.Reader, 1024)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, curve, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, key := range map[string]any{"an RSA key of 1,024 bits": short, "an Ed25519 key": curve} {
+		held, err := x509.MarshalPKCS8PrivateKey(key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := kind.Read("k", held); ok {
+			t.Errorf("%s reads as a key that signs ID tokens", name)
+		}
 	}
 }

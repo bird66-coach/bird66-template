@@ -227,7 +227,18 @@ func TestTheProviderIsHeld(t *testing.T) {
 	}
 	browser, state := b.begin()
 	refused("another state", browser, "good", state[1:]+"a")
+	if who, err := b.Finish(ctx, browser, "good", state); err != nil || who != want {
+		t.Errorf("its own state, after a return with another: %+v, %v", who, err)
+	}
 	refused("the attempt again", browser, "good", state)
+	// Two begun in one browser: the cookie names the later, and the earlier one's return
+	// does not end it.
+	_, earlier := b.begin()
+	browser, state = b.begin()
+	refused("the earlier tab's return", browser, "good", earlier)
+	if who, err := b.Finish(ctx, browser, "good", state); err != nil || who != want {
+		t.Errorf("the later tab's return, after the earlier one's: %+v, %v", who, err)
+	}
 	browser, state = b.begin()
 	refused("no state", browser, "good", "")
 	browser, state = b.begin()
@@ -251,6 +262,7 @@ func TestTheProviderIsHeld(t *testing.T) {
 		"another issuer":             {"iss": "http://login.example.com"},
 		"another audience":           {"aud": "somebody"},
 		"another party":              {"aud": []string{"mentor", "somebody"}, "azp": "somebody"},
+		"two audiences and no party": {"aud": []string{"mentor", "somebody"}},
 		"another access token":       {"at_hash": "AAAAAAAAAAAAAAAAAAAAAA"},
 		"expired":                    {"exp": time.Now().Add(-time.Hour).Unix()},
 		"no expiry":                  {"exp": nil},
@@ -275,6 +287,7 @@ func TestTheProviderIsHeld(t *testing.T) {
 		"the word":               {map[string]any{"email_verified": "true"}, want},
 		"another word":           {map[string]any{"email_verified": "yes"}, Person{issuer, "person-1", ""}},
 		"itself as the party":    {map[string]any{"azp": "mentor"}, want},
+		"itself among two":       {map[string]any{"aud": []string{"mentor", "somebody"}, "azp": "mentor"}, want},
 	} {
 		b.theirs.claims = c.claims
 		if got, err := b.finish(); err != nil || got != c.want {
@@ -575,12 +588,23 @@ func TestTheDocumentIsReadAgain(t *testing.T) {
 		t.Errorf("down from the start: %v", err)
 	}
 	reads("within the minute", 1)
+	b.Look(ctx)
+	reads("a look within the minute", 0)
 	b.pass(time.Second)
 	b.Look(ctx)
-	reads("a look after a minute, with nobody there", 0)
+	reads("a look after a minute, with nobody there", 1)
+	if got := b.Status(); !got.Asked || got.Answered {
+		t.Errorf("still down: %+v", got)
+	}
 	delete(b.theirs.answers, at)
+	b.pass(time.Minute)
+	b.Look(ctx)
+	reads("a look a minute later, and it answers", 1)
+	if got := b.Status(); !got.Asked || !got.Answered {
+		t.Errorf("up again, with nobody there: %+v", got)
+	}
 	b.begin()
-	reads("a press after the minute", 1)
+	reads("a press after that", 0)
 
 	// Another issuer is asked at once, whatever the last one said.
 	b.provider.Issuer = "http://login.example.com/other"
@@ -595,6 +619,21 @@ func TestTheDocumentIsReadAgain(t *testing.T) {
 	reads("the first issuer again", 0)
 	if got := b.Status(); !got.Asked || !got.Answered || len(got.Hosts) != 2 {
 		t.Errorf("the first issuer again: %+v", got)
+	}
+	// A provider whose record is not complete is not called.
+	closed := newBench(t, "")
+	closed.provider.Open = false
+	closed.Look(ctx)
+	if got := closed.theirs.called(); len(got) != 0 || closed.Status().Asked {
+		t.Errorf("no complete record: the provider got %v, and the state is %+v", got, closed.Status())
+	}
+	if closed.mayCall(&url.URL{Scheme: "http", Host: "login.example.com", Path: "/realm"}) {
+		t.Error("no complete record: a call may be made")
+	}
+	closed.provider.Open = true
+	closed.Look(ctx)
+	if got := closed.theirs.called(); len(got) != 1 {
+		t.Errorf("its record complete: the provider got %v", got)
 	}
 	b.provider = nil
 	b.Look(ctx)

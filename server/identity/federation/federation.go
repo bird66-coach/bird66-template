@@ -218,11 +218,12 @@ func (b *bounded) Read(p []byte) (int, error) {
 	return n, err
 }
 
-// mayCall is asked before every call: the address holds to the rule, its host is the issuer's
-// or one its document names, and that host is on the outbound list.
+// mayCall is asked before every call: the provider's record is complete, the address holds to
+// the rule, its host is the issuer's or one its document names, and that host is on the
+// outbound list.
 func (s *Service) mayCall(u *url.URL) bool {
 	of, there := s.settings.Provider()
-	if !there || u.User != nil || !s.settings.Address(u.Scheme+"://"+u.Host+"/") {
+	if !there || !of.Open || u.User != nil || !s.settings.Address(u.Scheme+"://"+u.Host+"/") {
 		return false
 	}
 	host := strings.ToLower(u.Hostname())
@@ -271,17 +272,24 @@ func (s *Service) Status() Status {
 	return Status{Asked: true, Answered: !last.failed, Hosts: s.Hosts()}
 }
 
-// Look reads the provider's document if it has not been asked for, or was a day ago. The
-// instance calls it when it serves another snapshot, and from time to time.
+// Look reads the provider's document if it has not been asked for, or was a day ago, or could
+// not be read a minute ago. The instance calls it when it serves another snapshot, and from
+// time to time. A provider whose record is not complete is not called at all.
 func (s *Service) Look(ctx context.Context) {
 	of, there := s.settings.Provider()
-	if !there {
+	if !there || !of.Open {
 		return
 	}
-	if last := s.tried.Load(); last != nil && last.issuer == of.Issuer && s.settings.Now().Before(last.at.Add(DocumentLifetime)) {
-		return
+	if last := s.tried.Load(); last != nil && last.issuer == of.Issuer {
+		wait := DocumentLifetime
+		if last.failed {
+			wait = RetryAfter
+		}
+		if s.settings.Now().Before(last.at.Add(wait)) {
+			return
+		}
 	}
-	_, _ = s.read(ctx, of, DocumentLifetime)
+	_, _ = s.read(ctx, of, RetryAfter)
 }
 
 // read is the provider's document: the one held while it is young, or one read now. After a
@@ -399,13 +407,16 @@ func (s *Service) Begin(ctx context.Context, ip string, fresh bool) (location, b
 }
 
 // Finish ends a sign-in with what the provider sent the browser back with. The attempt is
-// taken out as it is read, so a code is tried once.
+// taken out as it is read, so a code is tried once. A return with another state leaves it: a
+// sign-in begun in another tab of the browser comes back under this one's name.
 func (s *Service) Finish(ctx context.Context, browser, code, state string) (Person, error) {
 	if s.settings.Ready() != nil {
 		return Person{}, ErrNotReady
 	}
-	one, ok := s.attempts.Take(browser)
-	if !ok || code == "" || subtle.ConstantTimeCompare([]byte(one.state), []byte(state)) != 1 {
+	one, ok := s.attempts.TakeIf(browser, func(a attempt) bool {
+		return subtle.ConstantTimeCompare([]byte(a.state), []byte(state)) == 1
+	})
+	if !ok || code == "" {
 		return Person{}, ErrRefused
 	}
 	of, there := s.settings.Provider()
@@ -446,6 +457,7 @@ func (s *Service) Finish(ctx context.Context, browser, code, state string) (Pers
 	switch {
 	case subtle.ConstantTimeCompare([]byte(id.Nonce), []byte(one.nonce)) != 1,
 		said.Party != nil && *said.Party != of.ClientID,
+		said.Party == nil && len(id.Audience) != 1, // a token for several names the one it is for
 		id.AccessTokenHash != "" && id.VerifyAccessToken(tokens.AccessToken) != nil,
 		id.Subject == "", len(id.Subject) > maxSubject, !utf8.ValidString(id.Subject), strings.ContainsRune(id.Subject, 0):
 		return Person{}, ErrRefused

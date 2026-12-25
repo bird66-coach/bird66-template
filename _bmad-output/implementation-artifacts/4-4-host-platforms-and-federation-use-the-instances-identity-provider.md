@@ -4,7 +4,7 @@ baseline_commit: 1c9638b
 
 # Story 4.4: Host platforms and federation use the instance's identity provider
 
-Status: review
+Status: done
 
 <!-- Created 25 December 2026 by bmad-create-story, in an unattended session, against 1c9638b, which is `main` after Story 4.3's create step (#27). Every cite is against 1c9638b unless it names the archive, which is read at its own `main`, 855e1b3.
 
@@ -47,6 +47,27 @@ The owner's standing instructions of 24 December 2026 say that no session waits 
 
 **Delegated ruling 5: the operator's own passkeys, sessions and address.** Options: A, leave them out and ask the owner to place them; B, build them here.
 - **Taken: A.** **Why:** the record hands this story five pieces of work on the console's own door (dw:337, dw:344 to dw:347). No criterion of this story asks for any of them, and the story is already large.
+
+## Rulings taken under delegation at the code review — 25 December 2026
+
+The code review met five questions the skill would have put to the owner. Each is taken as the standing instructions say, with its options and their costs. Each is a patch on this story's branch, with a test.
+
+**Review ruling 1: the provider is called before its terms are recorded.** The build read the provider's discovery document as soon as a snapshot named a provider, whether or not the served revision held a complete record for its host. Options: A, leave it: the call carries nothing of a member, and the tab can say that the provider answers before the terms are in; B, no call to the provider until its record is complete.
+- **Taken: B.** **Why:** D-14 and AD-4 make a named processor of a party with a record, and the README says each "works only while the served revision holds complete terms for its host". Where the record is silent the facts of this repository say silence is not permission. **Cost:** the tab says nothing of the provider's state until its terms are published, and the hosts its document adds join the outbound list only then. The issuer's own host is on the list from the moment it is served, as decision 11 has it for a platform's.
+
+**Review ruling 2: a provider that did not answer once.** Decision 9 has the document asked for again after a failure "at most once a minute, when somebody presses the button". The publish loop's own look waited a day after a failure, so one failure at the first serve left the tab saying "did not answer" until a member pressed. Options: A, as the text has it; B, the loop's look asks again too, at most once a minute.
+- **Taken: B.** **Why:** the guide tells the operator to read that state straight after publishing, and nobody may be at the door then. **Cost:** while the provider is down the instance calls it once a minute, and the log says `provider not answering` as often.
+
+**Review ruling 3: a return address with a query in it.** Decision 1 keeps a redirect address "byte for byte as typed", and a query is allowed in one. The library wrote the address again on the way back: the query sorted, a bare key given an `=`, a pair it could not read dropped. Options: A, refuse a query in a redirect address at the save; B, leave it; C, send the member to the address as it is registered, with the answer after it.
+- **Taken: C.** **Why:** A turns away platforms whose return address has a query, and B sends the browser to an address the operator did not register. **Cost:** a platform whose registered query already holds `code`, `state` or `error` gets that name twice, its own first.
+
+**Review ruling 4: the token, user-info and keys addresses while the instance is not ready.** Decision 4's table gives `not_ready` for authorise alone, and the build answered the other three whatever the instance's state, the keys address making the first key if none was there. Options: A, as built; B, each answers 503 while the instance is not ready, and a code is left where it is.
+- **Taken: B.** **Why:** an instance that has lost its lock is not the one that serves, and must not make a key or tell a platform of a member. **Cost:** a platform that calls in that moment is told `temporarily_unavailable` and may try the same code again within its minute.
+
+**Review ruling 5: two sign-ins at the provider begun in one browser.** The browser has one `__Host-provider` cookie. The first tab's return took the second tab's attempt out and failed, and then the second failed too. Options: A, as built: any return ends the attempt under the cookie; B, a return whose `state` is not the attempt's leaves the attempt where it is.
+- **Taken: B.** **Why:** the later tab then works, and a page that sends a visitor to the return address with a made-up `state` can no longer end their sign-in. The `state` is 128 random bits, so leaving the attempt gives nobody a second guess worth having. **Cost:** none found.
+
+Two smaller choices, taken without options because each has one sound answer: an ID token from the provider that names several audiences and no `azp` is refused (OpenID Connect Core, 3.1.3.7); and decision 14's reasons gain `library_fault`, logged as a warning when the library or the store under it falls, so that a fault of this instance's own does not read as a platform's bad request.
 
 ## For the owner's read
 
@@ -473,6 +494,34 @@ docs/setup-guide.md, README.md      the variable; one section
 - [x] **G3.** The owner-queue file: what the walk leaves.
 - [x] **G4.** Status `review`; the sprint row. An unattended session leaves its pull request open, green and unmerged: the code review merges it.
 
+### Review Findings
+
+Code review of 25 December 2026, on Fable 5.2. 48 findings came from the three reviewers (25, 11 and 12), 42 once the repeats were joined; the review's own mutation run added one. Every one was read against the code before it was placed.
+
+- [x] [Review][Decision] The provider is called before its terms are recorded: review ruling 1 [`server/identity/federation/federation.go`, `Look` and `mayCall`]
+- [x] [Review][Decision] One failure leaves the tab saying "did not answer" for a day: review ruling 2 [`server/identity/federation/federation.go`, `Look`]
+- [x] [Review][Decision] A return address with a query is written again on the way back: review ruling 3 [`server/identity/provider/provider.go`, `answerAt`, `asRegistered`]
+- [x] [Review][Decision] Token, user-info and keys answer while the instance is not ready: review ruling 4 [`server/identity/provider/handlers.go`]
+- [x] [Review][Decision] Two sign-ins at the provider begun in one browser both fail: review ruling 5 [`server/identity/federation/federation.go`, `Finish`]
+- [x] [Review][Patch] A reload after the return from the provider loses the platform's request: the page now asks for a waiting request on every load [`web/app/App.svelte`]
+- [x] [Review][Patch] A redirect address withdrawn after the member's yes was still honoured at the exchange and at user-info [`server/identity/provider/store.go`, `stands`]
+- [x] [Review][Patch] An ID token with several audiences and no `azp` was taken [`server/identity/federation/federation.go`, `Finish`]
+- [x] [Review][Patch] A fall of the library was answered and never logged [`server/identity/provider/provider.go`, `answered`]
+- [x] [Review][Patch] No test asked the instance's own routes for the addresses its discovery document gives [`server/cmd/instance/hosts_test.go`, `TestOnlyTheListedEndpointsAnswer`]
+- [x] [Review][Patch] `TestAKeyOfAnotherKindIsNotRead` could not fail for a key of another length or kind: it now reads an RSA key of 1,024 bits and an Ed25519 key [`server/identity/provider/provider_test.go`]
+- [x] [Review][Patch] The owner-queue file's first test named "a reason that names PKCE"; the log's word is `no_pkce`
+- [x] [Review][Defer] The limit on sign-ins begun counts a request before it is read, on an address any page can send a browser to; and the 10,000 places can be filled with public values [`server/identity/provider/provider.go`, `Authorize`] — deferred, the design of decision 4, in `deferred-work.md`
+- [x] [Review][Defer] A new sign-in asked of the provider is taken on trust: its `auth_time` is not read [`server/identity/federation/federation.go`, `Finish`] — deferred
+- [x] [Review][Defer] The document's lock is held while the provider is called [`server/identity/federation/federation.go`, `read`] — deferred
+- [x] [Review][Defer] The log scan does not reach the reason `busy`, and does not plant the provider's own tokens [`server/cmd/instance/hosts_test.go`] — deferred
+- [x] [Review][Defer] `identity/federation`'s tests hold a stand-in for the address rule, and "no proxy" as a field's value [`server/identity/federation/federation_test.go`] — deferred
+- [x] [Review][Defer] A token answer that cannot be read is logged as the provider not answering [`server/identity/federation/federation.go`, `Finish`] — deferred, with the shared count the development left
+- [x] [Review][Defer] The guard on `sealed_key` does not hold a first retirement's number to the sequence, and nothing in the schema holds a purpose to one key that signs [`server/storage/schema/sql/0012_identity_provider.sql`] — deferred to Story 8.5
+- [x] [Review][Defer] No test proves `main.go` hands the publish loop its hook — deferred, as the development recorded
+- [x] [Review][Defer] If sign-in by email closes at the code step the words name the provider, whose button is one step back — deferred, as the development recorded
+
+Dismissed, 22: what the story's own decisions and their costs already state (a code spent by a wrong secret; bare JSON at the first two rows of authorise; `max_age` measured from the request; a platform with no record still sent its refusal; a private address named by the operator's own provider; the subject with no key in it; `provider_taken` saying that an address is a member's; user-info by GET alone; the foreign key with no cascade, which is Story 8.4's), what is harmless (an attempt left on the shelf after a cancelled return; a query for the keys while no key exists; 10,000 live access tokens; the reason word for an over-long query; the guide's section two paragraphs lower than the task said; one copy row, declared), and the names of tests that differ from the table's while the clauses are held.
+
 ## Guards made to fail on purpose — the mutation table
 
 Each is broken once, the named test is seen red, and the break is undone.
@@ -665,6 +714,23 @@ claude-opus-5-6, in an unattended session on 25 December 2026.
 - No test proves that `main.go` hands the running instance's publish loop the function that follows the served snapshot; the loop's hook and the function are each tested.
 - The iOS, Android and voice image jobs were not run here, since nothing under them changed.
 
+### Code Review Record
+
+**Reviewer.** claude-fable-5-2, in an unattended session on 25 December 2026; the story was developed on claude-opus-5-6. The review was made on the development's own branch and pull request, before anything of this story reached `main`. `main` had not moved since the development.
+
+**The three reviewers** (Blind Hunter, Edge Case Hunter, Acceptance Auditor) ran once, at once, on the reviewer's model. The Acceptance Auditor found no criterion and no delegated ruling broken. **Counts:** 48 findings raised, 42 distinct, and 1 of the review's own; 5 taken as rulings and patched, 7 more patched, 9 deferred, 22 dismissed. No finding was of high severity, and none is left that makes the story unsafe to build on.
+
+**Run by the reviewer, on this machine.**
+
+- Before any patch: gofmt, vet, and `go test -race -count=1 -p 4 ./...` against Postgres with `INSTANCE_REQUIRE_DB=1`: all 45 packages with tests passed.
+- After the patches: the same suite again, the gates, and the web check and build, whose copy is committed. The results are in the pull request's last commit message.
+- **The mutation table, by one script over two scratch worktrees, each file put back byte for byte: 111 rows, all red in the end.** 76 are the development's breaks, every one run again on the patched tree (the sample the instruction asks for was not drawn: the whole table ran in under five minutes). 16 are for the review's patches. 19 are for tests the development added with no row. On the first pass 109 were red. `TestAKeyOfAnotherKindIsNotRead` stayed green when the check of the key's length was taken out: it tried only bytes that are no key, and it is mended above. One of the review's own rows was red at a later line than the one it named, because two guards hold the same thing; it was rewritten to take both out, and is red at its line.
+- **The walk, again,** with the development's driver and scratch command on the patched tree, in headless Chrome and Firefox: every line the development recorded was seen again, word for word, but for dates and identifiers. One step was added for the reload patch: back from the provider with a platform's request waiting, the page is at the app's own address and offers a passkey; opened again there, it shows the platform's question in both browsers. In Firefox the one press by keyboard timed out, as the development found; the test for it waits in the owner-queue file.
+
+**Not run by the reviewer:** the deploy check and the iOS, Android and voice jobs, which CI runs and nothing under them changed; a real platform, a real provider, Safari and a screen reader, which wait for the owner.
+
+**Rounds.** One, the three reviewers; no second. **Not re-checked by any independent agent:** the twelve patches above. Each has a test or a walk step, and each new test was seen red against its break.
+
 ### File List
 
 New:
@@ -776,3 +842,4 @@ Replaced by the web build: the hashed files under `server/transport/web/static/a
 - 25 December 2026: created by an unattended session under the owner's standing instructions of 24 December 2026, against 1c9638b. Five rulings listed for the owner's read and each taken under delegation; one changeset, written and not applied; the owner-queue file started. Status ready-for-dev.
 - 25 December 2026: brought up to date against 794651b before development. Fact 1: the stories it stands on are built. Facts 2, 5 and 6: cites moved. Fact 3: 20 seam assertions, not 19. No design changed for it. Other cites are left as written at 1c9638b, to be found by their quoted text.
 - 25 December 2026: developed by an unattended session on Opus 5.6. The changeset applied; migration 0012; tasks P1 to G4 done; two validation rounds; no new ruling. Status review.
+- 25 December 2026: code review by an unattended session on Fable 5.2, on the development's branch. Five rulings taken under delegation at the review; twelve patches, each with a test or a walk step; nine findings deferred; 111 mutation rows red. Status done.

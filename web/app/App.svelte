@@ -25,11 +25,12 @@
   let left = $state(false); // whoever is here has just signed out
   let offering = $state<'' | 'email' | 'provider'>(''); // how they have just signed in, while a passkey is offered
 
-  // refresh asks who is here, and, when a sign-in may have a platform's request to answer,
-  // for that.
-  async function refresh(ask = continuing) {
+  // refresh asks who is here, and for the platform's request this browser may have to answer.
+  // It asks on every page: a member who came back from the operator's provider is at the
+  // app's own address, and a reload there must still find the request.
+  async function refresh() {
     try {
-      const held: Waiting = ask ? await fetchWaiting() : { waiting: false };
+      const held: Waiting = await fetchWaiting();
       current = await fetchState();
       waiting = held;
       unreachable = false;
@@ -39,7 +40,7 @@
   }
   function signedIn() {
     came = '';
-    return refresh(true);
+    return refresh();
   }
 
   // offer offers a passkey first, after a code and after the operator's provider. Only this
@@ -60,7 +61,7 @@
 
   // refused goes on to the door, with the platform's request if one still waits.
   async function refused(err: unknown) {
-    await refresh(true);
+    await refresh();
     came = wordsFor(err, current?.provider);
     returning = false;
   }

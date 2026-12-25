@@ -546,6 +546,9 @@ func TestTheOutboundListFollowsTheServedSnapshot(t *testing.T) {
 	})
 	h.provider("set", theirs.origin+"/x", theirs.of.ClientID)
 	h.serve()
+	list("one whose provider has no complete record, and is not asked", "localhost", "members.example.com")
+	h.terms("identity_provider", "localhost", "Their Provider")
+	h.serve()
 	list("one whose provider's document was read", "localhost", "members.example.com", "tokens.localhost")
 	h.platform("remove", of.ClientID, "")
 	h.provider("remove", "", "")
@@ -622,6 +625,18 @@ func TestOnlyTheListedEndpointsAnswer(t *testing.T) {
 	}
 	if w := b.do("POST /oidc/authorize", ""); w.Code != http.StatusMethodNotAllowed {
 		t.Errorf("the POST form of authorise: %d", w.Code)
+	}
+	// Each address the document gives a platform is a route of this instance.
+	var said map[string]any
+	if err := json.Unmarshal(b.do("GET /.well-known/openid-configuration", "").Body.Bytes(), &said); err != nil || said["issuer"] != appOrigin {
+		t.Fatalf("the document: %v, %v", said["issuer"], err)
+	}
+	for _, name := range []string{"authorization_endpoint", "token_endpoint", "userinfo_endpoint", "jwks_uri"} {
+		at, _ := said[name].(string)
+		path, own := strings.CutPrefix(at, appOrigin+"/")
+		if w := b.do("GET /"+path, ""); !own || w.Code == http.StatusNotFound {
+			t.Errorf("the document's %s is %q, which answers %d", name, at, w.Code)
+		}
 	}
 }
 

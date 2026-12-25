@@ -6,6 +6,7 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"errors"
+	"slices"
 	"time"
 
 	jose "github.com/go-jose/go-jose/v4"
@@ -140,11 +141,12 @@ func (s *store) AuthRequestByCode(ctx context.Context, code string) (op.AuthRequ
 	return &req, nil
 }
 
-// stands reports whether a platform may still be told of a member: it is served, its records
-// are complete, and the member is there.
+// stands reports whether a platform may still be told of a member: it is served, the address
+// the member was sent back to is still one of its own, its records are complete, and the
+// member is there.
 func (s *store) stands(ctx context.Context, req request) bool {
 	platform, there := s.service.platform(req.client)
-	if !there || !platform.Open {
+	if !there || !platform.Open || !slices.Contains(platform.RedirectURIs, req.redirectURI) {
 		return false
 	}
 	there, err := s.service.members.Exists(ctx, req.member)

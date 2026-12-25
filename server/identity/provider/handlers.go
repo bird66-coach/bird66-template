@@ -91,8 +91,15 @@ func refusal(status int, code string) Answer {
 	return Answer{Status: status, Body: body}
 }
 
+// notReady answers a platform's server while the instance is not ready: nothing is told of a
+// member, and a code is left where it is.
+func notReady() Answer { return refusal(http.StatusServiceUnavailable, "temporarily_unavailable") }
+
 // KeySet is the public half of every live key.
 func (s *Service) KeySet(r *http.Request) (Answer, error) {
+	if s.settings.Ready() != nil { // an instance that is not ready makes no key
+		return Answer{}, ErrNotReady
+	}
 	a := newAnswer()
 	op.Keys(a, r, s.store)
 	if a.status != http.StatusOK {
@@ -123,6 +130,9 @@ func (s *Service) Token(r *http.Request, form url.Values) Answer {
 }
 
 func (s *Service) exchange(r *http.Request, form url.Values) Answer {
+	if s.settings.Ready() != nil {
+		return notReady()
+	}
 	for _, given := range form {
 		if len(given) != 1 { // no parameter is sent twice (RFC 6749, 3.2)
 			return refusal(http.StatusBadRequest, string(oidc.InvalidRequest))
@@ -138,7 +148,7 @@ func (s *Service) exchange(r *http.Request, form url.Values) Answer {
 	r = r.Clone(s.issued(r.Context()))
 	r.URL.RawQuery, r.Form, r.PostForm = "", form, form
 	a := newAnswer()
-	if !answered(func() { op.CodeExchange(a, r, s.library) }) {
+	if !s.answered(func() { op.CodeExchange(a, r, s.library) }) {
 		return refusal(http.StatusBadRequest, string(oidc.InvalidRequest))
 	}
 	return Answer{Status: a.status, Body: a.body.Bytes()}
@@ -148,6 +158,9 @@ func (s *Service) exchange(r *http.Request, form url.Values) Answer {
 func (s *Service) Userinfo(r *http.Request) Answer {
 	no := refusal(http.StatusUnauthorized, "invalid_token")
 	no.Authenticate = `Bearer error="invalid_token"`
+	if s.settings.Ready() != nil {
+		return notReady()
+	}
 	if r.Header.Get("Authorization") == "" {
 		no.Authenticate = "Bearer"
 		return no
@@ -155,7 +168,7 @@ func (s *Service) Userinfo(r *http.Request) Answer {
 	r = r.Clone(s.issued(r.Context()))
 	r.URL.RawQuery, r.Form, r.PostForm = "", url.Values{}, url.Values{}
 	a := newAnswer()
-	if !answered(func() { op.Userinfo(a, r, s.library) }) || a.status != http.StatusOK {
+	if !s.answered(func() { op.Userinfo(a, r, s.library) }) || a.status != http.StatusOK {
 		return no
 	}
 	return Answer{Status: a.status, Body: a.body.Bytes()}

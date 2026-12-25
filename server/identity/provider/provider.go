@@ -73,6 +73,7 @@ const (
 	reasonPromptNone      = "prompt_none"
 	reasonNoRecord        = "no_record"
 	reasonBusy            = "busy"
+	reasonFault           = "library_fault" // the library, or the store under it, fell
 )
 
 // members is what is read of a member here.
@@ -213,7 +214,7 @@ func (s *Service) Authorize(r *http.Request, ip string) (Begun, error) {
 	answer := newAnswer()
 	r = r.Clone(context.WithValue(s.issued(r.Context()), startKey{}, &begun))
 	r.URL.RawQuery, r.Form = asked.Encode(), nil
-	if !answered(func() { op.Authorize(answer, r, s.library) }) {
+	if !s.answered(func() { op.Authorize(answer, r, s.library) }) {
 		s.refused(reasonBadRequest)
 		return s.back(asked.Get("redirect_uri"), asked.Get("state"), oidc.ErrInvalidRequest())
 	}
@@ -230,7 +231,7 @@ func (s *Service) Authorize(r *http.Request, ip string) (Begun, error) {
 		begun.reason = reasonBadRequest
 	}
 	s.refused(begun.reason)
-	return Begun{Location: location}, nil
+	return Begun{Location: asRegistered(asked.Get("redirect_uri"), asked.Get("state"), location)}, nil
 }
 
 // parameters are those of an authorization request the library is handed. It would read any
@@ -278,20 +279,77 @@ func (s *Service) back(redirectURI, state string, no *oidc.Error) (Begun, error)
 }
 
 func (s *Service) refusalAt(redirectURI, state string, no *oidc.Error) (string, error) {
-	no.State = state
-	location, err := op.AuthResponseURL(redirectURI, oidc.ResponseTypeCode, oidc.ResponseModeQuery, no, s.library.Encoder())
-	if err != nil {
-		return "", ErrUnavailable
+	return answerAt(redirectURI, refusalOf(string(no.ErrorType), no.Description, state)), nil
+}
+
+func refusalOf(kind, description, state string) url.Values {
+	said := url.Values{"error": {kind}}
+	if description != "" {
+		said.Set("error_description", description)
 	}
-	return location, nil
+	if state != "" {
+		said.Set("state", state)
+	}
+	return said
+}
+
+// asRegistered is a refusal the library sends a platform, at the address as it is registered.
+// The library's answer comes last in the query it wrote, or is the fragment, which is where a
+// platform that asked for that response mode is answered.
+func asRegistered(redirectURI, state, location string) string {
+	kind, description, fragment := string(oidc.ErrInvalidRequest().ErrorType), "", false
+	if u, err := url.Parse(location); err == nil {
+		said, had := u.Query(), mustQuery(redirectURI)
+		if fragment = u.Fragment != ""; fragment {
+			said, had = mustQuery("?"+u.Fragment), nil
+		}
+		last := func(name string) string {
+			given := said[name]
+			if len(given) <= len(had[name]) {
+				return ""
+			}
+			return given[len(given)-1]
+		}
+		if word := last("error"); word != "" {
+			kind, description = word, last("error_description")
+		}
+	}
+	if fragment {
+		return redirectURI + "#" + refusalOf(kind, description, state).Encode()
+	}
+	return answerAt(redirectURI, refusalOf(kind, description, state))
+}
+
+// mustQuery is what an address holds of a query, as far as it can be read.
+func mustQuery(uri string) url.Values {
+	_, raw, _ := strings.Cut(uri, "?")
+	read, _ := url.ParseQuery(raw)
+	return read
+}
+
+// answerAt is a platform's address with an answer after it. The address stays as the operator
+// registered it, byte for byte: a query in it is the platform's own, and the library would
+// sort it, write it again in its own spelling and drop what it could not read.
+func answerAt(redirectURI string, said url.Values) string {
+	join := "?"
+	switch {
+	case strings.HasSuffix(redirectURI, "?"), strings.HasSuffix(redirectURI, "&"):
+		join = ""
+	case strings.Contains(redirectURI, "?"):
+		join = "&"
+	}
+	return redirectURI + join + said.Encode()
 }
 
 // answered runs one of the library's handlers and reports whether it came to its end. A token
 // whose claims are the word null brings the library down (v3.51.6), and anybody can send one.
-func answered(handle func()) (ok bool) {
+// The log says that it fell, and nothing of what was sent: a fault of this instance's own
+// would otherwise look like a platform's bad request.
+func (s *Service) answered(handle func()) (ok bool) {
 	defer func() {
 		if !ok {
 			_ = recover()
+			s.settings.Log.Warn("platform sign-in refused", "reason", reasonFault)
 		}
 	}()
 	handle()
@@ -435,11 +493,15 @@ func (s *Service) Continue(ctx context.Context, browser, asked string, who membe
 	}
 	req.member, req.subject = who.Member, s.settings.Subject(req.client, who.Member)
 	req.shared, req.signedInAt = address, who.SignedInAt
-	location, err := op.BuildAuthResponseCallbackURL(context.WithValue(s.issued(ctx), answeredKey{}, &req), &req, s.library)
+	made, err := op.BuildAuthResponseCodeResponsePayload(context.WithValue(s.issued(ctx), answeredKey{}, &req), &req, s.library)
 	if err != nil {
 		return "", ErrUnavailable
 	}
-	return location, nil
+	said := url.Values{"code": {made.Code}}
+	if made.State != "" {
+		said.Set("state", made.State)
+	}
+	return answerAt(req.redirectURI, said), nil
 }
 
 // Cancel answers a request with no, and returns the platform's address with the refusal.
