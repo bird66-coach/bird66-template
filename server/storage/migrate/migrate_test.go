@@ -807,6 +807,8 @@ func (f fixture) wantPrivileges(t *testing.T) []string {
 		identity+" table operator_credential INSERT",
 		identity+" table member SELECT",
 		identity+" table member INSERT",
+		identity+" table member_credential SELECT",
+		identity+" table member_credential INSERT",
 		identity+" table sealed_key SELECT",
 		identity+" table sealed_key INSERT",
 	)

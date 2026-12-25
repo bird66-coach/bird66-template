@@ -256,6 +256,9 @@ func Expected(prefix, schemaName string, sched schedule.Schedule) Matrix {
 	// reads the key that signs the sign-in token.
 	add(roles.Identity, "table", "member", "SELECT")
 	add(roles.Identity, "table", "member", "INSERT")
+	// A passkey (Story 4.3) is stored when it is added and read when it signs in.
+	add(roles.Identity, "table", "member_credential", "SELECT")
+	add(roles.Identity, "table", "member_credential", "INSERT")
 	add(roles.Identity, "table", "sealed_key", "SELECT")
 	add(roles.Identity, "table", "sealed_key", "INSERT")
 	for _, t := range sched.MemberLinkedTables() {

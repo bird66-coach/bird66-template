@@ -4,7 +4,7 @@ baseline_commit: 0614afb
 
 # Story 4.3: Members register and use a passkey
 
-Status: ready-for-dev
+Status: in-progress
 
 <!-- Created 25 December 2026 by bmad-create-story, in an unattended session, against 0614afb, which is `main` after Story 4.2's create step (#26). Every cite is against 0614afb unless it names the archive, which is read at its own `main`, 855e1b3.
 
