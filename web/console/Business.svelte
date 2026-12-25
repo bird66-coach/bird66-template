@@ -86,6 +86,9 @@
     ...Object.fromEntries([...texts, ...images].map((row) => [row.field, row.label])),
     colours: t.colours,
     document: copy['console.knowledge.document'],
+    persona: copy['console.persona.persona.label'],
+    manner: copy['console.persona.manner.label'],
+    rationale: copy['console.persona.rationale.label'],
   };
 
   // What is said for each reason word an invalid value comes back with, and for each other
@@ -217,16 +220,17 @@
   }
 
   // A saved profile lets go of the course position too: what was chosen under the profile
-  // before it is no choice of this one's.
+  // before it is no choice of this one's. A save of the profile that stands changes nothing.
   function saveChoice(field: ChoiceField) {
-    const value = unsaved.choices[field] ?? draft?.[field] ?? '';
+    const before = draft?.[field] ?? '';
+    const value = unsaved.choices[field] ?? before;
     return run(
       field,
       (parent) => saveValue(parent, field, value),
       () => (unsaved.choices[field] ?? value) === value,
       () => {
         delete unsaved.choices[field];
-        if (field === 'profile') {
+        if (field === 'profile' && value !== before) {
           delete unsaved.choices.course_position;
           delete answers.course_position;
         }
@@ -439,11 +443,13 @@
 <style>
   .form {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-5);
     max-width: var(--space-reading-max);
   }
   .card {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     justify-items: start;
     gap: var(--space-3);
     padding: var(--space-5);

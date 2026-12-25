@@ -46,6 +46,8 @@ func valueFor(t *testing.T, kind Kind, text string) any {
 		return []Jurisdiction{Closure("US-TX")}
 	case KindKnowledgeDocument:
 		return Document{Name: "Notes", Text: CleanDocument(text)}
+	case KindPersona:
+		return Persona{Persona: text, Rationale: "It suits the course."}
 	}
 	if kind == KindProcessorTerms {
 		// The text stands as a company's name, on one line.
@@ -306,7 +308,7 @@ func TestEveryKindHasOneCheckAndOneSerialisation(t *testing.T) {
 // TestEveryIdentifierHasItsStatement holds that a refusal can always state its rule.
 func TestEveryIdentifierHasItsStatement(t *testing.T) {
 	rules := findingRules()
-	for _, want := range []string{"CCR-09", "CCR-10", "CCR-11", "CCR-12", "CCR-18", "CCR-19", "CCR-20", "CCR-24", "CCR-27", "CCR-31", "WCAG 2.2 SC 1.4.3", "WCAG 2.2 SC 1.4.11", "key_shape"} {
+	for _, want := range []string{"CCR-03", "CCR-09", "CCR-10", "CCR-11", "CCR-12", "CCR-13", "CCR-18", "CCR-19", "CCR-20", "CCR-24", "CCR-27", "CCR-30", "CCR-31", "WCAG 2.2 SC 1.4.3", "WCAG 2.2 SC 1.4.11", "key_shape"} {
 		found := false
 		for _, r := range rules {
 			found = found || r == want

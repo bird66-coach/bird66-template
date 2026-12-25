@@ -25,6 +25,7 @@ const (
 	FaultImageStoredTooLarge ShapeFault = "image_stored_too_large"
 	FaultNotAProfile         ShapeFault = "not_a_profile"
 	FaultNotAPositionChoice  ShapeFault = "not_a_position_choice"
+	FaultNoRationale         ShapeFault = "no_rationale"
 	FaultNotAParty           ShapeFault = "not_a_party"
 	FaultNoName              ShapeFault = "no_name"
 	FaultNotAnAnswer         ShapeFault = "not_an_answer"

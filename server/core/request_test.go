@@ -129,6 +129,10 @@ func shapeOf(at string, t reflect.Type) []string {
 // it says here why it may cross.
 func TestTheRequestsShape(t *testing.T) {
 	want := []string{
+		// Persona and Manner (Story 3.7) are the operator's own words for how the mentor presents
+		// itself and speaks, from the served snapshot: written by the operator, read by the rules
+		// before any save, and never a member's. The operator's reason for them stays behind.
+		"PromptInput.Persona string", "PromptInput.Manner string",
 		"PromptInput.DialPosition int", "PromptInput.TimeOfDay string", "PromptInput.OpeningSilence bool",
 		"PromptInput.Practice[] string", "PromptInput.Conversation[].Member bool", "PromptInput.Conversation[].Text string",
 		"CallSettings.MaxTokens int", "CallSettings.Effort string", "CallSettings.Thinking string",

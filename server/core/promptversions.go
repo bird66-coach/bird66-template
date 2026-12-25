@@ -32,6 +32,10 @@ import (
 // own rule that a prompt assembled from mutable rows is a prompt that can be changed
 // without a version.
 const (
+	// PersonaFrameVersion names the fixed words before and after the operator's persona and
+	// manner. What stands between them is content, and carries its revision's identifier.
+	PersonaFrameVersion = "persona-frame-2026-12-25"
+
 	// DialPostureVersion names the dial's posture wording in Block B: the shared
 	// modifier and position 1's addition together, because DialBlock renders them as one.
 	DialPostureVersion = "dial-posture-2026-09-03"
@@ -46,20 +50,21 @@ const (
 	BriefingFormVersion = "briefing-form-2026-09-01"
 )
 
-// PromptBlockVersions is the three identifiers as one line, in block order.
+// PromptBlockVersions is the four identifiers as one line, in block order.
 func PromptBlockVersions() string {
 	return strings.Join([]string{
-		DialPostureVersion, PracticeLimbVersion, BriefingFormVersion,
+		PersonaFrameVersion, DialPostureVersion, PracticeLimbVersion, BriefingFormVersion,
 	}, " ")
 }
 
 // PromptBlockTexts is the text each identifier names, keyed by identifier, so the pin
 // test reads the same bytes this package assembles from.
 //
-// The practice limb is rendered for one fixed id: its wording is the artifact, and the
-// ids are per-turn data.
+// The practice limb is rendered for one fixed id, and the persona's frame round two fixed
+// texts: the wording is the artifact, and what it carries is not.
 func PromptBlockTexts() map[string]string {
 	return map[string]string{
+		PersonaFrameVersion: personaBlock(promptTextsPersona, promptTextsManner),
 		DialPostureVersion:  DialBlock(1) + "\n---\n" + DialBlock(2),
 		PracticeLimbVersion: practiceLimb([]string{"example-practice"}),
 		BriefingFormVersion: briefingBlock(),

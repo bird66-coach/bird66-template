@@ -33,6 +33,13 @@ func (plantedWriter) Save(_ context.Context, _ app.Author, _ string, c app.Chang
 			{Field: "document", Label: c.Document.Name, Passage: string(c.Document.Data), Rule: "CCR-24", Statement: "The rule, stated."},
 		}}
 	}
+	if c.Persona != nil {
+		refusal := &app.Refusal{}
+		for _, text := range core.Persona(*c.Persona).Texts() {
+			refusal.Findings = append(refusal.Findings, app.Finding{Field: text.Field, Passage: text.Text, Rule: "CCR-13", Statement: "The rule, stated."})
+		}
+		return app.Saved{}, refusal
+	}
 	if p := c.Processor; p != nil && p.Record != nil {
 		return app.Saved{}, &app.Refusal{Findings: []app.Finding{
 			{Field: "name", Passage: p.Record.Name + " " + p.Record.TermsVersion + " " + p.Host, Rule: "CCR-10", Statement: "The rule, stated."},
@@ -51,6 +58,7 @@ func (plantedWriter) Knowledge(context.Context) (app.Knowledge, error)      { re
 func (plantedWriter) DocumentText(context.Context, string) (string, bool, error) {
 	return "", false, nil
 }
+func (plantedWriter) Persona(context.Context) (app.Persona, error) { return app.Persona{}, nil }
 
 func consolePost(h http.Handler, path, body string) *httptest.ResponseRecorder {
 	r := httptest.NewRequest(http.MethodPost, "https://"+consoleHost+path, strings.NewReader(body))
@@ -99,6 +107,34 @@ func TestLogScanPath7ARefusedDraft(t *testing.T) {
 	}
 	if found := leaked(out.String()); len(found) > 0 {
 		t.Errorf("path 7: a refused record wrote %q:\n%s", found, out.String())
+	}
+}
+
+// TestLogScanPath7ARefusedPersona is path 7 with the three texts of a persona, each a plant of
+// its own: the line names the save's field and the count, and nothing of any text.
+func TestLogScanPath7ARefusedPersona(t *testing.T) {
+	var out safeBuffer
+	mux := http.NewServeMux()
+	consolehttp.Register(mux, consolehttp.Settings{
+		Host: consoleHost, Origin: consoleOrigin, Door: plantedDoor{}, Log: newLogger(&out, slog.LevelDebug),
+		Overview: overviewOf(&packState{}, false, noState, notServed, noDraft), Write: plantedWriter{},
+	})
+	texts := []string{planted["words"], planted["body"], planted["nonce"]}
+	body, err := json.Marshal(map[string]string{"parent": "", "persona": texts[0], "manner": texts[1], "rationale": texts[2]})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := consolePost(mux, "/v1/console/persona", string(body))
+	for _, text := range texts {
+		if text == "" || w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), text) {
+			t.Fatalf("path 7 control: the answer does not quote %q: %d %s", text, w.Code, w.Body.String())
+		}
+	}
+	if !strings.Contains(out.String(), `msg="draft refused" field=persona findings=3`) {
+		t.Fatalf("path 7 control: the refused persona's line is missing:\n%s", out.String())
+	}
+	if found := leaked(out.String()); len(found) > 0 {
+		t.Errorf("path 7: a refused persona wrote %q:\n%s", found, out.String())
 	}
 }
 

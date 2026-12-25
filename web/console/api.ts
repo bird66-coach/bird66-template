@@ -47,10 +47,11 @@ export type Knowledge = {
 export type Finding = { field: string; label: string; passage: string; rule: string; statement: string; withheld: boolean };
 
 // What a save comes to when the instance read the value: stored, refused by the checks with
-// what they found, or not of the field's shape, with the reason word. An upload that is
+// what they found, or not of the field's shape, with the field and the reason word. A save
+// that is unchanged stored nothing, since the draft holds the same already. An upload that is
 // stored says how many pages held no text; one there is no room for, its size and the room.
 export type Saved =
-  | { kind: 'saved'; empty_pages?: number }
+  | { kind: 'saved'; unchanged: boolean; empty_pages?: number }
   | { kind: 'refused'; findings: Finding[]; more: number }
   | { kind: 'invalid'; field: string; reason: string; row?: number; size?: number; room?: number };
 
@@ -91,6 +92,12 @@ export type Markets = {
   languages: string[];
   regions: string[];
   age_bands: string[];
+};
+
+export type PersonaTexts = { persona: string; manner: string; rationale: string };
+export type Persona = PersonaTexts & {
+  revision_id: string;
+  limits: { persona: number; manner: number; rationale: number };
 };
 
 // A processor terms record: what the operator recorded of a party's terms. An empty value is
@@ -203,7 +210,7 @@ export const markets = () => call<Markets>('GET', '/v1/console/markets');
 
 async function save(path: string, body: unknown): Promise<Saved> {
   try {
-    return { ...(await call<{ empty_pages?: number }>('POST', path, body)), kind: 'saved' };
+    return { ...(await call<{ unchanged: boolean; empty_pages?: number }>('POST', path, body)), kind: 'saved' };
   } catch (err) {
     if (err instanceof Refused && (err.code === 'refused' || err.code === 'invalid')) {
       return { ...(err.body as object), kind: err.code } as Saved;
@@ -257,6 +264,12 @@ function base64(file: File): Promise<string> {
     reader.readAsDataURL(file);
   });
 }
+
+export const persona = () => call<Persona>('GET', '/v1/console/persona');
+
+// savePersona saves the persona, the manner and the reason for them, together.
+export const savePersona = (parent: string, texts: PersonaTexts) =>
+  save('/v1/console/persona', { parent, ...texts });
 
 // saveProcessor saves one party's record, or with no record removes it.
 export const saveProcessor = (

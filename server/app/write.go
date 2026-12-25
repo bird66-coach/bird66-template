@@ -33,19 +33,21 @@ var (
 type Author struct{ Kind, ID string }
 
 // Change is one field and its new value. A field takes one of the members: a text field
-// Text, "colours" Colours, an image slot Image, "document_add" Document, "processor_terms"
-// Processor, "model" Model, and each list of the Markets and safety tab its own. An empty value
+// Text, "colours" Colours, an image slot Image, "document_add" Document, "persona" Persona,
+// "processor_terms" Processor, "model" Model, and each list of the Markets and safety tab its own. An empty value
 // clears the field, but for a limit and an option, which are set to another value and never
 // cleared, and for the model, which is changed and never cleared: a revision always names one.
 // For the colours, an image and a list "empty" is a made, empty map or slice: nil is a member
 // not handed in. A document is taken out by its identifier, in the Text of "document_remove".
-// The processor terms are many records, and a change is of one.
+// The persona holds its three texts together, and its reason is never empty. The processor
+// terms are many records, and a change is of one.
 type Change struct {
 	Field      string
 	Text       string
 	Colours    map[string]string
 	Image      []byte
 	Document   *Document
+	Persona    *PersonaTexts
 	Processor  *ProcessorChange
 	Model      *core.ModelPin
 	Markets    []string
@@ -119,6 +121,7 @@ type values struct {
 	business  core.Business
 	purpose   string
 	setting   core.ProfileSetting
+	persona   core.Persona
 	image     core.BrandImage
 	records   []core.ProcessorTerms
 	pin       core.ModelPin
@@ -149,6 +152,7 @@ const (
 	takesColours
 	takesImage
 	takesDocument
+	takesPersona
 	takesProcessor
 	takesModel
 	takesMarkets
@@ -195,6 +199,9 @@ type field struct {
 	// force is the value in force, stored or default. A save that leaves it as it was stores
 	// nothing. Nil is a field with no default, whose file says it.
 	force func(v values) any
+	// same reports that a value laid over the head's changes nothing worth a revision, though
+	// its file would differ. Nil is a field whose file says all there is.
+	same func(before, after values) bool
 
 	// overlay is the changed list alone, as the pack is asked about it. Nil is no overlay.
 	overlay func(v values) core.Overlays
@@ -291,6 +298,28 @@ var ownFields = []field{
 		},
 	},
 	{
+		name: core.FieldPersona, kind: core.KindPersona, takes: takesPersona,
+		checks: append(slices.Clone(textChecks), core.CheckPersonaRules),
+		shape: func(c Change, _ desk) (func(*values), error) {
+			var fault core.ShapeFault
+			field, err := core.PersonaShape(core.Persona(*c.Persona))
+			if errors.As(err, &fault) {
+				err = &Invalid{Field: field, Reason: string(fault)}
+			}
+			return func(v *values) { v.persona = core.Persona(*c.Persona) }, err
+		},
+		texts: func(c Change) (out []part) {
+			for _, t := range core.Persona(*c.Persona).Texts() {
+				out = append(out, part{field: t.Field, text: t.Text})
+			}
+			return out
+		},
+		value: func(v values) any { return v.persona },
+		// A reason written later, for texts that stand as they were, is not the reason they
+		// were written for (CCR-32).
+		same: func(before, after values) bool { return after.persona.SaysTheSame(before.persona) },
+	},
+	{
 		name: core.FieldProcessorTerms, kind: core.KindProcessorTerms, takes: takesProcessor,
 		checks: []string{core.CheckShape, core.CheckKeyShapes},
 		shape:  processorShape, texts: processorTexts, bar: tooManyRecords,
@@ -348,7 +377,7 @@ func imageField(slot string) field {
 // is a text, so it fits a field that takes one, and any other member handed in does not.
 func (f field) fits(c Change) bool {
 	for m, given := range map[member]bool{
-		takesText: c.Text != "", takesColours: c.Colours != nil, takesImage: c.Image != nil, takesDocument: c.Document != nil, takesProcessor: c.Processor != nil,
+		takesText: c.Text != "", takesColours: c.Colours != nil, takesImage: c.Image != nil, takesDocument: c.Document != nil, takesPersona: c.Persona != nil, takesProcessor: c.Processor != nil,
 		takesModel: c.Model != nil, takesMarkets: c.Markets != nil, takesResources: c.Resources != nil, takesStatements: c.Statements != nil, takesClosures: c.Closures != nil,
 	} {
 		if given != (m == f.takes) && !(m == takesText && f.takes == takesText) {
@@ -563,7 +592,7 @@ func (w *Writer) Save(ctx context.Context, author Author, parent string, change 
 	if err != nil {
 		return Saved{}, failed("content hash")
 	}
-	if draft.ContentHash == was {
+	if draft.ContentHash == was || f.same != nil && f.same(before, held) {
 		return Saved{RevisionID: head.RevisionID, Unchanged: true}, nil
 	}
 
@@ -717,6 +746,11 @@ func (w *Writer) head(ctx context.Context) (console.Head, values, error) {
 	if v.setting, _, err = core.SnapshotProfile(head.Bodies); err != nil {
 		return console.Head{}, values{}, failed("stored profile file")
 	}
+	if body, ok := head.Bodies[core.PathPersona]; ok {
+		if v.persona, err = core.ParsePersona(body); err != nil {
+			return console.Head{}, values{}, failed("stored persona file")
+		}
+	}
 	if v.markets, err = core.SnapshotMarkets(head.Bodies); err != nil {
 		return console.Head{}, values{}, failed("stored markets file")
 	}
@@ -743,14 +777,18 @@ func failed(step string) error { return fmt.Errorf("%w: %s", ErrStore, step) }
 // ownFindings keeps the findings in the field being saved. A finding in another field of the
 // same kind passed when that field was saved and fails now because the lists or the pairs
 // have changed: refusing for it would leave two such fields each barring the other's mending.
+// A persona's three texts are one save, so a finding in any of them is its own.
 func ownFindings(f field, found []core.Finding) []Finding {
 	var out []Finding
 	for _, c := range found {
-		if f.kind != core.KindBusiness {
+		switch f.kind {
+		case core.KindPersona:
+		case core.KindBusiness:
+			if c.Field != f.name {
+				continue
+			}
+		default:
 			c.Field = f.name // a kind that is one field names none
-		}
-		if c.Field != f.name {
-			continue
 		}
 		out = append(out, finding(c))
 	}

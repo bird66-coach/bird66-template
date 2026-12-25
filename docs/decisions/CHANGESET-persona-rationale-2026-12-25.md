@@ -2,7 +2,8 @@
 
 **Date:** 25 December 2026
 **Prepared by:** the agent, in Story 3.7's create step (`_bmad-output/implementation-artifacts/3-7-write-the-persona-and-manner.md`, delegated ruling 4)
-**Status:** APPROVED UNDER DELEGATION (owner's instruction of 24 December 2026), awaiting the owner's ratification. Not yet applied: Story 3.7's development applies it at task A0, with its checks.
+**Status:** APPLIED 25 December 2026, under delegation (owner's instruction of 24 December 2026), awaiting the owner's ratification. Applied by Story 3.7's development at task A0: Edit 1 in the archive, commit 55ae78d, not pushed; Edit 2 in this tree; the checks below printed their counts.
+**Original status:** APPROVED UNDER DELEGATION (owner's instruction of 24 December 2026), awaiting the owner's ratification. Not yet applied: Story 3.7's development applies it at task A0, with its checks.
 **Authority:** the owner's standing instructions of 24 December 2026 to every unattended session: a changeset a story needs is written by its create step with this status and applied by its development, and the owner ratifies or overturns it afterwards. The edits are to Appendix C of the archived PRD and to `server/storage/schema/sql/schedule.json`, its machine-readable copy.
 
 This file names no other business and not the owner (D-15; CCR-59).

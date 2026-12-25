@@ -1,4 +1,4 @@
-import type { Finding, Knowledge, ProcessorRecord, ResourceRow, StatementSet } from './api';
+import type { Finding, Knowledge, Persona, ProcessorRecord, ResourceRow, StatementSet } from './api';
 
 // What the operator has typed or chosen on a tab and not yet saved. It is held here, and not
 // in the form, because a session that ends puts the door in the form's place: after the
@@ -7,11 +7,13 @@ import type { Finding, Knowledge, ProcessorRecord, ResourceRow, StatementSet } f
 // replaced sees what was typed in the new one.
 export type TextField = 'name' | 'tagline' | 'domain' | 'intended_purpose';
 export type ChoiceField = 'profile' | 'course_position';
+export type PersonaField = 'persona' | 'manner' | 'rationale';
 
 export const unsaved = $state<{
   texts: Partial<Record<TextField, string>>;
   choices: Partial<Record<ChoiceField, string>>;
   colours: Record<string, string> | null;
+  persona: Partial<Record<PersonaField, string>>;
   // The processor terms: the changes to each record, by the party it is made for, and the
   // record being added.
   records: Record<string, Partial<ProcessorRecord>>;
@@ -20,9 +22,18 @@ export const unsaved = $state<{
   texts: {},
   choices: {},
   colours: null,
+  persona: {},
   records: {},
   adding: {},
 });
+
+// The stored persona as the instance last gave it. It is held here for the same reason: a save
+// that answers after the operator left the tab and came back must show in the form that stands
+// there now, and not in the one that sent it.
+export const stored = $state<{ persona: Persona | null }>({ persona: null });
+
+// asked counts the reads of it, across the forms.
+export const asked = { persona: 0 };
 
 // The same for the Markets and safety tab. A list is null until the operator changes a row of
 // it, and is then the whole list as the form shows it.

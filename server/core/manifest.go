@@ -34,8 +34,8 @@ type ContentPath struct {
 	Type  string
 	Table string // the file table the path lives in
 
-	// Field is the field a finding in the file names. It is empty for the business file,
-	// whose findings name their own.
+	// Field is the field a finding in the file names. It is empty for the business file and
+	// the persona's, whose findings name their own.
 	Field string
 	// Checks are the checks the kind's own check runs over the stored file.
 	Checks []string
@@ -59,6 +59,7 @@ const (
 	PathModel           = "configuration/model.json"
 	PathProfile         = "configuration/profile.json"
 	PathIntendedPurpose = "intended-purpose.txt"
+	PathPersona         = "persona/persona.json"
 	PathProcessorTerms  = "processor-terms/records.json"
 
 	PathLimits  = "configuration/limits.json"
@@ -92,6 +93,7 @@ var contentPaths = []ContentPath{
 	{Path: PathClosures, Kind: KindClosures, Table: TableOverlay, Field: FieldClosures, Checks: []string{CheckShape}, Read: readClosures},
 	{Path: PathCrisisResources, Kind: KindCrisisResources, Table: TableOverlay, Field: FieldCrisisResources, Checks: []string{CheckShape}, Read: readResourceFile},
 	{Path: PathCrisisStatements, Kind: KindCrisisStatements, Table: TableOverlay, Field: FieldCrisisStatements, Checks: []string{CheckShape}, Read: readStatementFile},
+	{Path: PathPersona, Kind: KindPersona, Table: TableContent, Checks: []string{CheckLexicon, CheckPersonaRules}, Read: readPersona},
 	{Path: PathProcessorTerms, Kind: KindProcessorTerms, Table: TableProcessorTerms, Field: FieldProcessorTerms, Checks: []string{CheckShape}, Read: readProcessorTerms},
 }
 
@@ -188,12 +190,13 @@ func ContentHash(files []SnapshotFile) (string, error) {
 
 // The checks a save can record.
 const (
-	CheckShape     = "shape"
-	CheckKeyShapes = "key_shapes"
-	CheckLexicon   = "lexicon"
-	CheckContrast  = "contrast"
-	CheckCompose   = "compose"
-	CheckCoverage  = "coverage"
+	CheckShape        = "shape"
+	CheckKeyShapes    = "key_shapes"
+	CheckLexicon      = "lexicon"
+	CheckContrast     = "contrast"
+	CheckCompose      = "compose"
+	CheckCoverage     = "coverage"
+	CheckPersonaRules = "persona_rules"
 )
 
 const checksVersion = 1

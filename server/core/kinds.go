@@ -75,6 +75,7 @@ var kinds = []KindEntry{
 	{Kind: KindCrisisStatements, Operator: true, Scope: ScopeOperator, Rules: Rules{Outcome: ruleOutcome}, Check: checkStatementFile, Canonical: canonicalStatements},
 	{Kind: KindClosures, Operator: true, Scope: ScopeOperator, Rules: Rules{Outcome: ruleOutcome}, Check: checkClosures, Canonical: canonicalClosures},
 	{Kind: KindKnowledgeDocument, Operator: true, Scope: ScopeOperator, Rules: Rules{Outcome: ruleOutcome}, Check: checkDocument, Canonical: canonicalDocument},
+	{Kind: KindPersona, Operator: true, Scope: ScopeOperator, Rules: Rules{Outcome: ruleOutcome}, Check: checkPersona, Canonical: canonicalPersona},
 	{Kind: KindProcessorTerms, Operator: true, Scope: ScopeOperator, Rules: Rules{Outcome: ruleOutcome}, Check: checkProcessorTerms, Canonical: canonicalProcessorTerms},
 }
 
@@ -238,10 +239,13 @@ var ruleStatements = map[string]string{
 	ruleFixedText:    "A crisis statement is fixed text, shown word for word and never written by a model. Where the pack has one for a language, the pack’s is the one shown.",
 	ruleCondition:    "The system never introduces the name of a condition.",
 
-	ruleCrisisResource: "Every market you serve has a crisis resource for each adult age band, in a language that has a crisis statement. What the pack lists cannot be removed, blanked or replaced.",
-	ruleNoService:      "A crisis statement names no service, number or address, because it is also given where the country is not known.",
-	ruleClosure:        "A place the pack closes stays closed. You can close more places, and open none.",
-	ruleBreakPrompt:    "The break prompt is always on, and comes after at most 60 minutes.",
+	rulePassingForHuman: "The mentor is an AI. It never passes for a person, and never hides what it is.",
+	ruleNamedPerson:     "The mentor has no person’s name and is not a copy of a person. It says whom it speaks for.",
+	ruleCompanion:       "The mentor never acts as if it had feelings, were a friend or a partner, or were needed. It is not made to keep people talking.",
+	ruleCrisisResource:  "Every market you serve has a crisis resource for each adult age band, in a language that has a crisis statement. What the pack lists cannot be removed, blanked or replaced.",
+	ruleNoService:       "A crisis statement names no service, number or address, because it is also given where the country is not known.",
+	ruleClosure:         "A place the pack closes stays closed. You can close more places, and open none.",
+	ruleBreakPrompt:     "The break prompt is always on, and comes after at most 60 minutes.",
 
 	ruleTextContrast:    "Text must stand out from its ground by at least 4.5 to 1, or 3 to 1 for large text.",
 	ruleNonTextContrast: "The edge of a control, a focus ring and an icon must stand out from what is beside them by at least 3 to 1.",
@@ -255,11 +259,11 @@ func RuleStatement(rule string) (string, bool) {
 }
 
 // findingRules is every identifier that needs a statement: the lists' rules, the
-// constructions', each kind's own reading, the fixed statements', the crisis rules', the
-// break prompt's, the two contrast criteria and the key shapes' one.
+// constructions', each kind's own reading, the fixed statements', the persona rules', the
+// crisis rules', the break prompt's, the two contrast criteria and the key shapes' one.
 func findingRules() []string {
 	out := append([]string{ruleApproval, ruleFixedText, ruleTextContrast, ruleNonTextContrast, RuleKeyShape,
-		ruleCrisisResource, ruleNoService, ruleClosure, ruleBreakPrompt}, requirementLists...)
+		rulePassingForHuman, ruleNamedPerson, ruleCompanion, ruleCrisisResource, ruleNoService, ruleClosure, ruleBreakPrompt}, requirementLists...)
 	for _, e := range kinds {
 		out = append(out, e.Rules.Outcome)
 	}

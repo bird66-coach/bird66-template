@@ -68,6 +68,7 @@ type fakeWriter struct {
 	safety  app.Safety
 	tab     app.Knowledge
 	pages   int
+	persona app.Persona
 	author  app.Author
 	parent  string
 	change  app.Change
@@ -86,6 +87,10 @@ func (f *fakeWriter) Save(_ context.Context, author app.Author, parent string, c
 func (f *fakeWriter) Business(context.Context) (app.Business, error) {
 	*f.reached++
 	return f.read, f.err
+}
+func (f *fakeWriter) Persona(context.Context) (app.Persona, error) {
+	*f.reached++
+	return f.persona, f.err
 }
 func (f *fakeWriter) Image(_ context.Context, slot string) (string, []byte, error) {
 	*f.reached++
@@ -168,7 +173,7 @@ func request(pattern string) *http.Request {
 	if method == http.MethodPost {
 		// Every POST's handler can parse it: each reads its own members, and two routes take no
 		// other.
-		text := `{"code":"123456","parent":"","field":"name","value":"x","data":"","revision_id":"r1","organisation":false,"state":"s"}`
+		text := `{"code":"123456","parent":"","field":"name","value":"x","data":"","persona":"x","manner":"x","rationale":"x","revision_id":"r1","organisation":false,"state":"s"}`
 		switch pattern {
 		case MarketsSavePath:
 			text = `{"parent":"","field":"no_decision_turn","value":"on"}`
@@ -454,8 +459,8 @@ func unguarded(src string) []string {
 }
 
 func TestEveryRouteIsGuarded(t *testing.T) {
-	if len(Routes) != 31 {
-		t.Fatalf("%d routes, want thirty-one", len(Routes))
+	if len(Routes) != 33 {
+		t.Fatalf("%d routes, want thirty-three", len(Routes))
 	}
 	// Every registration in the source passes through guard; a plant without it is found.
 	if got := unguarded("\tmux.Handle(StatePath, http.HandlerFunc(g.state))\n\tmux.HandleFunc(\"GET /x\", g.state)\n"); len(got) != 2 {
