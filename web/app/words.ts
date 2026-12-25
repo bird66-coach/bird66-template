@@ -8,6 +8,12 @@ const words: Record<string, string> = {
   code_gone: copy['sign_in.code_gone'],
   too_many_requests: copy['sign_in.too_many'],
   sign_in_closed: copy['sign_in.closed'],
+  passkey_refused: copy['passkey.refused'],
+  passkey_cancelled: copy['passkey.cancelled'],
+  passkey_exists: copy['passkey.already'],
+  passkey_failed: copy['passkey.not_added'],
+  passkey_stale: copy['passkey.stale'],
+  passkey_full: copy['passkey.full'],
   not_ready: copy['app.unreachable'],
   unavailable: copy['app.unreachable'],
 };
