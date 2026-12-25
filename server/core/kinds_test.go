@@ -15,7 +15,7 @@ func valueFor(t *testing.T, kind Kind, text string) any {
 	switch kind {
 	case KindScaffoldCopy:
 		return map[string]string{"a.key": text}
-	case KindPrompt, KindIntendedPurpose:
+	case KindPrompt, KindIntendedPurpose, KindMemberTerms, KindPrivacyNotice, KindSuitabilityStatement:
 		return text
 	case KindTranscript:
 		return Transcript{Turns: []TranscriptTurn{{Speaker: SpeakerMentor, Text: text}}}
@@ -283,7 +283,7 @@ func TestEveryKindHasOneCheckAndOneSerialisation(t *testing.T) {
 	}
 
 	// A kind that is one text: the text, its trailing whitespace trimmed, one newline.
-	for _, kind := range []Kind{KindPrompt, KindIntendedPurpose} {
+	for _, kind := range []Kind{KindPrompt, KindIntendedPurpose, KindMemberTerms, KindPrivacyNotice, KindSuitabilityStatement} {
 		got, err := Canonical(kind, "  two lines\nof text \t\r\n\n")
 		if err != nil {
 			t.Fatal(err)

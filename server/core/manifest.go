@@ -59,8 +59,12 @@ const (
 	PathModel           = "configuration/model.json"
 	PathProfile         = "configuration/profile.json"
 	PathIntendedPurpose = "intended-purpose.txt"
+	PathMemberTerms     = "member-terms.txt"
 	PathPersona         = "persona/persona.json"
+	PathPrivacyNotice   = "privacy-notice.txt"
 	PathProcessorTerms  = "processor-terms/records.json"
+
+	PathSuitabilityStatement = "suitability-statement.txt"
 
 	PathLimits  = "configuration/limits.json"
 	PathMarkets = "configuration/markets.json"
@@ -95,11 +99,14 @@ var contentPaths = []ContentPath{
 		Path: documentDir + "<id>" + documentExt, Holds: func(path string) bool { _, ok := DocumentAt(path); return ok },
 		Kind: KindKnowledgeDocument, Table: TableContent, Field: FieldDocument, Checks: []string{CheckLexicon}, Read: readDocument,
 	},
+	{Path: PathMemberTerms, Kind: KindMemberTerms, Table: TableContent, Field: FieldMemberTerms, Checks: []string{CheckShape, CheckLexicon}, Read: readMemberDocument},
 	{Path: PathClosures, Kind: KindClosures, Table: TableOverlay, Field: FieldClosures, Checks: []string{CheckShape}, Read: readClosures},
 	{Path: PathCrisisResources, Kind: KindCrisisResources, Table: TableOverlay, Field: FieldCrisisResources, Checks: []string{CheckShape}, Read: readResourceFile},
 	{Path: PathCrisisStatements, Kind: KindCrisisStatements, Table: TableOverlay, Field: FieldCrisisStatements, Checks: []string{CheckShape}, Read: readStatementFile},
 	{Path: PathPersona, Kind: KindPersona, Table: TableContent, Checks: []string{CheckLexicon, CheckPersonaRules}, Read: readPersona},
+	{Path: PathPrivacyNotice, Kind: KindPrivacyNotice, Table: TableContent, Field: FieldPrivacyNotice, Checks: []string{CheckShape, CheckLexicon}, Read: readMemberDocument},
 	{Path: PathProcessorTerms, Kind: KindProcessorTerms, Table: TableProcessorTerms, Field: FieldProcessorTerms, Checks: []string{CheckShape}, Read: readProcessorTerms},
+	{Path: PathSuitabilityStatement, Kind: KindSuitabilityStatement, Table: TableContent, Field: FieldSuitabilityStatement, Checks: []string{CheckShape, CheckLexicon}, Read: readMemberDocument},
 }
 
 func imagePath(path, slot, contentType string) ContentPath {

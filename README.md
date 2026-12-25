@@ -216,6 +216,7 @@ The instance reads these. It also refuses to start while any variable, under any
 | `INSTANCE_APP_ORIGIN` | none: no member app | no | as `INSTANCE_CONSOLE_ORIGIN`, except that `http://` is also taken for a name under `.localhost`; or its host name is the console's, on any port; or it is the supplier's domain or sits under one; or it is set without `INSTANCE_CONSOLE_ORIGIN`, since codes go out through the console's relay |
 | `INSTANCE_CLIENT_IP_HEADER` | none: the connection's own address | no | it is not a header name of letters, digits and hyphens, at most 64 |
 | `INSTANCE_FEDERATION_CLIENT_SECRET` | none: the instance proves itself to your identity provider with PKCE alone | no | it is longer than 1,024 characters, or holds one that is not printable ASCII |
+| `INSTANCE_CONSENT_RETENTION_DAYS` | none: nobody new can sign up to the member app; counsel sets this period (G-7) | no | it is not a whole number of days from 1 to 36,500, in digits alone |
 | `INSTANCE_GITHUB_REPOSITORY` | none: nothing can be published | with either of the two below | it is not `owner/name` as GitHub writes them. With it set, `api.github.com` joins the outbound allow-list |
 | `INSTANCE_GITHUB_APP_ID` | none: no GitHub App is connected | with the private key | it is not a number, or it is set without the private key |
 | `INSTANCE_GITHUB_APP_PRIVATE_KEY` | none | with the App's id | it is not the PEM text of an RSA private key of at least 2048 bits, or it is set without the id. A value on one line may write its line breaks as `\n` |
