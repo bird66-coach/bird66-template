@@ -57,6 +57,7 @@ func TestARefusalCarriesItsFindings(t *testing.T) {
 		{"a refusal", refusal, 422, wantRefusal},
 		{"a refused profile", whole, 422, map[string]any{"error": "refused", "more": 0.0, "findings": wantWhole}},
 		{"an invalid value", &app.Invalid{Field: "tagline", Reason: "too_long"}, 422, map[string]any{"error": "invalid", "field": "tagline", "reason": "too_long"}},
+		{"an invalid row", &app.Invalid{Field: "markets", Reason: "not_a_country", Row: 2}, 422, map[string]any{"error": "invalid", "field": "markets", "reason": "not_a_country", "row": 2.0}},
 		{"a moved draft", app.ErrDraftMoved, 409, map[string]any{"error": "draft_moved"}},
 		{"no room", &app.Invalid{Field: "document_add", Reason: "over_budget", Size: 12, Room: 0}, 422, map[string]any{"error": "invalid", "field": "document_add", "reason": "over_budget", "size": 12.0, "room": 0.0}},
 		{"a file being read", app.ErrBusy, 503, map[string]any{"error": "busy"}},
@@ -192,6 +193,7 @@ func TestTheImageRouteTakesALargerBody(t *testing.T) {
 		{DocumentRemovePath, `{"parent":"","document":"x","pad":"` + pad + `"}`, http.StatusBadRequest},
 		{VerifyPath, `{"code":"123456","pad":"` + pad + `"}`, http.StatusBadRequest},
 		{PasskeyFinishPath, `{"ceremony":"c","credential":{},"pad":"` + pad + `"}`, http.StatusBadRequest},
+		// The markets route refuses the pad's key, so its limit has its own test.
 		{SignInFinishPath, `{"ceremony":"c","credential":{},"pad":"` + pad + `"}`, http.StatusBadRequest},
 		{ImageSavePath, `{"parent":"","field":"logo","data":"","pad":"` + strings.Repeat(pad, 15) + `"}`, http.StatusBadRequest},
 	} {

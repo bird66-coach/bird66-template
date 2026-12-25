@@ -42,7 +42,7 @@ func (c ProcessorChange) party() core.Party {
 // earliestZone is the time zone a day begins in first, UTC+14.
 const earliestZone = 14 * time.Hour
 
-func processorShape(c Change, now time.Time) (func(*values), error) {
+func processorShape(c Change, d desk) (func(*values), error) {
 	party := c.Processor.party()
 	given := c.Processor.Record
 	if given == nil {
@@ -59,7 +59,7 @@ func processorShape(c Change, now time.Time) (func(*values), error) {
 	// A day still to come is told before a fault in the retention, which stands after it. It
 	// is read here alone: core has no clock, and a stored day only grows older. Two days in
 	// this form compare as texts.
-	if (fault == nil || part == core.PartRetention) && record.DPA > now.UTC().Add(earliestZone).Format(time.DateOnly) {
+	if (fault == nil || part == core.PartRetention) && record.DPA > d.now.UTC().Add(earliestZone).Format(time.DateOnly) {
 		return nil, &Invalid{Field: core.PartDPA, Reason: reasonDayInFuture}
 	}
 	if fault != nil {
@@ -80,7 +80,7 @@ func processorTexts(c Change) []part {
 	if r == nil {
 		return nil
 	}
-	return []part{{core.PartName, r.Name}, {core.PartTermsVersion, r.TermsVersion}}
+	return []part{{field: core.PartName, text: r.Name}, {field: core.PartTermsVersion, text: r.TermsVersion}}
 }
 
 // tooManyRecords bars one party more than there is room for. A record that replaces another
