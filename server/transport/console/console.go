@@ -14,13 +14,12 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
-	"path"
 	"regexp"
 	"strings"
-	"time"
 
 	"mentor.example/server/app"
 	"mentor.example/server/identity/operator"
+	"mentor.example/server/transport/surface"
 	"mentor.example/server/transport/web"
 )
 
@@ -200,8 +199,8 @@ func Register(mux *http.ServeMux, s Settings) {
 	}
 	g := &group{s}
 	mux.Handle(IndexPath, g.guard(Door, http.HandlerFunc(g.index)))
-	mux.Handle(AssetsPath, g.guard(Door, http.HandlerFunc(g.assets)))
-	mux.Handle(LicencesPath, g.guard(Door, http.HandlerFunc(g.licences)))
+	mux.Handle(AssetsPath, g.guard(Door, surface.Assets(s.Site)))
+	mux.Handle(LicencesPath, g.guard(Door, surface.Licences(s.Site)))
 	mux.Handle(StatePath, g.guard(Door, http.HandlerFunc(g.state)))
 	mux.Handle(CodePath, g.guard(Door, http.HandlerFunc(g.code)))
 	mux.Handle(VerifyPath, g.guard(Door, http.HandlerFunc(g.verify)))
@@ -234,23 +233,13 @@ func Register(mux *http.ServeMux, s Settings) {
 	mux.Handle(GitHubFinishPath, g.guard(Operator, http.HandlerFunc(g.gitHubFinish)))
 }
 
-// policy is every console response's content policy: nothing but the console's own
-// origin, no inline script or style, no form, never framed.
-const policy = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; " +
-	"connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
-
 // indexPolicy is the page's own, and differs in one word: its one form may be posted to
 // GitHub, which is how an App is made from a manifest. No other response opens it.
-var indexPolicy = strings.Replace(policy, "form-action 'none'", "form-action https://github.com", 1)
+var indexPolicy = strings.Replace(surface.Policy, "form-action 'none'", "form-action https://github.com", 1)
 
-func headers(h http.Header) {
-	h.Set("Content-Security-Policy", policy)
-	h.Set("X-Content-Type-Options", "nosniff")
-	h.Set("Referrer-Policy", "no-referrer")
-	h.Set("Cross-Origin-Opener-Policy", "same-origin")
-	h.Set("Cross-Origin-Resource-Policy", "same-origin")
-	h.Set("Permissions-Policy", "publickey-credentials-create=(self), publickey-credentials-get=(self), camera=(), microphone=(), geolocation=()")
-}
+// permissions is every console response's Permissions-Policy: passkeys on the console's own
+// origin, and no camera, microphone or place.
+const permissions = "publickey-credentials-create=(self), publickey-credentials-get=(self), camera=(), microphone=(), geolocation=()"
 
 type operatorKey struct{}
 
@@ -273,21 +262,6 @@ func bodyLimit(pattern string) int64 {
 	return maxBody
 }
 
-// HostMatches reports whether a request's host names the console's host: the same name,
-// case apart, with the origin's default port (443 for https, 80 for http) counted as
-// absent, since a browser sends it that way and a proxy may not.
-func HostMatches(requestHost, host, origin string) bool {
-	if strings.EqualFold(requestHost, host) {
-		return true
-	}
-	if scheme, _, _ := strings.Cut(origin, "://"); scheme == "https" {
-		return strings.EqualFold(strings.TrimSuffix(requestHost, ":443"), host)
-	} else if scheme == "http" {
-		return strings.EqualFold(strings.TrimSuffix(requestHost, ":80"), host)
-	}
-	return false
-}
-
 // guard admits a request to its route's audience, or refuses it:
 //   - a request for another host is not found;
 //   - one carrying a member's credential, or a cookie the console did not set, is refused;
@@ -295,35 +269,27 @@ func HostMatches(requestHost, host, origin string) bool {
 //   - an operator route without a live session is refused.
 func (g *group) guard(aud Audience, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		headers(w.Header())
-		if !HostMatches(r.Host, g.Host, g.Origin) {
+		surface.Headers(w.Header(), permissions)
+		if !surface.HostMatches(r.Host, g.Host, g.Origin) {
 			http.NotFound(w, r)
 			return
 		}
 		if memberCredential(r) {
-			refuse(w, http.StatusForbidden, "wrong_audience")
+			surface.Refuse(w, http.StatusForbidden, "wrong_audience")
 			return
 		}
-		if r.Method == http.MethodPost {
-			if r.Header.Get("Origin") != g.Origin {
-				refuse(w, http.StatusForbidden, "bad_origin")
-				return
-			}
-			if ct, _, _ := strings.Cut(r.Header.Get("Content-Type"), ";"); !strings.EqualFold(strings.TrimSpace(ct), "application/json") {
-				refuse(w, http.StatusUnsupportedMediaType, "not_json")
-				return
-			}
-			r.Body = http.MaxBytesReader(w, r.Body, bodyLimit(r.Pattern))
+		if !surface.AdmitPost(w, r, g.Origin, bodyLimit(r.Pattern)) {
+			return
 		}
 		if aud == Operator {
 			c, err := r.Cookie(SessionCookie)
 			if err != nil {
-				refuse(w, http.StatusUnauthorized, "signed_out")
+				surface.Refuse(w, http.StatusUnauthorized, "signed_out")
 				return
 			}
 			op, ok := g.Door.Session(c.Value)
 			if !ok {
-				refuse(w, http.StatusUnauthorized, "signed_out")
+				surface.Refuse(w, http.StatusUnauthorized, "signed_out")
 				return
 			}
 			r = r.WithContext(context.WithValue(r.Context(), operatorKey{}, op))
@@ -346,75 +312,9 @@ func memberCredential(r *http.Request) bool {
 	return false
 }
 
-func refuse(w http.ResponseWriter, status int, code string) {
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(map[string]string{"error": code})
-}
-
-func reply(w http.ResponseWriter, v any) { replyStatus(w, http.StatusOK, v) }
-
-func replyStatus(w http.ResponseWriter, status int, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(v)
-}
-
-func (g *group) setCookie(w http.ResponseWriter, name, value string, life time.Duration) {
-	http.SetCookie(w, &http.Cookie{
-		Name: name, Value: value, Path: "/", MaxAge: int(life / time.Second),
-		Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode,
-	})
-}
-
-func (g *group) clearCookie(w http.ResponseWriter, name string) {
-	http.SetCookie(w, &http.Cookie{
-		Name: name, Value: "", Path: "/", MaxAge: -1,
-		Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode,
-	})
-}
-
-func (g *group) serveFile(w http.ResponseWriter, name, contentType, cache string) {
-	b, err := fs.ReadFile(g.Site, name)
-	if err != nil {
-		refuse(w, http.StatusNotFound, "not_found")
-		return
-	}
-	w.Header().Set("Content-Type", contentType)
-	w.Header().Set("Cache-Control", cache)
-	_, _ = w.Write(b)
-}
-
 func (g *group) index(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Security-Policy", indexPolicy)
-	g.serveFile(w, "console/index.html", "text/html; charset=utf-8", "no-cache")
-}
-
-var assetTypes = map[string]string{
-	".js":    "text/javascript; charset=utf-8",
-	".css":   "text/css; charset=utf-8",
-	".woff2": "font/woff2",
-}
-
-func (g *group) assets(w http.ResponseWriter, r *http.Request) {
-	file := r.PathValue("file")
-	ct, ok := assetTypes[strings.ToLower(path.Ext(file))]
-	if !ok {
-		refuse(w, http.StatusNotFound, "not_found")
-		return
-	}
-	g.serveFile(w, "assets/"+file, ct, "public, max-age=31536000, immutable")
-}
-
-func (g *group) licences(w http.ResponseWriter, r *http.Request) {
-	file := r.PathValue("file")
-	if ext := path.Ext(file); ext != ".md" && ext != ".txt" {
-		refuse(w, http.StatusNotFound, "not_found")
-		return
-	}
-	g.serveFile(w, "licences/"+file, "text/plain; charset=utf-8", "no-cache")
+	surface.Page(w, g.Site, "console/index.html")
 }
 
 func (g *group) signedIn(r *http.Request) bool {
@@ -436,10 +336,10 @@ func (g *group) ticket(r *http.Request) string {
 func (g *group) state(w http.ResponseWriter, r *http.Request) {
 	st, err := g.Door.State(r.Context())
 	if err != nil {
-		refuse(w, http.StatusServiceUnavailable, "store_unavailable")
+		surface.Refuse(w, http.StatusServiceUnavailable, "store_unavailable")
 		return
 	}
-	reply(w, map[string]bool{"enrolled": st.Enrolled, "signed_in": g.signedIn(r), "ticket": g.ticket(r) != ""})
+	surface.Reply(w, map[string]bool{"enrolled": st.Enrolled, "signed_in": g.signedIn(r), "ticket": g.ticket(r) != ""})
 }
 
 // code sends a code to the configured address. It answers the same whatever happened.
@@ -453,38 +353,33 @@ func (g *group) code(w http.ResponseWriter, r *http.Request) {
 	} else {
 		g.Log.Info("enrolment code sent")
 	}
-	replyStatus(w, http.StatusAccepted, map[string]string{"status": "requested"})
-}
-
-func decode(r *http.Request, v any) bool {
-	b, err := io.ReadAll(r.Body)
-	return err == nil && json.Unmarshal(b, v) == nil
+	surface.ReplyStatus(w, http.StatusAccepted, map[string]string{"status": "requested"})
 }
 
 func (g *group) verify(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Code string `json:"code"`
 	}
-	if !decode(r, &body) {
-		refuse(w, http.StatusBadRequest, "bad_request")
+	if !surface.Decode(r, &body) {
+		surface.Refuse(w, http.StatusBadRequest, "bad_request")
 		return
 	}
 	if !sixDigits.MatchString(strings.TrimSpace(body.Code)) {
 		// Not a code at all: refused here, so a stray submit does not spend an attempt.
-		refuse(w, http.StatusBadRequest, "bad_request")
+		surface.Refuse(w, http.StatusBadRequest, "bad_request")
 		return
 	}
 	tk, err := g.Door.VerifyCode(body.Code)
 	switch {
 	case errors.Is(err, operator.ErrCodeWrong):
-		refuse(w, http.StatusBadRequest, "code_wrong")
+		surface.Refuse(w, http.StatusBadRequest, "code_wrong")
 		return
 	case err != nil:
-		refuse(w, http.StatusBadRequest, "code_spent")
+		surface.Refuse(w, http.StatusBadRequest, "code_spent")
 		return
 	}
-	g.setCookie(w, EnrolCookie, tk, operator.TicketLifetime)
-	reply(w, map[string]string{"status": "verified"})
+	surface.SetCookie(w, EnrolCookie, tk, operator.TicketLifetime)
+	surface.Reply(w, map[string]string{"status": "verified"})
 }
 
 var sixDigits = regexp.MustCompile(`^[0-9]{6}$`)
@@ -493,22 +388,22 @@ func (g *group) passkeyBegin(w http.ResponseWriter, r *http.Request) {
 	opts, cer, err := g.Door.BeginRegistration(r.Context(), g.ticket(r))
 	switch {
 	case errors.Is(err, operator.ErrNoTicket):
-		refuse(w, http.StatusUnauthorized, "no_ticket")
+		surface.Refuse(w, http.StatusUnauthorized, "no_ticket")
 		return
 	case errors.Is(err, operator.ErrEmailChanged):
-		refuse(w, http.StatusConflict, "operator_email_changed")
+		surface.Refuse(w, http.StatusConflict, "operator_email_changed")
 		return
 	case errors.Is(err, operator.ErrRateLimited):
-		refuse(w, http.StatusTooManyRequests, "rate_limited")
+		surface.Refuse(w, http.StatusTooManyRequests, "rate_limited")
 		return
 	case errors.Is(err, operator.ErrStore):
-		refuse(w, http.StatusServiceUnavailable, "store_unavailable")
+		surface.Refuse(w, http.StatusServiceUnavailable, "store_unavailable")
 		return
 	case err != nil:
-		refuse(w, http.StatusServiceUnavailable, "ceremony_failed")
+		surface.Refuse(w, http.StatusServiceUnavailable, "ceremony_failed")
 		return
 	}
-	reply(w, map[string]any{"ceremony": cer, "options": opts})
+	surface.Reply(w, map[string]any{"ceremony": cer, "options": opts})
 }
 
 type finishBody struct {
@@ -518,56 +413,56 @@ type finishBody struct {
 
 func (g *group) passkeyFinish(w http.ResponseWriter, r *http.Request) {
 	var body finishBody
-	if !decode(r, &body) {
-		refuse(w, http.StatusBadRequest, "bad_request")
+	if !surface.Decode(r, &body) {
+		surface.Refuse(w, http.StatusBadRequest, "bad_request")
 		return
 	}
 	sess, err := g.Door.FinishRegistration(r.Context(), g.ticket(r), body.Ceremony, body.Credential)
 	switch {
 	case errors.Is(err, operator.ErrNoTicket):
-		refuse(w, http.StatusUnauthorized, "no_ticket")
+		surface.Refuse(w, http.StatusUnauthorized, "no_ticket")
 		return
 	case errors.Is(err, operator.ErrEmailChanged):
-		refuse(w, http.StatusConflict, "operator_email_changed")
+		surface.Refuse(w, http.StatusConflict, "operator_email_changed")
 		return
 	case errors.Is(err, operator.ErrStore):
 		g.Log.Warn("passkey not registered", "reason", "store_failed")
-		refuse(w, http.StatusServiceUnavailable, "store_unavailable")
+		surface.Refuse(w, http.StatusServiceUnavailable, "store_unavailable")
 		return
 	case err != nil:
 		g.Log.Warn("passkey not registered", "reason", "ceremony_failed")
-		refuse(w, http.StatusBadRequest, "ceremony_failed")
+		surface.Refuse(w, http.StatusBadRequest, "ceremony_failed")
 		return
 	}
 	g.Log.Info("passkey registered")
-	g.clearCookie(w, EnrolCookie)
-	g.setCookie(w, SessionCookie, sess, operator.SessionLifetime)
-	reply(w, map[string]string{"status": "signed_in"})
+	surface.ClearCookie(w, EnrolCookie)
+	surface.SetCookie(w, SessionCookie, sess, operator.SessionLifetime)
+	surface.Reply(w, map[string]string{"status": "signed_in"})
 }
 
 func (g *group) signInBegin(w http.ResponseWriter, r *http.Request) {
 	opts, cer, err := g.Door.BeginSignIn()
 	switch {
 	case errors.Is(err, operator.ErrRateLimited):
-		refuse(w, http.StatusTooManyRequests, "rate_limited")
+		surface.Refuse(w, http.StatusTooManyRequests, "rate_limited")
 		return
 	case err != nil:
-		refuse(w, http.StatusServiceUnavailable, "ceremony_failed")
+		surface.Refuse(w, http.StatusServiceUnavailable, "ceremony_failed")
 		return
 	}
-	reply(w, map[string]any{"ceremony": cer, "options": opts})
+	surface.Reply(w, map[string]any{"ceremony": cer, "options": opts})
 }
 
 func (g *group) signInFinish(w http.ResponseWriter, r *http.Request) {
 	var body finishBody
-	if !decode(r, &body) {
-		refuse(w, http.StatusBadRequest, "bad_request")
+	if !surface.Decode(r, &body) {
+		surface.Refuse(w, http.StatusBadRequest, "bad_request")
 		return
 	}
 	sess, err := g.Door.FinishSignIn(r.Context(), body.Ceremony, body.Credential)
 	if errors.Is(err, operator.ErrStore) {
 		g.Log.Warn("operator sign-in refused", "reason", "store_failed")
-		refuse(w, http.StatusServiceUnavailable, "store_unavailable")
+		surface.Refuse(w, http.StatusServiceUnavailable, "store_unavailable")
 		return
 	}
 	if err != nil {
@@ -579,25 +474,24 @@ func (g *group) signInFinish(w http.ResponseWriter, r *http.Request) {
 			reason = "clone_warning"
 		}
 		g.Log.Warn("operator sign-in refused", "reason", reason)
-		refuse(w, http.StatusUnauthorized, "sign_in_refused")
+		surface.Refuse(w, http.StatusUnauthorized, "sign_in_refused")
 		return
 	}
 	g.Log.Info("operator signed in")
-	g.setCookie(w, SessionCookie, sess, operator.SessionLifetime)
-	reply(w, map[string]string{"status": "signed_in"})
+	surface.SetCookie(w, SessionCookie, sess, operator.SessionLifetime)
+	surface.Reply(w, map[string]string{"status": "signed_in"})
 }
 
 func (g *group) signOut(w http.ResponseWriter, r *http.Request) {
 	if c, err := r.Cookie(SessionCookie); err == nil {
 		g.Door.SignOut(c.Value)
 	}
-	g.clearCookie(w, SessionCookie)
-	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(http.StatusNoContent)
+	surface.ClearCookie(w, SessionCookie)
+	surface.NoContent(w)
 }
 
 func (g *group) overview(w http.ResponseWriter, r *http.Request) {
-	reply(w, g.Overview(r.Context()))
+	surface.Reply(w, g.Overview(r.Context()))
 }
 
 // businessBody is the Business tab's read.
@@ -634,7 +528,7 @@ type limitsBody struct {
 func (g *group) business(w http.ResponseWriter, r *http.Request) {
 	b, err := g.Write.Business(r.Context())
 	if err != nil {
-		refuse(w, http.StatusServiceUnavailable, "store_unavailable")
+		surface.Refuse(w, http.StatusServiceUnavailable, "store_unavailable")
 		return
 	}
 	body := businessBody{
@@ -650,7 +544,7 @@ func (g *group) business(w http.ResponseWriter, r *http.Request) {
 		body.Defaults = append(body.Defaults, roleBody(d))
 	}
 	body.Limits.Logo, body.Limits.Backdrop = limitsBody(b.LogoLimits), limitsBody(b.BackdropLimits)
-	reply(w, body)
+	surface.Reply(w, body)
 }
 
 // saveValue saves a text field, the colours, the profile or the course position. The value's JSON type says which member of
@@ -662,8 +556,8 @@ func (g *group) saveValue(w http.ResponseWriter, r *http.Request) {
 		Field  string          `json:"field"`
 		Value  json.RawMessage `json:"value"`
 	}
-	if !decode(r, &body) {
-		refuse(w, http.StatusBadRequest, "bad_request")
+	if !surface.Decode(r, &body) {
+		surface.Refuse(w, http.StatusBadRequest, "bad_request")
 		return
 	}
 	change := app.Change{Field: body.Field}
@@ -675,7 +569,7 @@ func (g *group) saveValue(w http.ResponseWriter, r *http.Request) {
 		ok = json.Unmarshal(body.Value, &change.Colours) == nil
 	}
 	if !ok {
-		refuse(w, http.StatusBadRequest, "bad_request")
+		surface.Refuse(w, http.StatusBadRequest, "bad_request")
 		return
 	}
 	g.save(w, r, body.Parent, change)
@@ -688,13 +582,13 @@ func (g *group) saveImage(w http.ResponseWriter, r *http.Request) {
 		Field  string          `json:"field"`
 		Data   json.RawMessage `json:"data"`
 	}
-	if !decode(r, &body) {
-		refuse(w, http.StatusBadRequest, "bad_request")
+	if !surface.Decode(r, &body) {
+		surface.Refuse(w, http.StatusBadRequest, "bad_request")
 		return
 	}
 	upload, ok := fromBase64(body.Data)
 	if !ok {
-		refuse(w, http.StatusBadRequest, "bad_request")
+		surface.Refuse(w, http.StatusBadRequest, "bad_request")
 		return
 	}
 	g.save(w, r, body.Parent, app.Change{Field: body.Field, Image: upload})
@@ -739,7 +633,7 @@ func refuseFindings(w http.ResponseWriter, refusal *app.Refusal) {
 	for _, f := range refusal.Findings {
 		findings = append(findings, findingBody(f))
 	}
-	replyStatus(w, http.StatusUnprocessableEntity, map[string]any{"error": "refused", "findings": findings, "more": refusal.More})
+	surface.ReplyStatus(w, http.StatusUnprocessableEntity, map[string]any{"error": "refused", "findings": findings, "more": refusal.More})
 }
 
 // save hands the change to the write path as the signed-in operator and answers for it. The
@@ -754,37 +648,37 @@ func (g *group) save(w http.ResponseWriter, r *http.Request, parent string, chan
 		if change.Document != nil {
 			body["empty_pages"] = saved.EmptyPages
 		}
-		reply(w, body)
+		surface.Reply(w, body)
 	case errors.As(err, &refusal):
 		// The write path refuses only a field it knows, so its name is not the caller's text.
 		g.Log.Info("draft refused", "field", change.Field, "findings", len(refusal.Findings)+refusal.More)
 		refuseFindings(w, refusal)
 	case errors.As(err, &invalid):
-		replyStatus(w, http.StatusUnprocessableEntity, invalidBody(invalid))
+		surface.ReplyStatus(w, http.StatusUnprocessableEntity, invalidBody(invalid))
 	case errors.Is(err, app.ErrDraftMoved):
-		refuse(w, http.StatusConflict, "draft_moved")
+		surface.Refuse(w, http.StatusConflict, "draft_moved")
 	case errors.Is(err, app.ErrChecksUnavailable):
-		refuse(w, http.StatusServiceUnavailable, "checks_unavailable")
+		surface.Refuse(w, http.StatusServiceUnavailable, "checks_unavailable")
 	case errors.Is(err, app.ErrBusy):
-		refuse(w, http.StatusServiceUnavailable, "busy")
+		surface.Refuse(w, http.StatusServiceUnavailable, "busy")
 	case r.Context().Err() != nil:
 		// The operator's browser went away while the file was read, which can take two
 		// minutes: there is no one to answer, and nothing failed.
 		g.Log.Info("draft save abandoned", "field", change.Field)
 	default:
 		g.Log.Error("draft not saved", "error", err)
-		refuse(w, http.StatusServiceUnavailable, "store_unavailable")
+		surface.Refuse(w, http.StatusServiceUnavailable, "store_unavailable")
 	}
 }
 
 func (g *group) image(w http.ResponseWriter, r *http.Request) {
 	contentType, body, err := g.Write.Image(r.Context(), r.PathValue("file"))
 	if err != nil {
-		refuse(w, http.StatusServiceUnavailable, "store_unavailable")
+		surface.Refuse(w, http.StatusServiceUnavailable, "store_unavailable")
 		return
 	}
 	if contentType == "" {
-		refuse(w, http.StatusNotFound, "not_found")
+		surface.Refuse(w, http.StatusNotFound, "not_found")
 		return
 	}
 	w.Header().Set("Content-Type", contentType)
@@ -796,7 +690,7 @@ func (g *group) image(w http.ResponseWriter, r *http.Request) {
 func (g *group) draftTheme(w http.ResponseWriter, r *http.Request) {
 	css, err := g.Write.DraftStylesheet(r.Context())
 	if err != nil {
-		refuse(w, http.StatusServiceUnavailable, "store_unavailable")
+		surface.Refuse(w, http.StatusServiceUnavailable, "store_unavailable")
 		return
 	}
 	w.Header().Set("Content-Type", "text/css; charset=utf-8")
@@ -827,7 +721,7 @@ type documentBody struct {
 func (g *group) knowledge(w http.ResponseWriter, r *http.Request) {
 	k, err := g.Write.Knowledge(r.Context())
 	if err != nil {
-		refuse(w, http.StatusServiceUnavailable, "store_unavailable")
+		surface.Refuse(w, http.StatusServiceUnavailable, "store_unavailable")
 		return
 	}
 	body := knowledgeBody{
@@ -838,7 +732,7 @@ func (g *group) knowledge(w http.ResponseWriter, r *http.Request) {
 		body.Documents = append(body.Documents, documentBody(d))
 	}
 	body.Limits.FileBytes, body.Limits.Documents = k.FileBytes, k.MaxDocuments
-	reply(w, body)
+	surface.Reply(w, body)
 }
 
 // addDocument saves an uploaded file as a document of the knowledge base.
@@ -848,13 +742,13 @@ func (g *group) addDocument(w http.ResponseWriter, r *http.Request) {
 		Name   string          `json:"name"`
 		Data   json.RawMessage `json:"data"`
 	}
-	if !decode(r, &body) {
-		refuse(w, http.StatusBadRequest, "bad_request")
+	if !surface.Decode(r, &body) {
+		surface.Refuse(w, http.StatusBadRequest, "bad_request")
 		return
 	}
 	file, ok := fromBase64(body.Data)
 	if !ok {
-		refuse(w, http.StatusBadRequest, "bad_request")
+		surface.Refuse(w, http.StatusBadRequest, "bad_request")
 		return
 	}
 	g.save(w, r, body.Parent, app.Change{Field: "document_add", Document: &app.Document{Name: body.Name, Data: file}})
@@ -865,8 +759,8 @@ func (g *group) removeDocument(w http.ResponseWriter, r *http.Request) {
 		Parent   string `json:"parent"`
 		Document string `json:"document"`
 	}
-	if !decode(r, &body) {
-		refuse(w, http.StatusBadRequest, "bad_request")
+	if !surface.Decode(r, &body) {
+		surface.Refuse(w, http.StatusBadRequest, "bad_request")
 		return
 	}
 	g.save(w, r, body.Parent, app.Change{Field: "document_remove", Text: body.Document})
@@ -876,16 +770,16 @@ func (g *group) removeDocument(w http.ResponseWriter, r *http.Request) {
 func (g *group) documentText(w http.ResponseWriter, r *http.Request) {
 	id, isText := strings.CutSuffix(r.PathValue("file"), ".txt")
 	if !isText {
-		refuse(w, http.StatusNotFound, "not_found")
+		surface.Refuse(w, http.StatusNotFound, "not_found")
 		return
 	}
 	text, found, err := g.Write.DocumentText(r.Context(), id)
 	if err != nil {
-		refuse(w, http.StatusServiceUnavailable, "store_unavailable")
+		surface.Refuse(w, http.StatusServiceUnavailable, "store_unavailable")
 		return
 	}
 	if !found {
-		refuse(w, http.StatusNotFound, "not_found")
+		surface.Refuse(w, http.StatusNotFound, "not_found")
 		return
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")

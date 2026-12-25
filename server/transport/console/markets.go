@@ -8,6 +8,7 @@ import (
 	"net/http"
 
 	"mentor.example/server/app"
+	"mentor.example/server/transport/surface"
 )
 
 // marketsBody is the Markets and safety tab's read: the draft's values beside the pack's
@@ -101,10 +102,10 @@ func (g *group) markets(w http.ResponseWriter, r *http.Request) {
 	s, err := g.Write.Safety(r.Context())
 	switch {
 	case errors.Is(err, app.ErrChecksUnavailable):
-		refuse(w, http.StatusServiceUnavailable, "checks_unavailable")
+		surface.Refuse(w, http.StatusServiceUnavailable, "checks_unavailable")
 		return
 	case err != nil:
-		refuse(w, http.StatusServiceUnavailable, "store_unavailable")
+		surface.Refuse(w, http.StatusServiceUnavailable, "store_unavailable")
 		return
 	}
 	market := func(m app.Market) marketBody { return marketBody(m) }
@@ -113,7 +114,7 @@ func (g *group) markets(w http.ResponseWriter, r *http.Request) {
 		b.Profiles, b.Citations = each(c.Profiles, same), each(c.Citations, same)
 		return b
 	}
-	reply(w, marketsBody{
+	surface.Reply(w, marketsBody{
 		RevisionID: s.RevisionID,
 		Markets:    each(s.Markets, market), Covered: each(s.Covered, same), Lacking: each(s.Lacking, market),
 		Resources: each(s.Resources, same), PackResources: each(s.PackResources, same),
@@ -155,7 +156,7 @@ func (g *group) saveMarkets(w http.ResponseWriter, r *http.Request) {
 	}
 	raw, err := io.ReadAll(r.Body)
 	if err != nil || !decodeKnown(raw, &body) {
-		refuse(w, http.StatusBadRequest, "bad_request")
+		surface.Refuse(w, http.StatusBadRequest, "bad_request")
 		return
 	}
 	change := app.Change{Field: body.Field}
@@ -173,7 +174,7 @@ func (g *group) saveMarkets(w http.ResponseWriter, r *http.Request) {
 		ok = startsWith(body.Value, '"') && json.Unmarshal(body.Value, &change.Text) == nil
 	}
 	if !ok {
-		refuse(w, http.StatusBadRequest, "bad_request")
+		surface.Refuse(w, http.StatusBadRequest, "bad_request")
 		return
 	}
 	g.save(w, r, body.Parent, change)

@@ -117,3 +117,37 @@ func TestSeamOneRefusesATreeWithoutASchedule(t *testing.T) {
 		t.Errorf("the control, with the schedule: %v", clean)
 	}
 }
+
+// TestAMemberIsFoundByLoginInOnePlace holds AD-9's one exception to its bounds: the package,
+// the parameter's type, the table, and a statement the check can read.
+func TestAMemberIsFoundByLoginInOnePlace(t *testing.T) {
+	// The member row, and a second member-linked table beside it.
+	tables := strings.Replace(twoTables, `"tables":[`, `"tables":[
+{"name":"member","row":"Record: member turns","columns":[{"name":"member_id","type":"text","not_null":true,"fields":["member identifier"]}]},`, 1)
+	const (
+		typed  = ", login LoginIdentifier"
+		lookup = "`SELECT member_id FROM member WHERE login_identifier = $1`, login"
+	)
+	for _, c := range []struct {
+		label, path, params, query string
+		want                       int
+	}{
+		{"the lookup, in storage/member", "storage/member/member.go", typed, lookup, 0},
+		{"the lookup by a plain string", "storage/member/member.go", ", login string", lookup, 1},
+		{"the lookup in another storage package", "storage/operator/member.go", typed, lookup, 1},
+		{"the lookup in a package beneath storage/member", "storage/member/other/member.go", typed, lookup, 1},
+		{"a join on a second member-linked table", "storage/member/member.go", typed,
+			"`SELECT m.member_id FROM member m JOIN member_turn t ON t.member_id = m.member_id WHERE m.login_identifier = $1`, login", 1},
+		{"a second member-linked table after a comma", "storage/member/member.go", typed,
+			"`SELECT m.member_id FROM member m, member_turn t WHERE m.login_identifier = $1`, login", 1},
+		{"another member-linked table alone", "storage/member/member.go", typed,
+			"`SELECT member_id FROM member_turn WHERE words = $1`, login", 1},
+		{"a query held in a variable", "storage/member/member.go", typed + ", q string", "q, login", 1},
+		{"a MemberID, as before", "storage/member/member.go", ", id MemberID",
+			"`SELECT 1 FROM member WHERE member_id = $1`, id", 0},
+	} {
+		expect(t, c.label, checkSeamOne, nameMemberID, map[string]string{
+			scheduleFile: tables, c.path: storeFunc("member", c.params, c.query),
+		}, c.want)
+	}
+}

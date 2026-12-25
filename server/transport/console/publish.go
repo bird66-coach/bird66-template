@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"mentor.example/server/app"
+	"mentor.example/server/transport/surface"
 )
 
 // The Revisions tab: where publishing stands, the publish itself, the history and its
@@ -69,14 +70,14 @@ func revisionOrNull(r *app.Revision) *revisionBody {
 func (g *group) revisions(w http.ResponseWriter, r *http.Request) {
 	list, older, err := g.Publish.History(r.Context())
 	if err != nil {
-		refuse(w, http.StatusServiceUnavailable, "store_unavailable")
+		surface.Refuse(w, http.StatusServiceUnavailable, "store_unavailable")
 		return
 	}
 	body := make([]revisionBody, 0, len(list))
 	for _, one := range list {
 		body = append(body, revisionOf(one))
 	}
-	reply(w, map[string]any{"revisions": body, "older": older})
+	surface.Reply(w, map[string]any{"revisions": body, "older": older})
 }
 
 // exportWriter sets the download's headers when the first of it is written, so that a
@@ -103,7 +104,7 @@ func (g *group) export(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case err == nil:
 	case !out.begun:
-		refuse(w, http.StatusServiceUnavailable, "store_unavailable")
+		surface.Refuse(w, http.StatusServiceUnavailable, "store_unavailable")
 	default:
 		// Part of it is sent. The connection is cut, so that the browser does not keep a
 		// file without its end as the whole history.
@@ -115,10 +116,10 @@ func (g *group) export(w http.ResponseWriter, r *http.Request) {
 func (g *group) publishState(w http.ResponseWriter, r *http.Request) {
 	st, err := g.Publish.State(r.Context())
 	if err != nil {
-		refuse(w, http.StatusServiceUnavailable, "store_unavailable")
+		surface.Refuse(w, http.StatusServiceUnavailable, "store_unavailable")
 		return
 	}
-	reply(w, map[string]any{
+	surface.Reply(w, map[string]any{
 		"repository": st.Repository, "connected": st.Connected, "gate": st.Gate, "gate_page": st.GatePage,
 		"draft": revisionOrNull(st.Draft), "checking": revisionOrNull(st.Checking), "served": st.Served, "unserved": st.Unserved,
 	})
@@ -130,24 +131,24 @@ func (g *group) publish(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		RevisionID string `json:"revision_id"`
 	}
-	if !decode(r, &body) {
-		refuse(w, http.StatusBadRequest, "bad_request")
+	if !surface.Decode(r, &body) {
+		surface.Refuse(w, http.StatusBadRequest, "bad_request")
 		return
 	}
 	done, err := g.Publish.Publish(r.Context(), body.RevisionID)
 	var refusal *app.Refusal
 	switch {
 	case err == nil:
-		reply(w, map[string]any{"commit": done.Commit, "confirmed": done.Confirmed})
+		surface.Reply(w, map[string]any{"commit": done.Commit, "confirmed": done.Confirmed})
 	case errors.As(err, &refusal):
 		refuseFindings(w, refusal)
 	case errors.Is(err, app.ErrDraftMoved):
-		refuse(w, http.StatusConflict, "draft_moved")
+		surface.Refuse(w, http.StatusConflict, "draft_moved")
 	case errors.Is(err, app.ErrChecksUnavailable):
-		refuse(w, http.StatusServiceUnavailable, "checks_unavailable")
+		surface.Refuse(w, http.StatusServiceUnavailable, "checks_unavailable")
 	case blocked(w, err):
 	default:
-		refuse(w, http.StatusInternalServerError, "not_published")
+		surface.Refuse(w, http.StatusInternalServerError, "not_published")
 	}
 }
 
@@ -161,7 +162,7 @@ func blocked(w http.ResponseWriter, err error) bool {
 	if b.Unavailable() {
 		status = http.StatusServiceUnavailable
 	}
-	replyStatus(w, status, map[string]string{"error": b.Word, "page": b.Commit})
+	surface.ReplyStatus(w, status, map[string]string{"error": b.Word, "page": b.Commit})
 	return true
 }
 
@@ -169,17 +170,17 @@ func (g *group) gitHubBegin(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Organisation bool `json:"organisation"`
 	}
-	if !decode(r, &body) {
-		refuse(w, http.StatusBadRequest, "bad_request")
+	if !surface.Decode(r, &body) {
+		surface.Refuse(w, http.StatusBadRequest, "bad_request")
 		return
 	}
 	form, err := g.Connect.Begin(operatorOf(r.Context()), body.Organisation)
 	switch {
 	case err == nil:
-		reply(w, map[string]string{"address": form.Address, "manifest": form.Manifest})
+		surface.Reply(w, map[string]string{"address": form.Address, "manifest": form.Manifest})
 	case blocked(w, err):
 	default:
-		refuse(w, http.StatusServiceUnavailable, "not_begun")
+		surface.Refuse(w, http.StatusServiceUnavailable, "not_begun")
 	}
 }
 
@@ -189,16 +190,16 @@ func (g *group) gitHubFinish(w http.ResponseWriter, r *http.Request) {
 		Code  string `json:"code"`
 		State string `json:"state"`
 	}
-	if !decode(r, &body) {
-		refuse(w, http.StatusBadRequest, "bad_request")
+	if !surface.Decode(r, &body) {
+		surface.Refuse(w, http.StatusBadRequest, "bad_request")
 		return
 	}
 	made, err := g.Connect.Finish(r.Context(), operatorOf(r.Context()), body.Code, body.State)
 	switch {
 	case err == nil:
-		reply(w, map[string]string{"app_id": made.AppID, "install_page": made.InstallPage, "private_key": made.Key})
+		surface.Reply(w, map[string]string{"app_id": made.AppID, "install_page": made.InstallPage, "private_key": made.Key})
 	case blocked(w, err):
 	default:
-		refuse(w, http.StatusServiceUnavailable, "not_finished")
+		surface.Refuse(w, http.StatusServiceUnavailable, "not_finished")
 	}
 }

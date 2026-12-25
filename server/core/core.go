@@ -29,6 +29,12 @@ import (
 // assembled prompt, not a member.
 type MemberID string
 
+// Pseudonym is the identifier a member's log rows carry in place of the member's own: 128
+// random bits, made with the member row and derived from nothing in it. A MemberID never
+// appears where a Pseudonym belongs, and the two types keep a caller from passing one for
+// the other.
+type Pseudonym string
+
 // Turn is what arrives: plain data.
 type Turn struct {
 	// Member is whose turn this is.

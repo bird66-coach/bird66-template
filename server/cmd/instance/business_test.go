@@ -171,7 +171,7 @@ func TestADraftSaveLeavesTheServedStylesheet(t *testing.T) {
 		Mail: config.MailConfig{Host: "smtp.mail.example"}}}
 	store, ps, checks := console.New(pools.DB(roles.Console)), loadPack(goodPack(t), quiet), func() *core.CompiledLexicon { return held }
 	pub := newPublishing(context.Background(), always, cfg, "", store, ps, checks, noIdentity, time.Now, quiet)
-	h := routes(cfg, draftDoor{}, store, ps, checks, pub, false, func() error { return nil }, time.Now, quiet)
+	h := routes(cfg, draftDoor{}, nil, store, ps, checks, pub, false, func() error { return nil }, time.Now, quiet)
 	read := func(host, path string) string {
 		t.Helper()
 		r := httptest.NewRequest(http.MethodGet, "https://"+host+path, nil)

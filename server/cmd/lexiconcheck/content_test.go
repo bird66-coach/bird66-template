@@ -157,7 +157,7 @@ func TestTheContentRow(t *testing.T) {
 			if c.edit != nil {
 				c.edit(t, root)
 			}
-			code, out, errOut := runOver(check{root: root, loader: loader, compile: compile, prompts: cleanPrompts})
+			code, out, errOut := runOver(check{root: root, loader: loader, compile: compile, prompts: cleanPrompts, mail: mailWords})
 			if code != c.code || !strings.Contains(out+errOut, c.says) {
 				t.Errorf("the run exits %d, want %d and %q\n%s%s", code, c.code, c.says, out, errOut)
 			}
@@ -165,7 +165,7 @@ func TestTheContentRow(t *testing.T) {
 	}
 
 	t.Run("a snapshot check that cannot refuse", func(t *testing.T) {
-		code, out, errOut := runOver(check{root: writeTree(t, cleanTree()), loader: loader, prompts: cleanPrompts,
+		code, out, errOut := runOver(check{root: writeTree(t, cleanTree()), loader: loader, prompts: cleanPrompts, mail: mailWords,
 			compile: func(lists []core.LexiconList) (lexicon, error) {
 				l, err := compile(lists)
 				return noFindingsInContent{l}, err
