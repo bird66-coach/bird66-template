@@ -437,6 +437,10 @@ func TestTheProviderSignsAMemberIn(t *testing.T) {
 	h.terms("identity_provider", "localhost", "Their Login")
 	h.serve()
 	state(b, "Their Login", false)
+	var tab json.RawMessage
+	if h.read(&tab); bytes.Contains(tab, []byte(theirs.of.Secret)) || !bytes.Contains(tab, []byte(`"secret_set":true`)) {
+		t.Errorf("the console's tab holds the provider's secret, or does not say it is set: %s", tab)
+	}
 
 	person := theirs.browser("192.0.2.50")
 	person.signIn("carol@example.test")

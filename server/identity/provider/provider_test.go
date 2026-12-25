@@ -287,7 +287,12 @@ func TestThePlatformsRequestIsHeld(t *testing.T) {
 	nowhere("no client", with(url.Values{"client_id": nil}), "unknown_platform")
 	nowhere("two clients", with(url.Values{"client_id": {strings.Repeat("a", 26), strings.Repeat("a", 26)}}), "unknown_platform")
 	nowhere("another client", with(url.Values{"client_id": {strings.Repeat("c", 26)}}), "unknown_platform")
-	nowhere("a query of over 4 KiB", with(url.Values{"x": {strings.Repeat("x", 4096)}}), "unknown_platform")
+	long := with(url.Values{"x": {""}})
+	long = strings.Replace(long, "x=", "x="+strings.Repeat("x", 4096-len(long)), 1)
+	if got, err := b.authorize(long); err != nil || got.Browser == "" {
+		t.Errorf("a query of 4 KiB: %+v, %v", got, err)
+	}
+	nowhere("a query of a byte over 4 KiB", long+"x", "unknown_platform")
 	nowhere("a query that does not read", with(nil)+"&%zz", "unknown_platform")
 	nowhere("no address", with(url.Values{"redirect_uri": nil}), "redirect_uri")
 	nowhere("two addresses, the good one last", with(url.Values{"redirect_uri": {"https://evil.example/", back}}), "redirect_uri")
@@ -303,7 +308,7 @@ func TestThePlatformsRequestIsHeld(t *testing.T) {
 	}{
 		"no challenge":       {url.Values{"code_challenge": nil, "code_challenge_method": nil}, "invalid_request", "no_pkce"},
 		"no method":          {url.Values{"code_challenge_method": nil}, "invalid_request", "no_pkce"},
-		"the plain method":   {url.Values{"code_challenge": {verifier}, "code_challenge_method": {"plain"}}, "invalid_request", "no_pkce"},
+		"the plain method":   {url.Values{"code_challenge": {verifier[:43]}, "code_challenge_method": {"plain"}}, "invalid_request", "no_pkce"},
 		"42 characters":      {url.Values{"code_challenge": {challengeOf(verifier)[1:]}}, "invalid_request", "no_pkce"},
 		"another alphabet":   {url.Values{"code_challenge": {"+" + challengeOf(verifier)[1:]}}, "invalid_request", "no_pkce"},
 		"form_post":          {url.Values{"response_mode": {"form_post"}}, "invalid_request", "bad_request"},
@@ -350,6 +355,10 @@ func TestThePlatformsRequestIsHeld(t *testing.T) {
 	}
 	if _, err := b.authorize(asking(nil).Encode()); !errors.Is(err, ErrTooMany) {
 		t.Errorf("the 101st in an hour: %v", err)
+	}
+	b.ahead += time.Hour - 2*time.Second
+	if _, err := b.authorize(asking(nil).Encode()); !errors.Is(err, ErrTooMany) {
+		t.Errorf("another just before the hour: %v", err)
 	}
 	b.ip = "192.0.2.1"
 	b.begin(nil)
@@ -614,7 +623,7 @@ func TestEachThingExpires(t *testing.T) {
 	const breath = 2 * time.Second
 	browser, request := b.begin(nil)
 	who := b.signedIn()
-	b.ahead += RequestLifetime - breath
+	b.ahead += 10*time.Minute - breath
 	if _, err := b.Waiting(ctx, browser, nil); err != nil {
 		t.Errorf("a request just before ten minutes: %v", err)
 	}
@@ -627,18 +636,18 @@ func TestEachThingExpires(t *testing.T) {
 	}
 
 	code := b.code(nil, false)
-	b.ahead += CodeLifetime - breath
+	b.ahead += time.Minute - breath
 	if status, _ := b.token(exchanging(code, nil)); status != 200 {
 		t.Errorf("a code just before a minute: %d", status)
 	}
 	code = b.code(nil, false)
-	b.ahead += CodeLifetime
+	b.ahead += time.Minute
 	if status, got := b.token(exchanging(code, nil)); status != 400 || got["error"] != "invalid_grant" {
 		t.Errorf("a code at a minute: %d %v", status, got)
 	}
 
 	token := b.tokens(nil, false)["access_token"].(string)
-	b.ahead += TokenLifetime - breath
+	b.ahead += 5*time.Minute - breath
 	if status, _ := b.userinfo(token); status != 200 {
 		t.Errorf("an access token just before five minutes: %d", status)
 	}
@@ -909,10 +918,10 @@ func TestTheDiscoveryDocument(t *testing.T) {
 
 func TestThereIsRoomForSoMany(t *testing.T) {
 	b := newBench(t)
-	for i := range MaxRequests {
+	for i := range 10_000 {
 		b.ip = string(rune('a'+i%26)) + string(rune('a'+i/26%26)) + string(rune('a'+i/676))
-		if _, err := b.authorize(asking(nil).Encode()); err != nil {
-			t.Fatal(err)
+		if got, err := b.authorize(asking(nil).Encode()); err != nil || got.Browser == "" {
+			t.Fatal(i, got, err)
 		}
 	}
 	b.ip, b.log = "192.0.2.1", bytes.Buffer{}
@@ -920,7 +929,7 @@ func TestThereIsRoomForSoMany(t *testing.T) {
 		t.Errorf("one more than there is room for: %+v, %v", got, err)
 	}
 	b.logged("reason=busy")
-	b.ahead += RequestLifetime
+	b.ahead += 10 * time.Minute
 	b.begin(nil)
 }
 

@@ -150,6 +150,7 @@ func TestAPlatformIsSaved(t *testing.T) {
 		"81 characters":      {set(func(c *PlatformChange) { c.Name = strings.Repeat("a", 81) }), Invalid{Field: "display_name", Reason: "too_long"}},
 		"no address":         {uris(), Invalid{Field: "redirect_uris", Reason: "no_addresses"}},
 		"eleven":             {uris(eleven...), Invalid{Field: "redirect_uris", Reason: "too_many_addresses"}},
+		"513 bytes":          {uris("https://a.example.com/" + strings.Repeat("a", 491)), Invalid{Field: "redirect_uris", Reason: "too_long", Row: 1}},
 		"http":               {uris(eleven[0], "http://a.example.com/"), Invalid{Field: "redirect_uris", Reason: "not_an_address", Row: 2}},
 		"a local name":       {uris("http://localhost/"), Invalid{Field: "redirect_uris", Reason: "not_an_address", Row: 1}},
 		"twice":              {uris(eleven[0], eleven[1], eleven[0]), Invalid{Field: "redirect_uris", Reason: "duplicate_address", Row: 3}},

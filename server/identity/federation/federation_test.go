@@ -242,7 +242,7 @@ func TestTheProviderIsHeld(t *testing.T) {
 	b.theirs.asked.Set("code_challenge", "another")
 	refused("another verifier", browser, "good", state)
 	browser, state = b.begin()
-	b.pass(AttemptLifetime)
+	b.pass(10 * time.Minute)
 	refused("after ten minutes", browser, "good", state)
 
 	for name, claims := range map[string]map[string]any{
@@ -340,14 +340,18 @@ func TestTheProviderIsHeld(t *testing.T) {
 	if _, _, err := b.Begin(ctx, "192.0.2.7", false); !errors.Is(err, ErrTooMany) {
 		t.Errorf("the 101st in an hour: %v", err)
 	}
-	for i := 0; ; i++ {
-		_, _, err := b.Begin(ctx, fmt.Sprint("ip", i/50), false)
-		if errors.Is(err, ErrBusy) && i > MaxAttempts/2 {
-			break
-		}
-		if err != nil || i > MaxAttempts {
+	b.pass(time.Hour - time.Second)
+	if _, _, err := b.Begin(ctx, "192.0.2.7", false); !errors.Is(err, ErrTooMany) {
+		t.Errorf("another just before the hour: %v", err)
+	}
+	// Every attempt until now is over, and makes room.
+	for i := range 10_000 {
+		if _, _, err := b.Begin(ctx, fmt.Sprint("ip", i/50), false); err != nil {
 			t.Fatalf("attempt %d: %v", i, err)
 		}
+	}
+	if _, _, err := b.Begin(ctx, "192.0.2.8", false); !errors.Is(err, ErrBusy) {
+		t.Errorf("one more than there is room for: %v", err)
 	}
 	for _, secret := range []string{"their-access-token", "person-1", "mail.example", "invalid_grant", state} {
 		if strings.Contains(b.log.String(), secret) {
@@ -524,7 +528,7 @@ func TestTheDocumentIsReadAgain(t *testing.T) {
 	}
 	b.Look(ctx)
 	b.begin()
-	b.pass(DocumentLifetime - time.Second)
+	b.pass(24*time.Hour - time.Second)
 	b.Look(ctx)
 	b.begin()
 	reads("within the day", 0)
@@ -536,7 +540,7 @@ func TestTheDocumentIsReadAgain(t *testing.T) {
 	down := func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(503) }
 	const at = "/realm/.well-known/openid-configuration"
 	b.theirs.answers[at] = down
-	b.pass(DocumentLifetime)
+	b.pass(24 * time.Hour)
 	b.begin()
 	b.begin()
 	b.Look(ctx)
@@ -548,7 +552,7 @@ func TestTheDocumentIsReadAgain(t *testing.T) {
 	b = newBench(t, "")
 	b.theirs.answers[at] = down
 	b.Look(ctx)
-	b.pass(RetryAfter - time.Second)
+	b.pass(time.Minute - time.Second)
 	if _, _, err := b.Begin(ctx, "192.0.2.1", false); !errors.Is(err, ErrUnavailable) {
 		t.Errorf("down from the start: %v", err)
 	}
