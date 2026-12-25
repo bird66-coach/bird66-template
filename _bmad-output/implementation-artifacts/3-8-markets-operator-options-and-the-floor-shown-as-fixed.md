@@ -4,7 +4,7 @@ baseline_commit: 72dc4b1
 
 # Story 3.8: Markets, operator options and the floor shown as fixed
 
-Status: review
+Status: done
 
 <!-- Created 25 December 2026 by bmad-create-story, in an unattended session, against 72dc4b1, which is `main` after Story 5.2's create step (#21). Every cite is against 72dc4b1 unless it names the archive or a branch; the archive is read at its own `main`, 0fe4d38.
 
@@ -550,6 +550,26 @@ One fault was found by the first walk: with a pack that marks no approval words,
 
 **Not verified:** no real instance, no signed pack, no real GitHub, no screen reader. The voice, iOS and Android jobs were not run here, because no file of theirs changed; CI runs them.
 
+### Code Review Record
+
+**Model.** `claude-fable-5-1`, in an unattended session on 25 December 2026, on `story/3-8-develop` at cd8b6eb; `main` had not moved since the merge with Story 3.6, so the change reviewed was `git diff origin/main...HEAD`, 100 files.
+
+**Checks run by the review itself,** before and after its patches: gofmt and vet; the whole suite with the race detector and a database, 37 packages; the boundary gate, denyscan, the seam check, the protocol check, the pack verifier, the schema gate and the isolation gate, each exit 0, the two scans also over the pushed history; the web check and build, whose copy equals the committed one. The deploy check was not run again: no file it reads changed after the develop step ran it at 694f679.
+
+**One validation round** (`.autopilot/rounds-review`): the skill's three reviewers in parallel, on the review's own model, each pointed at the diff and, the auditor, at this file. 20 findings, each read against the code by the reviewer before it was rated:
+- **4 patched,** each with a test and a row of the mutation table (rows 28 to 30; the fourth is this file's text): see "Review Findings" under Tasks.
+- **1 deferred:** the recheck under the options file's defaults, to the story that adds an option a check reads (`deferred-work.md`).
+- **15 dismissed,** as this story's own recorded decisions or as outside its rules: the console cell of the removed do-not-enter row stops at the decoder (decision 9: the body has no place for a decision); the word lists do not read the crisis texts (ruling 5), and the `Rules.Outcome` entry of the six kinds is a registration default those kinds never apply, which `TestTheRuleFollowsTheKind` leaves out by name; an unsigned operator statement counts toward coverage (decision 8); a too-short length is refused under CCR-31 (decision 3), and the form shows both bounds; a stored configuration file a later build cannot read fails every save (deferred-work's own line); `INSTANCE_REQUIRE_DB` is refused by the real `Load` (ruling 4, fact 6); the CCR-20 rule is a check of form that "nine nine nine", "9-1-1" and a bare domain pass, and a full-width address passes where a full-width digit does not (decision 6; ruling 5's cost); one uncovered market stops the whole instance serving (decision 12); the event's `version` is the revision's identifier (decision 10); a save that removes the last cover of a market already uncovered is not refused, as decision 8 is worded, and a publish refuses it; the body limit meets a list of control characters with `bad_request` rather than its row; the approval-words recheck is right today only because its trigger is the default (deferred, above); and three about this file's text, corrected in place.
+- Not re-checked by any independent agent: the review's own patches. They are held by their tests and their mutation rows.
+
+**The mutation table, by one script** (`mut.py`, in the review's scratch directory, outside the tree) over three scratch worktrees at f886b2b: each row applies its edit, runs its one test, restores the file byte for byte and writes its result as it goes; `git status` was clean in each worktree when it ended. **49 rows, all red:** the developer's 27, the review's 3 for its patches (rows 28 to 30), and 19 more (rows 31 to 49) for the tests this story added without a row: `TestAnOverlayErrorNamesItsRow`, `TestThePrivacyOptions`, `TestAStatementsRevision`, `TestTheMarketsRead`, `TestTheMarketsRoutes`, the log scan, `TestTheOptions`, `TestApprovalWordsInADocumentFollowTheOption`, `TestEveryIdentifierHasItsStatement`, `TestTheContentRow`, `TestTheFloorJobNamesEveryRow`, `TestTheLongestListsFitTheBody`, `TestASnapshotSpansTheOverlayTable`, `TestAnOptionChangeIsAppendedWithItsRevision`, `TestEveryRegionHasItsName`, `TestTheFloorItemsAndOptionsAreScaffoldCopy`, `TestTheDefaultsAreInForce`, `TestTheMarketsReadAnswersTheTabsKeys` and `TestTheRealFileLoads`. Three edits were written twice: rows 3 and 25 first left a variable or an import unused, which is a build failure and proves nothing, and were rewritten to compile; row 36 first put a passage under a new log key, which the instance's logger drops as it drops every key it does not allow, so the leak was put under an allowed key instead. Row 23 went red in the migrator's `TestTheGrantsAreExactlyTheMatrix` before the isolation gate was reached.
+
+**Rulings taken under delegation at the code review:** none. Two routine decisions: an hours line with neither a letter that shows nor a digit is `bad_row`, whose copy says "take out blank lines"; and the fixed options' reasons drop the block's own line, rather than the block dropping it, so that the block still says why the three are text.
+
+**Not repeated by the review:** the browser walk (the develop step's table stands; the review changed no file of the tab, and `TestFloorItemsAreNotControls` reads its source), the deploy check, a screen reader, a real instance.
+
+**The owner-queue file** was checked: eight decisions to ratify, no changeset, no act, and the tests that need the owner or hardware; nothing in it could have been simulated here. It gained the screen-reader test.
+
 ### File List
 
 New:
@@ -652,3 +672,4 @@ Changed:
 - 25 December 2026, develop step: the story brought up to date against the tree. **Corrections:** the options line of the epics now also has "approval words in my own copy" (refused), as "For the owner's read" foretold, and the design already held it. The required checks were fifteen and are sixteen (`theFourteen` had become `theFifteen`). `CheckSnapshot` takes the lexicon, the profile and the files; `NewWriter` takes the whole verified pack, which `Compose` needs. The migration is `0009`. The word the scan refuses is replaced throughout (delegated ruling 8), so decision 18's last row plants `strict_no_voice_identity` and `INSTANCE_STRICT_NO_VOICE_IDENTITY`. A file plant is written in the kind's own form, or the reader refuses it before the pack is asked. `TestTheContentRow` in `lexiconcheck` gained three rows. The Library of Congress list is the source decision 2 left open.
 - 25 December 2026: developed on `story/3-8-develop`; `main` merged in after Story 4.1; one validation round, eight findings fixed; 27 mutation rows held. Status review.
 - 25 December 2026: `main` merged in after Story 3.6; one test added for the approval option over a document; every check, the mutation table, the walk and the deploy check run again.
+- 25 December 2026, code review on Fable 5.1: one round, 20 findings, 4 patched with tests and mutation rows, 1 deferred, 15 dismissed; 49 mutation rows red; two decision texts corrected; status done.
