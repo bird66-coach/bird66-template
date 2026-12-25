@@ -20,16 +20,21 @@ type doorRow struct {
 	until                                 time.Time
 }
 
-// doorStore is a front-door store in memory. before, when it is set, runs inside each write.
+// doorStore is a front-door store in memory. before, when it is set, runs inside each write,
+// and asked inside each read.
 type doorStore struct {
 	rows   []doorRow
 	reads  int
 	err    error
 	before func()
+	asked  func()
 }
 
 func (s *doorStore) FrontDoorEvents(_ context.Context, id core.MemberID) (map[string]string, error) {
 	s.reads++
+	if s.asked != nil {
+		s.asked()
+	}
 	if s.err != nil {
 		return nil, s.err
 	}
@@ -272,6 +277,31 @@ func TestTheFrontDoorRuns(t *testing.T) {
 		d.store.before = func() { d.store.before = nil; d.Decline(one) }
 		d.passes(one, core.StepTerms)
 		d.wants(one, core.StepDisclosure, 1, 4)
+	})
+
+	t.Run("a run that ends while a press asks the store", func(t *testing.T) {
+		for _, c := range []struct {
+			name   string
+			passed int // how many sheets first
+			ends   func(*doorway)
+		}{
+			{"declined at the first sheet", 0, func(d *doorway) { d.Decline(one) }},
+			{"declined at the terms", 1, func(d *doorway) { d.Decline(one) }},
+			{"declined at the last sheet", 3, func(d *doorway) { d.Decline(one) }},
+			{"out of its hour", 3, func(d *doorway) { d.now = d.now.Add(RunLifetime) }},
+		} {
+			d := newDoorway(t)
+			for _, step := range allSteps[:c.passed] {
+				d.passes(one, step)
+			}
+			s := d.wants(one, allSteps[c.passed], c.passed+1, len(allSteps))
+			d.store.asked = func() { d.store.asked = nil; c.ends(d) }
+			d.refuses(one, s.Step, s.Version, ErrFrontDoorMoved)
+			if len(d.runs) > 0 && d.runs[one].live(d.now) || len(d.inHand) != 0 {
+				t.Errorf("%s: a run or a mark is left", c.name)
+			}
+			d.wants(one, core.StepDisclosure, 1, len(allSteps))
+		}
 	})
 
 	t.Run("a store that fails", func(t *testing.T) {

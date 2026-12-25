@@ -292,7 +292,7 @@ A new member passes four sheets before anything else: that they are talking with
    | `INSTANCE_CONSENT_RETENTION_DAYS` | yours: a whole number of days, from 1 to 36500 | The consent retention period. Counsel sets this period (G-7), so there is no default and no suggestion here. |
 
 4. Publish, and wait until the revision passes and is served.
-5. On the **Overview**, look at **New members**. It says that they can sign up, or names what is still missing.
+5. On the **Overview**, look at **New members**. It says that they can sign up, or names what is still missing of the parts above. They also need a way in: sign-in by email, which waits for your relay's record, or your own identity provider.
 6. Sign up in the app once yourself, and read each sheet as a member would.
 
 The period counts from the day of each acceptance. A change to it holds for the acceptances after it and for none before, so a period set too short cannot be repaired for the people who have already accepted.

@@ -245,7 +245,7 @@
 <svelte:element this={within ? 'section' : 'main'} class="door" class:within>
   {#if step === 'email'}
     <svelte:element this={within ? 'h2' : 'h1'} class="title" bind:this={heading} tabindex="-1">{t.heading}</svelte:element>
-    {#if !signUp && (open || provider)}
+    {#if !signUp && (open || provider) && came !== t.noSignUp}
       <p>{t.noSignUp}</p>
     {/if}
     {#if open}

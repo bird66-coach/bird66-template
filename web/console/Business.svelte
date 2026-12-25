@@ -414,7 +414,7 @@
       <form class="card" onsubmit={(event) => (event.preventDefault(), saveText(row.field))}>
         <label for={'field-' + row.field}>{row.label}</label>
         <p class="note" id={'about-' + row.field}>{row.help}</p>
-        {#if !held.text}
+        {#if !held.text && shownText(row.field) === held.default}
           <p class="note" id={'default-' + row.field}>{t.isDefault}</p>
         {/if}
         <textarea

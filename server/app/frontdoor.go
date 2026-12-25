@@ -148,8 +148,12 @@ type FrontDoor struct {
 
 	mu     sync.Mutex
 	runs   map[core.MemberID]*run
-	inHand map[core.MemberID]bool // the members a press of whose is with the store
+	inHand map[core.MemberID]*pressInHand // the members a press of whose is with the store
 }
+
+// pressInHand is a member's press while it is with the store, and whether the member declined
+// before it came to its write.
+type pressInHand struct{ declined bool }
 
 type run struct {
 	passed core.StepVersions
@@ -164,7 +168,7 @@ func NewFrontDoor(set FrontDoorSettings) *FrontDoor {
 	if set.Served == nil || set.Store == nil || set.Now == nil || set.NewID == nil || set.Allow == nil {
 		panic("app: NewFrontDoor was not given all it needs")
 	}
-	return &FrontDoor{set: set, runs: map[core.MemberID]*run{}, inHand: map[core.MemberID]bool{}}
+	return &FrontDoor{set: set, runs: map[core.MemberID]*run{}, inHand: map[core.MemberID]*pressInHand{}}
 }
 
 // Missing is what sign-up waits for, empty when it is open.
@@ -282,11 +286,12 @@ func (f *FrontDoor) Press(ctx context.Context, id core.MemberID, step core.Step,
 	// The mark goes up before the store is asked, so that two presses at once cannot both find
 	// the same step to be the next.
 	f.mu.Lock()
-	if f.inHand[id] {
+	if f.inHand[id] != nil {
 		f.mu.Unlock()
 		return Sheet{}, ErrFrontDoorMoved
 	}
-	f.inHand[id] = true
+	mark := &pressInHand{}
+	f.inHand[id] = mark
 	passed := f.passed(id)
 	f.mu.Unlock()
 	defer func() {
@@ -307,7 +312,7 @@ func (f *FrontDoor) Press(ctx context.Context, id core.MemberID, step core.Step,
 		return Sheet{}, ErrFrontDoorMoved
 	}
 
-	r, made, err := f.place(id)
+	r, made, err := f.place(id, mark, len(passed) > 0)
 	if err != nil {
 		return Sheet{}, err
 	}
@@ -335,13 +340,21 @@ func (f *FrontDoor) Press(ctx context.Context, id core.MemberID, step core.Step,
 	return after, nil
 }
 
-// place is the member's live run, or a new one in a free place, and whether it is new.
-func (f *FrontDoor) place(id core.MemberID) (r *run, made bool, err error) {
+// place is the member's live run, or a new one in a free place, and whether it is new. A run
+// that ended while the store was asked, by a decline or by its hour, is not begun again by the
+// press that rested on it.
+func (f *FrontDoor) place(id core.MemberID, mark *pressInHand, had bool) (r *run, made bool, err error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if mark.declined {
+		return nil, false, ErrFrontDoorMoved
+	}
 	now := f.set.Now()
 	if r := f.runs[id]; r != nil && r.live(now) {
 		return r, false, nil
+	}
+	if had {
+		return nil, false, ErrFrontDoorMoved
 	}
 	delete(f.runs, id)
 	if len(f.runs) >= MaxRuns {
@@ -399,10 +412,14 @@ func (f *FrontDoor) record(ctx context.Context, id core.MemberID, step core.Step
 	return nil
 }
 
-// Decline ends the member's run, if there is one. What earlier sheets recorded stays recorded,
-// and nothing later counts it until the front door has been finished.
+// Decline ends the member's run, if there is one, and stops a press that has not yet come to
+// its write. What earlier sheets recorded stays recorded, and nothing later counts it until
+// the front door has been finished.
 func (f *FrontDoor) Decline(id core.MemberID) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	delete(f.runs, id)
+	if mark := f.inHand[id]; mark != nil {
+		mark.declined = true
+	}
 }

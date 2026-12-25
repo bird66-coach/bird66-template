@@ -56,6 +56,8 @@
 
   // show puts an answer on the screen, from its top, with nothing left of the sheet before.
   async function show(next: FrontDoor, said = '') {
+    // An answer cut short on its way is no answer, and never a front door passed.
+    if (next.status !== 'sheet' && next.status !== 'passed') throw new Error();
     now = next;
     stop = null;
     note = said;
@@ -86,7 +88,7 @@
       problem = code === 'too_many_requests' ? t.tooMany : wordsFor(err);
       void tick().then(() => sheet?.toPressed());
     }
-    else stop = { text: wordsFor(err), again: false };
+    else stop = { text: wordsFor(err), again: stop?.again ?? false }; // a failed Start again can be pressed again
   }
 
   async function pass() {
@@ -153,7 +155,7 @@
       {/if}
     {/snippet}
     {#if shown.step === 'terms'}
-      <Notice />
+      {#key shown}<Notice />{/key}
     {:else if shown.step === 'suitability'}
       <label>
         <input type="checkbox" bind:checked={attested} bind:this={box} />
