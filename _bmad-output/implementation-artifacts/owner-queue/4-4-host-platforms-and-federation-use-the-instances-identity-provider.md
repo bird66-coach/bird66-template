@@ -21,6 +21,8 @@ Four things to know:
 - **Removing a platform and adding it again makes its members look new to it.**
 - **A member who came through your provider has no other way in,** unless they add a passkey. If you change or remove the provider, they cannot come back to that account.
 
+- **If your provider is down, a member who presses its button may see the browser's own error page.** Your app sends them to the provider's address from what it last read there. They can go back and use a code.
+
 ## Changesets to ratify
 
 1. `docs/decisions/CHANGESET-outbound-list-and-federated-link-2026-12-25.md`. Three edits, applied on 25 December 2026 by the development step and awaiting your ratification. The architecture's list of hosts the instance may call takes in the platforms and the provider you register in the console. The schedule's Host link row names D-11 beside D-1, in the archived PRD and in the schedule file, so that it covers a member who came through your provider. If you do not ratify it, the file says what to put back.
@@ -38,3 +40,4 @@ Each needs the story built and deployed, that act, Story 3.4 and your relay's pu
 1. **Circle or Thinkific signs a member in through your app.** It needs a plan there that has custom sign-in, which is your choice to pay for. In your console, open "Sign-in and hosts", add the platform with the return address it shows you, and copy the secret. Record its terms under "Vendors and processors" and publish. Paste the addresses, the client identifier and the secret into the platform. Then open its sign-in page as a member. You should see your app's sign-in, then a screen that names the platform, and then be back there, signed in. If you are sent back with an error at once, look in the instance's log for `platform sign-in refused` and its reason: a reason that names PKCE answers decision 1.
 2. **Your own provider, if you have one.** Register the return address the tab shows. Put the provider's secret in the hosting as `INSTANCE_FEDERATION_CLIENT_SECRET`. Fill in the issuer and the client identifier, record its terms and publish. The app's sign-in screen should then have "Continue with" and your provider's name. Use it twice: the second time should bring you to the same account.
 3. **A new key while a platform is connected.** Press "Make a new key" for platforms, and sign in from the platform again at once. It should work. If it does not, that platform keeps the old key for a time; note how long.
+4. **The buttons by keyboard in Firefox.** The automated Firefox could not press any button by keyboard, though it could move between them; Chrome did both. In Firefox, sign in from a platform using only Tab, Enter and the space bar. Every button should work.
