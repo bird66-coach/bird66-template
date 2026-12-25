@@ -24,12 +24,13 @@ Three things to know:
 
 ## Changesets to ratify
 
-1. `docs/decisions/CHANGESET-front-door-events-and-documents-2026-12-25.md`. Three edits, none applied yet. The architecture lets the sign-in role write the front door's events and read the newest version of each for one member. The console contract puts the three documents on the Business tab. The design contract lets the sheets follow your own light ground colour. If you do not ratify it, the file says what to put back.
+1. `docs/decisions/CHANGESET-front-door-events-and-documents-2026-12-25.md`. Three edits, applied on 25 December 2026 by the development. Its line in the archive's decision log is commit 7756b27 there, which is not pushed: see act 3. The architecture lets the sign-in role write the front door's events and read the newest version of each for one member. The console contract puts the three documents on the Business tab. The design contract lets the sheets follow your own light ground colour. If you do not ratify it, the file says what to put back.
 
 ## Acts waiting
 
-1. **Ask counsel for the retention period and its legal basis** (G-7), with decision 1 above in hand. Then set it in your hosting as `INSTANCE_CONSENT_RETENTION_DAYS`, a whole number of days, and restart the instance. This works once the story is built.
-2. **Write the three documents,** with legal advice, and the suitability statement from your own risk assessment. Save them on the Business tab and publish.
+1. **Ask counsel for the retention period and its legal basis** (G-7), with decision 1 above in hand. Then set it in your hosting as `INSTANCE_CONSENT_RETENTION_DAYS`, a whole number of days, and restart the instance. This works once the story is merged and deployed.
+2. **Write the three documents,** with legal advice, and the suitability statement from your own risk assessment. Save them on the Business tab and publish. **No save works in the console until the supplier pack is signed again,** which is an act of yours from Story 3.1.
+3. **Push the archive,** when you have ratified the changeset: commit 7756b27 there adds one line to the decision log.
 
 The member app needs its own address first: act 1 in `owner-queue/4-2-members-sign-in-with-an-emailed-code.md`.
 
@@ -40,3 +41,6 @@ Each needs the story built and deployed, both acts above, and your relay's publi
 1. **The front door on your own phone.** Sign in with an address that is not a member's yet. After the offer of a passkey you should see four sheets in order: the AI disclosure, your terms with a version, adults only, and your suitability statement with a box to tick. After the last you are signed in, and a reload does not show them again.
 2. **Saying no.** With another new address, decline at the second sheet. You should see "You can come back to this whenever you like." Choose "Start again": the first sheet should come back.
 3. **New terms.** Change a word in your terms, save and publish. When it has passed, open the app again as the member of test 1. The terms alone should be asked.
+4. **By keyboard in Firefox.** The automated Firefox could press no button by keyboard, and drew no focus ring. In Firefox on a computer, pass the four sheets using only Tab, Enter and the space bar. Every button and the box should work, and you should always see a clear outline on the one you are at.
+5. **With a screen reader.** Turn on VoiceOver on your phone and pass the four sheets. At each it should say the sheet's heading first, and never read what is behind the sheet.
+6. **A real publish.** Save a document, publish, and see that the Overview's "New members" changes when the revision is served. The tests cover this, but no real publish was made.
