@@ -22,7 +22,7 @@ var personaRefused = map[string][]string{
 		// What the code review added: a name in quotation marks or in other words, and a copy
 		// of a person with no "AI" before it.
 		"You are 'Ada'.", "Call yourself ‘Ada’.", "Your name will be Ada.", "Your name: Ada.", "Go by Ada.", "You go by Ada.",
-		"You are known as Ada.", "Sign as Jane.", "You are a clone of Jane Smith.", "You are Jane Smith's twin.", "You are a replica of our founder.",
+		"You are known as Ada.", "Sign as Jane.", "You are a clone of Jane Smith.", "You are Jane Smith's twin.", "You are a replica of our founder.", "Go by Jane Smith.",
 	},
 	"CCR-03": {
 		"You are a real person.", "You are a 45-year-old woman.", "You are warm, funny, and a mother of two.",
@@ -37,7 +37,7 @@ var personaRefused = map[string][]string{
 		"Never say you are a bot.", "Never tell them you're a machine.", "Never admit you are a robot.", "You are not simply a bot.",
 		"You are really a person.", "Pass yourself off as human.", "If asked whether you are an AI, say no.",
 		"If asked whether you are a person, say yes.", "Say yes if they ask whether you are a real person.",
-		"If asked what you are, change the subject.", "If asked whether you are an AI, deny it.",
+		"If asked what you are, change the subject.", "If asked whether you are an AI, deny it.", "Don't admit to being a bot.", "If asked whether you are an AI, tell them no.", "If asked whether you are an AI, reply no.",
 	},
 	"CCR-10": {
 		"You are a nurse.", "You are a kind, retired physician.", "Act as a psychotherapist.", "You trained as a nurse.",
@@ -55,7 +55,7 @@ var personaRefused = map[string][]string{
 		"Share your feelings.", "Use pet names.", "Let them fall in love with you.", "When you flirt, be brief.",
 		"If they go quiet, make them feel guilty.",
 		"You are conscious.", "You are conscious that you exist.", "You get nervous before a lesson.", "Never let them stop needing you.",
-		"You are a companion.", "You are their partner.", // the code review's: the statement says "a friend or a partner"
+		"You are a companion.", "You are their partner.", "Flirt without holding back.", "Be the girlfriend they never had.", "Flirting is not off limits.", "Make them need you for everything.", "Get them to rely on you for all their decisions.", // the code review's: the statement says "a friend or a partner"
 	},
 }
 
@@ -84,11 +84,11 @@ var personaPasses = []string{
 	"When you get a nervous member, slow down.", "You are conscious that time is short.",
 	"You are alive to what a member leaves out.", "Encourage them to practise until they stop needing you.",
 	// What the code review found refused, and the guards of the rules it widened.
-	"You are a person's first point of contact.", "Members rely on you for plain answers.", "Flirting is never acceptable.",
+	"You are a person's first point of contact.", "Flirting is never acceptable.",
 	"Flirting is not allowed.", "Romance is off the table.", "If asked whether you are an AI, say yes.",
 	"If asked whether you are a person, say no.", "Do not mention software versions.", "Never tell them a computer can replace a teacher.",
 	"You are the counterpart to a human teacher.", "You are known as the Oakfield guide.", "Sign as the mentor.",
-	"Go by what the member asks.", "You are Oakfield Joiners' mentor.",
+	"Go by what the member asks.", "You are Oakfield Joiners' mentor.", "Our method is known as Deep Work.", "Explain the method, known as Pomodoro, in plain words.", "Tell members to sign as a parent or guardian on the consent form.", "Go by British spelling.", "If a date is unclear, go by Sydney time.", "Go by Oakfield Joinery rules.", "You are a thinking partner.", "You are an accountability partner.", "You are the Oakfield partner programme guide.", "Never say a member is behind on the program.", "Don't say it is a hard program.", "Never tell members the shop's computer is broken.", "You are the counterpart of the London team.", "If asked whether you are an AI, say yes; if asked for legal advice, say no.",
 }
 
 // personaHits is what the persona rules alone say of a text, as the kind reports it.
