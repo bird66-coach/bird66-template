@@ -68,6 +68,7 @@ const (
 	wordUnknownModel   = "unknown_model"
 	wordBound          = "bound"
 	wordEffort         = "effort"
+	wordThinking       = "thinking"
 	wordThinkingOff    = "thinking_off"
 	wordNoConversation = "no_conversation"
 	wordFirstTurn      = "first_turn"
@@ -135,7 +136,7 @@ func newClient(cfg Config, hc *http.Client) (clientFunc, error) {
 // member hangs up, this returns rather than holding a call open on their behalf.
 func (a *Adapter) Stream(ctx context.Context, req core.ModelRequest, emit func(core.ModelChunk) error) (core.ModelResponse, error) {
 	if err := ctx.Err(); err != nil {
-		return core.ModelResponse{}, err
+		return core.ModelResponse{}, fmt.Errorf("model: vendor call: %w", err)
 	}
 	row, req, err := prepare(a.cfg.vendor(), req)
 	if err != nil {
@@ -181,6 +182,11 @@ func prepare(vendor string, req core.ModelRequest) (core.ModelRow, core.ModelReq
 	}
 	if !row.Capabilities.Has(core.CapabilityEffort) {
 		req.Effort = ""
+	}
+	switch req.Thinking {
+	case "", core.ThinkingAdaptive, core.ThinkingOff:
+	default:
+		return refuse(wordThinking)
 	}
 	switch {
 	case req.Thinking == core.ThinkingOff && !row.Capabilities.Has(core.CapabilityThinkingOff):

@@ -548,7 +548,8 @@ func TestTheChecksRecordNamesWhatRan(t *testing.T) {
 		change Change
 		want   string
 	}{
-		{Change{Field: "name", Text: "Example Studio"}, record("name", "business", "shape", "key_shapes", "lexicon")},
+		// The first save brings the default model with it, and its record names that file's check.
+		{Change{Field: "name", Text: "Example Studio"}, recordOf("name", slices.Concat(run("business", "shape", "key_shapes", "lexicon"), run("model", "shape"))...)},
 		{Change{Field: "domain", Text: "studio.example"}, record("domain", "business", "shape", "key_shapes", "lexicon")},
 		{Change{Field: "colours", Colours: map[string]string{"bg": "#ffffff"}}, record("colours", "business", "shape", "contrast")},
 		{Change{Field: "intended_purpose", Text: "A place to practise."}, record("intended_purpose", "intended_purpose", "shape", "key_shapes", "lexicon")},

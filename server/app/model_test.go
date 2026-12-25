@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"mentor.example/server/core"
@@ -144,8 +145,8 @@ func TestARevisionNamesItsModel(t *testing.T) {
 
 	b.save(Change{Field: "name", Text: "Example Studio"})
 	holds("the first save", opusFile)
-	if _, kind, _ := b.modelRow(); kind != "content" {
-		t.Errorf("a name's save that brought the default is recorded as %s", kind)
+	if _, kind, checks := b.modelRow(); kind != "content" || !strings.Contains(checks, "\"kind\": \"model\"") {
+		t.Errorf("a name's save that brought the default is recorded as %s, with the checks\n%s", kind, checks)
 	}
 	before := b.rows()
 	b.save(Change{Field: "tagline", Text: "Clear words."})

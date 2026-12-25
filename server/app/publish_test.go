@@ -1053,7 +1053,7 @@ func TestWhatTheRevisionsTabIsTold(t *testing.T) {
 	x := newPress(t)
 	id, commit := x.land("Example Studio")
 	if r := x.shown(id); r.Label != "passed" || !r.Served || r.Reason != "" || r.Author != "operator" || r.Commit != commit ||
-		r.CommitPage != "https://github.com/"+githubtest.Repository+"/commit/"+commit || len(r.Checks) != 3 || r.Checks[0].Result != "passed" ||
+		r.CommitPage != "https://github.com/"+githubtest.Repository+"/commit/"+commit || len(r.Checks) != 4 || r.Checks[0].Result != "passed" ||
 		!r.CreatedAt.Equal(savedAt) || len(r.ContentHash) != 64 {
 		t.Errorf("a served revision is shown as %+v", r)
 	}

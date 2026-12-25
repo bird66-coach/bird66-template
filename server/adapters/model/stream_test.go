@@ -99,13 +99,14 @@ func TestAnotherModelsAnswerIsRefused(t *testing.T) {
 	if !errors.Is(err, ErrModelMoved) || len(pieces) != 0 {
 		t.Errorf("another model's answer: %v, and %q was handed on", err, pieces)
 	}
-	if want := (core.ModelResponse{Model: "claude-sonnet-5-5", Usage: begun, CostMicros: begunMicros}); got != want {
+	// The bill is the answering model's: Sonnet's prices are half of Opus's.
+	if want := (core.ModelResponse{Model: "claude-sonnet-5-5", Usage: begun, CostMicros: begunMicros / 2}); got != want {
 		t.Errorf("the response is %+v, want %+v", got, want)
 	}
 	// The dated form of an identifier that was asked for without it is another name too.
 	got, pieces, err = replay(t, strings.Replace(streamOf(t, "reply.sse"), testModel, testModel+"-20270101", 1))
-	if !errors.Is(err, ErrModelMoved) || len(pieces) != 0 || got.Model != testModel+"-20270101" || got.Text != "" {
-		t.Errorf("a longer name: %+v, %v, and %q was handed on", got, err, pieces)
+	if !errors.Is(err, ErrModelMoved) || len(pieces) != 0 || got.Model != testModel+"-20270101" || got.Text != "" || got.CostMicros != begunMicros {
+		t.Errorf("a longer name, which has no row and is priced as the one asked for: %+v, %v, and %q was handed on", got, err, pieces)
 	}
 
 	got, pieces, err = replay(t, streamOf(t, "text-first.sse"))
@@ -335,7 +336,7 @@ func TestStreamHonoursCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	v := newVendor(t, "a plain reply.")
-	if _, err := adapter(t, v.config()).Stream(ctx, asking(), nil); !errors.Is(err, context.Canceled) || v.calls() != 0 {
+	if _, err := adapter(t, v.config()).Stream(ctx, asking(), nil); !errors.Is(err, context.Canceled) || !strings.HasPrefix(err.Error(), "model: ") || v.calls() != 0 {
 		t.Fatalf("a cancelled context must stop the model call; got %v after %d calls", err, v.calls())
 	}
 

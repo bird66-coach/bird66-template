@@ -96,10 +96,12 @@ func TestARecordIsARevision(t *testing.T) {
 		}
 	}
 	saved, cleared := record("shape", "key_shapes"), record("shape")
+	// The first save brings the default model with it, and its record names that file's check.
+	first := strings.Replace(saved, "\n  ]\n}\n", ",\n    {\n      \"check\": \"shape\",\n      \"kind\": \"model\",\n      \"result\": \"passed\"\n    }\n  ]\n}\n", 1)
 	relay := entry("mail_relay", "", "mail.example", whole)
 
 	unchanged("a removal on an empty instance", removal("mail_relay", "", "mail.example"))
-	holds("the first record", b.save(recordOf("mail_relay", "", "mail.example", whole)).RevisionID, saved, recordsFile(relay))
+	holds("the first record", b.save(recordOf("mail_relay", "", "mail.example", whole)).RevisionID, first, recordsFile(relay))
 	unchanged("the same record again", recordOf("mail_relay", "", "mail.example", whole))
 	unchanged("the same, its host typed another way", recordOf("mail_relay", "", "MAIL.example.", whole))
 

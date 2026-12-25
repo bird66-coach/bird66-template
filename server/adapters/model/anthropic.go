@@ -235,7 +235,13 @@ func (r *reply) soFar() core.ModelResponse {
 		CacheWrite: int(r.message.Usage.CacheCreationInputTokens),
 		Output:     int(r.message.Usage.OutputTokens),
 	}
-	return core.ModelResponse{Model: string(r.message.Model), Usage: used, CostMicros: r.asked.Cost(used)}
+	// The bill is the answering model's. One the list has no row for is priced as the one
+	// that was asked for.
+	row := r.asked
+	if answered, ok := core.LookupModel(r.asked.Vendor, string(r.message.Model)); ok {
+		row = answered
+	}
+	return core.ModelResponse{Model: string(r.message.Model), Usage: used, CostMicros: row.Cost(used)}
 }
 
 // whole is a reply the vendor has ended, by the reason it gave.

@@ -526,6 +526,8 @@ func (w *Writer) Save(ctx context.Context, author Author, parent string, change 
 		if draft.ContentHash, err = core.ContentHash(files); err != nil {
 			return Saved{}, failed("content hash")
 		}
+		// Its one check ran in the making of it, and the record says so.
+		ran = append(ran, core.Passed(core.KindModel, core.CheckShape)...)
 	}
 
 	if draft.RevisionID, err = core.RevisionID(head.RevisionID, files); err != nil {

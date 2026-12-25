@@ -67,6 +67,19 @@ func TestModelCalls(t *testing.T) {
 	check("a request made in cmd", 1, map[string]string{"cmd/instance/planted.go": "package main" + past})
 	check("a request made in app", 1, map[string]string{"app/planted.go": "package app" + past})
 	check("another Request", 0, map[string]string{"cmd/instance/planted.go": "package main\n\nfunc f(h hooks) { h.Request(root) }\n"})
+	check("the standard library's Request", 0, map[string]string{"cmd/instance/planted.go": "package main\n\nimport \"net/http\"\n\nfunc f(r *http.Request) *http.Request { return r }\n"})
+	// A method value, or the method expression, makes one without a two-argument call.
+	check("a method value in cmd", 1, map[string]string{"cmd/instance/planted.go": "package main\n\nfunc f(m caller, p prompt) { build := p.Request; m.Stream(ctx, build(\"x\", with), nil) }\n"})
+	check("the method expression in app", 1, map[string]string{"app/planted.go": "package app\n\n" + inCore + "func f(m caller, p core.Prompt) { m.Stream(ctx, core.Prompt.Request(p, \"x\", with), nil) }\n"})
+	check("the method in parentheses", 1, map[string]string{"app/planted.go": "package app\n\nfunc f(m caller, p prompt) { m.Stream(ctx, (p.Request)(\"x\", with), nil) }\n"})
+	check("a method value in a test file", 0, map[string]string{"app/planted_test.go": "package app\n\nfunc f(p prompt) any { return p.Request }\n"})
+
+	// Who may hold the adapter at all: its wiring, which hands it to MemberModel.
+	adapter := "import _ \"example.test/scratch/adapters/model\"\n"
+	check("the adapter imported in cmd", 1, map[string]string{"cmd/instance/planted.go": "package main\n\n" + adapter})
+	check("the adapter imported in app", 1, map[string]string{"app/planted.go": "package app\n\n" + adapter})
+	check("the adapter imported by the wiring", 0, map[string]string{"cmd/instance/wire.go": "package main\n\n" + adapter})
+	check("the adapter imported in a test file", 0, map[string]string{"cmd/instance/planted_test.go": "package main\n\n" + adapter})
 
 	// The third: no batch, wherever it is asked for.
 	batch := "\n\nfunc f(client struct{ Messages struct{ Batches struct{ New func() } } }) { client.Messages.Batches.New() }\n"

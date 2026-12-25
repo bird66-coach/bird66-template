@@ -70,17 +70,17 @@ func withoutIPs(text string) string {
 			continue // inside a zone that went with the address before it
 		}
 		from, to := trimmed(text, at[0], at[1])
-		if after := strings.IndexByte(text[from:to], ':'); after >= 0 && touched(text, from, len(text)) {
-			// The last letters of a word before a colon can be hex digits: "IPv6:" and "Node:"
-			// run into the address behind them.
-			if f, t := trimmed(text, from+after+1, to); strings.Contains(text[f:t], ":") && !touched(text, f, t) && isIP(text[f:t]) {
-				from, to = f, t
-			}
+		if !strings.ContainsAny(text[from:to], "0123456789") {
+			continue
+		}
+		if touched(text, from, len(text)) || !isIP(text[from:to]) {
+			// A word can run into the address: the last letters of "IPv6:" and "Node:" are
+			// hex digits, and so is the whole of "added:". What follows each colon is tried
+			// alone, and the first that is an address stands.
+			from, to = afterAColon(text, from, to)
 		}
 		run := text[from:to]
 		switch {
-		case !strings.ContainsAny(run, "0123456789"):
-			continue
 		case !touched(text, from, to) && isIP(run):
 			out.WriteString(text[done:from] + ipRemoved)
 			done = to
@@ -100,6 +100,22 @@ func withoutIPs(text string) string {
 		}
 	}
 	return out.String() + text[done:]
+}
+
+// afterAColon is the first colon of text[from:to] that an address of the sixth version
+// follows, as the address's bounds; or the bounds as they were, when none does.
+func afterAColon(text string, from, to int) (int, int) {
+	for c := from; c < to; c++ {
+		if text[c] != ':' {
+			continue
+		}
+		f, t := trimmed(text, c+1, to)
+		rest := text[f:t]
+		if strings.Contains(rest, ":") && strings.ContainsAny(rest, "0123456789") && !touched(text, f, t) && isIP(rest) {
+			return f, t
+		}
+	}
+	return from, to
 }
 
 // trimmed narrows a run to where an address could stand in it: no dot at either end, and no
