@@ -1,1 +1,0 @@
-import{C as e,T as t,x as n}from"./disclose-version-BZg1ZYzx.js";import"./legacy-DBQkbNmo.js";var r=t(`<div class="ground-dark"></div>`);function i(t){var n=r();e(t,n)}var a={"app.no_root":`the page has no root element`},o=document.getElementById(`root`);if(!o)throw Error(a[`app.no_root`]);n(i,{target:o});

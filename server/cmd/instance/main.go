@@ -145,10 +145,10 @@ var errPackUnrecorded = errors.New("instance: the pack_loaded event is not yet w
 
 // run serves until ctx ends or serving fails, then stops in order: readiness answers not
 // ready, the maintenance loop and the publishing loop stop and a publish in hand is ended,
-// the server stops serving, and the lock is released. So
+// the server stops serving, the sign-in codes asked for go out, and the lock is released. So
 // a waiting copy can take the lock only after this one has stopped serving. A server that
 // has not drained within the shutdown bound has its remaining connections closed before
-// the lock goes.
+// the lock goes, and a code that has not gone by then is not sent.
 func run(ctx context.Context, cfg config.Config, log *slog.Logger, ln net.Listener, opts options) error {
 	step := func(name string) {
 		if opts.step != nil {
@@ -232,13 +232,20 @@ func run(ctx context.Context, cfg config.Config, log *slog.Logger, ln net.Listen
 		ps.written.Store(true)
 	}
 
-	door, err := newDoor(cfg, pools)
-	if err != nil {
+	refuse := func(err error) error {
 		ln.Close()
 		_ = holder.Close()
 		_ = pools.Close()
 		log.Error("adapters refused", "error", err)
 		return err
+	}
+	relay, err := newRelay(cfg)
+	if err != nil {
+		return refuse(err)
+	}
+	door, err := newDoor(cfg, pools, relay)
+	if err != nil {
+		return refuse(err)
 	}
 	// The loops stop when run stops, whichever ended it: the signal, or serving failing.
 	loop, stopLoop := context.WithCancel(ctx)
@@ -248,7 +255,12 @@ func run(ctx context.Context, cfg config.Config, log *slog.Logger, ln net.Listen
 	if opts.fuller != nil {
 		pub.publisher.Fuller = opts.fuller
 	}
-	root := routes(cfg, door, store, ps, ps.lexicon, pub, built.voice != nil, ready, time.Now, log)
+	// With no relay there is no app either, and Send is then never called.
+	members, err := newMembers(cfg, pools, secrets, relay.Send, served, ready, time.Now, log)
+	if err != nil {
+		return refuse(err)
+	}
+	root := routes(cfg, door, members, store, ps, ps.lexicon, pub, built.voice != nil, ready, time.Now, log)
 	hooks := plants()
 	srv := newServer(hooks.Request(root), log)
 
@@ -306,6 +318,12 @@ func run(ctx context.Context, cfg config.Config, log *slog.Logger, ln net.Listen
 		}
 	}
 	step("served")
+
+	// After the server, so that no request asks for another, and before the pools: the codes
+	// asked for already go out.
+	if members != nil {
+		members.Close(shutdownCtx)
+	}
 
 	_ = holder.Close()
 	_ = pools.Close()

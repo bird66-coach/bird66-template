@@ -22,6 +22,7 @@ import (
 	"go/token"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -319,12 +320,19 @@ func checkSeamOne(t *sourceTree) []failure {
 		// its statements name is a scheduled table that is not member-linked. SQL naming
 		// no table this check can read, or a table the schedule lacks, still needs one: the
 		// rule fails closed.
+		//
+		// One exception (AD-9): at sign-in the member's identifier is what is being looked
+		// for. In storage/member alone, a function handed a LoginIdentifier may look in the
+		// member row, and in no other member-linked table.
 		ast.Inspect(f.ast, func(n ast.Node) bool {
 			fn, ok := n.(*ast.FuncDecl)
 			if !ok {
 				return true
 			}
-			if !containsSQL(fn) || hasMemberIDParam(fn) || t.namesOnlyUnlinkedTables(fn, memberLinked) {
+			if !containsSQL(fn) || hasParam(fn, "MemberID") || t.namesOnlyUnlinkedTables(fn, memberLinked) {
+				return true
+			}
+			if path.Dir(f.rel) == lookupPackage && hasParam(fn, "LoginIdentifier") && namesOnlyTheMemberRow(fn, memberLinked) {
 				return true
 			}
 			out = append(out, failure{
@@ -397,6 +405,59 @@ func (t *sourceTree) namesOnlyUnlinkedTables(fn *ast.FuncDecl, memberLinked []st
 	})
 	return ok && calls > 0
 }
+
+// The one package and the one table of AD-9's exception.
+const (
+	lookupPackage = "storage/member"
+	lookupTable   = "member"
+)
+
+// namesOnlyTheMemberRow reports whether every SQL-executing call in fn is given a string
+// literal that names the member row, and none names another member-linked table anywhere in
+// its text: a second table after a comma is one tableRef does not read. A call with no
+// literal to read fails closed.
+//
+// It reads the parameter's type name and not that the statement filters by it, which the
+// store's own test holds.
+func namesOnlyTheMemberRow(fn *ast.FuncDecl, memberLinked []string) bool {
+	calls := 0
+	ok := true
+	ast.Inspect(fn, func(n ast.Node) bool {
+		call, isCall := n.(*ast.CallExpr)
+		if !isCall {
+			return true
+		}
+		sel, isSel := call.Fun.(*ast.SelectorExpr)
+		if !isSel || !sqlExecutors[sel.Sel.Name] {
+			return true
+		}
+		calls++
+		named := false
+		for _, arg := range call.Args {
+			bl, isLit := arg.(*ast.BasicLit)
+			if !isLit || bl.Kind != token.STRING {
+				continue
+			}
+			text, err := strconv.Unquote(bl.Value)
+			if err != nil {
+				continue
+			}
+			named = named || contains(bareTablesNamed(text), lookupTable)
+			for _, word := range identifiers.FindAllString(strings.ToLower(text), -1) {
+				if word != lookupTable && contains(memberLinked, word) {
+					ok = false
+				}
+			}
+		}
+		if !named {
+			ok = false
+		}
+		return true
+	})
+	return ok && calls > 0
+}
+
+var identifiers = regexp.MustCompile(`[a-z_][a-z0-9_]*`)
 
 // checkHandleHeldToSchemaRunner asserts that every call of a .Handle() selector outside
 // the storage module sits directly as the argument of schema.Apply.
@@ -481,12 +542,13 @@ func containsSQL(fn *ast.FuncDecl) bool {
 	return found
 }
 
-func hasMemberIDParam(fn *ast.FuncDecl) bool {
+// hasParam reports whether fn takes a parameter whose type is called name.
+func hasParam(fn *ast.FuncDecl, name string) bool {
 	if fn.Type.Params == nil {
 		return false
 	}
 	for _, p := range fn.Type.Params.List {
-		if typeName(p.Type) == "MemberID" {
+		if typeName(p.Type) == name {
 			return true
 		}
 	}

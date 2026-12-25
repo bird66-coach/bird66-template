@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"mentor.example/server/app"
+	"mentor.example/server/transport/surface"
 )
 
 // The Vendors and processors tab: the parties this instance reaches and the processor terms
@@ -59,7 +60,7 @@ type optionBody struct {
 func (g *group) processors(w http.ResponseWriter, r *http.Request) {
 	p, err := g.Processors(r.Context())
 	if err != nil {
-		refuse(w, http.StatusServiceUnavailable, "store_unavailable")
+		surface.Refuse(w, http.StatusServiceUnavailable, "store_unavailable")
 		return
 	}
 	body := processorsBody{
@@ -77,15 +78,15 @@ func (g *group) processors(w http.ResponseWriter, r *http.Request) {
 		body.Options = append(body.Options, optionBody(o))
 	}
 	body.Limits.Records, body.Limits.Name, body.Limits.TermsVersion = p.Limits.Records, p.Limits.Name, p.Limits.TermsVersion
-	reply(w, body)
+	surface.Reply(w, body)
 }
 
 // saveProcessor saves one party's record, or with a null record removes it. Every object has
 // exactly its own keys: a key left out would otherwise be read as an answer taken back. Of a key given twice the last is read.
 func (g *group) saveProcessor(w http.ResponseWriter, r *http.Request) {
 	var raw json.RawMessage
-	if !decode(r, &raw) {
-		refuse(w, http.StatusBadRequest, "bad_request")
+	if !surface.Decode(r, &raw) {
+		surface.Refuse(w, http.StatusBadRequest, "bad_request")
 		return
 	}
 	var parent, field string
@@ -101,7 +102,7 @@ func (g *group) saveProcessor(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	if !ok {
-		refuse(w, http.StatusBadRequest, "bad_request")
+		surface.Refuse(w, http.StatusBadRequest, "bad_request")
 		return
 	}
 	g.save(w, r, parent, app.Change{Field: field, Processor: &change})

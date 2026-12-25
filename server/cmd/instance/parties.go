@@ -23,7 +23,7 @@ func partiesInUse(cfg config.Config) []core.Party {
 		}
 	}
 	if cfg.Console.Enabled() {
-		parties = append(parties, core.Party{Role: core.RoleMailRelay, Host: cfg.Console.Mail.Host})
+		parties = append(parties, relayParty(cfg))
 	}
 	return parties
 }
@@ -36,6 +36,11 @@ func modelParty(cfg config.Config) core.Party {
 		}
 	}
 	return core.Party{}
+}
+
+// relayParty is the mail relay, which carries the operator's codes and the members'.
+func relayParty(cfg config.Config) core.Party {
+	return core.Party{Role: core.RoleMailRelay, Host: cfg.Console.Mail.Host}
 }
 
 // hostName is an endpoint's host as the allow-list holds it: in lower case, with no port and

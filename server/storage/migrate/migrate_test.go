@@ -805,6 +805,10 @@ func (f fixture) wantPrivileges(t *testing.T) []string {
 		identity+" table operator_user INSERT",
 		identity+" table operator_credential SELECT",
 		identity+" table operator_credential INSERT",
+		identity+" table member SELECT",
+		identity+" table member INSERT",
+		identity+" table sealed_key SELECT",
+		identity+" table sealed_key INSERT",
 	)
 	for _, table := range sched.MemberLinkedTables() {
 		out = append(out, export+" table "+table+" SELECT", deletion+" table "+table+" DELETE")

@@ -8,13 +8,10 @@ package operator
 
 import (
 	"context"
-	"crypto/rand"
 	"crypto/subtle"
-	"encoding/base32"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math/big"
 	"strings"
 	"sync"
 	"time"
@@ -22,6 +19,7 @@ import (
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
 
+	"mentor.example/server/identity"
 	storeop "mentor.example/server/storage/operator"
 )
 
@@ -177,7 +175,7 @@ func (s *Service) SendCode(ctx context.Context) error {
 		s.mu.Unlock()
 		return ErrRateLimited
 	}
-	code, err := digits(6)
+	code, err := identity.Digits(6)
 	if err != nil {
 		s.mu.Unlock()
 		return err
@@ -226,7 +224,7 @@ func (s *Service) VerifyCode(code string) (string, error) {
 		return "", ErrCodeWrong
 	}
 	s.code = nil
-	ticket, err := randomID()
+	ticket, err := identity.NewID()
 	if err != nil {
 		return "", err
 	}
@@ -252,7 +250,7 @@ func (s *Service) BeginRegistration(ctx context.Context, ticket string) (json.Ra
 	op, err := s.store.Operator(ctx)
 	switch {
 	case errors.Is(err, storeop.ErrNoOperator):
-		id, err := randomID()
+		id, err := identity.NewID()
 		if err != nil {
 			return nil, "", err
 		}
@@ -416,7 +414,7 @@ func (s *Service) startCeremony(options any, c ceremony) (json.RawMessage, strin
 	if err != nil {
 		return nil, "", ErrCeremony
 	}
-	id, err := randomID()
+	id, err := identity.NewID()
 	if err != nil {
 		return nil, "", err
 	}
@@ -446,7 +444,7 @@ func (s *Service) takeCeremony(id string) (ceremony, bool) {
 }
 
 func (s *Service) startSession(operatorID string) (string, error) {
-	id, err := randomID()
+	id, err := identity.NewID()
 	if err != nil {
 		return "", err
 	}
@@ -506,28 +504,3 @@ func (u *user) WebAuthnID() []byte                         { return u.id }
 func (u *user) WebAuthnName() string                       { return u.name }
 func (u *user) WebAuthnDisplayName() string                { return u.name }
 func (u *user) WebAuthnCredentials() []webauthn.Credential { return u.creds }
-
-// encoding is lowercase base32 without padding, the identifier convention.
-var encoding = base32.NewEncoding("abcdefghijklmnopqrstuvwxyz234567").WithPadding(base32.NoPadding)
-
-// randomID is 128 random bits in lowercase base32.
-func randomID() (string, error) {
-	b := make([]byte, 16)
-	if _, err := rand.Read(b); err != nil {
-		return "", fmt.Errorf("operator: random: %w", err)
-	}
-	return encoding.EncodeToString(b), nil
-}
-
-// digits is n uniformly random decimal digits.
-func digits(n int) (string, error) {
-	var b strings.Builder
-	for range n {
-		d, err := rand.Int(rand.Reader, big.NewInt(10))
-		if err != nil {
-			return "", fmt.Errorf("operator: random: %w", err)
-		}
-		b.WriteByte(byte('0' + d.Int64()))
-	}
-	return b.String(), nil
-}

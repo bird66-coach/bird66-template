@@ -59,7 +59,7 @@ func newConsoleBench(t *testing.T) *consoleBench {
 	}
 	b.pack = ps.pack
 	b.pub = newPublishing(context.Background(), always, cfg, b.hub.URL, store, ps, &app.Served{}, testLexicon(t), instanceBuild, time.Now, log)
-	b.h = routes(cfg, draftDoor{}, store, ps, testLexicon(t), b.pub, false, func() error { return nil }, time.Now, log)
+	b.h = routes(cfg, draftDoor{}, nil, store, ps, testLexicon(t), b.pub, false, func() error { return nil }, time.Now, log)
 	return b
 }
 
@@ -362,6 +362,7 @@ func everyVariable(t *testing.T) {
 		"INSTANCE_CONSOLE_ORIGIN": consoleOrigin, "INSTANCE_OPERATOR_EMAIL": "operator@example.test", "INSTANCE_MAIL_HOST": "mail.example.test",
 		"INSTANCE_MAIL_PORT": "587", "INSTANCE_MAIL_TLS": config.DefaultMailTLS, "INSTANCE_MAIL_USERNAME": "sender",
 		"INSTANCE_MAIL_PASSWORD": "placeholder-credential", "INSTANCE_MAIL_FROM": "console@example.test",
+		"INSTANCE_APP_ORIGIN": "https://app.example.test", "INSTANCE_CLIENT_IP_HEADER": "X-Real-IP",
 	}
 	for _, name := range config.Variables().Instance {
 		if v, ok := values[name]; ok {

@@ -130,6 +130,8 @@ var refusals = []struct{ name, value string }{
 	{"INSTANCE_MAIL_PORT", "0"},
 	{"INSTANCE_MAIL_TLS", "none"},
 	{"INSTANCE_MAIL_FROM", "not an address"},
+	{"INSTANCE_APP_ORIGIN", "ftp://app.example.test"},
+	{"INSTANCE_CLIENT_IP_HEADER", "X Real IP"},
 }
 
 func TestEachRefusedValueIsInvalid(t *testing.T) {
@@ -159,6 +161,8 @@ var echoes = []struct{ name, value string }{
 	// A password with no username: the plant is the password.
 	{"INSTANCE_MAIL_PASSWORD", "ECHO-0022"},
 	{"INSTANCE_MAIL_FROM", "ECHO-0023"},
+	{"INSTANCE_APP_ORIGIN", "ftp://ECHO-0024.example.test"},
+	{"INSTANCE_CLIENT_IP_HEADER", "ECHO-0025:"},
 }
 
 func TestNoErrorHoldsTheValueItRefused(t *testing.T) {
