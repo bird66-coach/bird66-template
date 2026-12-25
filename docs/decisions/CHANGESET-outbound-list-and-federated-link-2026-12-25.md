@@ -2,7 +2,9 @@
 
 **Date:** 25 December 2026
 **Prepared by:** the agent, in Story 4.4's create step (`_bmad-output/implementation-artifacts/4-4-host-platforms-and-federation-use-the-instances-identity-provider.md`, facts 5 and 6)
-**Status:** APPROVED UNDER DELEGATION (owner's instruction of 24 December 2026), awaiting the owner's ratification. Not yet applied: Story 4.4's development applies it at task A0, with its checks.
+**Status:** APPLIED 25 December 2026, under delegation (owner's instruction of 24 December 2026), awaiting the owner's ratification. Applied by Story 4.4's development at task A0: Edits 1 and 3 in this tree; Edit 2 in the archive, commit 5b0aa93, not pushed; the checks below printed their counts.
+
+Before that: APPROVED UNDER DELEGATION (owner's instruction of 24 December 2026), awaiting the owner's ratification. Not yet applied: Story 4.4's development applies it at task A0, with its checks.
 **Authority:** the owner's standing instructions of 24 December 2026 to every unattended session: a changeset a story needs is written by its create step with this status and applied by its development, and the owner ratifies or overturns it afterwards. The edits are to the architecture spine's AD-4, to Appendix C of the archived PRD, and to `server/storage/schema/sql/schedule.json`, its machine-readable copy.
 
 This file names no other business and not the owner (D-15; CCR-59).

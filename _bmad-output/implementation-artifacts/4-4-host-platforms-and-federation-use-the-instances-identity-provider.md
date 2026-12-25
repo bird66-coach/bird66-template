@@ -4,7 +4,7 @@ baseline_commit: 1c9638b
 
 # Story 4.4: Host platforms and federation use the instance's identity provider
 
-Status: ready-for-dev
+Status: in-progress
 
 <!-- Created 25 December 2026 by bmad-create-story, in an unattended session, against 1c9638b, which is `main` after Story 4.3's create step (#27). Every cite is against 1c9638b unless it names the archive, which is read at its own `main`, 855e1b3.
 

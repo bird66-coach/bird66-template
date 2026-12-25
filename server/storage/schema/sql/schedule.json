@@ -32,7 +32,7 @@
         "host issuer",
         "opaque host member identifier → member identifier"
       ],
-      "permitted_by": "D-1"
+      "permitted_by": "D-1, D-11"
     },
     {
       "row": "Record: member turns",

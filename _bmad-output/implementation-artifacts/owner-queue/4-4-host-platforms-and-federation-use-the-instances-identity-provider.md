@@ -23,11 +23,13 @@ Four things to know:
 
 ## Changesets to ratify
 
-1. `docs/decisions/CHANGESET-outbound-list-and-federated-link-2026-12-25.md`. Three edits, none applied yet. The architecture's list of hosts the instance may call takes in the platforms and the provider you register in the console. The schedule's Host link row names D-11 beside D-1, in the archived PRD and in the schedule file, so that it covers a member who came through your provider. If you do not ratify it, the file says what to put back.
+1. `docs/decisions/CHANGESET-outbound-list-and-federated-link-2026-12-25.md`. Three edits, applied on 25 December 2026 by the development step and awaiting your ratification. The architecture's list of hosts the instance may call takes in the platforms and the provider you register in the console. The schedule's Host link row names D-11 beside D-1, in the archived PRD and in the schedule file, so that it covers a member who came through your provider. If you do not ratify it, the file says what to put back.
 
 ## Acts waiting
 
-None of this story's own. The member app needs its own address first: act 1 in `owner-queue/4-2-members-sign-in-with-an-emailed-code.md`.
+1. **Push the archive.** The changeset's second edit and one line in the architecture's change log are one commit there, 5b0aa93, made on its `main` and not pushed.
+
+The member app needs its own address first: act 1 in `owner-queue/4-2-members-sign-in-with-an-emailed-code.md`.
 
 ## Tests waiting
 
