@@ -47,8 +47,8 @@ func dec(t *testing.T, s string) string {
 
 func TestTheToken(t *testing.T) {
 	w, token := signedIn(t)
-	live := w.store.Keys[0]
-	key := ed25519.NewKeyFromSeed(live.Seed)
+	live := w.store.Keys[storemember.SignInToken][0]
+	key := ed25519.NewKeyFromSeed(live.Private)
 	parts := strings.Split(token, ".")
 	if got, want := dec(t, parts[0]), `{"alg":"EdDSA","typ":"sign-in+jwt","kid":"`+live.ID+`"}`; got != want {
 		t.Errorf("the header is %s, want %s", got, want)
@@ -158,8 +158,8 @@ func TestTheTokenNeedsItsMember(t *testing.T) {
 		t.Errorf("a store that fails before the keys are read: %v, want ErrUnavailable", err)
 	}
 	fresh.store.Err = nil
-	if _, err := fresh.Check(t.Context(), token); !errors.Is(err, ErrSignedOut) || len(fresh.store.Keys) != 0 {
-		t.Errorf("a token where no key was ever made: %v, with %d keys", err, len(fresh.store.Keys))
+	if _, err := fresh.Check(t.Context(), token); !errors.Is(err, ErrSignedOut) || len(fresh.store.Keys[storemember.SignInToken]) != 0 {
+		t.Errorf("a token where no key was ever made: %v, with %d keys", err, len(fresh.store.Keys[storemember.SignInToken]))
 	}
 }
 
@@ -208,7 +208,7 @@ func TestTheSigningKey(t *testing.T) {
 	if err := super.QueryRowContext(ctx, `SELECT private_key_sealed FROM sealed_key`).Scan(&sealed); err != nil {
 		t.Fatal(err)
 	}
-	seed := (*first.keys.Load())[0].key.Seed()
+	seed := (*first.Keys.held.Load())[0].Key.key.Seed()
 	if bytes.Contains(sealed, seed) || len(sealed) <= len(seed) {
 		t.Error("the column holds the seed in the clear")
 	}
@@ -228,17 +228,18 @@ func TestTheSigningKey(t *testing.T) {
 	}
 
 	// Beside a newer key the older still verifies; once retired it does not.
-	newer, err := newKey(second.clock().Add(time.Hour))
+	newer, err := second.Keys.fresh()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := real.AddSigningKey(ctx, newer); err != nil {
+	newer.CreatedAt = newer.CreatedAt.Add(time.Hour)
+	if err := real.AddSigningKey(ctx, storemember.SignInToken, newer); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := over().Check(ctx, tokens[0]); err != nil {
 		t.Errorf("the older key, still live: %v", err)
 	}
-	if _, err := super.ExecContext(ctx, `UPDATE sealed_key SET retired_at = now() WHERE key_id = $1`, id); err != nil {
+	if _, err := super.ExecContext(ctx, `UPDATE sealed_key SET retired_at = '2026-12-25T00:00:00Z', retirement_seq = 1 WHERE key_id = $1`, id); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := over().Check(ctx, tokens[0]); !errors.Is(err, ErrSignedOut) {

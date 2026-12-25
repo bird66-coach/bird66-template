@@ -13,15 +13,16 @@ import (
 	storemember "mentor.example/server/storage/member"
 )
 
-// Store is the member rows, the passkeys and the sign-in keys, in memory. Calls counts every statement,
+// Store is the member rows, the passkeys, the links and the signing keys, in memory. Calls counts every statement,
 // and Err, when set, is what each returns. ErrOf is LoginIdentifierOf's alone. Hold, when set, keeps ByLogin waiting until it is
 // closed, and Entered hears of each that waits. Lose, when set, is the row another sign-in
-// makes just before Create. While a service is using the store, a test changes it in Set.
+// makes just before Create or CreateLinked. While a service is using the store, a test changes it in Set.
 type Store struct {
 	mu      sync.Mutex
 	Rows    map[storemember.LoginIdentifier]storemember.MemberID
 	Names   map[storemember.MemberID]storemember.Pseudonym
-	Keys    []storemember.SigningKey
+	Links   map[storemember.HostIdentity]storemember.MemberID
+	Keys    map[storemember.KeyPurpose][]storemember.SigningKey // the newest first
 	Passes  map[storemember.MemberID][]storemember.Passkey
 	Calls   int
 	Err     error
@@ -34,6 +35,7 @@ type Store struct {
 // New is a store that holds nothing.
 func New() *Store {
 	return &Store{Rows: map[storemember.LoginIdentifier]storemember.MemberID{}, Names: map[storemember.MemberID]storemember.Pseudonym{},
+		Links: map[storemember.HostIdentity]storemember.MemberID{}, Keys: map[storemember.KeyPurpose][]storemember.SigningKey{},
 		Passes: map[storemember.MemberID][]storemember.Passkey{}, Entered: make(chan struct{}, 100)}
 }
 
@@ -79,29 +81,100 @@ func (f *Store) Exists(_ context.Context, id storemember.MemberID) (bool, error)
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.Calls++
-	for _, there := range f.Rows {
-		if there == id {
-			return true, f.Err
-		}
-	}
-	return false, f.Err
+	_, there := f.loginOf(id)
+	return there, f.Err
 }
 
-func (f *Store) SigningKeys(context.Context) ([]storemember.SigningKey, error) {
+func (f *Store) SigningKeys(_ context.Context, purpose storemember.KeyPurpose, at time.Time) ([]storemember.SigningKey, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.Calls++
-	return append([]storemember.SigningKey(nil), f.Keys...), f.Err
+	var out []storemember.SigningKey
+	for _, k := range f.Keys[purpose] {
+		if k.RetiredAt.IsZero() || k.RetiredAt.After(at) {
+			out = append(out, k)
+		}
+	}
+	return out, f.Err
 }
 
-func (f *Store) AddSigningKey(_ context.Context, k storemember.SigningKey) error {
+func (f *Store) AddSigningKey(_ context.Context, purpose storemember.KeyPurpose, k storemember.SigningKey) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.Calls++
 	if f.Err != nil {
 		return f.Err
 	}
-	f.Keys = append([]storemember.SigningKey{k}, f.Keys...)
+	f.Keys[purpose] = append([]storemember.SigningKey{k}, f.Keys[purpose]...)
+	return nil
+}
+
+// RotateSigningKey, RetireSigningKey, ByHostIdentity and CreateLinked are storage/member's.
+func (f *Store) RotateSigningKey(_ context.Context, purpose storemember.KeyPurpose, k storemember.SigningKey, now, until time.Time) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.Calls++
+	held := f.Keys[purpose]
+	switch {
+	case f.Err != nil:
+		return f.Err
+	case len(held) == 0:
+		return storemember.ErrNoKey
+	}
+	for _, old := range held {
+		if old.RetiredAt.After(now) {
+			return storemember.ErrRotationInHand
+		}
+	}
+	held[0].RetiredAt = until
+	f.Keys[purpose] = append([]storemember.SigningKey{k}, held...)
+	return nil
+}
+
+func (f *Store) RetireSigningKey(_ context.Context, purpose storemember.KeyPurpose, now time.Time) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.Calls++
+	if f.Err != nil {
+		return f.Err
+	}
+	for i, old := range f.Keys[purpose] {
+		if old.RetiredAt.After(now) {
+			f.Keys[purpose][i].RetiredAt = now
+			return nil
+		}
+	}
+	return storemember.ErrNothingToRetire
+}
+
+func (f *Store) ByHostIdentity(_ context.Context, who storemember.HostIdentity) (storemember.MemberID, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.Calls++
+	if f.Err != nil {
+		return "", f.Err
+	}
+	id, ok := f.Links[who]
+	if !ok {
+		return "", storemember.ErrNoMember
+	}
+	return id, nil
+}
+
+func (f *Store) CreateLinked(_ context.Context, id storemember.MemberID, who storemember.HostIdentity, p storemember.Pseudonym, _ time.Time) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.Calls++
+	if f.Err != nil {
+		return f.Err
+	}
+	if f.Lose != "" {
+		f.Links[who] = f.Lose
+	}
+	if _, there := f.Links[who]; there {
+		return storemember.ErrLinkTaken
+	}
+	f.Links[who], f.Names[id] = id, p
 	return nil
 }
 
@@ -126,6 +199,11 @@ func (f *Store) loginOf(id storemember.MemberID) (storemember.LoginIdentifier, b
 	for login, of := range f.Rows {
 		if of == id {
 			return login, true
+		}
+	}
+	for _, of := range f.Links {
+		if of == id {
+			return "", true
 		}
 	}
 	return "", false

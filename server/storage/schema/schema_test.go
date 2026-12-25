@@ -190,8 +190,10 @@ func TestTheFirstMigrationIsTheTrackingTable(t *testing.T) {
 // default, the four logs' protections from 0003 and 0004 (their bounds, their three triggers
 // each and the eight functions), and the revision tables' from 0005 (the five foreign keys,
 // the eight CHECKs, the eleven triggers and the guard's one function), 0006 (two CHECKs),
-// 0007 (one CHECK, one function and its one index), 0008 (two CHECKs), 0009 (two CHECKs) and 0010
-// (five CHECKs, on the member row and the sealed keys), and nothing else. So no CHECK, default, function,
+// 0007 (one CHECK, one function and its one index), 0008 (two CHECKs), 0009 (two CHECKs), 0010
+// (five CHECKs, on the member row and the sealed keys), 0011 (two CHECKs and a foreign key, on
+// a passkey) and 0012 (three CHECKs, a foreign key, two functions and one trigger, on the host
+// link and the sealed keys), and nothing else. So no CHECK, default, function,
 // trigger or type of the chain that stood here before comes back (FR-3), and no other
 // index stands beside the keys' own. The gate holds the tables and
 // their columns to the schedule, and the isolation gate the functions, the triggers and the
@@ -234,7 +236,8 @@ func TestTheChainHoldsOnlyTablesAndKeys(t *testing.T) {
 
 	same("functions", strs(`SELECT proname FROM pg_proc WHERE pronamespace = {ns} ORDER BY proname COLLATE "C"`), []string{
 		"append_consent_record", "append_event_log", "append_safety_log", "append_suppression_log",
-		"log_chain", "log_refuse", "log_row_hash", "revision_guard", "revision_was_served", "verify_chain",
+		"log_chain", "log_refuse", "log_row_hash", "next_revocation_seq", "revision_guard", "revision_was_served",
+		"sealed_key_guard", "verify_chain",
 	})
 	var triggers []string
 	for _, log := range []string{"consent_record", "event_log", "safety_log", "suppression_log"} {
@@ -242,7 +245,7 @@ func TestTheChainHoldsOnlyTablesAndKeys(t *testing.T) {
 			triggers = append(triggers, log+"."+tg)
 		}
 	}
-	triggers = append(triggers, "revision.guard", "revision.refuse_row", "revision.refuse_statement")
+	triggers = append(triggers, "revision.guard", "revision.refuse_row", "revision.refuse_statement", "sealed_key.guard")
 	for _, table := range []string{"configuration_file", "content_file", "overlay_file", "processor_terms_file"} {
 		triggers = append(triggers, table+".refuse_row", table+".refuse_statement")
 	}
@@ -257,9 +260,9 @@ func TestTheChainHoldsOnlyTablesAndKeys(t *testing.T) {
 	// contype 'n' keeps this true on Postgres 18, which records NOT NULL as constraints.
 	// Every text column of a log carries one bound; revision, content_file, configuration_file,
 	// overlay_file and processor_terms_file carry the vocabulary of their first writer, and so do
-	// member, member_credential and sealed_key; nothing else carries a CHECK. The foreign keys
-	// are the five that tie a revision to its parent and each file to its revision, and the one
-	// that ties a passkey to its member.
+	// member, member_credential, host_link and sealed_key; nothing else carries a CHECK. The
+	// foreign keys are the five that tie a revision to its parent and each file to its revision,
+	// and the two that tie a passkey and a host link to their member.
 	var bounds []string
 	for _, b := range []string{
 		"consent_record_chain_hash", "consent_record_consent_kind", "consent_record_consent_pseudonym",
@@ -277,6 +280,7 @@ func TestTheChainHoldsOnlyTablesAndKeys(t *testing.T) {
 	}
 	for _, b := range []string{
 		"configuration_file_path", "configuration_file_sha256", "content_file_path", "content_file_sha256",
+		"host_link_host_issuer", "host_link_host_member_id",
 		"member_credential_credential_id", "member_credential_public_key",
 		"member_login_identifier", "member_member_id", "member_pseudonym",
 		"overlay_file_path", "overlay_file_sha256",
@@ -288,11 +292,12 @@ func TestTheChainHoldsOnlyTablesAndKeys(t *testing.T) {
 		bounds = append(bounds, b+"_bound c")
 	}
 	for _, k := range []string{
-		"configuration_file_revision_id", "content_file_revision_id", "member_credential_member_id",
+		"configuration_file_revision_id", "content_file_revision_id", "host_link_member_id", "member_credential_member_id",
 		"overlay_file_revision_id", "processor_terms_file_revision_id", "revision_parent_id",
 	} {
 		bounds = append(bounds, k+"_fkey f")
 	}
+	bounds = append(bounds, "sealed_key_retirement_whole c")
 	sort.Strings(bounds)
 	same("constraints other than keys", strs(`SELECT conname || ' ' || contype::text FROM pg_constraint WHERE connamespace = {ns} AND contype NOT IN ('p', 'u', 'n') ORDER BY conname COLLATE "C"`), bounds)
 	same("indexes other than the keys' own", strs(`SELECT i.relname FROM pg_class i WHERE i.relnamespace = {ns} AND i.relkind IN ('i', 'I')

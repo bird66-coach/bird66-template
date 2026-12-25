@@ -14,9 +14,10 @@
 //     enabled always, with no WHEN clause and no column list, calling the schema's own
 //     function;
 //   - a revision carries exactly its guard and its two refusing triggers, and each of the
-//     four file tables its two, held the same way, and no other table carries a trigger;
-//   - the schema holds exactly the eight functions of 0003, the guard of 0005 and the one
-//     question of 0007, with their signatures, owners, definer flags and settings;
+//     four file tables its two, a sealed key its guard, held the same way, and no other table
+//     carries a trigger;
+//   - the schema holds exactly the eight functions of 0003, the guard of 0005, the one
+//     question of 0007, and the number and the guard of 0012, with their signatures, owners, definer flags and settings;
 //   - every text column of a log carries one bound of its column's class, and no log
 //     column has a type that could hold text unbounded, so no log holds free text;
 //   - no role the migration creates is privileged, or outside the shape the tests use.
@@ -261,6 +262,11 @@ func Expected(prefix, schemaName string, sched schedule.Schedule) Matrix {
 	add(roles.Identity, "table", "member_credential", "INSERT")
 	add(roles.Identity, "table", "sealed_key", "SELECT")
 	add(roles.Identity, "table", "sealed_key", "INSERT")
+	add(roles.Identity, "column", "sealed_key.retired_at", "UPDATE")
+	add(roles.Identity, "column", "sealed_key.retirement_seq", "UPDATE")
+	add(roles.Identity, "routine", "next_revocation_seq", "EXECUTE")
+	add(roles.Identity, "table", "host_link", "SELECT")
+	add(roles.Identity, "table", "host_link", "INSERT")
 	for _, t := range sched.MemberLinkedTables() {
 		add(roles.Export, "table", t, "SELECT")
 		add(roles.Deletion, "table", t, "DELETE")
@@ -649,7 +655,8 @@ var logTriggers = []expectedTrigger{
 }
 
 // tableTriggers are the triggers of each table that is not a log and carries any: a
-// revision's rows change by status alone, and a file of one never.
+// revision's rows change by status alone, a file of one never, and a key's retirement only
+// forward.
 var tableTriggers = map[string][]expectedTrigger{
 	"revision": {
 		{"guard", "revision_guard", 23, false},        // BEFORE INSERT OR UPDATE FOR EACH ROW
@@ -660,6 +667,9 @@ var tableTriggers = map[string][]expectedTrigger{
 	"configuration_file":   fileTriggers,
 	"processor_terms_file": fileTriggers,
 	"overlay_file":         fileTriggers,
+	"sealed_key": {
+		{"guard", "sealed_key_guard", 19, false}, // BEFORE UPDATE FOR EACH ROW
+	},
 }
 
 var fileTriggers = []expectedTrigger{
@@ -667,16 +677,16 @@ var fileTriggers = []expectedTrigger{
 	{"refuse_statement", "log_refuse", 58, false},
 }
 
-// expectedFunction is one function the chain makes: 0003's eight, 0005's guard and 0007's
-// question.
+// expectedFunction is one function the chain makes: 0003's eight, 0005's guard, 0007's
+// question, and 0012's number and guard.
 type expectedFunction struct {
 	arguments, result string
 	definer, utc      bool
 	bounded           bool // it bounds its lock wait
 }
 
-// lockTimeout is the chain trigger's bound on its wait for the log's lock, as proconfig
-// holds it.
+// lockTimeout is the bound the chain trigger and the revocation number put on their wait for
+// a lock, as proconfig holds it.
 const lockTimeout = "lock_timeout=5s"
 
 var functions = map[string]expectedFunction{
@@ -685,6 +695,8 @@ var functions = map[string]expectedFunction{
 	"log_refuse":   {"", "trigger", false, false, false},
 	// The guard is no definer and sets nothing, as log_refuse is and does.
 	"revision_guard":      {"", "trigger", false, false, false},
+	"sealed_key_guard":    {"", "trigger", false, false, false},
+	"next_revocation_seq": {"", "bigint", true, false, true},
 	"revision_was_served": {"p_revision_id text, p_prompt_hash text", "boolean", true, false, false},
 	"append_event_log": {"p_pseudonym text, p_session_id text, p_event_type text, p_modality text, p_version text, p_prompt_hash text, p_pack_hash text",
 		"void", true, false, false},
@@ -825,13 +837,13 @@ func Compare(cat Catalogue, want Matrix) []Finding {
 		}
 	}
 
-	// Functions: exactly the nine.
+	// Functions: exactly the chain's.
 	defined := map[string]int{}
 	for _, f := range cat.Functions {
 		defined[f.Name]++
 		exp, ok := functions[f.Name]
 		if !ok {
-			add(Function, "", f.Name, "", "not one of the nine functions")
+			add(Function, "", f.Name, "", "not one of the chain's functions")
 			continue
 		}
 		var cfg []string

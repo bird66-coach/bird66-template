@@ -93,7 +93,8 @@ func TestTheMemberStore(t *testing.T) {
 
 	for _, stmt := range []string{
 		`UPDATE member SET login_identifier = 'x'`, `DELETE FROM member`,
-		`UPDATE sealed_key SET retired_at = now()`, `DELETE FROM sealed_key`,
+		`UPDATE sealed_key SET purpose = 'id_token'`, `DELETE FROM sealed_key`,
+		`UPDATE sealed_key SET private_key_sealed = '\x00'`, `UPDATE host_link SET member_id = 'x'`, `DELETE FROM host_link`,
 	} {
 		_, err := identity.ExecContext(ctx, stmt)
 		var pg *pgconn.PgError
@@ -122,19 +123,19 @@ func TestTheSigningKeysAreSealed(t *testing.T) {
 	super, identity, s := setup(t)
 	ctx := context.Background()
 	at := time.Date(2026, 12, 25, 1, 2, 3, 0, time.UTC)
-	if keys, err := s.SigningKeys(ctx); err != nil || len(keys) != 0 {
+	if keys, err := s.SigningKeys(ctx, SignInToken, at); err != nil || len(keys) != 0 {
 		t.Fatalf("SigningKeys on an empty table = %v, %v", keys, err)
 	}
-	older := SigningKey{ID: id("a"), Seed: bytes.Repeat([]byte{7}, 32), CreatedAt: at}
-	newer := SigningKey{ID: id("b"), Seed: bytes.Repeat([]byte{8}, 32), CreatedAt: at.Add(time.Hour)}
-	retired := SigningKey{ID: id("c"), Seed: bytes.Repeat([]byte{9}, 32), CreatedAt: at.Add(2 * time.Hour)}
+	older := SigningKey{ID: id("a"), Private: bytes.Repeat([]byte{7}, 32), CreatedAt: at}
+	newer := SigningKey{ID: id("b"), Private: bytes.Repeat([]byte{8}, 32), CreatedAt: at.Add(time.Hour)}
+	retired := SigningKey{ID: id("c"), Private: bytes.Repeat([]byte{9}, 32), CreatedAt: at.Add(2 * time.Hour)}
 	for _, k := range []SigningKey{older, newer, retired} {
-		if err := s.AddSigningKey(ctx, k); err != nil {
+		if err := s.AddSigningKey(ctx, SignInToken, k); err != nil {
 			t.Fatal(err)
 		}
 	}
 	for _, stmt := range []string{
-		`UPDATE sealed_key SET retired_at = now() WHERE key_id = '` + retired.ID + `'`,
+		`UPDATE sealed_key SET retired_at = '2026-12-25T01:02:03Z', retirement_seq = 1 WHERE key_id = '` + retired.ID + `'`,
 		// Another purpose's key is not this store's to read: it would not even open here.
 		`INSERT INTO sealed_key (key_id, purpose, private_key_sealed, created_at) VALUES ('` + id("d") + `', 'id_token', '\x00', now())`,
 	} {
@@ -146,15 +147,15 @@ func TestTheSigningKeysAreSealed(t *testing.T) {
 	if err := super.QueryRowContext(ctx, `SELECT private_key_sealed FROM sealed_key WHERE key_id = $1`, older.ID).Scan(&sealed); err != nil {
 		t.Fatal(err)
 	}
-	if bytes.Contains(sealed, older.Seed) {
+	if bytes.Contains(sealed, older.Private) {
 		t.Error("the column holds the seed in the clear")
 	}
-	keys, err := s.SigningKeys(ctx)
+	keys, err := s.SigningKeys(ctx, SignInToken, at)
 	if err != nil || len(keys) != 2 || keys[0].ID != newer.ID || keys[1].ID != older.ID ||
-		!bytes.Equal(keys[0].Seed, newer.Seed) || !bytes.Equal(keys[1].Seed, older.Seed) {
+		!bytes.Equal(keys[0].Private, newer.Private) || !bytes.Equal(keys[1].Private, older.Private) {
 		t.Fatalf("SigningKeys = %d keys, %v; want the two live ones, the newest first", len(keys), err)
 	}
-	if _, err := New(identity, secret.Secrets{Current: []byte("ANOTHER-SECRET-0001-xxxxxxxxxxxxxxxxxxxx")}).SigningKeys(ctx); !errors.Is(err, ErrStore) {
+	if _, err := New(identity, secret.Secrets{Current: []byte("ANOTHER-SECRET-0001-xxxxxxxxxxxxxxxxxxxx")}).SigningKeys(ctx, SignInToken, at); !errors.Is(err, ErrStore) {
 		t.Errorf("keys sealed under another secret: %v, want ErrStore", err)
 	}
 }

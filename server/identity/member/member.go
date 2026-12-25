@@ -1,9 +1,10 @@
 // Package member is the members' door: the six-digit code sent to an email address, the
-// passkey a member may add after it, and the signed token that keeps a member signed in.
+// passkey a member may add after it, the sign-in by the operator's own provider, and the signed
+// token that keeps a member signed in.
 //
 // Codes, challenges and every count live in this process's memory and nowhere else, so a
-// restart forgets them. The member row, its passkeys and the key that signs the token are
-// the only records written, through the identity role's store. No answer says whether an
+// restart forgets them. The member row, its passkeys and link, and the key that signs the token,
+// are the only records written, through the identity role's store. No answer says whether an
 // address has a member, and no log line carries an address, an internet address, a code, a
 // passkey, a token or a member.
 package member
@@ -101,13 +102,15 @@ type Settings struct {
 	Now func() time.Time
 }
 
-// store is the identity role's store over the member row, its passkeys and the sign-in keys.
+// store is the identity role's store over the member row, its passkeys and links, and the
+// sign-in keys.
 type store interface {
 	ByLogin(ctx context.Context, login storemember.LoginIdentifier) (storemember.MemberID, error)
 	Create(ctx context.Context, id storemember.MemberID, login storemember.LoginIdentifier, pseudonym storemember.Pseudonym, at time.Time) error
 	Exists(ctx context.Context, id storemember.MemberID) (bool, error)
-	SigningKeys(ctx context.Context) ([]storemember.SigningKey, error)
-	AddSigningKey(ctx context.Context, k storemember.SigningKey) error
+	ByHostIdentity(ctx context.Context, who storemember.HostIdentity) (storemember.MemberID, error)
+	CreateLinked(ctx context.Context, id storemember.MemberID, who storemember.HostIdentity, pseudonym storemember.Pseudonym, at time.Time) error
+	keyStore
 	LoginIdentifierOf(ctx context.Context, id storemember.MemberID) (storemember.LoginIdentifier, error)
 	PasskeyIDs(ctx context.Context, id storemember.MemberID) ([][]byte, error)
 	Passkey(ctx context.Context, id storemember.MemberID, credentialID []byte) (storemember.Passkey, error)
@@ -147,8 +150,8 @@ type Service struct {
 	pause    func(d time.Duration, until <-chan struct{})
 	digits   func(n int) (string, error)
 
-	keys   atomic.Pointer[[]signer]
-	keysMu sync.Mutex // held while the keys are read or made
+	// Keys are the keys that sign the sign-in token, which the console rotates.
+	Keys *Keys[signer]
 }
 
 // challenge is one emailed code and the browser that asked for it.
@@ -198,6 +201,7 @@ func New(s store, send Sender, set Settings) (*Service, error) {
 		stopped:    make(chan struct{}),
 		pause:      pause,
 		digits:     identity.Digits,
+		Keys:       NewKeys(s, signInKeys(), set.Log, set.Now),
 	}
 	d.lastSend.Store(int64(time.Second)) // until a mail has gone
 	return d, nil
@@ -454,7 +458,7 @@ func (s *Service) signIn(ctx context.Context, login storemember.LoginIdentifier,
 	return s.signedIn(ctx, id)
 }
 
-// signedIn returns a token for a member who has shown who they are, by code or by passkey:
+// signedIn returns a token for a member who has shown who they are, by code, passkey or host:
 // the token does not say which.
 func (s *Service) signedIn(ctx context.Context, id storemember.MemberID) (string, error) {
 	token, err := s.token(ctx, id)
