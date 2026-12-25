@@ -149,13 +149,13 @@ func appendOne(t *testing.T, x execer, log, pseudo string) {
 	t.Helper()
 	switch log {
 	case "event_log":
-		mustExec(t, x, `SELECT append_event_log($1, $2, 'session_started', 'voice', 'v1', $3, NULL)`, pseudo, pseudonym(t), digest(t))
+		mustExec(t, x, `SELECT append_event_log($1, $2, 'session_started', 'audio', 'v1', $3, NULL)`, pseudo, pseudonym(t), digest(t))
 	case "safety_log":
 		mustExec(t, x, `SELECT append_safety_log($1, 'risk_flagged', 'route.a', 'statement.one', 'AU', 'NSW')`, pseudo)
 	case "suppression_log":
 		mustExec(t, x, `SELECT append_suppression_log($1, 'rule.one')`, pseudo)
 	case "consent_record":
-		mustExec(t, x, `SELECT append_consent_record($1, 'processing', 'v1')`, pseudo)
+		mustExec(t, x, `SELECT append_consent_record($1, 'member_terms', 'v1')`, pseudo)
 	default:
 		t.Fatalf("no log %s", log)
 	}
@@ -190,7 +190,7 @@ func TestEachWriterAppendsAndNoWriterReadsItsLog(t *testing.T) {
 	}{
 		{conv, "event_log"}, {conv, "safety_log"}, {conv, "suppression_log"},
 		{console, "event_log"},
-		{identity, "consent_record"},
+		{identity, "event_log"}, {identity, "consent_record"},
 	}
 
 	// One transaction, as each writer in turn.
@@ -204,7 +204,7 @@ func TestEachWriterAppendsAndNoWriterReadsItsLog(t *testing.T) {
 		log  string
 		want chain
 	}{
-		{"event_log", sound(2)}, {"safety_log", sound(1)}, {"suppression_log", sound(1)}, {"consent_record", sound(1)},
+		{"event_log", sound(3)}, {"safety_log", sound(1)}, {"suppression_log", sound(1)}, {"consent_record", sound(1)},
 	} {
 		if got := verify(t, tx, c.log); got != c.want {
 			t.Errorf("verify_chain(%s) after the writers' appends = %v, want %v", c.log, got, c.want)
@@ -217,6 +217,17 @@ func TestEachWriterAppendsAndNoWriterReadsItsLog(t *testing.T) {
 	for _, w := range writers {
 		refusedAs(t, db, w.role, `SELECT count(*) FROM `+w.log)
 		refusedAs(t, db, w.role, `INSERT INTO `+w.log+` (chain_seq) VALUES (1)`)
+	}
+	// The key of a consent record is written by the identity role and read or changed by it never.
+	for _, stmt := range []string{
+		`SELECT count(*) FROM consent_key`,
+		`UPDATE consent_key SET retention_date = retention_date + 1`,
+		`DELETE FROM consent_key`,
+	} {
+		refusedAs(t, db, identity, stmt)
+	}
+	for _, role := range []string{conv, console} {
+		refusedAs(t, db, role, `SELECT * FROM front_door_events($1)`, pseudonym(t))
 	}
 	refusedAs(t, db, conv, `SELECT count(*) FROM safety_log`)
 	refusedAs(t, db, conv, `SELECT count(*) FROM suppression_log`)

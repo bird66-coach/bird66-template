@@ -192,8 +192,9 @@ func TestTheFirstMigrationIsTheTrackingTable(t *testing.T) {
 // the eight CHECKs, the eleven triggers and the guard's one function), 0006 (two CHECKs),
 // 0007 (one CHECK, one function and its one index), 0008 (two CHECKs), 0009 (two CHECKs), 0010
 // (five CHECKs, on the member row and the sealed keys), 0011 (two CHECKs and a foreign key, on
-// a passkey) and 0012 (three CHECKs, a foreign key, two functions and one trigger, on the host
-// link and the sealed keys), and nothing else. So no CHECK, default, function,
+// a passkey), 0012 (three CHECKs, a foreign key, two functions and one trigger, on the host
+// link and the sealed keys) and 0013 (two CHECKs, on the consent key, and one function with its
+// one index), and nothing else. So no CHECK, default, function,
 // trigger or type of the chain that stood here before comes back (FR-3), and no other
 // index stands beside the keys' own. The gate holds the tables and
 // their columns to the schedule, and the isolation gate the functions, the triggers and the
@@ -236,7 +237,7 @@ func TestTheChainHoldsOnlyTablesAndKeys(t *testing.T) {
 
 	same("functions", strs(`SELECT proname FROM pg_proc WHERE pronamespace = {ns} ORDER BY proname COLLATE "C"`), []string{
 		"append_consent_record", "append_event_log", "append_safety_log", "append_suppression_log",
-		"log_chain", "log_refuse", "log_row_hash", "next_revocation_seq", "revision_guard", "revision_was_served",
+		"front_door_events", "log_chain", "log_refuse", "log_row_hash", "next_revocation_seq", "revision_guard", "revision_was_served",
 		"sealed_key_guard", "verify_chain",
 	})
 	var triggers []string
@@ -260,7 +261,7 @@ func TestTheChainHoldsOnlyTablesAndKeys(t *testing.T) {
 	// contype 'n' keeps this true on Postgres 18, which records NOT NULL as constraints.
 	// Every text column of a log carries one bound; revision, content_file, configuration_file,
 	// overlay_file and processor_terms_file carry the vocabulary of their first writer, and so do
-	// member, member_credential, host_link and sealed_key; nothing else carries a CHECK. The
+	// member, member_credential, host_link, sealed_key and consent_key; nothing else carries a CHECK. The
 	// foreign keys are the five that tie a revision to its parent and each file to its revision,
 	// and the two that tie a passkey and a host link to their member.
 	var bounds []string
@@ -279,7 +280,8 @@ func TestTheChainHoldsOnlyTablesAndKeys(t *testing.T) {
 		bounds = append(bounds, b+"_bound c")
 	}
 	for _, b := range []string{
-		"configuration_file_path", "configuration_file_sha256", "content_file_path", "content_file_sha256",
+		"configuration_file_path", "configuration_file_sha256", "consent_key_consent_pseudonym",
+		"content_file_path", "content_file_sha256",
 		"host_link_host_issuer", "host_link_host_member_id",
 		"member_credential_credential_id", "member_credential_public_key",
 		"member_login_identifier", "member_member_id", "member_pseudonym",
@@ -297,11 +299,11 @@ func TestTheChainHoldsOnlyTablesAndKeys(t *testing.T) {
 	} {
 		bounds = append(bounds, k+"_fkey f")
 	}
-	bounds = append(bounds, "sealed_key_retirement_whole c")
+	bounds = append(bounds, "consent_key_one_identity c", "sealed_key_retirement_whole c")
 	sort.Strings(bounds)
 	same("constraints other than keys", strs(`SELECT conname || ' ' || contype::text FROM pg_constraint WHERE connamespace = {ns} AND contype NOT IN ('p', 'u', 'n') ORDER BY conname COLLATE "C"`), bounds)
 	same("indexes other than the keys' own", strs(`SELECT i.relname FROM pg_class i WHERE i.relnamespace = {ns} AND i.relkind IN ('i', 'I')
-		AND NOT EXISTS (SELECT 1 FROM pg_constraint k WHERE k.conindid = i.oid AND k.contype IN ('p', 'u')) ORDER BY 1`), []string{"event_log_revision_served"})
+		AND NOT EXISTS (SELECT 1 FROM pg_constraint k WHERE k.conindid = i.oid AND k.contype IN ('p', 'u')) ORDER BY 1`), []string{"event_log_front_door", "event_log_revision_served"})
 	same("column defaults", strs(`SELECT c.relname || '.' || a.attname FROM pg_attrdef d JOIN pg_class c ON c.oid = d.adrelid JOIN pg_attribute a ON a.attrelid = d.adrelid AND a.attnum = d.adnum WHERE c.relnamespace = {ns} ORDER BY 1`),
 		[]string{"schema_applied.applied_at"})
 	same("comments", strs(`SELECT description FROM pg_description WHERE objoid IN (SELECT oid FROM pg_class WHERE relnamespace = {ns} UNION SELECT oid FROM pg_constraint WHERE connamespace = {ns} UNION SELECT {ns}::oid) ORDER BY 1`), nil)

@@ -2,7 +2,6 @@ package core
 
 import (
 	"crypto/sha256"
-	"encoding/binary"
 	"encoding/hex"
 )
 
@@ -33,6 +32,10 @@ const (
 
 	ModalityText = "text"
 )
+
+// ConsentMemberTerms is the kind of a consent record that says a member accepted the member
+// terms.
+const ConsentMemberTerms = "member_terms"
 
 // Event is the event a step is recorded as, or empty for the step that records none.
 func (s Step) Event() string {
@@ -113,8 +116,10 @@ func FrontDoorPassed(passed, current StepVersions) int {
 func TextVersion(parts ...string) string {
 	h := sha256.New()
 	for _, p := range parts {
-		var n [8]byte
-		binary.BigEndian.PutUint64(n[:], uint64(len(p)))
+		var n [8]byte // the length, its greatest byte first
+		for i, left := len(n)-1, uint64(len(p)); i >= 0; i, left = i-1, left>>8 {
+			n[i] = byte(left)
+		}
 		h.Write(n[:])
 		h.Write([]byte(p))
 	}
