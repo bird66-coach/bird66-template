@@ -4,7 +4,7 @@ baseline_commit: 0614afb
 
 # Story 4.3: Members register and use a passkey
 
-Status: in-progress
+Status: review
 
 <!-- Created 25 December 2026 by bmad-create-story, in an unattended session, against 0614afb, which is `main` after Story 4.2's create step (#26). Every cite is against 0614afb unless it names the archive, which is read at its own `main`, 855e1b3.
 
@@ -74,7 +74,7 @@ The owner's standing instructions of 24 December 2026 say that no session waits 
 
 ## What the tree holds that the acceptance text assumes
 
-1. **Story 4.2 is designed and not built.** This story stands on its token, its guard, its limiter, its store, its screens and its `transport/surface`. Every name below that is 4.2's is a name in its file and not yet in the tree. **Read each again on the merged tree before Group A** (task P1).
+1. **Story 4.2 is designed and not built** (built since: the Dev Agent Record says what was found). This story stands on its token, its guard, its limiter, its store, its screens and its `transport/surface`. Every name below that is 4.2's is a name in its file and not yet in the tree. **Read each again on the merged tree before Group A** (task P1).
 2. **The operator's door does the same ceremonies.** `identity/operator` holds the relying party's settings (`server/identity/operator/operator.go:121-132`), the bound of 64 live ceremonies (`:41`, `:427`), a challenge that is answered once (`:437`), the exclude list (`:272`) and the clone check (`:388`). A passkey is rebuilt from the stored columns with a sign count of 0 (`:484`), so the clone warning never rises. The software authenticator its tests use is private to them (`server/identity/operator/operator_test.go:170-295`), and `web/console/api.ts:42-126` holds the browser's half.
 3. **The table stands bare.** `member_credential` is `(credential_id bytea, member_id text, public_key bytea, backup_eligible boolean)` with its primary key on `credential_id` (0002:22-28): no CHECK, no foreign key, and no grant to the identity role. AD-10 gives that role the credential (spine:142). The first writer brings the CHECKs and the grants (dw:246, dw:260).
 4. **No new exception to the member-identifier rule is needed.** A passkey sign-in gives the member's handle beside the credential's identifier, so the lookup takes a `MemberID`, filters by it, and assertion 13 passes it as it stands (tried). The handle is a claim until the signature is checked against that row's key.
@@ -83,7 +83,7 @@ The owner's standing instructions of 24 December 2026 say that no session waits 
 7. **The library compares both the host and the origin.** `ValidatePasskeyLogin` holds the relying-party hash to the configured host and the origin to the configured list. Either alone refuses the other door's passkey (tried). It also refuses a passkey whose backup-eligible flag differs from the stored one (`github.com/go-webauthn/webauthn@v0.18.2/webauthn/login.go:402-405`).
 8. **An answer can be larger than 4 KiB.** The library takes a credential identifier of up to 1,023 bytes, and a registration carries it three times: about 5 KB. 4.2's routes take at most 4 KiB.
 9. **The console's words and the member's are apart.** `passkey registered` and `passkey not registered` are the operator's log lines (`server/cmd/instance/logger.go:58-59`).
-10. **A deployed instance opens sign-in by email only once Story 3.4 serves a snapshot** (4.2's fact 2). Until then no member exists, so none can add a passkey.
+10. **No running instance opens sign-in by email yet.** Story 3.4 is on `main`, but nothing can be published until Story 3.1's Group S is merged (the signed word lists). Until then no member exists, so none can add a passkey, and the walk and the instance's tests fill what is served themselves. (Corrected at development, 25 December 2026.)
 
 ## Story
 
@@ -275,9 +275,9 @@ docs/setup-guide.md                 one paragraph
 
 ### Preconditions
 
-- [ ] **P1.** Story 4.2 is on `main`: `git grep -n 'type LoginIdentifier' -- 'server/storage/member/*.go'` finds it. If it does not, stop: write `failed: Story 4.2 is not on main` to the result file and change nothing else. Then read on the merged tree, and record each difference: the function that issues the token; the guard, its member audience and what it hands the route; the limiter; `Settings` and whether the app's configuration holds the host without its port, as `ConsoleConfig.RPID` does (`server/config/config.go:159`), and add it if not; the store's error; where the body limit is given; `Door.svelte`, `Home.svelte` and `App.svelte`; the log scan's path number.
-- [ ] **P2.** The newest migration's number, the seam check's patterns and assertions, and whether Story 3.4 is on `main`. If it is not, the walk and the instance's tests fill what is served themselves, as 4.2's do.
-- [ ] **P3.** The branch is clean and cut from `main`; both gates exit 0 on that tip; Postgres, Node and Docker as 3.2's P5 to P7 ask. The acceptance text, read again at the heading "Story 4.3".
+- [x] **P1.** Story 4.2 is on `main`: `git grep -n 'type LoginIdentifier' -- 'server/storage/member/*.go'` finds it. If it does not, stop: write `failed: Story 4.2 is not on main` to the result file and change nothing else. Then read on the merged tree, and record each difference: the function that issues the token; the guard, its member audience and what it hands the route; the limiter; `Settings` and whether the app's configuration holds the host without its port, as `ConsoleConfig.RPID` does (`server/config/config.go:159`), and add it if not; the store's error; where the body limit is given; `Door.svelte`, `Home.svelte` and `App.svelte`; the log scan's path number.
+- [x] **P2.** The newest migration's number, the seam check's patterns and assertions, and whether Story 3.4 is on `main`. If it is not, the walk and the instance's tests fill what is served themselves, as 4.2's do.
+- [x] **P3.** The branch is clean and cut from `main`; both gates exit 0 on that tip; Postgres, Node and Docker as 3.2's P5 to P7 ask. The acceptance text, read again at the heading "Story 4.3".
 
 ### Working rules
 
@@ -285,38 +285,38 @@ docs/setup-guide.md                 one paragraph
 
 ### Group A: the schema and the store (AC 1)
 
-- [ ] **A1.** The migration, its pin, the version test's name and the chain-shape list; the two grants in the three places (decision 4). The sprint row reads `in-progress`.
-- [ ] **A2.** The four statements with their tests (decision 3).
+- [x] **A1.** The migration, its pin, the version test's name and the chain-shape list; the two grants in the three places (decision 4). The sprint row reads `in-progress`.
+- [x] **A2.** The four statements with their tests (decision 3).
 
 ### Group B: the shared ceremonies (AC 3)
 
-- [ ] **B1.** `passkeytest`, with the operator's tests on it and nothing else changed; assertion 11 (decision 1).
-- [ ] **B2.** `identity/passkey` with its test, and the operator's door on it.
+- [x] **B1.** `passkeytest`, with the operator's tests on it and nothing else changed; assertion 11 (decision 1).
+- [x] **B2.** `identity/passkey` with its test, and the operator's door on it.
 
 ### Group C: the member's passkeys (AC 1 to 4)
 
-- [ ] **C1.** Adding and signing in, the fresh check, the limits (decisions 5 and 6).
-- [ ] **C2.** The four routes, the body limit, the seam check's patterns (decisions 5 to 7).
-- [ ] **C3.** `cmd/instance`: the wiring, the two messages, the log scan, and the three tests of the table that need the whole instance (decision 8).
+- [x] **C1.** Adding and signing in, the fresh check, the limits (decisions 5 and 6).
+- [x] **C2.** The four routes, the body limit, the seam check's patterns (decisions 5 to 7).
+- [x] **C3.** `cmd/instance`: the wiring, the two messages, the log scan, and the three tests of the table that need the whole instance (decision 8).
 
 ### Group D: the screens (AC 1, AC 2)
 
-- [ ] **D1.** `web/passkey/passkey.ts`, with `web/console/api.ts` on it; the app's two screens and its copy rows; the build and its committed copy (decision 9).
-- [ ] **D2.** The guide, after 4.2's paragraph "The app's origin": a member's passkey belongs to the app's exact address; choose it before members join; after a change they sign in with a code and add a new one. The README's local-run lines: a passkey works on `http://app.localhost:<port>` in Chromium.
+- [x] **D1.** `web/passkey/passkey.ts`, with `web/console/api.ts` on it; the app's two screens and its copy rows; the build and its committed copy (decision 9).
+- [x] **D2.** The guide, after 4.2's paragraph "The app's origin": a member's passkey belongs to the app's exact address; choose it before members join; after a change they sign in with a code and add a new one. The README's local-run lines: a passkey works on `http://app.localhost:<port>` in Chromium.
 
 ### Group E: proofs
 
-- [ ] **E1.** The mutation table, each row both ways, in a scratch worktree.
-- [ ] **E2.** The whole of 3.2's task G2, the lexicon check and the deploy check. The image runs with no app origin, as before.
-- [ ] **E3.** The walk, with 4.2's scratch command, in Chromium with a virtual authenticator set through the browser's debugging protocol (`WebAuthn.enable`, `WebAuthn.addVirtualAuthenticator`, as Story 3.1's walk did for the console). Record what each showed: the door with the line and the button; a code, then the offer; "Not now"; the offer again after a sign-out and a new code; a passkey added; signed out and in again with it; adding a second on the same device; an authenticator that does not verify its user; a passkey whose row was deleted; the offer left for five minutes (the command's clock moved); ten passkeys; sign-in by email closed, and the passkey used all the same; the console's door, whose passkey still works after Group B; each screen by keyboard alone, at 200% zoom and in a narrow window. In Firefox, the door and the offer as far as they go without an authenticator.
-- [ ] **E4.** The scans and both gates over the tip and the pushed range.
+- [x] **E1.** The mutation table, each row both ways, in a scratch worktree.
+- [x] **E2.** The whole of 3.2's task G2, the lexicon check and the deploy check. The image runs with no app origin, as before.
+- [x] **E3.** The walk, with 4.2's scratch command, in Chromium with a virtual authenticator set through the browser's debugging protocol (`WebAuthn.enable`, `WebAuthn.addVirtualAuthenticator`, as Story 3.1's walk did for the console). Record what each showed: the door with the line and the button; a code, then the offer; "Not now"; the offer again after a sign-out and a new code; a passkey added; signed out and in again with it; adding a second on the same device; an authenticator that does not verify its user; a passkey whose row was deleted; the offer left for five minutes (the command's clock moved); ten passkeys; sign-in by email closed, and the passkey used all the same; the console's door, whose passkey still works after Group B; each screen by keyboard alone, at 200% zoom and in a narrow window. In Firefox, the door and the offer as far as they go without an authenticator.
+- [x] **E4.** The scans and both gates over the tip and the pushed range.
 
 ### Group F: the record
 
-- [ ] **F1.** The Dev Agent Record: what P1 found, each decision that changed in the building, the walk, the mutation table's results.
-- [ ] **F2.** `deferred-work.md`: dw:336 closed; dw:125 for this story's routes; dw:241 read and met, nothing more being stored; dw:246 and dw:260 met for `member_credential`; dw:347 holds for members too. Two new lines. Unplaced, for the owner to place: a member cannot remove a passkey (ruling 1), with what B and C each need. For Story 8.4: passkeys are deleted before the member's row, and the deletion role needs a column SELECT to filter by member, as dw:267 says for Story 8.3.
-- [ ] **F3.** The owner-queue file: what the walk leaves.
-- [ ] **F4.** Status `review`; the sprint row. An unattended session leaves its pull request open, green and unmerged: the code review merges it.
+- [x] **F1.** The Dev Agent Record: what P1 found, each decision that changed in the building, the walk, the mutation table's results.
+- [x] **F2.** `deferred-work.md`: dw:336 closed; dw:125 for this story's routes; dw:241 read and met, nothing more being stored; dw:246 and dw:260 met for `member_credential`; dw:347 holds for members too. Two new lines. Unplaced, for the owner to place: a member cannot remove a passkey (ruling 1), with what B and C each need. For Story 8.4: passkeys are deleted before the member's row, and the deletion role needs a column SELECT to filter by member, as dw:267 says for Story 8.3.
+- [x] **F3.** The owner-queue file: what the walk leaves.
+- [x] **F4.** Status `review`; the sprint row. An unattended session leaves its pull request open, green and unmerged: the code review merges it.
 
 ## Guards made to fail on purpose — the mutation table
 
@@ -334,7 +334,7 @@ Each is broken once, the named test is seen red, and the break is undone.
 | 8 | the fresh check is dropped | `TestAddingNeedsAFreshSignIn` |
 | 9 | `finish` does not compare the ceremony's member with the signed-in one, and builds the user from the ceremony (with the user built from the caller, the library's own comparison still refuses) | `TestARegistrationIsItsMembers` |
 | 10 | an eleventh passkey is taken | `TestARegistrationIsItsMembers` |
-| 11 | user verification is only preferred | `TestAPasskeyIsRefusedAlike` |
+| 11 | user verification is only preferred, at a sign-in; and at a registration | `TestAPasskeyIsRefusedAlike`; `TestARegistrationIsItsMembers` |
 | 12 | the lookup drops `member_id` | `TestThePasskeyStore` |
 | 13 | an unknown passkey answers with a code of its own | `TestThePasskeyRoutes` |
 | 14 | a failing store reads as a refused passkey | `TestAPasskeyIsRefusedAlike` |
@@ -343,7 +343,7 @@ Each is broken once, the named test is seen red, and the break is undone.
 | 17 | one grant is missing in the migrator | the grants' tests |
 | 18 | the add routes have the door audience | `TestThePasskeyRoutes` |
 | 19 | `finish` keeps the 4 KiB limit | `TestThePasskeyRoutes` |
-| 20 | each figure of decisions 5 and 6, one higher | `TestThePasskeyLimits` |
+| 20 | each figure of decisions 5 to 7, one higher, and each hour a minute | `TestThePasskeyLimits`; five minutes: `TestAddingNeedsAFreshSignIn`, `TestACeremonyIsAnsweredOnce`; the body: `TestThePasskeyRoutes` |
 | 21 | the two kinds of ceremony share one bound | `TestThePasskeyLimits` |
 | 22 | a passkey sign-in asks for the relay's record | `TestAMemberSignsInByPasskey` |
 | 23 | the refusal's log line carries the handle as its `reason` | the log scan |
@@ -399,12 +399,146 @@ Each is broken once, the named test is seen red, and the break is undone.
 
 ### Agent Model Used
 
+claude-opus-5-6, in an unattended session on 25 December 2026.
+
 ### Debug Log References
+
+- The mutation runs, the walk's command, its script and its output are in the session's scratch directory and are not committed. What they showed is below.
 
 ### Completion Notes List
 
+**What exists.** After signing in with a code a member is offered a passkey on one screen. With one, they sign in by one button and no email, for the same thirty days, by the same token and cookie. The instance stores the passkey's identifier, public key and backup-eligible flag under the member. Challenges are in memory only. A passkey of the console does not work in the app, nor the reverse. The operator's door runs its ceremonies through the same code.
+
+**No running instance opens sign-in by email yet** (fact 10), so no member can add a passkey on one today.
+
+**What the preconditions found.**
+
+- P1: Story 4.2 was on `main` at af574c2, from which the branch was cut. The token comes from `Service.token` (`server/identity/member/token.go`); the guard hands a route `door.Session`, the member and the moment of the sign-in, by `sessionOf`, and asks whether the instance is ready before it reads the token; the limiter is `identity.Limiter` with `identity.Rule`, and makes room when it is full; the body limit was one constant. `AppConfig` did not hold the host without its port, so it gained `RPID`. The log scan of the member app is a test of its own, `TestLogScanTheMemberApp`. An in-memory store for the tests was there, `identity/member/membertest`.
+- P2: the newest migration was 0010, so this one is **0011**. The seam check pinned 43 route patterns, now 47; its assertions were 19, and are 20 since Story 5.3. Story 3.4 was on `main`.
+- P3: the branch was clean and both gates exited 0 on it. The acceptance text is unchanged. PostgreSQL 17.11, Node 24.13.0.
+- Story 5.3 reached `main` during the work. It was merged in with no conflict, after the mutation table and before the full checks.
+
+**Where the build differs from the text.**
+
+- Decision 1: the shared registration asks whose passkey it is only once the browser's answer has been read, which keeps the order of the operator's answers. A relying party with an empty host or origin is refused at once; the library takes one and then refuses every ceremony.
+- Decision 1 again: **one answer of the operator's door changed.** When the store fails on the last of the three reads of a console sign-in, the answer is now `store_unavailable`, as for the first two. It was `sign_in_refused`, which told the operator that a good passkey was bad. A test holds it.
+- Decision 3: the store names its bounds, so that a credential outside them answers `passkey_failed`; the database's refusal would have read as `unavailable`.
+- Decision 5: ten passkeys are counted when a registration begins, so registrations that overlap can pass ten by a few.
+- Decision 9, at the offer: an instance that does not answer shows "That did not work. Try again." and not "Reload to try again", since a reload loses the offer. After "Too many tries" only "Not now" is left.
+- Decision 9, at the door: a page that was open when sign-in by email closed says so with `passkey.email_closed`, not with "Sign-in is not open here yet".
+- `newDoor` in `cmd/instance` takes its sender as `newMembers` does, so that a test can put both doors over one database.
+- **The settings refuse more origins, for the app and the console.** A host of one label (but `localhost`), a last label that is a number, a label over 63 characters and a name over 253 cannot be a passkey's relying party. The instance would have stopped later without naming the variable, as it already did for the console.
+
+**Verified, on this machine.**
+
+- On the merge of `main` before this record: gofmt, vet (with `egressplant` as well), `go test -race -count=1 -p 3 ./...` against Postgres with `INSTANCE_REQUIRE_DB=1` (43 packages), the seam check (20 assertions), schema (24 tables, 124 columns), isolation, protocol, voice schema and pack checks, the required-checks and lexicon tests, denyscan and the boundary gate over the tree and the branch's commits, the forms scan over each commit, the web check and build with no difference from the committed copy, and the deploy check (migrated, ready, console served, nothing reached outside, 3 of 3 planted calls caught; the image ran with no app origin).
+- The operator's tests were moved to the shared authenticator first and run green before the door itself was moved.
+
+**The mutation table: every row red.** Each named test was seen green first, then red with the break made and with the words expected of it, and each file was put back. 45 breaks at f068bf1, by one script: the 29 rows (rows 2, 11, 18, 19 and 28 each two ways; row 20 ten cells) and two of the session's own, the settings' new refusal and the operator's unread passkeys. Row 24's first run was red with other words than the script expected; the words were put right and the row run again. The table was not run again after Story 5.3 was merged, which touched two of the files the table breaks and none of the lines.
+
+**The validation round.** One, with three independent agents on the cheaper model: the server's code, 3 findings; the tests, 8; the screens and documents, 5. One was named by two of them, so 15 in all. None was outright wrong in what a member can do.
+
+- Mended, 15: the origins the settings let through; the comment on the ten passkeys; the five of the screens and the guide (three in the differences above, a door left disabled when the browser keeps no sign-in, and that old passkeys still count after the app has moved); the hour of both limits; the operator's changed answer, kept and tested; the driver's error in a store error's chain; a handle nobody has, at the routes; another member's ceremony left alone; a failing read of the address; every part of a credential in the log scan; and mutation row 11, which is now two.
+- **Not re-checked by any independent agent:** those mends. They were tested, walked and mutated by this session. No second round was run.
+
+**The walk (task E3).** Chrome and Firefox, both headless, at `http://app.localhost:8743` with the console at `http://localhost:8743`, by a scratch command with the real routes, services and store. Chrome had a virtual authenticator that keeps passkeys and verifies its user.
+
+| Step | What was seen in Chrome |
+|---|---|
+| Sign-in by email closed | "Sign-in by email is not open here right now. If you have added a passkey here, you can use it." and the button |
+| The door | The email step, then the line and "Sign in with a passkey" |
+| The button with no passkey on the device | "No passkey was used. Try again, or sign in another way.", the focus on the button |
+| A code | The offer, the focus on "Add a passkey?" |
+| "Not now"; a reload of the offer | "You are signed in" |
+| A new code after a sign-out | The offer again |
+| A passkey added, by keyboard alone | "Your passkey is added", the focus on it; a row for the member; the passkey is for `app.localhost`, named by the address, with a handle of 26 characters |
+| Signed out, and in with it by keyboard | "You are signed in" with no offer; one cookie, `__Host-member`, HttpOnly, Secure, Strict, 30 days; a script reads no cookie and no storage |
+| A second on the same device | "This device already has a passkey for you here." |
+| A user the authenticator does not verify | At the door "No passkey was used…", at the offer "No passkey was added…" |
+| The offer left for six minutes | "It is more than five minutes since you signed in…"; only "Not now" is left, with the focus |
+| Ten passkeys | "You have ten passkeys here already, and that is the most."; only "Not now" |
+| Closed to email, with a passkey | Signed in |
+| A passkey whose row was deleted | "That passkey does not work here. Try another way to sign in." |
+| The member deleted under the offer | The door, the focus on its heading, no cookie |
+| Email closed under an open door; the twenty-first try in an hour; a browser that keeps no sign-in | Each in its words, and no button left off |
+| The instance gone at the door; at the offer, and back | "This page cannot reach its instance right now…"; "That did not work. Try again.", and the next press adds the passkey |
+| A browser with no passkeys | No line, no button, no offer; closed, "Sign-in is not open here yet." |
+| The console's door | A code, a passkey made, signed out, signed in with it; it is for `localhost`, and the app does not take it |
+| 320 pixels wide, and 200% zoom | No sideways scroll; every target at least 44 pixels |
+
+In Firefox: the door, the offer, "Not now", both sizes, and the button with no authenticator, which answered "No passkey was used…". Nothing was made or used there.
+
+**Not verified.** No real authenticator, phone or password manager was used, no Safari, and no screen reader. Nothing ran on a deployed instance. The iOS, Android and voice image jobs were not run here, since nothing under them changed.
+
 ### File List
+
+New:
+
+- `server/cmd/instance/passkey_test.go`
+- `server/identity/member/passkey.go`
+- `server/identity/member/passkey_test.go`
+- `server/identity/passkey/passkey.go`
+- `server/identity/passkey/passkey_test.go`
+- `server/identity/passkey/passkeytest/passkeytest.go`
+- `server/storage/member/passkey_test.go`
+- `server/storage/schema/sql/0011_member_passkeys.sql`
+- `server/transport/web/static/assets/app-CS8uY7TN.css`
+- `server/transport/web/static/assets/app-CaGUhvxk.js`
+- `server/transport/web/static/assets/console-DyRkaLB2.js`
+- `server/transport/web/static/assets/passkey-C-M1T3Ii.js`
+- `web/app/Offer.svelte`
+- `web/passkey/passkey.ts`
+
+Changed:
+
+- `README.md`
+- `docs/setup-guide.md`
+- `server/cmd/instance/console.go`
+- `server/cmd/instance/logger.go`
+- `server/cmd/instance/main.go`
+- `server/cmd/instance/member.go`
+- `server/cmd/instance/member_test.go`
+- `server/cmd/seamcheck/layout.go`
+- `server/cmd/seamcheck/seamcheck_test.go`
+- `server/config/app_test.go`
+- `server/config/config.go`
+- `server/identity/doc.go`
+- `server/identity/identity.go`
+- `server/identity/identity_test.go`
+- `server/identity/member/member.go`
+- `server/identity/member/member_test.go`
+- `server/identity/member/membertest/membertest.go`
+- `server/identity/operator/operator.go`
+- `server/identity/operator/operator_test.go`
+- `server/storage/isolationgate/isolationgate.go`
+- `server/storage/member/member.go`
+- `server/storage/migrate/migrate.go`
+- `server/storage/migrate/migrate_test.go`
+- `server/storage/schema/pins_test.go`
+- `server/storage/schema/schema_test.go`
+- `server/storage/schema/version_test.go`
+- `server/transport/console/console_test.go`
+- `server/transport/member/member.go`
+- `server/transport/member/member_test.go`
+- `server/transport/web/static/app/index.html`
+- `server/transport/web/static/console/index.html`
+- `web/app/App.svelte`
+- `web/app/Door.svelte`
+- `web/app/api.ts`
+- `web/app/copy.json`
+- `web/app/words.ts`
+- `web/console/api.ts`
+- `web/tsconfig.json`
+
+Removed, stale built files:
+
+- `server/transport/web/static/assets/app-Cz_YkqWf.css`
+- `server/transport/web/static/assets/app-D15Hu3jC.js`
+- `server/transport/web/static/assets/console-DRjxQXh9.js`
+
+And this file, `deferred-work.md`, `sprint-status.yaml` and the owner-queue file.
 
 ### Change Log
 
 - 25 December 2026: created by an unattended session under the owner's standing instructions of 24 December 2026, against 0614afb. Four rulings listed for the owner's read and each taken under delegation; no changeset; the owner-queue file started. Status ready-for-dev.
+- 25 December 2026: developed by an unattended session (claude-opus-5-6) on `story/4-3-develop`, from af574c2. Corrected against the tree: facts 1 and 10; the migration's number is 0011; mutation rows 11 and 20 name every test that holds them. Every task done; the owner's three tests wait in the owner-queue file. No further ruling. Status review.

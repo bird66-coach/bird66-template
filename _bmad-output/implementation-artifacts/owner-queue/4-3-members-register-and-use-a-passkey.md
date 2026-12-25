@@ -13,10 +13,11 @@ Four, each taken under the standing instructions of 24 December 2026. Each is in
 3. **Adding a passkey needs a sign-in from the last five minutes** (delegated ruling 3), so that nobody can add their own to a browser that somebody left signed in.
 4. **A passkey carries the member's email address as its name** (delegated ruling 4), and the member's random identifier inside it. Both go to the member's own device or password manager, wherever that syncs, and to nobody else.
 
-Three things to know:
+Four things to know:
 
 - **Choose the app's address before members join.** A passkey belongs to the exact address it was made on. If the app moves, every passkey stops working; members sign in with a code and add a new one.
 - **A passkey signs a member in even while sign-in by email is closed,** for example after you withdraw your mail relay's record, because it sends nothing to anybody.
+- **If the app moves, a member's old passkeys still count towards their ten,** though none works, and nobody can remove one. A member who has ten goes on with codes. This is one more reason to settle decision 1.
 - **The limits are the story's own figures** (its decisions 5 and 6): ten passkeys for each member, and 100 passkey sign-ins begun in an hour from one internet address.
 
 ## Changesets to ratify
@@ -29,8 +30,9 @@ None of this story's own. The member app needs its own address first: act 1 in `
 
 ## Tests waiting
 
-Each needs the story built and deployed, that act, Story 3.4 and your relay's published record. A simulated authenticator covers the rest.
+The story is built (25 December 2026). Each needs it deployed, that act, and your relay's published record, which waits for Story 3.1's signed word lists. The rest was walked in Chrome with a simulated authenticator, and in Firefox as far as it goes without one.
 
 1. **A passkey on your own phone.** Open the app's address, sign in with a code and press "Add a passkey". The phone should ask for your face, fingerprint or screen lock, and the screen should then read "Your passkey is added". Sign out, press "Sign in with a passkey", and you should be signed in with no email.
 2. **The same passkey on a second device.** On another device with the same password manager, press "Sign in with a passkey". It should work there without adding anything.
 3. **The console and the app apart.** On the console's address, press "Sign in with a passkey". Your browser should offer the console's passkey and not the app's.
+4. **Safari, and a screen reader.** Neither was used. On an iPhone or a Mac, do test 1 in Safari; with VoiceOver on, the offer's heading should be read out when it appears.
