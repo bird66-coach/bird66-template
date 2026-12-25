@@ -52,6 +52,7 @@ func (plantedWriter) Save(_ context.Context, _ app.Author, _ string, c app.Chang
 }
 func (plantedWriter) Business(context.Context) (app.Business, error)        { return app.Business{}, nil }
 func (plantedWriter) Image(context.Context, string) (string, []byte, error) { return "", nil, nil }
+func (plantedWriter) Safety(context.Context) (app.Safety, error)            { return app.Safety{}, nil }
 func (plantedWriter) DraftStylesheet(context.Context) (string, error)       { return "", nil }
 func (plantedWriter) Knowledge(context.Context) (app.Knowledge, error)      { return app.Knowledge{}, nil }
 func (plantedWriter) DocumentText(context.Context, string) (string, bool, error) {
@@ -74,7 +75,7 @@ func TestLogScanPath7ARefusedDraft(t *testing.T) {
 	mux := http.NewServeMux()
 	consolehttp.Register(mux, consolehttp.Settings{
 		Host: consoleHost, Origin: consoleOrigin, Door: plantedDoor{}, Log: newLogger(&out, slog.LevelDebug),
-		Overview: overviewOf(&packState{}, false, noState), Write: plantedWriter{},
+		Overview: overviewOf(&packState{}, false, noState, notServed, noDraft), Write: plantedWriter{},
 	})
 	w := consolePost(mux, "/v1/console/business", `{"parent":"","field":"tagline","value":"`+planted["body"]+`"}`)
 	if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), planted["words"]) || !strings.Contains(w.Body.String(), planted["body"]) {
@@ -116,7 +117,7 @@ func TestLogScanPath7ARefusedPersona(t *testing.T) {
 	mux := http.NewServeMux()
 	consolehttp.Register(mux, consolehttp.Settings{
 		Host: consoleHost, Origin: consoleOrigin, Door: plantedDoor{}, Log: newLogger(&out, slog.LevelDebug),
-		Overview: overviewOf(&packState{}, false, noState), Write: plantedWriter{},
+		Overview: overviewOf(&packState{}, false, noState, notServed, noDraft), Write: plantedWriter{},
 	})
 	texts := []string{planted["words"], planted["body"], planted["nonce"]}
 	body, err := json.Marshal(map[string]string{"parent": "", "persona": texts[0], "manner": texts[1], "rationale": texts[2]})

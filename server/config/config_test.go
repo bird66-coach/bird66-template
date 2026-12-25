@@ -460,6 +460,48 @@ func TestADependencyVariableIsRefused(t *testing.T) {
 	}
 }
 
+func TestAnUnknownVariableIsRefused(t *testing.T) {
+	const value = "UNKNOWN-VARIABLE-VALUE"
+	for _, name := range []string{"INSTANCE_BREAK_PROMPT", "INSTANCE_RISK_LEVEL", "INSTANCE_", "INSTANCE_ADDRESS", "INSTANCE_REQUIRE_DB"} {
+		_, err := loadEnv(with(map[string]string{name: value}))
+		refused(t, name, err, ErrUnknownVariable, name)
+		if err != nil && strings.Contains(err.Error(), value) {
+			t.Errorf("%s: the error quotes the value: %v", name, err)
+		}
+		for _, blank := range []string{"", "  \t"} {
+			if _, err := loadEnv(with(map[string]string{name: blank})); err != nil {
+				t.Errorf("%s set to %q was refused: %v", name, blank, err)
+			}
+		}
+	}
+	_, err := loadEnv(with(map[string]string{"INSTANCE_ZZ": value, "INSTANCE_AA": value, "INSTANCE_MM": value}))
+	refused(t, "three set", err, ErrUnknownVariable, "INSTANCE_AA")
+
+	// It is asked after the two refusals that hold a dependency and a credential.
+	_, err = loadEnv(with(map[string]string{"INSTANCE_AA": value, "PGHOST": "elsewhere"}))
+	refused(t, "beside a dependency's", err, ErrDependencyVariable, "PGHOST")
+	_, err = loadEnv(with(map[string]string{"INSTANCE_AA": "postgres://someone@localhost/app"}))
+	refused(t, "holding a credential", err, ErrCredentialURL, "INSTANCE_AA")
+
+	// Every name of both tables is known, whatever it holds.
+	n := Variables()
+	for _, name := range append(append([]string(nil), n.Instance...), n.Migrator...) {
+		if _, err := loadEnv(with(map[string]string{name: value})); errors.Is(err, ErrUnknownVariable) {
+			t.Errorf("%s is in a table and was refused as unknown", name)
+		}
+	}
+	// A name without the prefix is not the instance's to read.
+	for _, name := range []string{"PORT", "RAILWAY_X", "MY_INSTANCE_X", "instance_x", "INSTANCEX"} {
+		if _, err := loadEnv(with(map[string]string{name: value})); err != nil {
+			t.Errorf("%s was refused: %v", name, err)
+		}
+	}
+	// The migrator holds nothing of the floor's, and reads its own table alone.
+	if _, err := loadMigrator(lookup(map[string]string{"DATABASE_URL": "postgres://someone@localhost/app", "INSTANCE_SECRET": testSecret, "INSTANCE_AA": value})); err != nil {
+		t.Errorf("the migrator refused a variable it does not know: %v", err)
+	}
+}
+
 // refusedScopeWords are the words no variable or field may carry.
 var refusedScopeWords = []string{"TENANT", "TENANTS", "TENANCY", "ORG", "ORGS", "ORGANISATION", "ORGANIZATION"}
 

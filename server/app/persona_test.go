@@ -64,7 +64,7 @@ func TestAPlantInAPersonaIsRefused(t *testing.T) {
 			}
 		}
 	}
-	if n := b.rows(); n != [4]int{} {
+	if n := b.rows(); n != [6]int{} {
 		t.Errorf("the rows are %v after refusals alone, want none", n)
 	}
 	// Two texts at fault are both named, each by its own field.
@@ -140,7 +140,7 @@ func TestAPersonaIsARevision(t *testing.T) {
 	}
 
 	// Nothing written and nothing stored: a reason alone makes no revision.
-	if got, err := b.try(says("", "", why)); err != nil || !got.Unchanged || got.RevisionID != "" || b.rows() != [4]int{} {
+	if got, err := b.try(says("", "", why)); err != nil || !got.Unchanged || got.RevisionID != "" || b.rows() != [6]int{} {
 		t.Errorf("a reason alone on an empty instance: %+v, %v, rows %v", got, err, b.rows())
 	}
 

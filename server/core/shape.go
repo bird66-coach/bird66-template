@@ -30,6 +30,20 @@ const (
 	FaultNoName              ShapeFault = "no_name"
 	FaultNotAnAnswer         ShapeFault = "not_an_answer"
 	FaultNotADay             ShapeFault = "not_a_day"
+
+	FaultTooManyRows       ShapeFault = "too_many_rows"
+	FaultDuplicateRow      ShapeFault = "duplicate_row"
+	FaultNotACountry       ShapeFault = "not_a_country"
+	FaultNotARegion        ShapeFault = "not_a_region"
+	FaultNotALanguage      ShapeFault = "not_a_language"
+	FaultNoContact         ShapeFault = "no_contact"
+	FaultNotAPhone         ShapeFault = "not_a_phone"
+	FaultNotAWebAddress    ShapeFault = "not_a_web_address"
+	FaultStatementsMissing ShapeFault = "statements_missing"
+	FaultNotAWholeNumber   ShapeFault = "not_a_whole_number"
+	FaultOutOfRange        ShapeFault = "out_of_range"
+	FaultNotAChoice        ShapeFault = "not_a_choice"
+	FaultBadRow            ShapeFault = "bad_row"
 )
 
 func (f ShapeFault) Error() string { return "core: value shape: " + string(f) }

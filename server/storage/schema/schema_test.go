@@ -190,8 +190,8 @@ func TestTheFirstMigrationIsTheTrackingTable(t *testing.T) {
 // default, the four logs' protections from 0003 and 0004 (their bounds, their three triggers
 // each and the eight functions), and the revision tables' from 0005 (the five foreign keys,
 // the eight CHECKs, the eleven triggers and the guard's one function), 0006 (two CHECKs),
-// 0007 (one CHECK, one function and its one index) and 0008 (two CHECKs), and nothing else. So no CHECK, default, function,
-// trigger or type of the chain that stood here before comes back (FR-3), and no other
+// 0007 (one CHECK, one function and its one index), 0008 (two CHECKs) and 0009 (two CHECKs),
+// and nothing else. So no CHECK, default, function, trigger or type of the chain that stood here before comes back (FR-3), and no other
 // index stands beside the keys' own. The gate holds the tables and
 // their columns to the schedule, and the isolation gate the functions, the triggers and the
 // logs' bounds. It reads only the migrated schema, because other tests create schemas in
@@ -254,9 +254,9 @@ func TestTheChainHoldsOnlyTablesAndKeys(t *testing.T) {
 		AND NOT EXISTS (SELECT 1 FROM pg_type e JOIN pg_class c ON c.reltype = e.oid AND c.relkind IN ('r', 'p') WHERE e.typarray = t.oid)
 		ORDER BY 1`), nil)
 	// contype 'n' keeps this true on Postgres 18, which records NOT NULL as constraints.
-	// Every text column of a log carries one bound; revision, content_file, configuration_file
-	// and processor_terms_file carry the vocabulary of their first writer; nothing else
-	// carries a CHECK. The foreign keys are
+	// Every text column of a log carries one bound; revision, content_file, configuration_file,
+	// overlay_file and processor_terms_file carry the vocabulary of their first writer; nothing
+	// else carries a CHECK. The foreign keys are
 	// the five that tie a revision to its parent and each file to its revision.
 	var bounds []string
 	for _, b := range []string{
@@ -275,6 +275,7 @@ func TestTheChainHoldsOnlyTablesAndKeys(t *testing.T) {
 	}
 	for _, b := range []string{
 		"configuration_file_path", "configuration_file_sha256", "content_file_path", "content_file_sha256",
+		"overlay_file_path", "overlay_file_sha256",
 		"processor_terms_file_path", "processor_terms_file_sha256",
 		"revision_author", "revision_change_kind", "revision_commit_sha", "revision_content_hash", "revision_parent_id",
 		"revision_revision_id", "revision_status",

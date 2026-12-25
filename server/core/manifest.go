@@ -44,10 +44,12 @@ type ContentPath struct {
 }
 
 // The file tables a snapshot is stored in. Every path under configuration/ lives in the
-// second, every path under processor-terms/ in the third, and no other does.
+// second, every path under overlays/ in the third, every path under processor-terms/ in the
+// fourth, and no other path in any of the three.
 const (
 	TableContent        = "content_file"
 	TableConfiguration  = "configuration_file"
+	TableOverlay        = "overlay_file"
 	TableProcessorTerms = "processor_terms_file"
 )
 
@@ -58,6 +60,14 @@ const (
 	PathIntendedPurpose = "intended-purpose.txt"
 	PathPersona         = "persona/persona.json"
 	PathProcessorTerms  = "processor-terms/records.json"
+
+	PathLimits  = "configuration/limits.json"
+	PathMarkets = "configuration/markets.json"
+	PathOptions = "configuration/options.json"
+
+	PathClosures         = "overlays/jurisdictions.json"
+	PathCrisisResources  = "overlays/resources.json"
+	PathCrisisStatements = "overlays/statements.json"
 )
 
 // contentPaths is every path, in byte order. A story that brings a kind adds its path, with
@@ -69,12 +79,18 @@ var contentPaths = []ContentPath{
 	{Path: PathBusiness, Kind: KindBusiness, Table: TableContent, Checks: []string{CheckLexicon, CheckContrast}, Read: readBusiness},
 	imagePath("branding/logo.jpg", SlotLogo, "image/jpeg"),
 	imagePath("branding/logo.png", SlotLogo, "image/png"),
+	{Path: PathLimits, Kind: KindLimits, Table: TableConfiguration, Field: FieldBreakPrompt, Checks: []string{CheckShape}, Read: readLimits},
+	{Path: PathMarkets, Kind: KindMarkets, Table: TableConfiguration, Field: FieldMarkets, Checks: []string{CheckShape}, Read: readMarkets},
+	{Path: PathOptions, Kind: KindOptions, Table: TableConfiguration, Field: FieldApprovalWords, Checks: []string{CheckShape}, Read: readOptions},
 	{Path: PathProfile, Kind: KindProfile, Table: TableConfiguration, Field: FieldProfile, Checks: []string{CheckShape}, Read: readProfile},
 	{Path: PathIntendedPurpose, Kind: KindIntendedPurpose, Table: TableContent, Field: FieldPurpose, Checks: []string{CheckLexicon}, Read: readPurpose},
 	{
 		Path: documentDir + "<id>" + documentExt, Holds: func(path string) bool { _, ok := DocumentAt(path); return ok },
 		Kind: KindKnowledgeDocument, Table: TableContent, Field: FieldDocument, Checks: []string{CheckLexicon}, Read: readDocument,
 	},
+	{Path: PathClosures, Kind: KindClosures, Table: TableOverlay, Field: FieldClosures, Checks: []string{CheckShape}, Read: readClosures},
+	{Path: PathCrisisResources, Kind: KindCrisisResources, Table: TableOverlay, Field: FieldCrisisResources, Checks: []string{CheckShape}, Read: readResourceFile},
+	{Path: PathCrisisStatements, Kind: KindCrisisStatements, Table: TableOverlay, Field: FieldCrisisStatements, Checks: []string{CheckShape}, Read: readStatementFile},
 	{Path: PathPersona, Kind: KindPersona, Table: TableContent, Checks: []string{CheckLexicon, CheckPersonaRules}, Read: readPersona},
 	{Path: PathProcessorTerms, Kind: KindProcessorTerms, Table: TableProcessorTerms, Field: FieldProcessorTerms, Checks: []string{CheckShape}, Read: readProcessorTerms},
 }
@@ -176,6 +192,8 @@ const (
 	CheckKeyShapes    = "key_shapes"
 	CheckLexicon      = "lexicon"
 	CheckContrast     = "contrast"
+	CheckCompose      = "compose"
+	CheckCoverage     = "coverage"
 	CheckPersonaRules = "persona_rules"
 )
 

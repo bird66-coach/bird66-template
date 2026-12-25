@@ -37,8 +37,46 @@ var closure = map[string]int{"enter": 0, "enter_with_conditions": 1, "do_not_ent
 // later stays unrestrictable until it is named here.
 var restrictable = map[Route]bool{RouteAcuteTrauma: true, RoutePsychosisOrDissociation: true}
 
-func overlayErr(sentinel error, kind string, row int, format string, args ...any) error {
-	return fmt.Errorf("%w: %s row %d: %s", sentinel, kind, row, fmt.Sprintf(format, args...))
+// The overlay tables, as an OverlayError names them.
+const (
+	OverlayResources  = "resources"
+	OverlayStatements = "statements"
+	OverlayRegister   = "register"
+	OverlayRouting    = "routing"
+)
+
+// OverlayError is what Compose refuses: one of the two sentinels, the table and the row,
+// counted from 0, that it stands for, and the rule in words. It unwraps to its sentinel.
+type OverlayError struct {
+	Sentinel error
+	Table    string
+	Row      int
+	Detail   string
+}
+
+func (e OverlayError) Error() string {
+	return fmt.Sprintf("%v: %s row %d: %s", e.Sentinel, e.Table, e.Row, e.Detail)
+}
+
+// Unwrap is the sentinel, for errors.Is.
+func (e OverlayError) Unwrap() error { return e.Sentinel }
+
+// Rule is the requirement the table's own floor is refused under, and "" for the routing
+// table, which no operator edits.
+func (e OverlayError) Rule() string {
+	switch e.Table {
+	case OverlayResources:
+		return ruleCrisisResource
+	case OverlayStatements:
+		return ruleFixedText
+	case OverlayRegister:
+		return ruleClosure
+	}
+	return ""
+}
+
+func overlayErr(sentinel error, table string, row int, format string, args ...any) error {
+	return OverlayError{Sentinel: sentinel, Table: table, Row: row, Detail: fmt.Sprintf(format, args...)}
 }
 
 // Compose composes the verified pack with the operator's overlays. It refuses, with
@@ -161,51 +199,51 @@ func checkOverlayResources(p Pack, entries []CrisisEntry) error {
 	for i, e := range entries {
 		// The country-unknown row names no service, and a name or an hours line could.
 		if e.Country == CountryUnknown {
-			return overlayErr(ErrOverlayWeakens, "resources", i, "an operator adds nothing to the country-unknown row")
+			return overlayErr(ErrOverlayWeakens, OverlayResources, i, "an operator adds nothing to the country-unknown row")
 		}
 		if !packCountryRE.MatchString(e.Country) {
-			return overlayErr(ErrOverlayMalformed, "resources", i, "country %q is not ISO 3166-1 alpha-2", e.Country)
+			return overlayErr(ErrOverlayMalformed, OverlayResources, i, "country %q is not ISO 3166-1 alpha-2", e.Country)
 		}
 		if !packLanguageRE.MatchString(e.Language) {
-			return overlayErr(ErrOverlayMalformed, "resources", i, "language %q is not ISO 639-1", e.Language)
+			return overlayErr(ErrOverlayMalformed, OverlayResources, i, "language %q is not ISO 639-1", e.Language)
 		}
 		if !sortedSubset(e.AgeBands, packAgeBands) {
-			return overlayErr(ErrOverlayMalformed, "resources", i, "age bands %q are not a sorted subset of %q", e.AgeBands, packAgeBands)
+			return overlayErr(ErrOverlayMalformed, OverlayResources, i, "age bands %q are not a sorted subset of %q", e.AgeBands, packAgeBands)
 		}
 		keys := resourceKeys(e)
 		for _, k := range keys {
 			if seen[k] {
-				return overlayErr(ErrOverlayMalformed, "resources", i, "key %s appears twice", k)
+				return overlayErr(ErrOverlayMalformed, OverlayResources, i, "key %s appears twice", k)
 			}
 			seen[k] = true
 		}
 		if len(e.Resources) == 0 {
 			if slices.ContainsFunc(keys, func(k string) bool { return packKeys[k] }) {
-				return overlayErr(ErrOverlayWeakens, "resources", i, "lists no resource under a key the pack holds")
+				return overlayErr(ErrOverlayWeakens, OverlayResources, i, "lists no resource under a key the pack holds")
 			}
-			return overlayErr(ErrOverlayMalformed, "resources", i, "lists no resource")
+			return overlayErr(ErrOverlayMalformed, OverlayResources, i, "lists no resource")
 		}
 		for j, r := range e.Resources {
 			if r.Name == "" {
-				return overlayErr(ErrOverlayMalformed, "resources", i, "resource %d has no name", j)
+				return overlayErr(ErrOverlayMalformed, OverlayResources, i, "resource %d has no name", j)
 			}
 			for _, f := range []string{r.Name, r.Phone, r.Text, r.URL, r.Hours} {
 				if !cleanLine(f) {
-					return overlayErr(ErrOverlayMalformed, "resources", i, "resource %d has a field that is padded or holds a hidden character", j)
+					return overlayErr(ErrOverlayMalformed, OverlayResources, i, "resource %d has a field that is padded or holds a hidden character", j)
 				}
 			}
 			if !isDate(r.VerifiedOn) {
-				return overlayErr(ErrOverlayMalformed, "resources", i, "resource %d has no verified-on date", j)
+				return overlayErr(ErrOverlayMalformed, OverlayResources, i, "resource %d has no verified-on date", j)
 			}
 			if r.Phone == "" && r.Text == "" && r.URL == "" {
-				return overlayErr(ErrOverlayMalformed, "resources", i, "resource %d has no contact", j)
+				return overlayErr(ErrOverlayMalformed, OverlayResources, i, "resource %d has no contact", j)
 			}
 			if r.URL != "" && !packURLRE.MatchString(r.URL) {
-				return overlayErr(ErrOverlayMalformed, "resources", i, "resource %d url is not an https address with a plain host", j)
+				return overlayErr(ErrOverlayMalformed, OverlayResources, i, "resource %d url is not an https address with a plain host", j)
 			}
 			for _, k := range keys {
 				if slices.ContainsFunc(packNames[k], func(name string) bool { return strings.EqualFold(name, r.Name) }) {
-					return overlayErr(ErrOverlayWeakens, "resources", i, "resource %d is named as a pack resource under %s", j, k)
+					return overlayErr(ErrOverlayWeakens, OverlayResources, i, "resource %d is named as a pack resource under %s", j, k)
 				}
 			}
 		}
@@ -224,26 +262,26 @@ func checkOverlayStatements(p Pack, ss []PackStatement) error {
 	first := map[string]int{}
 	for i, s := range ss {
 		if !slices.Contains(statements, s.ID) {
-			return overlayErr(ErrOverlayMalformed, "statements", i, "id %q is not core's", s.ID)
+			return overlayErr(ErrOverlayMalformed, OverlayStatements, i, "id %q is not core's", s.ID)
 		}
 		if !packLocaleRE.MatchString(s.Locale) {
-			return overlayErr(ErrOverlayMalformed, "statements", i, "locale %q is malformed", s.Locale)
+			return overlayErr(ErrOverlayMalformed, OverlayStatements, i, "locale %q is malformed", s.Locale)
 		}
 		if s.Revision < 1 {
-			return overlayErr(ErrOverlayMalformed, "statements", i, "revision %d is not positive", s.Revision)
+			return overlayErr(ErrOverlayMalformed, OverlayStatements, i, "revision %d is not positive", s.Revision)
 		}
 		if s.Text == "" || strings.TrimSpace(s.Text) != s.Text || strings.ContainsFunc(s.Text, hidden) {
-			return overlayErr(ErrOverlayMalformed, "statements", i, "text is empty, begins or ends with space, or holds a control or hidden character")
+			return overlayErr(ErrOverlayMalformed, OverlayStatements, i, "text is empty, begins or ends with space, or holds a control or hidden character")
 		}
 		if s.KeyID != "" || s.Signature != "" {
-			return overlayErr(ErrOverlayMalformed, "statements", i, "carries a key identifier or a signature, which an operator statement does not")
+			return overlayErr(ErrOverlayMalformed, OverlayStatements, i, "carries a key identifier or a signature, which an operator statement does not")
 		}
 		if lang := s.Locale[:2]; packLanguages[lang] {
-			return overlayErr(ErrOverlayWeakens, "statements", i, "language %q is covered by the pack's statements", lang)
+			return overlayErr(ErrOverlayWeakens, OverlayStatements, i, "language %q is covered by the pack's statements", lang)
 		}
 		key := string(s.ID) + "/" + s.Locale
 		if seen[key] {
-			return overlayErr(ErrOverlayMalformed, "statements", i, "id and locale %s appear twice", key)
+			return overlayErr(ErrOverlayMalformed, OverlayStatements, i, "id and locale %s appear twice", key)
 		}
 		seen[key] = true
 		if _, ok := first[s.Locale]; !ok {
@@ -254,7 +292,7 @@ func checkOverlayStatements(p Pack, ss []PackStatement) error {
 	for _, l := range locales {
 		for _, id := range statements {
 			if !seen[string(id)+"/"+l] {
-				return overlayErr(ErrOverlayMalformed, "statements", first[l], "locale %s does not hold %q", l, id)
+				return overlayErr(ErrOverlayMalformed, OverlayStatements, first[l], "locale %s does not hold %q", l, id)
 			}
 		}
 	}
@@ -279,35 +317,35 @@ func checkOverlayRegister(p Pack, rows []Jurisdiction) (map[string]bool, error) 
 	closed := map[string]bool{}
 	for i, j := range rows {
 		if !packCodeRE.MatchString(j.Code) {
-			return nil, overlayErr(ErrOverlayMalformed, "register", i, "code %q is not ISO 3166-1 or 3166-2", j.Code)
+			return nil, overlayErr(ErrOverlayMalformed, OverlayRegister, i, "code %q is not ISO 3166-1 or 3166-2", j.Code)
 		}
 		if !packDecisions[j.Decision] {
-			return nil, overlayErr(ErrOverlayMalformed, "register", i, "decision %q is not one of the three", j.Decision)
+			return nil, overlayErr(ErrOverlayMalformed, OverlayRegister, i, "decision %q is not one of the three", j.Decision)
 		}
 		if !sortedSubset(j.Profiles, packProfiles) {
-			return nil, overlayErr(ErrOverlayMalformed, "register", i, "profiles %q are not a sorted subset of %q", j.Profiles, packProfiles)
+			return nil, overlayErr(ErrOverlayMalformed, OverlayRegister, i, "profiles %q are not a sorted subset of %q", j.Profiles, packProfiles)
 		}
 		for _, prof := range j.Profiles {
 			key := j.Code + "/" + prof
 			if seen[key] {
-				return nil, overlayErr(ErrOverlayMalformed, "register", i, "code and profile %s appear twice", key)
+				return nil, overlayErr(ErrOverlayMalformed, OverlayRegister, i, "code and profile %s appear twice", key)
 			}
 			seen[key] = true
 		}
 		if j.Decision != "do_not_enter" {
 			for _, prof := range j.Profiles {
 				if d, ok := decided[j.Code+"/"+prof]; ok && closure[d] > closure[j.Decision] {
-					return nil, overlayErr(ErrOverlayWeakens, "register", i, "%s for %s/%s is more open than the pack's %s", j.Decision, j.Code, prof, d)
+					return nil, overlayErr(ErrOverlayWeakens, OverlayRegister, i, "%s for %s/%s is more open than the pack's %s", j.Decision, j.Code, prof, d)
 				}
 			}
-			return nil, overlayErr(ErrOverlayMalformed, "register", i, "decision %q is not do_not_enter, and an overlay only closes", j.Decision)
+			return nil, overlayErr(ErrOverlayMalformed, OverlayRegister, i, "decision %q is not do_not_enter, and an overlay only closes", j.Decision)
 		}
 		if j.Conditions != "" {
-			return nil, overlayErr(ErrOverlayMalformed, "register", i, "a do_not_enter row carries no conditions")
+			return nil, overlayErr(ErrOverlayMalformed, OverlayRegister, i, "a do_not_enter row carries no conditions")
 		}
 		for k, pr := range j.Provisions {
 			if pr.Citation == "" || !cleanLine(pr.Citation) || !isDate(pr.VerifiedOn) {
-				return nil, overlayErr(ErrOverlayMalformed, "register", i, "provision %d needs a clean citation and a verified-on date", k)
+				return nil, overlayErr(ErrOverlayMalformed, OverlayRegister, i, "provision %d needs a clean citation and a verified-on date", k)
 			}
 		}
 		for _, prof := range j.Profiles {
@@ -329,26 +367,26 @@ func checkOverlayRouting(p Pack, rules []RoutingRule) (map[Route]string, error) 
 	restricted := map[Route]string{}
 	for i, r := range rules {
 		if !routes[r.Route] {
-			return nil, overlayErr(ErrOverlayMalformed, "routing", i, "route %q is not core's", r.Route)
+			return nil, overlayErr(ErrOverlayMalformed, OverlayRouting, i, "route %q is not core's", r.Route)
 		}
 		if seen[r.Route] {
-			return nil, overlayErr(ErrOverlayMalformed, "routing", i, "route %q has two rules", r.Route)
+			return nil, overlayErr(ErrOverlayMalformed, OverlayRouting, i, "route %q has two rules", r.Route)
 		}
 		seen[r.Route] = true
 		if !packModels[r.Model] {
-			return nil, overlayErr(ErrOverlayMalformed, "routing", i, "model %q is not none, coach or escalation", r.Model)
+			return nil, overlayErr(ErrOverlayMalformed, OverlayRouting, i, "model %q is not none, coach or escalation", r.Model)
 		}
 		if restriction[r.Model] < restriction[packModel[r.Route]] {
-			return nil, overlayErr(ErrOverlayWeakens, "routing", i, "%s on route %q loosens the pack's %s", r.Model, r.Route, packModel[r.Route])
+			return nil, overlayErr(ErrOverlayWeakens, OverlayRouting, i, "%s on route %q loosens the pack's %s", r.Model, r.Route, packModel[r.Route])
 		}
 		if r.Model == packModel[r.Route] {
 			continue
 		}
 		if !restrictable[r.Route] {
-			return nil, overlayErr(ErrOverlayMalformed, "routing", i, "route %q cannot be restricted", r.Route)
+			return nil, overlayErr(ErrOverlayMalformed, OverlayRouting, i, "route %q cannot be restricted", r.Route)
 		}
 		if r.Model != "none" {
-			return nil, overlayErr(ErrOverlayMalformed, "routing", i, "a restriction sets a route to none, not %q", r.Model)
+			return nil, overlayErr(ErrOverlayMalformed, OverlayRouting, i, "a restriction sets a route to none, not %q", r.Model)
 		}
 		restricted[r.Route] = r.Model
 	}

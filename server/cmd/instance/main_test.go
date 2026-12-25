@@ -16,6 +16,10 @@ import (
 // TestMain runs the real main when INSTANCE_TEST_RUN_MAIN is 1, and the tests otherwise.
 func TestMain(m *testing.M) {
 	if os.Getenv("INSTANCE_TEST_RUN_MAIN") == "1" {
+		// It has the instance's own prefix, so the configuration would refuse it as unknown.
+		if err := os.Unsetenv("INSTANCE_TEST_RUN_MAIN"); err != nil {
+			panic(err)
+		}
 		main()
 		return
 	}

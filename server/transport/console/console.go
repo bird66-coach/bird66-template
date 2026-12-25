@@ -51,6 +51,8 @@ const (
 	PersonaSavePath          = "POST /v1/console/persona"
 	ProcessorsPath           = "GET /v1/console/processors"
 	ProcessorsSavePath       = "POST /v1/console/processors"
+	MarketsPath              = "GET /v1/console/markets"
+	MarketsSavePath          = "POST /v1/console/markets"
 	RevisionsPath            = "GET /v1/console/revisions"
 	ExportPath               = "GET /v1/console/revisions/export"
 	PublishStatePath         = "GET /v1/console/publish"
@@ -63,6 +65,9 @@ const (
 	// maxImageBody is the image route's: the larger slot's limit in base64, and room for
 	// the rest of the body.
 	maxImageBody int64 = 1441792
+	// maxMarketsBody is the Markets and safety route's: the longest list there is, in
+	// four-byte characters, with room for its keys.
+	maxMarketsBody int64 = 512 << 10
 	// maxDocumentBody is the upload route's: a file of 10 MiB in base64, and room for the rest.
 	maxDocumentBody int64 = 14680064
 )
@@ -88,6 +93,7 @@ var Routes = []struct {
 	{SignOutPath, Operator}, {OverviewPath, Operator},
 	{BusinessPath, Operator}, {BusinessSavePath, Operator}, {ImageSavePath, Operator},
 	{ImagePath, Operator}, {DraftThemePath, Operator},
+	{MarketsPath, Operator}, {MarketsSavePath, Operator},
 	{KnowledgePath, Operator}, {DocumentAddPath, Operator}, {DocumentRemovePath, Operator},
 	{DocumentTextPath, Operator},
 	{PersonaPath, Operator}, {PersonaSavePath, Operator},
@@ -102,6 +108,14 @@ type Overview struct {
 	GPU        GPU        `json:"gpu"`
 	Sessions   string     `json:"sessions"`
 	Publishing Publishing `json:"publishing"`
+	Ceiling    Ceiling    `json:"spend_ceiling"`
+}
+
+// Ceiling is the instance's spend ceiling in whole US dollars a UTC day: the one in force,
+// null when nothing is served, and the draft's, null when the store did not answer.
+type Ceiling struct {
+	Served *int `json:"served"`
+	Draft  *int `json:"draft"`
 }
 
 // Publishing is where publishing stands: the word of why it is off, or that a draft is
@@ -164,13 +178,14 @@ type door interface {
 	SignOut(id string)
 }
 
-// writePath is the checked write path and what the Business, Knowledge base and Persona and
-// voice tabs read of it, as app's Writer provides them.
+// writePath is the checked write path and what the Business, Knowledge base, Persona and
+// voice, and Markets and safety tabs read of it, as app's Writer provides them.
 type writePath interface {
 	Save(ctx context.Context, author app.Author, parent string, change app.Change) (app.Saved, error)
 	Business(ctx context.Context) (app.Business, error)
 	Image(ctx context.Context, slot string) (contentType string, body []byte, err error)
 	DraftStylesheet(ctx context.Context) (string, error)
+	Safety(ctx context.Context) (app.Safety, error)
 	Knowledge(ctx context.Context) (app.Knowledge, error)
 	DocumentText(ctx context.Context, id string) (text string, found bool, err error)
 	Persona(ctx context.Context) (app.Persona, error)
@@ -201,6 +216,8 @@ func Register(mux *http.ServeMux, s Settings) {
 	mux.Handle(ImageSavePath, g.guard(Operator, http.HandlerFunc(g.saveImage)))
 	mux.Handle(ImagePath, g.guard(Operator, http.HandlerFunc(g.image)))
 	mux.Handle(DraftThemePath, g.guard(Operator, http.HandlerFunc(g.draftTheme)))
+	mux.Handle(MarketsPath, g.guard(Operator, http.HandlerFunc(g.markets)))
+	mux.Handle(MarketsSavePath, g.guard(Operator, http.HandlerFunc(g.saveMarkets)))
 	mux.Handle(KnowledgePath, g.guard(Operator, http.HandlerFunc(g.knowledge)))
 	mux.Handle(DocumentAddPath, g.guard(Operator, http.HandlerFunc(g.addDocument)))
 	mux.Handle(DocumentRemovePath, g.guard(Operator, http.HandlerFunc(g.removeDocument)))
@@ -248,6 +265,8 @@ func bodyLimit(pattern string) int64 {
 	switch pattern {
 	case ImageSavePath:
 		return maxImageBody
+	case MarketsSavePath:
+		return maxMarketsBody
 	case DocumentAddPath:
 		return maxDocumentBody
 	}
@@ -702,6 +721,19 @@ type findingBody struct {
 	Withheld  bool   `json:"withheld"`
 }
 
+// invalidBody names the row of a list the reason is about, counted from one, and leaves the
+// key out for a value that is no list. A document that does not fit says its size and the room.
+func invalidBody(i *app.Invalid) map[string]any {
+	body := map[string]any{"error": "invalid", "field": i.Field, "reason": i.Reason}
+	if i.Row > 0 {
+		body["row"] = i.Row
+	}
+	if i.Reason == "over_budget" {
+		body["size"], body["room"] = i.Size, i.Room
+	}
+	return body
+}
+
 func refuseFindings(w http.ResponseWriter, refusal *app.Refusal) {
 	findings := make([]findingBody, 0, len(refusal.Findings))
 	for _, f := range refusal.Findings {
@@ -728,11 +760,7 @@ func (g *group) save(w http.ResponseWriter, r *http.Request, parent string, chan
 		g.Log.Info("draft refused", "field", change.Field, "findings", len(refusal.Findings)+refusal.More)
 		refuseFindings(w, refusal)
 	case errors.As(err, &invalid):
-		body := map[string]any{"error": "invalid", "field": invalid.Field, "reason": invalid.Reason}
-		if invalid.Reason == "over_budget" {
-			body["size"], body["room"] = invalid.Size, invalid.Room
-		}
-		replyStatus(w, http.StatusUnprocessableEntity, body)
+		replyStatus(w, http.StatusUnprocessableEntity, invalidBody(invalid))
 	case errors.Is(err, app.ErrDraftMoved):
 		refuse(w, http.StatusConflict, "draft_moved")
 	case errors.Is(err, app.ErrChecksUnavailable):

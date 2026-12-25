@@ -27,6 +27,10 @@
     noneServed: copy['console.overview.publishing.none_served'],
     unserved: copy['console.revisions.publish.unserved'],
     seeCommit: copy['console.revisions.publish.see_commit'],
+    ceiling: copy['console.overview.ceiling.label'],
+    ceilingUnit: copy['console.overview.ceiling.unit'],
+    ceilingDraft: copy['console.overview.ceiling.draft'],
+    ceilingExplain: copy['console.overview.ceiling.explain'],
     noSession: copy['console.overview.sessions.none'],
   };
 
@@ -56,6 +60,7 @@
       <li>{t.gpu}</li>
       <li>{t.sessions}</li>
       <li>{t.publishing}</li>
+      <li>{t.ceiling}</li>
     </ul>
   </section>
   <section class="detail card" aria-label={t.detailLabel} aria-live="polite">
@@ -100,6 +105,14 @@
         {:else}
           <dd>{t.publishingUnknown}</dd>
         {/if}
+        <dt>{t.ceiling}</dt>
+        {#if data.spend_ceiling.served !== null}
+          <dd><span class="value">{data.spend_ceiling.served}</span>{t.ceilingUnit}</dd>
+        {/if}
+        {#if data.spend_ceiling.draft !== null && data.spend_ceiling.draft !== data.spend_ceiling.served}
+          <dd>{t.ceilingDraft}<span class="value">{data.spend_ceiling.draft}</span>{t.ceilingUnit}</dd>
+        {/if}
+        <dd>{t.ceilingExplain}</dd>
       </dl>
     {:else}
       <p>{t.reading}</p>

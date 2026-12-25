@@ -234,14 +234,23 @@ func holds(t *testing.T, url string, want int) bool {
 	return true
 }
 
+// onlyOwnVariables blanks what CI sets for the tests and config.Load refuses: a credential
+// URL, and two names with the instance's prefix that the instance does not read. A test calls
+// it after it has opened its database, or the database test skips.
+func onlyOwnVariables(t *testing.T) {
+	t.Helper()
+	for _, name := range []string{"DATABASE_URL", "INSTANCE_REQUIRE_DB", "INSTANCE_REQUIRE_PASSWORD_AUTH"} {
+		t.Setenv(name, "")
+	}
+}
+
 // The configuration comes from config.Load itself, over the variables a deployment sets,
 // so the instance runs on a URL the configuration's own checks accepted. It sets the
 // process's variables, so it does not run in parallel.
 func TestOneCopyBecomesReadyWhenTheSchemaIsApplied(t *testing.T) {
 	_, base, prefix, superURL, schemaName := migrated(t)
 	s := secret.Secrets{Current: newSecret(t)}
-	// A credential URL anywhere in the environment would be refused.
-	t.Setenv("DATABASE_URL", "")
+	onlyOwnVariables(t)
 	t.Setenv("INSTANCE_DATABASE_URL", base)
 	t.Setenv("INSTANCE_SECRET", string(s.Current))
 	t.Setenv("INSTANCE_VENDOR_API_KEY", "placeholder-credential")

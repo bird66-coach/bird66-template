@@ -1,9 +1,10 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { business, processors, Refused, signOut, type Business as Draft, type Processors as Terms } from './api';
+  import { business, markets, processors, Refused, signOut, type Business as Draft, type Markets, type Processors as Terms } from './api';
   import { forget } from './connection.svelte';
   import { tabs } from './tabs';
   import Business from './Business.svelte';
+  import MarketsAndSafety from './MarketsAndSafety.svelte';
   import Knowledge from './Knowledge.svelte';
   import Overview from './Overview.svelte';
   import PersonaAndVoice from './PersonaAndVoice.svelte';
@@ -80,6 +81,11 @@
     return done;
   }
 
+  // The Markets and safety tab's read is held here for the same reason. The tab says why a
+  // read failed, so its failure is the tab's to catch.
+  let safety = $state<Markets | null>(null);
+  const readSafety = async () => void (safety = await markets());
+
   onMount(() => void read());
 
   async function leave() {
@@ -123,6 +129,8 @@
     <Overview onSignedOut={onSignedOut} />
   {:else if tab.id === 'business'}
     <Business {draft} {unavailable} {read} {onSignedOut} />
+  {:else if tab.id === 'markets-and-safety'}
+    <MarketsAndSafety data={safety} load={readSafety} head={read} {onSignedOut} />
   {:else if tab.id === 'knowledge-base'}
     <Knowledge {read} {onSignedOut} />
   {:else if tab.id === 'persona-and-voice'}

@@ -125,12 +125,12 @@ func TestEveryContentPathReadsBack(t *testing.T) {
 			t.Errorf("%s names the field %q: every file names one but the two whose findings name their own", p.Path, p.Field)
 		}
 		first, _, _ := strings.Cut(p.Path, "/")
-		table, ok := map[string]string{"configuration": TableConfiguration, "processor-terms": TableProcessorTerms}[first]
+		table, ok := map[string]string{"configuration": TableConfiguration, "overlays": TableOverlay, "processor-terms": TableProcessorTerms}[first]
 		if !ok {
 			table = TableContent
 		}
 		if p.Table != table {
-			t.Errorf("%s lives in %s, want %s", p.Path, p.Table, table)
+			t.Errorf("%s lives in %s, want %s: the first segment and the table go together", p.Path, p.Table, table)
 		}
 		value := valueFor(t, p.Kind, "Ben & Co <b>write</b> here")
 		if p.Type == "image/jpeg" {

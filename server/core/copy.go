@@ -115,7 +115,7 @@ type Finding struct {
 	Line    int    // 1-based, in the text that was checked
 	At      int    // where in the passage the hit begins, in bytes
 	Field   string // a copy table's key, a transcript's turn, or a business's or a persona's field; "" for a kind that is one text
-	Label   string // the operator's own name for what the text belongs to: a document's; "" for every other kind
+	Label   string // the operator's own name for what the text belongs to, a document or a row of a list; "" for every other kind
 }
 
 var (
@@ -142,6 +142,10 @@ const (
 	rulePassingForHuman = "CCR-03"
 	ruleNamedPerson     = "CCR-13"
 	ruleCompanion       = "CCR-30"
+	ruleCrisisResource  = "CCR-19"
+	ruleNoService       = "CCR-20"
+	ruleClosure         = "CCR-27"
+	ruleBreakPrompt     = "CCR-31"
 
 	ruleTextContrast    = "WCAG 2.2 SC 1.4.3"
 	ruleNonTextContrast = "WCAG 2.2 SC 1.4.11"
