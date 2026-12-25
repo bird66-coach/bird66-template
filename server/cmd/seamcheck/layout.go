@@ -927,6 +927,10 @@ var routes = []string{
 	// The member app, served only on its own origin (AD-17). Its page, assets and licences
 	// have the console's three patterns, on another host.
 	"GET /v1/member/state",
+	"GET /v1/front-door",
+	"POST /v1/front-door/pass",
+	"POST /v1/front-door/decline",
+	"GET /v1/privacy-notice",
 	"POST /v1/sign-in/code",
 	"POST /v1/sign-in/verify",
 	"POST /v1/sign-out",

@@ -53,6 +53,10 @@ type Snapshot struct {
 	// Neither may serve before its records are complete (Served.PlatformMayServe, MayServe).
 	Platforms []core.OIDCClient
 	Provider  core.Federation
+
+	// Documents are the texts a member reads at the front door, each empty while the snapshot
+	// holds none. The front door is closed until all four are there.
+	Documents core.MemberDocuments
 }
 
 // Served holds the served snapshot in memory. The zero value serves none: the member
@@ -176,7 +180,8 @@ func servable(s core.Snapshot, promptHash string, pack core.Pack, with compose) 
 	}
 	platforms, errPlatforms := core.SnapshotOIDCClients(s.Bodies)
 	provider, _, errProvider := core.SnapshotFederation(s.Bodies)
-	if err := errors.Join(errPlatforms, errProvider); err != nil {
+	documents, errDocuments := core.SnapshotMemberDocuments(s.Bodies)
+	if err := errors.Join(errPlatforms, errProvider, errDocuments); err != nil {
 		return Snapshot{}, wordSnapshotDamaged, fmt.Errorf("app: %w", err)
 	}
 	return Snapshot{
@@ -184,6 +189,6 @@ func servable(s core.Snapshot, promptHash string, pack core.Pack, with compose) 
 		Stylesheet: css, Profile: setting, HasProfile: chosen, Pack: composed,
 		Markets: markets, Limits: limits, Options: options,
 		ProcessorTerms: records, Model: pin, HasModel: named,
-		Platforms: platforms, Provider: provider,
+		Platforms: platforms, Provider: provider, Documents: documents,
 	}, "", nil
 }

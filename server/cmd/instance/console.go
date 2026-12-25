@@ -90,7 +90,7 @@ func routes(cfg config.Config, door consoleDoor, members *memberSide, store *con
 	transport.Health(mux, ready)
 	consolehttp.Register(mux, consolehttp.Settings{
 		Host: cfg.Console.Host, Origin: cfg.Console.Origin, Door: door, Log: log,
-		Overview: overviewOf(ps, voiceConfigured, pub.publisher.State, pub.publisher.Served.Current, write.DraftCeiling),
+		Overview: overviewOf(ps, voiceConfigured, pub.publisher.State, pub.publisher.Served.Current, write.DraftCeiling, members.signUpState(cfg)),
 		Write:    write,
 		Publish:  pub.publisher, Connect: pub.connector,
 		Processors: func(ctx context.Context) (app.Processors, error) {
@@ -115,12 +115,19 @@ func split(consoleHost, consoleOrigin string, console, app http.Handler) http.Ha
 	})
 }
 
+// signUpState is the retention period, 0 while it is not set, and what sign-up waits for, nil
+// where there is no app.
+type signUpState struct {
+	days    int
+	missing func() []string
+}
+
 // overviewOf is the Overview's state: the pack this process loaded, or why it was refused;
 // whether a GPU is configured; that no member session can start, since no session route is
-// mounted; where publishing stands; and the spend ceiling, the one in force beside the
-// draft's. Only what is served is in force.
+// mounted; where publishing stands; the spend ceiling, the one in force beside the draft's; and
+// whether anybody new may sign up. Only what is served is in force.
 func overviewOf(ps *packState, voiceConfigured bool, state func(context.Context) (app.PublishState, error),
-	served func() (app.Snapshot, bool), draftCeiling func(context.Context) (int, error)) func(context.Context) consolehttp.Overview {
+	served func() (app.Snapshot, bool), draftCeiling func(context.Context) (int, error), signUp signUpState) func(context.Context) consolehttp.Overview {
 	return func(ctx context.Context) consolehttp.Overview {
 		o := consolehttp.Overview{GPU: consolehttp.GPU{Configured: voiceConfigured}, Sessions: "unavailable"}
 		if ps.err != nil {
@@ -136,6 +143,11 @@ func overviewOf(ps *packState, voiceConfigured bool, state func(context.Context)
 		}
 		if usd, err := draftCeiling(ctx); err == nil {
 			o.Ceiling.Draft = &usd
+		}
+		o.ConsentRetentionDays = signUp.days
+		if signUp.missing != nil {
+			missing := signUp.missing()
+			o.SignUp = &consolehttp.SignUp{Open: len(missing) == 0, Missing: append([]string{}, missing...)}
 		}
 		return o
 	}

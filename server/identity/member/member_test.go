@@ -37,6 +37,8 @@ type world struct {
 	store *membertest.Store
 	log   *bytes.Buffer
 
+	full bool // nobody new may sign up
+
 	mu    sync.Mutex
 	now   time.Time
 	mails []mail
@@ -51,7 +53,8 @@ func open(t *testing.T) *world {
 	}
 	s, err := New(w.store, w.sender, Settings{
 		Origin: origin, RPID: host, Ready: func() error { return nil }, Open: func() bool { return true },
-		Log: slog.New(slog.NewTextHandler(w.log, nil)), Now: w.clock,
+		SignUpOpen: func() bool { return !w.full },
+		Log:        slog.New(slog.NewTextHandler(w.log, nil)), Now: w.clock,
 	})
 	if err != nil {
 		t.Fatal(err)

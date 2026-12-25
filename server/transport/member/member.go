@@ -18,6 +18,7 @@ import (
 	"net/http"
 	"strings"
 
+	"mentor.example/server/app"
 	"mentor.example/server/identity/federation"
 	door "mentor.example/server/identity/member"
 	"mentor.example/server/identity/provider"
@@ -54,6 +55,11 @@ const (
 	AuthorizePath = "GET /oidc/authorize"
 	TokenPath     = "POST /oidc/token"
 	UserinfoPath  = "GET /oidc/userinfo"
+
+	FrontDoorPath        = "GET /v1/front-door"
+	FrontDoorPassPath    = "POST /v1/front-door/pass"
+	FrontDoorDeclinePath = "POST /v1/front-door/decline"
+	PrivacyNoticePath    = "GET /v1/privacy-notice"
 )
 
 // ReturnPath is the page the operator's provider sends a person back to.
@@ -111,6 +117,8 @@ var Routes = []struct {
 	{ReturnPagePath, Door, maxBody}, {ProviderBeginPath, Door, maxBody}, {ProviderFinishPath, Door, maxBody},
 	{DiscoveryPath, Platform, maxBody}, {KeysPath, Platform, maxBody}, {AuthorizePath, Platform, maxBody},
 	{TokenPath, Platform, maxBody}, {UserinfoPath, Platform, maxBody},
+	{FrontDoorPath, Member, maxBody}, {FrontDoorPassPath, Member, maxBody}, {FrontDoorDeclinePath, Member, maxBody},
+	{PrivacyNoticePath, Door, maxBody},
 }
 
 // bodyLimit is the most of a body the route of a pattern reads.
@@ -143,6 +151,11 @@ type Settings struct {
 	Provider     providerDoor
 	ProviderName func() string
 
+	// FrontDoor runs the front door, and Notice is the served privacy notice, false when there
+	// is none.
+	FrontDoor frontDoor
+	Notice    func() (app.Notice, bool)
+
 	// Site is the built web site; nil means web.Static().
 	Site fs.FS
 }
@@ -151,6 +164,7 @@ type Settings struct {
 type memberDoor interface {
 	Ready() error
 	Open() bool
+	SignUpOpen() bool
 	AskCode(ctx context.Context, email, ip, previous string) (string, error)
 	VerifyCode(ctx context.Context, held, code, ip string) (string, error)
 	Check(ctx context.Context, token string) (door.Session, error)
@@ -192,6 +206,10 @@ func Register(mux *http.ServeMux, s Settings) {
 	mux.Handle(AuthorizePath, g.guard(Platform, http.HandlerFunc(g.authorize)))
 	mux.Handle(TokenPath, g.guard(Platform, http.HandlerFunc(g.token)))
 	mux.Handle(UserinfoPath, g.guard(Platform, http.HandlerFunc(g.userinfo)))
+	mux.Handle(FrontDoorPath, g.guard(Member, http.HandlerFunc(g.nextSheet)))
+	mux.Handle(FrontDoorPassPath, g.guard(Member, http.HandlerFunc(g.passSheet)))
+	mux.Handle(FrontDoorDeclinePath, g.guard(Member, http.HandlerFunc(g.declineSheet)))
+	mux.Handle(PrivacyNoticePath, g.guard(Door, http.HandlerFunc(g.privacyNotice)))
 }
 
 type sessionKey struct{}
@@ -277,7 +295,8 @@ func cookie(r *http.Request, name string) string {
 // errBadBody is a body that does not read as the route's.
 var errBadBody = errors.New("member: the body does not read")
 
-// refusals are the errors of the three doors and errBadBody, each with its answer.
+// refusals are the errors of the doors, the front door's among them, and errBadBody, each with
+// its answer.
 var refusals = []struct {
 	err    error
 	status int
@@ -299,6 +318,7 @@ var refusals = []struct {
 	{door.ErrPasskeyFailed, http.StatusBadRequest, "passkey_failed"},
 	{door.ErrPasskeyRefused, http.StatusUnauthorized, "passkey_refused"},
 	{door.ErrTaken, http.StatusConflict, "provider_taken"},
+	{door.ErrSignUpClosed, http.StatusServiceUnavailable, "sign_up_closed"},
 	{provider.ErrNotReady, http.StatusServiceUnavailable, "not_ready"},
 	{provider.ErrTooMany, http.StatusTooManyRequests, "too_many_requests"},
 	{provider.ErrGone, http.StatusBadRequest, "continue_gone"},
@@ -311,6 +331,11 @@ var refusals = []struct {
 	{federation.ErrClosed, http.StatusConflict, "provider_closed"},
 	{federation.ErrUnavailable, http.StatusServiceUnavailable, "provider_unavailable"},
 	{federation.ErrBusy, http.StatusServiceUnavailable, "busy"},
+	{app.ErrFrontDoorClosed, http.StatusServiceUnavailable, "front_door_closed"},
+	{app.ErrFrontDoorMoved, http.StatusConflict, "front_door_moved"},
+	{app.ErrFrontDoorFull, http.StatusServiceUnavailable, "busy"},
+	{app.ErrTooManyPresses, http.StatusTooManyRequests, "too_many_requests"},
+	{app.ErrMemberGone, http.StatusUnauthorized, "signed_out"},
 }
 
 // refuse answers for one of the doors' errors, and returns the answer's code.
@@ -359,11 +384,12 @@ func (g *group) visitor(w http.ResponseWriter, r *http.Request) (*door.Session, 
 	}
 }
 
-// state says whether the browser is signed in, whether sign-in by email is open, and the name
-// of the operator's provider when people may sign in through it.
+// state says whether the browser is signed in, whether sign-in by email is open, the name of
+// the operator's provider when people may sign in through it, and whether somebody new may
+// sign up. Anybody can ask it, so it does not say what sign-up waits for.
 func (g *group) state(w http.ResponseWriter, r *http.Request) {
 	if se, ok := g.visitor(w, r); ok {
-		surface.Reply(w, map[string]any{"signed_in": se != nil, "open": g.Door.Open(), "provider": g.ProviderName()})
+		surface.Reply(w, map[string]any{"signed_in": se != nil, "open": g.Door.Open(), "provider": g.ProviderName(), "sign_up": g.Door.SignUpOpen()})
 	}
 }
 

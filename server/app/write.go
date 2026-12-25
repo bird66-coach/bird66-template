@@ -37,7 +37,8 @@ type Author struct{ Kind, ID string }
 // "processor_terms" Processor, "model" Model, "oidc_clients" Platform, "federation" Provider,
 // and each list of the Markets and safety tab its own. An empty value
 // clears the field, but for a limit and an option, which are set to another value and never
-// cleared, and for the model, which is changed and never cleared: a revision always names one.
+// cleared, for the model, which is changed and never cleared, since a revision always names one,
+// and for the three texts a member reads at the front door, which are changed and never cleared.
 // For the colours, an image and a list "empty" is a made, empty map or slice: nil is a member
 // not handed in. A document is taken out by its identifier, in the Text of "document_remove".
 // The persona holds its three texts together, and its reason is never empty. The processor
@@ -136,6 +137,9 @@ type values struct {
 	provider  core.Federation
 	documents []kept
 	upload    upload
+
+	// forMembers are the three texts the operator writes for members, and the purpose again.
+	forMembers core.MemberDocuments
 
 	markets    core.Markets
 	limits     core.Limits
@@ -281,6 +285,9 @@ var ownFields = []field{
 			return v.purpose
 		},
 	},
+	memberDocument(core.KindMemberTerms, func(d *core.MemberDocuments) *string { return &d.Terms }),
+	memberDocument(core.KindPrivacyNotice, func(d *core.MemberDocuments) *string { return &d.PrivacyNotice }),
+	memberDocument(core.KindSuitabilityStatement, func(d *core.MemberDocuments) *string { return &d.Suitability }),
 	imageField(core.SlotLogo),
 	imageField(core.SlotBackdrop),
 	{
@@ -355,6 +362,18 @@ var ownFields = []field{
 	documentRemove,
 	platformField,
 	providerField,
+}
+
+// memberDocument is one of the three texts the operator writes for members. Its field bears its
+// kind's name, and it is changed and never cleared: its shape refuses an empty one.
+func memberDocument(kind core.Kind, of func(*core.MemberDocuments) *string) field {
+	return field{
+		name: string(kind), kind: kind, checks: textChecks,
+		shape: func(c Change, _ desk) (func(*values), error) {
+			return func(v *values) { *of(&v.forMembers) = core.MemberDocumentText(c.Text) }, core.MemberDocumentShape(kind, c.Text)
+		},
+		value: func(v values) any { return *of(&v.forMembers) },
+	}
 }
 
 func settingValue(v values) any { return v.setting }
@@ -766,7 +785,10 @@ func (w *Writer) head(ctx context.Context) (console.Head, values, error) {
 			return console.Head{}, values{}, failed("stored business file")
 		}
 	}
-	v.purpose = core.PurposeText(string(head.Bodies[core.PathIntendedPurpose]))
+	if v.forMembers, err = core.SnapshotMemberDocuments(head.Bodies); err != nil {
+		return console.Head{}, values{}, failed("stored member document")
+	}
+	v.purpose = v.forMembers.Purpose
 	if v.setting, _, err = core.SnapshotProfile(head.Bodies); err != nil {
 		return console.Head{}, values{}, failed("stored profile file")
 	}

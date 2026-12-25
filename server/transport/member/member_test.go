@@ -17,6 +17,7 @@ import (
 	"testing/fstest"
 	"time"
 
+	"mentor.example/server/app"
 	"mentor.example/server/identity/federation"
 	door "mentor.example/server/identity/member"
 	"mentor.example/server/identity/member/membertest"
@@ -48,6 +49,14 @@ type fakeDoor struct {
 	provider error // what every call to the operator's provider returns
 	name     string
 	fresh    bool // whether the last begin asked for a new sign-in
+
+	full     bool // nobody new may sign up
+	sheet    app.Sheet
+	front    error // what every call of the front door returns
+	pressed  string
+	declined int
+	notice   app.Notice
+	noNotice bool
 }
 
 func (f *fakeDoor) Ready() error {
@@ -57,7 +66,8 @@ func (f *fakeDoor) Ready() error {
 	}
 	return nil
 }
-func (f *fakeDoor) Open() bool { f.reached++; return !f.closed }
+func (f *fakeDoor) Open() bool       { f.reached++; return !f.closed }
+func (f *fakeDoor) SignUpOpen() bool { return !f.full }
 func (f *fakeDoor) AskCode(context.Context, string, string, string) (string, error) {
 	f.reached++
 	return "challenge", f.err
@@ -136,6 +146,17 @@ func (f *fakeDoor) Begin(_ context.Context, _ string, fresh bool) (string, strin
 	f.fresh = fresh
 	return "https://login.example.org/authorize", "attempt-one", f.provider
 }
+func (f *fakeDoor) Next(_ context.Context, id app.MemberID) (app.Sheet, error) {
+	f.reached++
+	f.who.Member = id
+	return f.sheet, f.front
+}
+func (f *fakeDoor) Press(_ context.Context, id app.MemberID, step app.Step, version string) (app.Sheet, error) {
+	f.reached++
+	f.who.Member, f.pressed = id, string(step)+" "+version
+	return f.sheet, f.front
+}
+func (f *fakeDoor) Decline(id app.MemberID) { f.reached++; f.who.Member = id; f.declined++ }
 func (f *fakeDoor) Finish(context.Context, string, string, string) (federation.Person, error) {
 	f.reached++
 	return federation.Person{Issuer: "https://login.example.org", Subject: "person-1"}, f.provider
@@ -156,6 +177,7 @@ func serverOver(d memberDoor) *http.ServeMux {
 	Register(mux, Settings{
 		Host: host, Origin: origin, Door: d, Site: site, Log: slog.New(slog.DiscardHandler),
 		Platforms: f, Provider: f, ProviderName: func() string { return f.name },
+		FrontDoor: f, Notice: func() (app.Notice, bool) { return f.notice, !f.noNotice },
 	})
 	return mux
 }
@@ -186,7 +208,7 @@ func request(pattern string) *http.Request {
 	p = strings.ReplaceAll(p, "{file}", "a.js")
 	var body io.Reader
 	if method == http.MethodPost {
-		body = strings.NewReader(`{"email":"alice@example.test","code":"123456"}`)
+		body = strings.NewReader(`{"email":"alice@example.test","code":"123456","step":"terms","version":"v1"}`)
 	}
 	r := httptest.NewRequest(method, origin+p, body)
 	if method == http.MethodPost {
@@ -251,8 +273,8 @@ func unguarded(src string) []string {
 }
 
 func TestEveryAppRouteIsGuarded(t *testing.T) {
-	if len(Routes) != 23 {
-		t.Fatalf("%d routes, want twenty-three", len(Routes))
+	if len(Routes) != 27 {
+		t.Fatalf("%d routes, want twenty-seven", len(Routes))
 	}
 	if got := unguarded("\tmux.Handle(StatePath, http.HandlerFunc(g.state))\n\tmux.HandleFunc(\"GET /x\", g.state)\n"); len(got) != 2 {
 		t.Fatalf("the scan missed an unguarded registration: %q", got)
@@ -276,7 +298,8 @@ func TestEveryAppRouteIsGuarded(t *testing.T) {
 		seen[route.Pattern] = true
 		want := Door
 		switch {
-		case strings.Contains(route.Pattern, " /v1/member/passkey/"), route.Pattern == "POST /v1/continue":
+		case strings.Contains(route.Pattern, " /v1/member/passkey/"), route.Pattern == "POST /v1/continue",
+			strings.Contains(route.Pattern, " /v1/front-door"):
 			want = Member
 		case strings.Contains(route.Pattern, " /oidc/"), strings.Contains(route.Pattern, " /.well-known/"):
 			want = Platform
@@ -486,6 +509,7 @@ func TestTheDoorsRefusalsHaveTheirStatus(t *testing.T) {
 		{door.ErrBadAddress, 400, "bad_address"}, {door.ErrBadCode, 400, "bad_request"},
 		{door.ErrTooMany, 429, "too_many_requests"}, {door.ErrBusy, 503, "busy"},
 		{door.ErrCodeWrong, 400, "code_wrong"}, {door.ErrCodeSpent, 400, "code_spent"}, {door.ErrCodeGone, 400, "code_gone"},
+		{door.ErrSignUpClosed, 503, "sign_up_closed"},
 		{door.ErrUnavailable, 503, "unavailable"}, {errPlanted, 503, "unavailable"},
 	} {
 		for _, path := range []string{CodePath, VerifyPath} {
@@ -542,18 +566,20 @@ func TestASignedOutTokenClearsItsCookie(t *testing.T) {
 			t.Errorf("the state with %q: %d %s, cleared %v; want %s, %v", token, w.Code, w.Body.String(), cleared(w, MemberCookie), want, clears)
 		}
 	}
-	state("", `{"open":true,"provider":"","signed_in":false}`, false)
+	state("", `{"open":true,"provider":"","sign_up":true,"signed_in":false}`, false)
 	if d.checked != 0 {
 		t.Error("a browser with no cookie was checked")
 	}
-	state(live, `{"open":true,"provider":"","signed_in":true}`, false)
-	state("dead", `{"open":true,"provider":"","signed_in":false}`, true)
+	state(live, `{"open":true,"provider":"","sign_up":true,"signed_in":true}`, false)
+	state("dead", `{"open":true,"provider":"","sign_up":true,"signed_in":false}`, true)
+	// Whether somebody new may sign up is one yes or no, with nothing of why.
+	d.full = true
 	// Sign-in that is not open leaves whoever is signed in as they are.
 	d.closed = true
-	state(live, `{"open":false,"provider":"","signed_in":true}`, false)
+	state(live, `{"open":false,"provider":"","sign_up":false,"signed_in":true}`, false)
 	// A provider people may sign in through is named, whether email is open or not.
 	d.name = "Oakfield Login"
-	state("", `{"open":false,"provider":"Oakfield Login","signed_in":false}`, false)
+	state("", `{"open":false,"provider":"Oakfield Login","sign_up":false,"signed_in":false}`, false)
 	d.err = door.ErrUnavailable
 	if w := ask(mux, StatePath, live); w.Code != http.StatusServiceUnavailable || errorCode(w) != "unavailable" || w.Header().Get("Set-Cookie") != "" {
 		t.Errorf("the state with the store down: %d %q %v", w.Code, w.Body.String(), w.Header())
@@ -568,7 +594,7 @@ func real(t *testing.T) (h http.Handler, m *membertest.Store, codes chan string,
 		codes <- strings.TrimSuffix(strings.Fields(body)[4], ".")
 		return nil
 	}, door.Settings{
-		Origin: origin, RPID: host, Ready: func() error { return *ready }, Open: func() bool { return true }, Log: slog.New(slog.DiscardHandler),
+		Origin: origin, RPID: host, Ready: func() error { return *ready }, Open: func() bool { return true }, SignUpOpen: func() bool { return true }, Log: slog.New(slog.DiscardHandler),
 	})
 	if err != nil {
 		t.Fatal(err)

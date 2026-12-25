@@ -666,6 +666,7 @@ func TestTheReadGivesTheHeadTheValuesAndTheDefaults(t *testing.T) {
 	want := Business{
 		Colours: map[string]string{}, Defaults: empty.Defaults,
 		LogoLimits: Limits{Bytes: 262144, Side: 1024}, BackdropLimits: Limits{Bytes: 1048576, Side: 2560},
+		Documents: empty.Documents, // TestTheMemberDocumentsAreSaved reads them
 	}
 	if !reflect.DeepEqual(empty, want) {
 		t.Errorf("with nothing stored the read is %+v", empty)

@@ -68,10 +68,14 @@ const (
 
 // The door's errors. None carries an address, a code or a token.
 var (
-	ErrNotReady    = errors.New("member: the instance is not ready")
-	ErrClosed      = errors.New("member: sign-in is not open")
-	ErrBadAddress  = errors.New("member: not one email address")
-	ErrBadCode     = errors.New("member: not six digits")
+	ErrNotReady   = errors.New("member: the instance is not ready")
+	ErrClosed     = errors.New("member: sign-in is not open")
+	ErrBadAddress = errors.New("member: not one email address")
+	ErrBadCode    = errors.New("member: not six digits")
+
+	// ErrSignUpClosed is a sign-in that would have made a member while nobody new may sign up.
+	ErrSignUpClosed = errors.New("member: sign-up is closed")
+
 	ErrTooMany     = errors.New("member: too many requests from one internet address")
 	ErrBusy        = errors.New("member: no place free")
 	ErrCodeWrong   = errors.New("member: the code is wrong")
@@ -95,6 +99,10 @@ type Settings struct {
 	// stops that at once. A passkey needs no relay, and asks Ready alone.
 	Ready func() error
 	Open  func() bool
+
+	// SignUpOpen is whether a new member may be made. It is asked before each is, and never
+	// for one who is there already.
+	SignUpOpen func() bool
 
 	Log *slog.Logger
 
@@ -217,6 +225,9 @@ func (s *Service) Ready() error {
 
 // Open reports whether members may sign in by code: whether the relay's record is served.
 func (s *Service) Open() bool { return s.settings.Open() }
+
+// SignUpOpen reports whether somebody new may sign up.
+func (s *Service) SignUpOpen() bool { return s.settings.SignUpOpen() }
 
 func (s *Service) admit() error {
 	if err := s.Ready(); err != nil {
@@ -380,8 +391,8 @@ func (s *Service) Close(ctx context.Context) {
 //
 // The comparison and the count of a wrong attempt are one step under the lock, so guesses
 // sent at once cannot pass the limit. A right code marks its challenge as in use before the
-// store is asked, so two requests cannot both use it, and the mark comes off when the store
-// or the sign-up limit says no.
+// store is asked, so two requests cannot both use it, and the mark comes off when the store,
+// the sign-up limit or a closed sign-up says no.
 func (s *Service) VerifyCode(ctx context.Context, held, code, ip string) (string, error) {
 	if err := s.admit(); err != nil {
 		return "", err
@@ -447,6 +458,9 @@ func (s *Service) attempt(held, code string) (*challenge, error) {
 func (s *Service) signIn(ctx context.Context, login storemember.LoginIdentifier, ip string) (string, error) {
 	id, err := s.store.ByLogin(ctx, login)
 	if errors.Is(err, storemember.ErrNoMember) {
+		if !s.settings.SignUpOpen() {
+			return "", ErrSignUpClosed
+		}
 		if !s.signUpsByIP.Allow(ip, s.settings.Now()) {
 			return "", ErrTooMany
 		}
