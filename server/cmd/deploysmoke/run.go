@@ -69,8 +69,9 @@ func runCLI(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 type check struct {
 	root string
 	out  io.Writer
-	dir  string // the check's files: the cross-built binary, the certificate, resolv.conf
-	tag  string // this run's suffix for every name
+	dir  string   // the check's files: the cross-built binary, the certificate, resolv.conf
+	tag  string   // this run's suffix for every name
+	made []string // the images this run's builds made, oldest first
 }
 
 func (c *check) step(format string, a ...any) {
@@ -102,7 +103,10 @@ func (c *check) run(ctx context.Context, work string) (err error) {
 	}
 	c.tag = randomHex(4)
 	c.removeLeftovers(ctx, anyRun)
-	defer c.removeLeftovers(context.WithoutCancel(ctx), c.own())
+	defer func() {
+		c.removeLeftovers(context.WithoutCancel(ctx), c.own())
+		c.removeMade(context.WithoutCancel(ctx))
+	}()
 
 	c.dir, err = os.MkdirTemp(work, "deploysmoke-")
 	if err != nil {
@@ -115,11 +119,14 @@ func (c *check) run(ctx context.Context, work string) (err error) {
 
 	release, planted := c.name("release"), c.name("planted")
 	for _, b := range []struct{ image, arg string }{{release, ""}, {planted, "egressplant"}} {
-		args := []string{"build", "--label", c.own(), "-t", b.image}
+		// --force-rm: without it, a step that fails leaves its container, which has no label.
+		args := []string{"build", "--force-rm", "--label", c.own(), "-t", b.image}
 		if b.arg != "" {
 			args = append(args, "--build-arg", "EGRESS_PLANT="+b.arg)
 		}
-		if _, out, err := docker(ctx, nil, append(args, c.root)...); err != nil {
+		steps, out, err := docker(ctx, nil, append(args, c.root)...)
+		c.made = append(c.made, madeImages(steps)...)
+		if err != nil {
 			return fmt.Errorf("the image %s does not build: %v\n%s", b.image, err, tail(out, 30))
 		}
 		c.step("built %s", b.image)
@@ -190,7 +197,7 @@ func (c *check) byteCheck(ctx context.Context, image string, wantPlant bool) err
 	if _, out, err := docker(ctx, nil, "create", "--label", c.own(), "--name", box, image); err != nil {
 		return fmt.Errorf("creating a container of %s: %v\n%s", image, err, out)
 	}
-	defer docker(context.WithoutCancel(ctx), nil, "rm", "-f", box)
+	defer docker(context.WithoutCancel(ctx), nil, "rm", "-f", "-v", box)
 	dst := filepath.Join(c.dir, "instance-"+image)
 	if _, out, err := docker(ctx, nil, "cp", box+":/instance", dst); err != nil {
 		return fmt.Errorf("copying /instance out of %s: %v\n%s", image, err, out)
@@ -379,11 +386,13 @@ func (c *check) deploy(ctx context.Context, image string) (log, instanceLog stri
 	return log, instanceLog, noRoute, nil
 }
 
-// removeContainers removes every container carrying the label filter.
+// removeContainers removes every container carrying the label filter, each with the
+// unnamed volumes made for it: the Postgres image declares one, and "docker rm" without
+// -v leaves it behind.
 func (c *check) removeContainers(ctx context.Context, filter string) {
 	ids, _, _ := docker(ctx, nil, "ps", "-aq", "--filter", "label="+filter)
 	if f := strings.Fields(ids); len(f) > 0 {
-		docker(ctx, nil, append([]string{"rm", "-f"}, f...)...)
+		docker(ctx, nil, append([]string{"rm", "-f", "-v"}, f...)...)
 	}
 }
 
@@ -396,6 +405,62 @@ func (c *check) removeLeftovers(ctx context.Context, filter string) {
 	}
 	if ids, _, _ := docker(ctx, nil, "images", "-q", "--filter", "label="+filter); len(strings.Fields(ids)) > 0 {
 		docker(ctx, nil, append([]string{"rmi", "-f"}, strings.Fields(ids)...)...)
+	}
+}
+
+// madeImages reads the images a build made from its output, oldest first. Docker's builder
+// without BuildKit prints one line per step that names the step's image, and leaves an
+// earlier stage's images behind untagged and without the build's label. A FROM step's image
+// is the base and a cached step's is an earlier build's: neither was made here. BuildKit
+// prints no such line and leaves no such image, so for it the list is empty.
+func madeImages(steps string) []string {
+	var made []string
+	ours := false
+	for _, line := range strings.Split(steps, "\n") {
+		line = strings.TrimRight(line, "\r")
+		if strings.HasPrefix(line, "Step ") {
+			_, instruction, _ := strings.Cut(line, " : ")
+			ours = !strings.HasPrefix(strings.ToUpper(instruction), "FROM ")
+			continue
+		}
+		rest, ok := strings.CutPrefix(line, " ---> ")
+		if !ok {
+			continue
+		}
+		if rest == "Using cache" {
+			ours = false
+			continue
+		}
+		if ours && isImageID(rest) {
+			made = append(made, rest)
+		}
+	}
+	return made
+}
+
+func isImageID(s string) bool {
+	if len(s) != 12 {
+		return false
+	}
+	return strings.Trim(s, "0123456789abcdef") == ""
+}
+
+// removeMade removes the images this run's builds made, newest first, since an image
+// cannot go before the ones built on it. Most are gone with the two tagged images by now.
+// It does not force: an image that another build or container has come to use stays.
+func (c *check) removeMade(ctx context.Context) {
+	var left []string
+	for i := len(c.made) - 1; i >= 0; i-- {
+		id := c.made[i]
+		if _, _, err := docker(ctx, nil, "image", "inspect", id); err != nil {
+			continue // already gone
+		}
+		if _, _, err := docker(ctx, nil, "rmi", id); err != nil {
+			left = append(left, id)
+		}
+	}
+	if len(left) > 0 {
+		c.step("left %d image(s) of this run's builds, in use elsewhere: %s", len(left), strings.Join(left, " "))
 	}
 }
 
