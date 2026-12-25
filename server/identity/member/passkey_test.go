@@ -241,12 +241,15 @@ func TestARegistrationIsItsMembers(t *testing.T) {
 	options, name := w.begin(t, one)
 	refused("another member's ceremony", two, name, device(t).Create(t, options))
 	old, oldName := w.begin(t, one)
-	w.begin(t, two) // another member's leaves it as it is
+	theirs, theirName := w.begin(t, two)
 	options, name = w.begin(t, one)
 	refused("a replaced ceremony", one, oldName, device(t).Create(t, old))
 	a := device(t)
 	if err := w.FinishPasskey(t.Context(), one, name, a.Create(t, options)); err != nil {
 		t.Fatalf("the one that replaced it: %v", err)
+	}
+	if err := w.FinishPasskey(t.Context(), two, theirName, device(t).Create(t, theirs)); err != nil {
+		t.Errorf("another member's begin took a ceremony away: %v", err)
 	}
 	refused("an answered ceremony", one, name, device(t).Create(t, options))
 	options, name = w.begin(t, one)
@@ -275,8 +278,8 @@ func TestARegistrationIsItsMembers(t *testing.T) {
 		options, name := w.begin(t, one)
 		refused(what, one, name, d.Create(t, options))
 	}
-	if n := len(w.store.Passes[one.Member]) + len(w.store.Passes[two.Member]); n != 1 {
-		t.Errorf("%d passkeys are stored, want the one", n)
+	if n := len(w.store.Passes[one.Member]) + len(w.store.Passes[two.Member]); n != 2 {
+		t.Errorf("%d passkeys are stored, want one each", n)
 	}
 
 	// Ten passkeys are the most.
@@ -300,7 +303,11 @@ func TestARegistrationIsItsMembers(t *testing.T) {
 	if _, _, err := w.BeginPasskey(t.Context(), two); !errors.Is(err, ErrUnavailable) {
 		t.Errorf("beginning with the store down: %v, want ErrUnavailable", err)
 	}
-	w.store.Err = nil
+	w.store.Err, w.store.ErrOf = nil, errPlanted
+	if _, _, err := w.BeginPasskey(t.Context(), two); !errors.Is(err, ErrUnavailable) {
+		t.Errorf("beginning with the address unread: %v, want ErrUnavailable", err)
+	}
+	w.store.ErrOf = nil
 	options, name = w.begin(t, two)
 	w.settings.Ready = func() error { return errPlanted }
 	if _, _, err := w.BeginPasskey(t.Context(), two); !errors.Is(err, ErrNotReady) {
@@ -422,7 +429,11 @@ func TestThePasskeyLimits(t *testing.T) {
 			t.Errorf("the 21st: %v, want ErrTooMany", err)
 		}
 		w.begin(t, other)
-		w.pass(time.Hour)
+		w.pass(time.Hour - time.Second)
+		if _, _, err := w.BeginPasskey(t.Context(), w.joined(t, alice)); !errors.Is(err, ErrTooMany) {
+			t.Errorf("a second before the hour: %v, want ErrTooMany", err)
+		}
+		w.pass(time.Second)
 		w.begin(t, w.joined(t, alice))
 	})
 	t.Run("passkeys of a member", func(t *testing.T) {
@@ -448,7 +459,11 @@ func TestThePasskeyLimits(t *testing.T) {
 		if _, _, err := w.BeginPasskeySignIn("192.0.2.2"); err != nil {
 			t.Errorf("from another address: %v", err)
 		}
-		w.pass(time.Hour)
+		w.pass(time.Hour - time.Second)
+		if _, _, err := w.BeginPasskeySignIn(ip); !errors.Is(err, ErrTooMany) {
+			t.Errorf("a second before the hour: %v, want ErrTooMany", err)
+		}
+		w.pass(time.Second)
 		if _, _, err := w.BeginPasskeySignIn(ip); err != nil {
 			t.Errorf("an hour later: %v", err)
 		}

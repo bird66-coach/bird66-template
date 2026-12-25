@@ -10,7 +10,7 @@
     onCode,
     onPasskey,
     announce,
-  }: { open: boolean; onCode: () => void; onPasskey: () => void; announce: boolean } = $props();
+  }: { open: boolean; onCode: () => void; onPasskey: () => Promise<void>; announce: boolean } = $props();
 
   const LENGTH = 6;
   const AGAIN_AFTER_MS = 30_000;
@@ -33,6 +33,7 @@
     other: copy['sign_in.other'],
     incomplete: copy['sign_in.code_wrong'],
     havePasskey: copy['passkey.have'],
+    failed: copy['sign_in.failed'],
     usePasskey: copy['passkey.sign_in'],
     emailClosed: copy['passkey.email_closed'],
   };
@@ -138,8 +139,8 @@
     badAddress = false;
     try {
       await signInWithPasskey();
-      onPasskey();
-      return;
+      await onPasskey();
+      passkeyProblem = t.failed; // still here: the browser did not keep the sign-in
     } catch (err) {
       passkeyProblem = wordsFor(err);
     }

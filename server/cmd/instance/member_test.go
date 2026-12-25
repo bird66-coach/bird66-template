@@ -503,18 +503,30 @@ func TestLogScanTheMemberApp(t *testing.T) {
 	for _, raw := range [][]byte{pass.ID, pass.PublicKey(t)} {
 		secrets = append(secrets, base64.RawURLEncoding.EncodeToString(raw), base64.StdEncoding.EncodeToString(raw), hex.EncodeToString(raw))
 	}
+	// held is a credential whose every part is kept.
+	held := func(credential []byte) []byte {
+		t.Helper()
+		var c struct{ Response map[string]string }
+		if err := json.Unmarshal(credential, &c); err != nil || len(c.Response) < 2 {
+			t.Fatalf("the credential does not read: %s", credential)
+		}
+		for _, part := range c.Response {
+			secrets = append(secrets, part)
+		}
+		return credential
+	}
 	ceremony, options := begin(b, memberhttp.PasskeyBeginPath)
 	b.want(memberhttp.PasskeyFinishPath, `{"ceremony":"`+ceremony, 400, errorIs("bad_request"))
-	b.want(memberhttp.PasskeyFinishPath, finishing(ceremony, pass.Create(t, options)), 200, added)
+	b.want(memberhttp.PasskeyFinishPath, finishing(ceremony, held(pass.Create(t, options))), 200, added)
 	ceremony, options = begin(b, memberhttp.PasskeyBeginPath)
-	b.want(memberhttp.PasskeyFinishPath, finishing(ceremony, pass.Create(t, options)), 400, errorIs("passkey_failed"))
+	b.want(memberhttp.PasskeyFinishPath, finishing(ceremony, held(pass.Create(t, options))), 400, errorIs("passkey_failed"))
 	ceremony, options = begin(b, memberhttp.PasskeySignInBeginPath)
-	b.want(memberhttp.PasskeySignInFinishPath, finishing(ceremony, pass.Get(t, options)), 200, signedIn)
+	b.want(memberhttp.PasskeySignInFinishPath, finishing(ceremony, held(pass.Get(t, options))), 200, signedIn)
 	keep(b)
 	elsewhere := *pass
 	elsewhere.Origin = "https://" + email[:strings.Index(email, "@")] + ".example.test"
 	ceremony, options = begin(b, memberhttp.PasskeySignInBeginPath)
-	b.want(memberhttp.PasskeySignInFinishPath, finishing(ceremony, elsewhere.Get(t, options)), 401, errorIs("passkey_refused"))
+	b.want(memberhttp.PasskeySignInFinishPath, finishing(ceremony, held(elsewhere.Get(t, options))), 401, errorIs("passkey_refused"))
 
 	b.want(memberhttp.SignOutPath, `{}`, 204, "")
 	b.cookies[memberhttp.MemberCookie] = token + "A"

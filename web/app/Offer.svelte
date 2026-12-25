@@ -14,6 +14,7 @@
     ownDevice: copy['passkey.own_device'],
     add: copy['passkey.add'],
     notNow: copy['passkey.not_now'],
+    failed: copy['sign_in.failed'],
     addedHeading: copy['passkey.added_heading'],
     added: copy['passkey.added'],
     next: copy['passkey.continue'],
@@ -43,8 +44,10 @@
         onSignedOut();
         return;
       }
-      problem = wordsFor(err);
-      over = code === 'passkey_stale' || code === 'passkey_full';
+      // A reload would go on without the offer, so an instance that did not answer is not
+      // answered with "Reload".
+      problem = code === 'unavailable' || code === 'not_ready' ? t.failed : wordsFor(err);
+      over = ['passkey_stale', 'passkey_full', 'too_many_requests'].includes(code);
     }
     busy = false;
     await tick();

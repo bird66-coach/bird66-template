@@ -19,8 +19,8 @@ const (
 	// do: it may have been left open by its member.
 	FreshSignIn = 5 * time.Minute
 
-	// MaxPasskeys is the most one member can have. Two registrations at once can pass it by
-	// one.
+	// MaxPasskeys is the most one member can have. It is counted when one begins, so
+	// registrations that overlap can pass it by a few.
 	MaxPasskeys = 10
 
 	// MaxRegistrations and MaxPasskeySignIns bound the ceremonies live at once. They are

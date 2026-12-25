@@ -1059,8 +1059,8 @@ func ascii(s string) bool {
 }
 
 // surfaceOrigin reads the origin of the console or the app: https, or http to a name local
-// admits, with a host name that is not an IP address (a WebAuthn relying-party ID cannot be
-// one) and has no trailing dot, an optional port, and nothing after the host but one
+// admits, with a host name that can be a WebAuthn relying-party ID (which an IP address
+// cannot) and has no trailing dot, an optional port, and nothing after the host but one
 // optional slash. It returns the origin and the host as a browser sends them, the scheme's
 // default port dropped from both, and the host's name alone, which is the relying-party ID.
 func surfaceOrigin(v string, local func(name string) bool) (origin, host, rpid string, ok bool) {
@@ -1076,7 +1076,7 @@ func surfaceOrigin(v string, local func(name string) bool) (origin, host, rpid s
 		return "", "", "", false
 	}
 	name = strings.ToLower(name)
-	if !hostName.MatchString(name) {
+	if !hostName.MatchString(name) || !relyingParty(name) {
 		return "", "", "", false
 	}
 	defaultPort := "443"
@@ -1103,6 +1103,19 @@ func surfaceOrigin(v string, local func(name string) bool) (origin, host, rpid s
 		}
 	}
 	return u.Scheme + "://" + host, host, name, true
+}
+
+// relyingParty reports whether a host name can be a WebAuthn relying-party ID: a domain, or
+// localhost. The doors' library refuses any other at startup, and names no variable.
+func relyingParty(name string) bool {
+	labels := strings.Split(name, ".")
+	for _, l := range labels {
+		if len(l) > 63 {
+			return false
+		}
+	}
+	_, err := strconv.ParseUint(labels[len(labels)-1], 0, 64)
+	return len(name) <= 253 && err != nil && (len(labels) > 1 || name == "localhost")
 }
 
 // headerName is an HTTP header's name.

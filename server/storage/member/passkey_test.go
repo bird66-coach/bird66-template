@@ -100,6 +100,9 @@ func TestThePasskeyStore(t *testing.T) {
 			t.Errorf("%s: %v, want %v %s", name, err, c.want, c.code)
 			continue
 		}
+		if pg := (*pgconn.PgError)(nil); errors.As(err, &pg) {
+			t.Errorf("%s: the driver's error, whose detail holds the row, is in the chain", name)
+		}
 		for _, held := range []string{hex.EncodeToString(c.p.ID), string(c.who), "PLANTED"} {
 			if held != "" && strings.Contains(err.Error(), held) {
 				t.Errorf("%s: the error holds a value: %v", name, err)

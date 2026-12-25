@@ -1,5 +1,6 @@
 import { Refused } from './api';
 import copy from './copy.json';
+import { supported } from '../passkey/passkey';
 
 const words: Record<string, string> = {
   bad_address: copy['sign_in.bad_address'],
@@ -7,7 +8,7 @@ const words: Record<string, string> = {
   code_spent: copy['sign_in.code_spent'],
   code_gone: copy['sign_in.code_gone'],
   too_many_requests: copy['sign_in.too_many'],
-  sign_in_closed: copy['sign_in.closed'],
+  sign_in_closed: supported() ? copy['passkey.email_closed'] : copy['sign_in.closed'],
   passkey_refused: copy['passkey.refused'],
   passkey_cancelled: copy['passkey.cancelled'],
   passkey_exists: copy['passkey.already'],

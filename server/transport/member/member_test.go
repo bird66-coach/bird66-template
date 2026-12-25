@@ -722,7 +722,7 @@ func TestThePasskeyRoutes(t *testing.T) {
 	unknown := passkeytest.New(t, host, origin)
 	unknown.UserHandle = pass.UserHandle
 	nobody := passkeytest.New(t, host, origin)
-	nobody.UserHandle = []byte("11111111111111111111111111")
+	nobody.UserHandle = []byte(strings.Repeat("a", 26))
 	elsewhere := *pass
 	elsewhere.Origin = "https://elsewhere.example.test"
 	for _, a := range []*passkeytest.Authenticator{unknown, nobody, &elsewhere} {

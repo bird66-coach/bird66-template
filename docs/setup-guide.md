@@ -277,7 +277,7 @@ A push made by a member of your repository who has no linked Railway account is 
 
 **The app's origin.** The member app has an origin of its own, for the app alone, and never the console's host: the instance does not start when the two host names are the same. Add a second domain to the instance's service, serving port 8080 like the first (networking/domains/working-with-domains), then set `INSTANCE_APP_ORIGIN` to it, `https://app.<your domain>`, and apply. Members' codes go out through the mail relay you gave for the console. The app says that sign-in by email is not open until you have recorded the relay's terms under **Vendors and processors** in the console and a published revision that holds them is served. Choose the app's address before members use it: a sign-in belongs to one origin, so moving the app to another signs everybody out.
 
-**Members' passkeys.** After signing in with a code a member can add a passkey, and sign in with it from then on. A member's passkey belongs to the app's exact address, as yours belongs to the console's. If you move the app to another address, no passkey your members have works there: they sign in with a code and add a new one.
+**Members' passkeys.** After signing in with a code a member can add a passkey, and sign in with it from then on. A member's passkey belongs to the app's exact address, as yours belongs to the console's. If you move the app to another address, no passkey your members have works there: they sign in with a code and add a new one. The old ones still count towards the ten a member can have, and nobody can take one off in the app, so a member who has ten goes on with codes.
 
 ## Connect GitHub
 

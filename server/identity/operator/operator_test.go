@@ -34,6 +34,7 @@ type memStore struct {
 	creds        []storeop.Credential
 	beforeCreate func()
 	fail         error
+	failOfAll    error // what Credentials alone returns
 }
 
 func (m *memStore) Operator(context.Context) (storeop.Operator, error) {
@@ -69,7 +70,7 @@ func (m *memStore) Credentials(_ context.Context, id string) ([]storeop.Credenti
 			out = append(out, c)
 		}
 	}
-	return out, nil
+	return out, m.failOfAll
 }
 
 func (m *memStore) Credential(_ context.Context, id []byte) (storeop.Credential, error) {
@@ -534,6 +535,12 @@ func TestTheCeremonyRefusals(t *testing.T) {
 		d.store.mu.Unlock()
 		if _, err := d.signIn(t, a); !errors.Is(err, ErrStore) {
 			t.Fatalf("a sign-in with the store down: %v, want ErrStore", err)
+		}
+		d.store.mu.Lock()
+		d.store.fail, d.store.failOfAll = nil, storeop.ErrStore
+		d.store.mu.Unlock()
+		if _, err := d.signIn(t, a); !errors.Is(err, ErrStore) {
+			t.Fatalf("a sign-in with the operator's passkeys unread: %v, want ErrStore", err)
 		}
 	})
 	t.Run("the ceremonies are bounded", func(t *testing.T) {

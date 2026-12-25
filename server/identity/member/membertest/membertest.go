@@ -6,6 +6,7 @@ package membertest
 import (
 	"bytes"
 	"context"
+	"errors"
 	"sync"
 	"time"
 
@@ -13,7 +14,7 @@ import (
 )
 
 // Store is the member rows, the passkeys and the sign-in keys, in memory. Calls counts every statement,
-// and Err, when set, is what each returns. Hold, when set, keeps ByLogin waiting until it is
+// and Err, when set, is what each returns. ErrOf is LoginIdentifierOf's alone. Hold, when set, keeps ByLogin waiting until it is
 // closed, and Entered hears of each that waits. Lose, when set, is the row another sign-in
 // makes just before Create. While a service is using the store, a test changes it in Set.
 type Store struct {
@@ -24,6 +25,7 @@ type Store struct {
 	Passes  map[storemember.MemberID][]storemember.Passkey
 	Calls   int
 	Err     error
+	ErrOf   error
 	Hold    chan struct{}
 	Entered chan struct{}
 	Lose    storemember.MemberID
@@ -108,8 +110,8 @@ func (f *Store) LoginIdentifierOf(_ context.Context, id storemember.MemberID) (s
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.Calls++
-	if f.Err != nil {
-		return "", f.Err
+	if f.Err != nil || f.ErrOf != nil {
+		return "", errors.Join(f.Err, f.ErrOf)
 	}
 	login, there := f.loginOf(id)
 	if !there {
