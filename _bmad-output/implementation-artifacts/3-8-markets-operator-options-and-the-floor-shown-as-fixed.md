@@ -247,7 +247,7 @@ No pack file changes, and no governing document.
     - The tab's read says which stored lists the instance's own pack refuses: "The pack no longer accepts this list: {detail}. Mend it here before you publish."
     - `Served` gains the markets, the limits and the options, swapped with the rest under its one lock. Nothing here reaches a member before it is published, and the tab says so.
 
-13. **The store.** One migration, at the next free number: `overlay_file_path_bound`, 3.5's path rule with a first segment of `overlays`, and `overlay_file_sha256_bound`. The console role gains SELECT and INSERT on `overlay_file` in the three places a grant lives. The head, the carry and the manifest cover a third table, each statement a literal that names it.
+13. **The store.** One migration, at the next free number: `overlay_file_path_bound`, 3.5's path rule with a first segment of `overlays`, and `overlay_file_sha256_bound`. The console role gains SELECT and INSERT on `overlay_file` in the two places a grant lives, the migrator's list and the isolation gate's expected set (the create step's text said three; the review counted two). The head, the carry and the manifest cover a third table, each statement a literal that names it.
 
 14. **Unknown variables** (Ruling 4). After the dependency and the credential refusals, `load` walks the environment and refuses the first name, in byte order, that begins `INSTANCE_`, has a value that is not all space, and is in neither table: `ErrUnknownVariable`, naming the variable and never its value. The migrator does not: it holds no floor setting.
     - `TestMain` in `server/cmd/instance` unsets `INSTANCE_TEST_RUN_MAIN` before it calls `main`, and a test that uses the real `Load` opens its database first, then sets `DATABASE_URL`, `INSTANCE_REQUIRE_DB` and `INSTANCE_REQUIRE_PASSWORD_AUTH` to empty with `t.Setenv`. In the other order the database test skips.
@@ -283,7 +283,7 @@ No pack file changes, and no governing document.
     - **Controls,** which must succeed, so that a refusal is known to be the plant's: an Australian entry, a closure of `US-TX`, a length of 30, `no_decision_turn` on, and a start with every known variable.
     - **Cost:** a tag pasted into a text field is stored as text. The page escapes it and the policy of Story 2.7 runs no script, and those have their own tests.
 
-19. **The required check.** A job `floor` in the workflow, as `pack` is built: `testran` with its canary, a Postgres service as in `test`, and the parent test and each of its subtests named. A row in `ci/required-checks.tsv` and an entry in the build gate's `needs:`, in one commit, with the names the required-checks tests pin: `theFourteen`, `checkingLines` and the timeouts.
+19. **The required check.** A job `floor` in the workflow, as `pack` is built: `testran` with its canary, a Postgres service as in `test`, and the parent test and each of its subtests named. A row in `ci/required-checks.tsv` and an entry in the build gate's `needs:`, in one commit, with the names the required-checks tests pin: `theSixteen` (`theFourteen` when this story was written), `checkingLines` and the timeouts.
 
 20. **The log.** A refused save logs the field and the count, as 3.2's does. No place, name, number or statement is logged.
 
@@ -386,6 +386,16 @@ No pack file changes, and no governing document.
 - [x] **H1.** The Dev Agent Record: what P1 to P3 found, each decision that changed, the sources of the lists, the walk, the mutation results.
 - [x] **H2.** `deferred-work.md`: dw:239, dw:246 and dw:260 met for these files; dw:306 met; dw:307 and dw:308 met for operator rows and open for the pack's; every line of "Owed to later stories" below.
 - [x] **H3.** The owner-queue file. Status and the sprint row `review`.
+
+### Review Findings
+
+The code review of 25 December 2026, on a different model (Fable 5.1). Each patch has a test that would have caught it and a row in the mutation table below (rows 28 to 30).
+
+- [x] [Review][Patch] A web address with a query or a fragment straight after its host (`https://example.org?lang=en`) was refused as not a web address, and `LowerAddress` lower-cased the query with the host [server/core/overlayfiles.go:175]. The host now ends at the first of `/`, `?` and `#`.
+- [x] [Review][Patch] An hours line made of the four blank-looking letters passed and would be shown as a blank line, where a name and a text line are refused [server/core/overlayfiles.go:148]. An hours line with neither a letter that shows nor a digit is `bad_row`.
+- [x] [Review][Patch] Each fixed option's reason began "Fixed on in this milestone.", which the block above the three says already, so the tab said it four times [server/core/options.go:84]. The three reasons drop the prefix; delegated ruling 8's words for the third stand.
+- [x] [Review][Patch] Decision 13 said a grant lives in three places and decision 19 named `theFourteen`; the tree has two places and `theSixteen`. The decisions' text is corrected in place.
+- [x] [Review][Defer] The approval-words recheck runs `CheckSnapshot` over the head's files with the options file deleted, so it reads that file's defaults [server/app/write.go:599]. Right today, because "refused" is the default and no other option decides what a check reads; wrong once an option in that file does. Deferred to the story that adds such an option: no test can show it before then. Recorded in `deferred-work.md`.
 
 ## Guards made to fail on purpose — the mutation table
 

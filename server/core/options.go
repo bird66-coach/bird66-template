@@ -81,17 +81,17 @@ var optionTable = []Option{
 	},
 	{
 		ID: "strict_no_emotion_inference", Default: OptionOn,
-		Reason:  "Fixed on in this milestone. Nothing in this build works out what a member feels.",
+		Reason:  "Nothing in this build works out what a member feels.",
 		privacy: "This service does not infer a member’s emotions.",
 	},
 	{
 		ID: "strict_immediate_waveform_deletion", Default: OptionOn,
-		Reason:  "Fixed on in this milestone. Audio is held only while it is being turned into text.",
+		Reason:  "Audio is held only while it is being turned into text.",
 		privacy: "A member’s audio is discarded once it has been turned into text.",
 	},
 	{
 		ID: "strict_no_voice_identity", Default: OptionOn,
-		Reason:  "Fixed on in this milestone. Nothing in this build can recognise a member by voice.",
+		Reason:  "Nothing in this build can recognise a member by voice.",
 		privacy: "This service does not make or keep anything that can recognise a member by voice.",
 	},
 }

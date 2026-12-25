@@ -643,3 +643,7 @@ What this story stores and nothing enforces yet. "Row" is a row of the floor swi
 - **Story 12.6.** The current option values, and services whose day is more than twelve months old.
 - **The first story that ships a feature that can be switched off.** What "strict: no dormant capability" removes from the build.
 - **Whichever story next changes the form of one of these six files.** A markets, limits or options file that does not read makes every save and the tab's read answer 503, as the profile's does; a list that does not read is replaced whole by a save. The release that changes a form reads the older one.
+
+## Deferred from: code review of 3-8-markets-operator-options-and-the-floor-shown-as-fixed (2026-12-25)
+
+- **Whichever story next adds a stored option that a check reads.** `Writer.recheck` (`server/app/write.go`) takes the head's files with the saved field's own file deleted, so when the approval-words option is set back to refused, `CheckSnapshot` reads the options file's defaults. That is the right value today: "refused" is the default, and the other two options decide nothing a check reads. An option in the same file whose non-default value a check reads would be rechecked under its default. The fix is to hand the recheck the new file in place of the old one; no test can show the fault until such an option exists.

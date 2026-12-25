@@ -182,6 +182,9 @@ func TestTheOverlayFiles(t *testing.T) {
 		"a web address alone":             {func(r *CrisisResource) { r.Phone, r.Text = "", "" }, nil},
 		"no contact":                      {func(r *CrisisResource) { r.Phone, r.Text, r.URL = "", "", "" }, FaultNoContact},
 		"an address with no path":         {func(r *CrisisResource) { r.URL = "https://example.org" }, nil},
+		"a query after the host":          {func(r *CrisisResource) { r.URL = "https://example.org?lang=en" }, nil},
+		"a fragment after the host":       {func(r *CrisisResource) { r.URL = "https://example.org#help" }, nil},
+		"a percent sign in a query":       {func(r *CrisisResource) { r.URL = "https://example.org?q=a%20b" }, FaultNotAWebAddress},
 		"an address without the s":        {func(r *CrisisResource) { r.URL = "http://example.org" }, FaultNotAWebAddress},
 		"an address with a port":          {func(r *CrisisResource) { r.URL = "https://example.org:8443/" }, FaultNotAWebAddress},
 		"an address with a percent sign":  {func(r *CrisisResource) { r.URL = "https://example.org/a%20b" }, FaultNotAWebAddress},
@@ -193,6 +196,8 @@ func TestTheOverlayFiles(t *testing.T) {
 		"an address of 201 bytes":         {func(r *CrisisResource) { r.URL = "https://example.org/" + strings.Repeat("a", 181) }, FaultTooLong},
 		"an hours line of 81":             {func(r *CrisisResource) { r.Hours = long(81) }, FaultTooLong},
 		"no hours line":                   {func(r *CrisisResource) { r.Hours = "" }, nil},
+		"an hours line of digits":         {func(r *CrisisResource) { r.Hours = "24/7" }, nil},
+		"an hours line that shows blank":  {func(r *CrisisResource) { r.Hours = "\u3164\u115f" }, FaultBadRow},
 		"no day":                          {func(r *CrisisResource) { r.VerifiedOn = time.Time{} }, FaultNotADay},
 		"a day with an hour in it":        {func(r *CrisisResource) { r.VerifiedOn = testDay.Add(time.Hour) }, FaultNotADay},
 		"a mark that is Compose's to set": {func(r *CrisisResource) { r.Operator = true }, FaultBadRow},
@@ -211,6 +216,9 @@ func TestTheOverlayFiles(t *testing.T) {
 	}
 	if got := LowerAddress("HTTPS://Example.ORG/Help"); got != "https://example.org/Help" {
 		t.Errorf("an address in capitals becomes %q", got)
+	}
+	if got := LowerAddress("HTTPS://Example.ORG?Lang=EN"); got != "https://example.org?Lang=EN" {
+		t.Errorf("an address with a query after its host becomes %q", got)
 	}
 
 	// The rows themselves.

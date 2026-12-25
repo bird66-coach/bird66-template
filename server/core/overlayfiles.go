@@ -147,6 +147,9 @@ func serviceFault(r CrisisResource) error {
 	if err := overlayText(r.Hours, maxServiceLine, false); err != nil {
 		return err
 	}
+	if r.Hours != "" && !lettered(r.Hours) && !strings.ContainsFunc(r.Hours, unicode.IsDigit) {
+		return FaultBadRow // an hours line that shows as blank is a blank line
+	}
 	if r.Phone == "" && r.Text == "" && r.URL == "" {
 		return FaultNoContact
 	}
@@ -156,8 +159,9 @@ func serviceFault(r CrisisResource) error {
 	return nil
 }
 
-// serviceURL holds a service's address to https, a host name in lower case, and a path of
-// printable ASCII with no percent sign. There is no place in it for a port.
+// serviceURL holds a service's address to https, a host name in lower case, and after it a
+// path, a query or a fragment of printable ASCII with no percent sign. There is no place in
+// it for a port.
 func serviceURL(address string) error {
 	if address == "" {
 		return nil
@@ -172,10 +176,7 @@ func serviceURL(address string) error {
 	if !ok {
 		return FaultNotAWebAddress
 	}
-	name, path := rest, ""
-	if i := strings.Index(rest, "/"); i >= 0 {
-		name, path = rest[:i], rest[i:]
-	}
+	name, path := splitHost(rest)
 	if host, err := HostName(name); err != nil || host != name {
 		return FaultNotAWebAddress
 	}
@@ -186,17 +187,24 @@ func serviceURL(address string) error {
 }
 
 // LowerAddress lower-cases a web address's scheme and host, which are read without case, and
-// leaves its path as it was typed.
+// leaves what follows the host as it was typed.
 func LowerAddress(address string) string {
 	scheme, rest, ok := strings.Cut(address, "://")
 	if !ok {
 		return address
 	}
-	name, path := rest, ""
-	if i := strings.Index(rest, "/"); i >= 0 {
-		name, path = rest[:i], rest[i:]
-	}
+	name, path := splitHost(rest)
 	return asciiLower(scheme) + "://" + asciiLower(name) + path
+}
+
+// splitHost cuts what follows a web address's scheme into the host and the rest: the path, a
+// query or a fragment, whichever begins first. A query may follow the host with no slash
+// between them.
+func splitHost(rest string) (name, after string) {
+	if i := strings.IndexAny(rest, "/?#"); i >= 0 {
+		return rest[:i], rest[i:]
+	}
+	return rest, ""
 }
 
 // resourceRows holds the crisis resources to their form, row by row in the order given and

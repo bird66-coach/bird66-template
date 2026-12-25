@@ -99,6 +99,19 @@ func TestTheOptions(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("the option table is %+v, want %+v", got, want)
 	}
+	// The fixed options stand under a block whose own line says that they are fixed, so a
+	// reason that says it again would be shown twice.
+	block := ""
+	for _, item := range FloorItems() {
+		if item.ID == "strict_options" {
+			block = item.Reason
+		}
+	}
+	for _, o := range OptionTable() {
+		if o.Fixed() && (block == "" || strings.Contains(o.Reason, block)) {
+			t.Errorf("%s says %q under a block that says %q already", o.ID, o.Reason, block)
+		}
+	}
 
 	golden := "{\n  \"no_decision_turn\": \"on\",\n  \"no_dormant_capability\": \"off\",\n  \"approval_words\": \"permitted\"\n}\n"
 	set, err := def.With(FieldNoDecisionTurn, OptionOn)
