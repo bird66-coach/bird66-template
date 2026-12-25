@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { Refused, saveImage, saveValue, type Business, type Finding, type Image, type Saved } from './api';
+  import { Refused, saveImage, saveValue, type Business, type DocumentField, type Finding, type Image, type Saved } from './api';
   import Refusal from './Refusal.svelte';
+  import { short } from './words';
   import { unsaved, type ChoiceField, type TextField } from './unsaved.svelte';
   import copy from './copy.json';
 
@@ -37,17 +38,39 @@
     refusedProfile: copy['console.business.profile.refused'],
     position: copy['console.business.position.heading'],
     positionExplain: copy['console.business.position.explain'],
+    documents: copy['console.business.documents.heading'],
+    isDefault: copy['console.business.documents.default'],
+    documentVersion: copy['console.business.documents.version'],
     noneChosen: copy['console.business.image.none_chosen'],
     failed: copy['console.business.status.failed'],
     otherInvalid: copy['console.business.invalid.other'],
     imageTooLarge: copy['console.business.invalid.image_too_large'],
   };
 
-  const texts: { field: TextField; label: string }[] = [
+  const texts: { field: Exclude<TextField, DocumentField>; label: string }[] = [
     { field: 'name', label: copy['console.business.name.label'] },
     { field: 'tagline', label: copy['console.business.tagline.label'] },
     { field: 'domain', label: copy['console.business.domain.label'] },
     { field: 'intended_purpose', label: copy['console.business.purpose.label'] },
+  ];
+  // What members read, which is held apart in the draft: with none stored, its field starts
+  // from the scaffold's draft, and the instance refuses that as it stands.
+  const documents: { field: DocumentField; label: string; help: string }[] = [
+    {
+      field: 'member_terms',
+      label: copy['console.business.documents.terms'],
+      help: copy['console.business.documents.terms_help'],
+    },
+    {
+      field: 'privacy_notice',
+      label: copy['console.business.documents.privacy'],
+      help: copy['console.business.documents.privacy_help'],
+    },
+    {
+      field: 'suitability_statement',
+      label: copy['console.business.documents.suitability'],
+      help: copy['console.business.documents.suitability_help'],
+    },
   ];
   // The two profiles by their stored names, which read backwards and are never shown, and the
   // two choices of the course position.
@@ -83,7 +106,7 @@
 
   // Each field's label, for a refusal that quotes a passage of another field.
   const labels: Record<string, string> = {
-    ...Object.fromEntries([...texts, ...images].map((row) => [row.field, row.label])),
+    ...Object.fromEntries([...texts, ...documents, ...images].map((row) => [row.field, row.label])),
     colours: t.colours,
     document: copy['console.knowledge.document'],
     persona: copy['console.persona.persona.label'],
@@ -110,6 +133,8 @@
     not_a_profile: copy['console.business.invalid.not_a_profile'],
     not_a_position_choice: copy['console.business.invalid.not_a_position_choice'],
     not_in_this_profile: copy['console.business.invalid.not_in_this_profile'],
+    still_a_draft: copy['console.business.invalid.still_a_draft'],
+    required: copy['console.business.invalid.required'],
   };
   const words: Record<string, string> = {
     draft_moved: copy['console.business.status.draft_moved'],
@@ -209,8 +234,18 @@
     }
   }
 
+  const versionLine = (version: string) => t.documentVersion.replace('{version}', short(version));
+  const isDocument = (field: TextField): field is DocumentField => documents.some((row) => row.field === field);
+
+  // shownText is what a text's field shows: what was typed, or what is in the draft.
+  function shownText(field: TextField) {
+    const typed = unsaved.texts[field];
+    if (typed !== undefined || !draft) return typed ?? '';
+    return isDocument(field) ? draft.documents[field].text || draft.documents[field].default : draft[field];
+  }
+
   function saveText(field: TextField) {
-    const value = unsaved.texts[field] ?? draft?.[field] ?? '';
+    const value = shownText(field);
     return run(
       field,
       (parent) => saveValue(parent, field, value),
@@ -351,7 +386,7 @@
             id={'field-' + row.field}
             rows="6"
             aria-describedby={'answer-' + row.field}
-            value={unsaved.texts[row.field] ?? draft[row.field]}
+            value={shownText(row.field)}
             oninput={(event) => type(row.field, event.currentTarget.value)}
           ></textarea>
         {:else}
@@ -360,13 +395,37 @@
             type="text"
             autocomplete="off"
             aria-describedby={'answer-' + row.field}
-            value={unsaved.texts[row.field] ?? draft[row.field]}
+            value={shownText(row.field)}
             oninput={(event) => type(row.field, event.currentTarget.value)}
           />
         {/if}
         {#if row.field === 'domain'}
           <p class="note">{t.host}<span class="value">{draft.host}</span></p>
           <p class="note">{t.nothingMoves}</p>
+        {/if}
+        {@render answer(row.field)}
+        <button class="primary" type="submit" disabled={busy}>{t.save}</button>
+      </form>
+    {/each}
+
+    <h2 class="group">{t.documents}</h2>
+    {#each documents as row (row.field)}
+      {@const held = draft.documents[row.field]}
+      <form class="card" onsubmit={(event) => (event.preventDefault(), saveText(row.field))}>
+        <label for={'field-' + row.field}>{row.label}</label>
+        <p class="note" id={'about-' + row.field}>{row.help}</p>
+        {#if !held.text}
+          <p class="note" id={'default-' + row.field}>{t.isDefault}</p>
+        {/if}
+        <textarea
+          id={'field-' + row.field}
+          rows="14"
+          aria-describedby={['about', 'default', 'answer'].map((part) => part + '-' + row.field).join(' ')}
+          value={shownText(row.field)}
+          oninput={(event) => type(row.field, event.currentTarget.value)}
+        ></textarea>
+        {#if held.version}
+          <p class="note">{versionLine(held.version)}</p>
         {/if}
         {@render answer(row.field)}
         <button class="primary" type="submit" disabled={busy}>{t.save}</button>
@@ -483,6 +542,9 @@
     font-weight: var(--type-label-font-weight);
     letter-spacing: var(--type-label-letter-spacing);
     color: var(--fg-1);
+  }
+  .group {
+    margin-top: var(--space-4);
   }
   h3 {
     font: inherit;

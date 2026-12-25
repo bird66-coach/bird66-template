@@ -5,7 +5,8 @@
 import { create, get, type Options } from '../passkey/passkey';
 
 // provider is the name of the operator's own provider, empty when nobody may sign in with it.
-export type State = { signed_in: boolean; open: boolean; provider: string };
+// sign_up is whether an account can be made here now; whoever has one signs in without it.
+export type State = { signed_in: boolean; open: boolean; provider: string; sign_up: boolean };
 
 // Waiting is the platform's request this browser holds, for the member to answer.
 export type Waiting =
@@ -19,6 +20,23 @@ export type Waiting =
       again: boolean;
       asks_email: boolean;
       has_email: boolean;
+    };
+
+// FrontDoor is the sheet a member has to pass next, or that none is left. audio is the place
+// of the spoken disclosure, and null until there is one.
+export type SheetStep = 'disclosure' | 'terms' | 'adults_only' | 'suitability';
+export type FrontDoor =
+  | { status: 'passed' }
+  | {
+      status: 'sheet';
+      step: SheetStep;
+      number: number;
+      total: number;
+      version: string;
+      heading?: string;
+      body: string;
+      purpose?: string;
+      audio: string | null;
     };
 
 // Refused is an answer that is not a yes, with the instance's word for it. unavailable
@@ -50,6 +68,12 @@ export const askCode = (email: string) => call<unknown>('POST', '/v1/sign-in/cod
 export const verifyCode = (code: string) => call<unknown>('POST', '/v1/sign-in/verify', { code });
 
 export const fetchWaiting = () => call<Waiting>('GET', '/v1/continue');
+
+export const nextSheet = () => call<FrontDoor>('GET', '/v1/front-door');
+export const passSheet = (step: SheetStep, version: string, attested: boolean) =>
+  call<FrontDoor>('POST', '/v1/front-door/pass', { step, version, attested });
+export const declineSheet = (step: SheetStep) => call<unknown>('POST', '/v1/front-door/decline', { step });
+export const privacyNotice = async () => (await call<{ text: string }>('GET', '/v1/privacy-notice')).text;
 
 // answer gives the member's yes or no to one request, and goes back to the platform.
 export async function answer(request: string, yes: { shareEmail: boolean } | null): Promise<void> {

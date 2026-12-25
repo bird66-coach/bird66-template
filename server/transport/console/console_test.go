@@ -264,6 +264,30 @@ func memberToken(t *testing.T) string {
 	return token
 }
 
+// TestTheRetentionPeriodIsLabelledProvisional holds the words beside the period, which the
+// story gives exactly, to the console's copy table, and the Overview to showing that row.
+func TestTheRetentionPeriodIsLabelledProvisional(t *testing.T) {
+	raw, err := os.ReadFile("../../../web/console/copy.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var copy map[string]string
+	if err := json.Unmarshal(raw, &copy); err != nil {
+		t.Fatal(err)
+	}
+	const key = "console.overview.retention.provisional"
+	if got, want := copy[key], "provisional \u2014 counsel sets this period (G-7)"; got != want {
+		t.Errorf("the label is %q, want %q", got, want)
+	}
+	page, err := os.ReadFile("../../../web/console/Overview.svelte")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(page), "provisional: copy['"+key+"']") || !strings.Contains(string(page), "<dd>{t.provisional}</dd>") {
+		t.Error("the Overview does not show the label")
+	}
+}
+
 func TestEveryConsoleRouteRefusesAMemberCredential(t *testing.T) {
 	token := memberToken(t)
 	forms := map[string]func(*http.Request){

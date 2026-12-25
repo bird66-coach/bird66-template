@@ -31,8 +31,27 @@
     ceilingUnit: copy['console.overview.ceiling.unit'],
     ceilingDraft: copy['console.overview.ceiling.draft'],
     ceilingExplain: copy['console.overview.ceiling.explain'],
+    retention: copy['console.overview.retention.label'],
+    retentionDays: copy['console.overview.retention.days'],
+    retentionNotSet: copy['console.overview.retention.not_set'],
+    provisional: copy['console.overview.retention.provisional'],
+    signUp: copy['console.overview.sign_up.label'],
+    signUpOpen: copy['console.overview.sign_up.open'],
+    signUpClosed: copy['console.overview.sign_up.closed'],
     noSession: copy['console.overview.sessions.none'],
   };
+
+  // What sign-up waits for, by the instance's word for it.
+  const parts: Record<string, string> = {
+    retention: copy['console.overview.sign_up.missing_retention'],
+    profile: copy['console.overview.sign_up.missing_profile'],
+    purpose: copy['console.overview.sign_up.missing_purpose'],
+    terms: copy['console.overview.sign_up.missing_terms'],
+    privacy: copy['console.overview.sign_up.missing_privacy'],
+    suitability: copy['console.overview.sign_up.missing_suitability'],
+  };
+  const daysLine = (days: number) => t.retentionDays.replace('{n}', String(days));
+  const waitsFor = (missing: string[]) => t.signUpClosed.replace('{missing}', missing.map((m) => parts[m] ?? m).join(', '));
 
   let { onSignedOut }: { onSignedOut: () => void } = $props();
 
@@ -61,6 +80,8 @@
       <li>{t.sessions}</li>
       <li>{t.publishing}</li>
       <li>{t.ceiling}</li>
+      <li>{t.retention}</li>
+      {#if data?.sign_up}<li>{t.signUp}</li>{/if}
     </ul>
   </section>
   <section class="detail card" aria-label={t.detailLabel} aria-live="polite">
@@ -113,6 +134,17 @@
           <dd>{t.ceilingDraft}<span class="value">{data.spend_ceiling.draft}</span>{t.ceilingUnit}</dd>
         {/if}
         <dd>{t.ceilingExplain}</dd>
+        <dt>{t.retention}</dt>
+        <dd>
+          {data.consent_retention_days > 0
+            ? daysLine(data.consent_retention_days)
+            : t.retentionNotSet}
+        </dd>
+        <dd>{t.provisional}</dd>
+        {#if data.sign_up}
+          <dt>{t.signUp}</dt>
+          <dd>{data.sign_up.open ? t.signUpOpen : waitsFor(data.sign_up.missing)}</dd>
+        {/if}
       </dl>
     {:else}
       <p>{t.reading}</p>
