@@ -497,12 +497,32 @@ func TestThePrivacyNotice(t *testing.T) {
 }
 
 func TestNewFrontDoorNeedsItsSettings(t *testing.T) {
-	defer func() {
-		if recover() == nil {
-			t.Error("a front door with no store was made")
+	whole := func() FrontDoorSettings {
+		return FrontDoorSettings{
+			Served: &Served{}, Store: &doorStore{}, Now: time.Now,
+			NewID: func() (string, error) { return "", nil },
+			Allow: func(MemberID, time.Time) bool { return true },
 		}
-	}()
-	NewFrontDoor(FrontDoorSettings{Served: &Served{}, Now: time.Now})
+	}
+	NewFrontDoor(whole()) // with every part it is made
+	for name, without := range map[string]func(*FrontDoorSettings){
+		"what is served": func(s *FrontDoorSettings) { s.Served = nil },
+		"a store":        func(s *FrontDoorSettings) { s.Store = nil },
+		"a clock":        func(s *FrontDoorSettings) { s.Now = nil },
+		"identifiers":    func(s *FrontDoorSettings) { s.NewID = nil },
+		"a limit":        func(s *FrontDoorSettings) { s.Allow = nil },
+	} {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("a front door without %s was made", name)
+				}
+			}()
+			set := whole()
+			without(&set)
+			NewFrontDoor(set)
+		}()
+	}
 }
 
 // TestTheMemberDocumentsAreSaved: the three texts by the one write path, and what each is

@@ -4,7 +4,7 @@ baseline_commit: 5056d8a
 
 # Story 4.5: The front door: disclosure, terms, adults only, suitability
 
-Status: review
+Status: done
 
 <!-- Created 25 December 2026 by bmad-create-story, in an unattended session, against 5056d8a, which is `main` after Story 4.4's create step (#29). Every cite is against 5056d8a unless it names the archive, which is read at its own `main`, 855e1b3.
 
@@ -51,6 +51,25 @@ The owner's standing instructions of 24 December 2026 say that no session waits 
 
 **Delegated ruling 7: one story or two.** Options: A, one; B, the console's documents first and the sheets after.
 - **Taken: A.** **Why:** the first half alone shows a member nothing, and the second cannot be tried without the first.
+
+## Rulings taken under delegation at the code review — 25 December 2026
+
+The code review met four questions the skill would have put to the owner, and one of its own steps asked a fifth. Each is taken as the standing instructions say. In the first four the build stays as it is, so none has a patch; each has its cost here and its line in the owner-queue file.
+
+**Review ruling 1: the sign-in role may append any event, not only the front door's.** Decision 6 gives the identity role EXECUTE on `append_event_log`, the one append function every event-writing role holds. That function takes any event type and any pseudonym, so code on the identity role's pool could append a session's or another member's event as well as the three it needs. Options: A, leave it, as AD-10's last rule has it ("Every role that writes an event holds EXECUTE on the event-log append function only"); B, a definer function of the front door's own that takes the three words alone, with the grant moved to it.
+- **Taken: A.** **Why:** the changeset the build applied words the grant after AD-10's own rule, and the conversation and console roles hold the same function in the same way. B is a change to that rule for one role, which is a changeset and a migration, and nothing in this story is unsafe to build on without it. **Cost:** the identity role is the one a stranger's request reaches first, and what it could write into the event log is wider than what it does write. The store's statements take the pseudonym from the member's own row and name the three words alone; nothing but those statements holds the role to them. A line in `deferred-work.md` carries B to whichever story next changes the logs' functions.
+
+**Review ruling 2: a decline that lands while the last sheet's write is with the database.** A member who presses "Continue" on the suitability sheet in one tab and "Not now" in another within the same moment is answered 204 for the decline, sees the stop screen, and is recorded as having attested: the press was first, and a log only grows. Options: A, leave it, as the development recorded it; B, hold a decline until the press in hand has answered, and then answer that the front door was passed.
+- **Taken: A.** **Why:** the member did press, with the box ticked, and the record says what they did first. B changes only what the second tab shows. **Cost:** one screen that says "You can come back to this whenever you like" to a member who has in fact passed. A reload shows them signed in.
+
+**Review ruling 3: the Overview has no "New members" row where the instance runs no app.** Decision 10 lists both rows without a condition; the development left the second out when `INSTANCE_APP_ORIGIN` is not set. Options: A, leave it out there; B, show it, with the six parts.
+- **Taken: A.** **Why:** with no app nobody can sign up whatever is published, and a row that named six things to do would send the operator after the wrong one. The retention row is shown in both cases. **Cost:** an operator with no app sees "not set: no new member can sign up" and no list of the rest until the app has an address.
+
+**Review ruling 4: `DRAFT` is refused as a word of its own.** Decision 10 says "the text holds the word `DRAFT` in capitals". The build refuses it only with no letter on either side, so "OVERDRAFT" and "DRAFTS" may stand. Options: A, as built; B, any run of the five capitals.
+- **Taken: A.** **Why:** the rule is there to stop the scaffold's own drafts, each of which begins with the word alone and holds brackets besides; B would refuse a bank's terms for a word that has nothing to do with a draft. **Cost:** a text headed "DRAFTS" is taken.
+
+**Review ruling 5: the review was not split, though the change is over 3,000 lines.** The skill offers to review a large change in groups. Options: A, one review of the whole; B, a review for each group of files.
+- **Taken: A.** **Why:** the reviewers run once (instruction 7), and the faults worth finding here lie between the groups: the store against the use case, the routes against the page. **Cost:** each reviewer read about 6,000 lines of diff, with the built files and the planning notes left out.
 
 ## For the owner's read
 
@@ -513,6 +532,49 @@ You are looking for care from a health professional. This is an AI, and it does 
 - [x] **F3.** The owner-queue file: what the walk leaves.
 - [x] **F4.** Status `review`; the sprint row. An unattended session leaves its pull request open, green and unmerged: the code review merges it.
 
+### Review Findings
+
+Code review of 25 December 2026, on Fable 5.2. 52 findings came from the three reviewers (28, 13 and 11), 45 once the repeats were joined. Every one was read against the code before it was placed.
+
+- [x] [Review][Decision] The identity role may append any event, not only the front door's: review ruling 1 [`server/storage/migrate/migrate.go`, the grants]
+- [x] [Review][Decision] A decline during the last sheet's write leaves the member passed: review ruling 2 [`server/app/frontdoor.go`, `Press` and `Decline`]
+- [x] [Review][Decision] No "New members" row where there is no app: review ruling 3 [`server/cmd/instance/console.go`]
+- [x] [Review][Decision] `DRAFT` is refused only as a word of its own: review ruling 4 [`server/core/memberdocuments.go`, `holdsDraft`]
+- [x] [Review][Patch] The sheet had no place for the audio (AC 2 as read here): the disclosure's sheet now holds one, hidden while the answer's `audio` is null [`web/app/FrontDoor.svelte`]
+- [x] [Review][Patch] A sheet of a step the page has no words for broke the page: it is now no answer, and the sheet in hand stays with its message [`web/app/FrontDoor.svelte`, `show`]
+- [x] [Review][Patch] A privacy notice answered without its text broke the page: it is now `unavailable` [`web/app/api.ts`, `privacyNotice`]
+- [x] [Review][Patch] A first read that failed left "Sign out" alone: a read that failed can now be asked again from the stop screen; a closed front door still cannot [`web/app/FrontDoor.svelte`, `refused`]
+- [x] [Review][Patch] "Start again" pressed twice began two reads: one at a time [`web/app/FrontDoor.svelte`]
+- [x] [Review][Patch] The notice's button did not say whether it was open: `aria-expanded` [`web/app/Notice.svelte`]
+- [x] [Review][Patch] A document's field named a description that was not on the page once the draft's line had gone [`web/console/Business.svelte`]
+- [x] [Review][Patch] A door built without its sign-up question fell at the first stranger: `member.New` now refuses it, with `TestADoorIsNotMadeWithoutItsSignUpQuestion` [`server/identity/member/member.go`]
+- [x] [Review][Patch] `TestNewFrontDoorNeedsItsSettings` left out three parts at once and so held none of them: it now tries each of the five alone [`server/app/frontdoor_test.go`]
+- [x] [Review][Patch] No test held the names the Overview's two rows travel under: `TestTheOverviewsSignUpRowsOnTheWire`, both states of each row, against the page's own type [`server/transport/console/console_test.go`]
+- [x] [Review][Patch] A kind of consent that is not listed and a key that names a person both ways were never tried as the identity role: both are, in `TestTheFrontDoorIsRecorded` [`server/storage/member/frontdoor_test.go`]
+- [x] [Review][Patch] That a body which does not read is refused before a closed front door is asked was never tried: it is, with the period unset and with a document missing [`server/transport/member/frontdoor_test.go`]
+- [x] [Review][Patch] The period's test said nothing of a value of spaces: the loader trims every variable, so spaces alone are no period and " 30 " is 30 days; the test now holds both [`server/config/retention_test.go`]
+- [x] [Review][Patch] `TestAMemberPassesTheFrontDoor` counted keys through two names for one map, and was right by that accident: the count is cloned, and the three acceptances are counted as three [`server/cmd/instance/frontdoor_test.go`]
+- [x] [Review][Patch] A failed cookie check printed the opposite of what it saw [`server/transport/member/frontdoor_test.go`]
+- [x] [Review][Patch] The README told an operator nothing of the 40 steps a member may have recorded in a day [`README.md`]
+- [x] [Review][Defer] The sheet says it is a modal dialog and holds nothing back: there is no focus trap, and what lies behind is not inert. Today nothing lies behind it [`web/app/Sheet.svelte`] — deferred to Story 5.9, which puts the session screen there
+- [x] [Review][Defer] The count of a member's 40 writes is in memory: a restart forgets it, and so does the limiter once it holds 50,000 members [`server/cmd/instance/member.go`] — deferred, as the limits on codes are
+- [x] [Review][Defer] A document that begins with an empty line shows an empty first paragraph, and its version covers the line [`web/app/Paragraphs.svelte`, `server/core/memberdocuments.go`] — deferred to whichever story next changes the sheets
+
+Dismissed, 22, each read against the code. The larger ones and why:
+
+- **The order of the two logs links a consent pseudonym to a member's.** Ruling 1 of the create step, in the owner-queue file.
+- **A commit whose answer is lost is pressed again and recorded twice; a failed write is counted.** Decision 3's own costs.
+- **Migration 0013 cannot apply where a log already holds another kind or modality.** No instance holds such a row: nothing on `main` writes a modality or a consent record but the tests and the gate, whose values this story changed.
+- **A member with neither an address nor a link cannot accept; one with several links has the first by order in the key.** No code path makes the first; the second is in the development's record.
+- **A platform's request is answered before the front door.** Decision 14, and owed to Story 4.8.
+- **A finished member is refused while the purpose or a document is not served; a code is mailed while sign-up is closed; closed is 503.** Decisions 7 and 8 as written.
+- **The period alone unset is answered after the store is asked.** It follows from decision 7's own rule that a member with nothing left is `passed`, which needs the read.
+- **The store's two statements differ from decision 4's letters; "front door step recorded" is not written for the adults-only press.** Both in the development's record, and the seam check passes the statements.
+- **A decline is logged with the step the page sent, for a member with no run.** A decline at the first sheet has no run to end, so the line cannot wait for one.
+- **The floor rows refuse names nobody would choose; the label's test reads the page's source.** Both are the pattern of the stories before this one (3.8's decision 18; the story's own tests table).
+- **After the last sheet the focus is lost.** It is not: the signed-in view takes it, seen in the walk.
+- **The Overview says "can sign up" with no way to sign in open.** Already in `deferred-work.md` from the development.
+
 ## Guards made to fail on purpose — the mutation table
 
 Each is broken once, the named test is seen red, and the break is undone.
@@ -557,6 +619,18 @@ Each is broken once, the named test is seen red, and the break is undone.
 | 36 | a second acceptance uses the first key | `TestTheFrontDoorIsRecorded` |
 | 37 | a decline while a press asks the store does not stop it (added at development) | `TestTheFrontDoorRuns` |
 | 38 | a run that ran out while a press asks the store is begun again (added at development) | `TestTheFrontDoorRuns` |
+| 39 | `member.New` takes a door with no sign-up question (added at the code review, as are the rows below) | `TestADoorIsNotMadeWithoutItsSignUpQuestion` |
+| 40 | `NewFrontDoor` does not ask for its store, its limit, or what is served, each alone | `TestNewFrontDoorNeedsItsSettings` |
+| 41 | the Overview's period, or its sign-up, travels under another name | `TestTheOverviewsSignUpRowsOnTheWire` |
+| 42 | a third kind of consent in the CHECK | `TestTheFrontDoorIsRecorded` |
+| 43 | a closed front door is answered before the body is read | `TestTheFrontDoorRoutes` |
+| 44 | the loader does not trim the variable | `TestTheConsentRetentionPeriod` |
+| 45 | the Overview says sign-up is open whatever is missing | `TestTheOverviewSaysWhetherAnybodyMaySignUp` |
+| 46 | a hyphen for the dash in the provisional label | `TestTheRetentionPeriodIsLabelledProvisional` |
+| 47 | a document that does not read is left out of the snapshot's documents and not refused | `TestSnapshotMemberDocuments`, `TestTheServedDocumentsAreTheSnapshots` |
+| 48 | the CHECK on the consent pseudonym's shape dropped; a third modality in the CHECK | `TestTheFrontDoorVocabularyIsHeld`, `TestTheFrontDoorIsRecorded` |
+| 49 | a bracket is no longer a draft's mark | `TestTheDraftDefaultsAreDrafts` |
+| 50 | the privacy notice's route left off the pinned list | `TestTheRouteListIsPinned` |
 
 ## Dev Notes
 
@@ -686,6 +760,40 @@ claude-opus-5-6, in an unattended session on 25 December 2026.
 - A real publish: the walk put the head draft in service itself, since a publish needs GitHub. The publish path is held by the tests of `app` and `cmd/instance`.
 - Nothing ran on a deployed instance. The iOS, Android and voice jobs were not run here, since nothing under them changed.
 
+### Code Review Record
+
+Code review of 25 December 2026 by an unattended session on claude-fable-5-2, a different model from the development's, on the development's branch and its pull request. `main` did not move while the review ran.
+
+**Findings.** 52 from the three reviewers, 45 distinct: 4 decisions taken under delegation (the build kept in each), 16 patches, 3 deferred, 22 dismissed. A fifth ruling is the review's own: the change was reviewed whole. One round, counted in the rounds file; no second round, since nothing found was outright wrong: no finding changes what is recorded, refused or gated.
+
+**Run by the review itself, and not taken from the record above.**
+
+- On the development's tip, before any patch: gofmt, vet, and `go test -race -count=1 -p 4 ./...` against Postgres with `INSTANCE_REQUIRE_DB=1`: all 45 packages with tests passed.
+- On the patched tree: the same suite, 45 packages passed. gofmt; vet, with `live` and `egressplant`; the seam check (20 assertions); denyscan and the boundary gate over the tree and over the commits; the schema gate (24 tables, 124 columns); the isolation gate; the protocol check; `packsign verify`; the floor and required-test lists as CI runs them (8 and 34 named tests ran, none skipped); the web check (0 errors, 0 warnings), build and committed copy.
+- `go run ./cmd/lexiconcheck ..` exits 2, as the development found: the pack's lists do not compile until the pack is signed again. Its tests over the prepared lists pass.
+- **Not run by the review:** the deploy check on this machine (the patches touch no deployment file; CI runs it on the pushed commit), and the iOS, Android and voice jobs, since nothing under them changed.
+
+**The mutation table, whole and not sampled.** One script in a scratch worktree with the review's patches applied, each file put back byte for byte, the worktree clean at the end. 77 runs: the development's 57 for rows 1 to 38, and 20 for the review's rows 39 to 50. **74 red, none a build failure.** The three that stayed green are each a break that a second layer takes, and each has its paired run red:
+
+- Row 19 in the migration file alone, against the isolation gate: the migrator's revoke takes it; red with that revoke broken too, and the file's own line is held by its pin.
+- Row 31 through the standard library's logger, which the instance discards: red through the instance's own logger.
+- Row 48's dropped CHECK on the key's pseudonym, against the store's test: the consent record's own bound refuses the same value; red in the schema's test.
+
+Row 43 goes red at an assertion that was there before the review (a bad body reached the store), so the review's new assertions in that test, with the front door closed, have no break of their own.
+
+**The walk, again, by the review.** The development's driver on the patched build, Chrome and Firefox headless at `localhost` and `app.localhost`, the two instances as before. Every row of the development's table was seen again as it is written there, with the same two limits in Firefox (no ring drawn and no button pressed by its driver's keyboard). And for the patches:
+
+| Step | What was seen, in both unless said |
+|---|---|
+| The disclosure's sheet | The place of the audio is there, inside the text, hidden and of no height; the other three sheets have none |
+| The notice's button on the terms | `aria-expanded` false, then true |
+| A document's field, at the draft and once filled | It names its help, the draft's line and its answer; once filled, its help and its answer; none missing from the page |
+| A first read that fails (Chrome, by blocking the route) | "This page cannot reach its instance right now." with "Start again" and "Sign out"; pressed while still blocked, the same; unblocked, the member's own state |
+| A sheet of a step the page does not know | The sheet in hand stays, with "That did not work. Try again." |
+| A notice answered without its text | The button, and that the page cannot reach its instance |
+
+**Not re-checked by any independent agent:** every patch of this review. Each server patch has a test seen red under its break (rows 39 to 44); the web patches have the walk steps above and the type check, and no test of their own, since the tree has no JavaScript test runner.
+
 ### File List
 
 New:
@@ -708,9 +816,9 @@ New:
 - `server/storage/schema/sql/0013_front_door.sql`
 - `server/transport/member/frontdoor.go`
 - `server/transport/member/frontdoor_test.go`
-- `server/transport/web/static/assets/app-CWbw53Th.js`
+- `server/transport/web/static/assets/app-BuCYKlHW.js` (the code review's build; the development's was `app-CWbw53Th.js`)
 - `server/transport/web/static/assets/app-_wISO3Bo.css`
-- `server/transport/web/static/assets/console-DSZKNsAI.js`
+- `server/transport/web/static/assets/console-CF305Bdv.js` (the code review's build; the development's was `console-DSZKNsAI.js`)
 - `server/transport/web/static/assets/console-ZXfDTyIv.css`
 - `server/transport/web/static/assets/disclose-version-CwdVfcHr.css`
 - `server/transport/web/static/assets/disclose-version-DBcnriDW.js`
@@ -808,3 +916,4 @@ Gone, each a built file that a new one replaces:
 
 - 25 December 2026: created by an unattended session under the owner's standing instructions of 24 December 2026, against 5056d8a. Seven rulings listed for the owner's read and each taken under delegation; one changeset, written and not applied; the owner-queue file started. Status ready-for-dev.
 - 25 December 2026: developed by an unattended session on claude-opus-5-6. The changeset applied. Corrected against the tree: fact 1's first sentence (the earlier stories are on `main`), and the migration's number, 0013. Rows 37 and 38 added to the mutation table. No new ruling. Status review.
+- 25 December 2026: code review by an unattended session on claude-fable-5-2, on the development's branch. Five rulings taken under delegation at the review, the build kept in each; 16 patches; 3 findings deferred, 22 dismissed; the whole mutation table run again with 12 rows more; the walk repeated. Status done.

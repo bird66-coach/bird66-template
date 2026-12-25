@@ -411,16 +411,17 @@
     <h2 class="group">{t.documents}</h2>
     {#each documents as row (row.field)}
       {@const held = draft.documents[row.field]}
+      {@const isDefault = !held.text && shownText(row.field) === held.default}
       <form class="card" onsubmit={(event) => (event.preventDefault(), saveText(row.field))}>
         <label for={'field-' + row.field}>{row.label}</label>
         <p class="note" id={'about-' + row.field}>{row.help}</p>
-        {#if !held.text && shownText(row.field) === held.default}
+        {#if isDefault}
           <p class="note" id={'default-' + row.field}>{t.isDefault}</p>
         {/if}
         <textarea
           id={'field-' + row.field}
           rows="14"
-          aria-describedby={['about', 'default', 'answer'].map((part) => part + '-' + row.field).join(' ')}
+          aria-describedby={(isDefault ? ['about', 'default', 'answer'] : ['about', 'answer']).map((part) => part + '-' + row.field).join(' ')}
           value={shownText(row.field)}
           oninput={(event) => type(row.field, event.currentTarget.value)}
         ></textarea>

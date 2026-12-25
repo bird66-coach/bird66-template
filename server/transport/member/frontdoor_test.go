@@ -83,7 +83,7 @@ func (h *hall) gives(r *http.Request, status int, word string) map[string]any {
 		h.t.Errorf("%s may be kept", r.URL)
 	}
 	if gone := word == "signed_out"; cleared(w, MemberCookie) != gone {
-		h.t.Errorf("%s: the cookie cleared is %v, want %v", r.URL, !gone, gone)
+		h.t.Errorf("%s: the cookie cleared is %v, want %v", r.URL, cleared(w, MemberCookie), gone)
 	}
 	if strings.Contains(w.Body.String(), "planted") || strings.Contains(w.Body.String(), "m0001") {
 		h.t.Errorf("%s names the member or a pseudonym: %s", r.URL, w.Body.String())
@@ -186,6 +186,15 @@ func TestTheFrontDoorRoutes(t *testing.T) {
 	h = newHall(t, 0)
 	h.gives(read(), 503, "front_door_closed")
 	h.gives(pass("disclosure", disclosure, false), 503, "front_door_closed")
+	// A body that does not read is refused first, closed or not, and a decline is taken.
+	calls = h.store.Calls
+	h.gives(pass("suitability", suitability, false), 400, "bad_request")
+	h.gives(pass("age", disclosure, false), 400, "bad_request")
+	h.serve(func(s *app.Snapshot) { s.Documents.Suitability = "" })
+	h.gives(pass("suitability", suitability, false), 400, "bad_request")
+	if h.store.Calls != calls {
+		t.Error("a body that does not read reached the store of a closed front door")
+	}
 
 	// The one refusal app's own does not come to here, and what the guard refuses first.
 	mux, d := server()

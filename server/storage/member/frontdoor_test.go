@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"maps"
+	"strings"
 	"testing"
 	"time"
 
@@ -15,7 +16,7 @@ import (
 type logged struct{ who, kind, modality, version string }
 
 func TestTheFrontDoorIsRecorded(t *testing.T) {
-	super, _, s := setup(t)
+	super, identity, s := setup(t)
 	ctx := context.Background()
 	at := time.Date(2026, 12, 25, 1, 2, 3, 0, time.UTC)
 	until := time.Date(2027, 1, 24, 23, 59, 0, 0, time.UTC)
@@ -157,6 +158,22 @@ func TestTheFrontDoorIsRecorded(t *testing.T) {
 		unchanged(what, func() {
 			if err := c.do(); !errors.Is(err, c.want) {
 				t.Errorf("%s: %v, want %v", what, err, c.want)
+			}
+		})
+	}
+
+	// What the schema refuses the identity role itself, whatever this package's statements are:
+	// a kind of consent that is not listed, and a key that names a person both ways.
+	for what, c := range map[string]struct{ statement, bound string }{
+		"a consent of a kind there is not": {
+			`SELECT append_consent_record('` + id("p") + `', 'processing', 'v1')`, "a value is out of bounds (SQLSTATE 23514)"},
+		"a key that names a person both ways": {
+			`INSERT INTO consent_key (consent_pseudonym, login_identifier, host_issuer, host_member_id, retention_date)
+				VALUES ('` + id("p") + `', 'both@example.test', 'https://host.example.test', 'subject', now())`, "consent_key_one_identity"},
+	} {
+		unchanged(what, func() {
+			if _, err := identity.ExecContext(ctx, c.statement); err == nil || !strings.Contains(err.Error(), c.bound) {
+				t.Errorf("%s, as the identity role: %v, want a refusal by %s", what, err, c.bound)
 			}
 		})
 	}

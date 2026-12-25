@@ -48,3 +48,14 @@ func TestAClosedSignUpMakesNobody(t *testing.T) {
 		t.Errorf("the log names somebody: %s", w.log)
 	}
 }
+
+// TestADoorIsNotMadeWithoutItsSignUpQuestion: whether a new member may be made is asked before
+// each is, so a door that cannot ask is refused when it is built and not at the first stranger.
+func TestADoorIsNotMadeWithoutItsSignUpQuestion(t *testing.T) {
+	w := open(t)
+	set := w.settings
+	set.SignUpOpen = nil
+	if s, err := New(w.store, w.sender, set); err == nil || s != nil || !strings.Contains(err.Error(), "SignUpOpen") {
+		t.Errorf("a door with no sign-up question: %v, %v; want a refusal that names it", s, err)
+	}
+}

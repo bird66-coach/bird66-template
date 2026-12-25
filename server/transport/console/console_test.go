@@ -552,3 +552,30 @@ func TestEveryRouteIsGuarded(t *testing.T) {
 		t.Errorf("an unlisted path resolves to %q", pattern)
 	}
 }
+
+// TestTheOverviewsSignUpRowsOnTheWire holds the names the Overview's two rows of sign-up travel
+// under to the names the page reads them by: both states of each row.
+func TestTheOverviewsSignUpRowsOnTheWire(t *testing.T) {
+	for want, o := range map[string]Overview{
+		`"consent_retention_days":0,"sign_up":{"open":false,"missing":["retention","terms"]}}`: {SignUp: &SignUp{Missing: []string{"retention", "terms"}}},
+		`"consent_retention_days":30,"sign_up":{"open":true,"missing":[]}}`:                    {ConsentRetentionDays: 30, SignUp: &SignUp{Open: true, Missing: []string{}}},
+		`"consent_retention_days":30,"sign_up":null}`:                                          {ConsentRetentionDays: 30},
+	} {
+		raw, err := json.Marshal(o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.HasSuffix(string(raw), want) {
+			t.Errorf("the Overview travels as %s, want it to end %s", raw, want)
+		}
+	}
+	page, err := os.ReadFile("../../../web/console/api.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"consent_retention_days: number", "sign_up: { open: boolean; missing: string[] } | null"} {
+		if !strings.Contains(string(page), name) {
+			t.Errorf("the page does not read %q", name)
+		}
+	}
+}

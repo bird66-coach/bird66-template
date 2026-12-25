@@ -5,7 +5,7 @@
   import { wordsFor } from './words';
 
   // The quiet screen where the front door stops: by the member's choice, or because it is
-  // closed or cannot be read. Only the first can start again from here.
+  // closed or cannot be read. A closed front door cannot be started again from here.
   let { text, onAgain, onSignedOut }: { text: string; onAgain?: () => void; onSignedOut: () => void } = $props();
 
   // Every word this component shows of its own is a row of copy.json.

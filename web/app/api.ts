@@ -73,7 +73,11 @@ export const nextSheet = () => call<FrontDoor>('GET', '/v1/front-door');
 export const passSheet = (step: SheetStep, version: string, attested: boolean) =>
   call<FrontDoor>('POST', '/v1/front-door/pass', { step, version, attested });
 export const declineSheet = (step: SheetStep) => call<unknown>('POST', '/v1/front-door/decline', { step });
-export const privacyNotice = async () => (await call<{ text: string }>('GET', '/v1/privacy-notice')).text;
+export const privacyNotice = async () => {
+  const { text } = await call<{ text?: unknown }>('GET', '/v1/privacy-notice');
+  if (typeof text !== 'string') throw new Refused('unavailable'); // an answer cut short is no notice
+  return text;
+};
 
 // answer gives the member's yes or no to one request, and goes back to the platform.
 export async function answer(request: string, yes: { shareEmail: boolean } | null): Promise<void> {

@@ -31,7 +31,7 @@
 </script>
 
 <div class="notice">
-  <button type="button" aria-disabled={busy} onclick={() => busy || toggle()}>{text === null ? t.open : t.close}</button>
+  <button type="button" aria-expanded={text !== null} aria-disabled={busy} onclick={() => busy || toggle()}>{text === null ? t.open : t.close}</button>
   <p class="problem" role="status">{problem}</p>
   {#if text !== null}
     <section aria-label={t.open}><Paragraphs {text} /></section>

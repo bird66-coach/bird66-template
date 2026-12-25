@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"reflect"
 	"slices"
@@ -100,7 +101,7 @@ func TestAMemberPassesTheFrontDoor(t *testing.T) {
 	if got := m.column(`SELECT retention_date::text FROM consent_key`); len(got) != 1 || !slices.Contains(until, got[0]) {
 		t.Errorf("the key is held to %v, want one of %v", got, until)
 	}
-	want := before
+	want := maps.Clone(before)
 	want["event_log"] += 3
 	want["consent_record"]++
 	want["consent_key"]++
@@ -131,8 +132,8 @@ func TestAMemberPassesTheFrontDoor(t *testing.T) {
 			t.Errorf("%s, once passed, still asks for %v", c.name, got)
 		}
 	}
-	if got := m.counts(); got["consent_key"] != before["consent_key"]+2 {
-		t.Errorf("three acceptances hold %d keys", got["consent_key"]-before["consent_key"]+1)
+	if got := m.counts(); got["consent_key"] != before["consent_key"]+3 {
+		t.Errorf("three acceptances hold %d keys", got["consent_key"]-before["consent_key"])
 	}
 }
 

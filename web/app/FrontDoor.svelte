@@ -58,6 +58,8 @@
   async function show(next: FrontDoor, said = '') {
     // An answer cut short on its way is no answer, and never a front door passed.
     if (next.status !== 'sheet' && next.status !== 'passed') throw new Error();
+    // Nor is a sheet this page has no words for: an instance newer than the page asks for a reload.
+    if (next.status === 'sheet' && !Object.hasOwn(words, next.step)) throw new Error();
     now = next;
     stop = null;
     note = said;
@@ -88,7 +90,7 @@
       problem = code === 'too_many_requests' ? t.tooMany : wordsFor(err);
       void tick().then(() => sheet?.toPressed());
     }
-    else stop = { text: wordsFor(err), again: stop?.again ?? false }; // a failed Start again can be pressed again
+    else stop = { text: wordsFor(err), again: true }; // a read that failed can be asked again
   }
 
   async function pass() {
@@ -128,7 +130,7 @@
 
 {#if stop}
   {#key stop}
-    <Stopped text={stop.text} onAgain={stop.again ? () => read() : undefined} {onSignedOut} />
+    <Stopped text={stop.text} onAgain={stop.again ? () => busy || read() : undefined} {onSignedOut} />
   {/key}
 {:else if shown}
   <Sheet
@@ -150,6 +152,10 @@
         <h2>{words[shown.step].heading}</h2>
       {/if}
       <Paragraphs text={shown.body} />
+      {#if shown.step === 'disclosure'}
+        <!-- The place of the spoken disclosure. It shows nothing while there is none (Story 5.10 fills it). -->
+        <div class="audio" data-slot="audio" hidden={shown.audio === null}></div>
+      {/if}
       {#if shown.step === 'terms'}
         <p class="version">{versionLine(shown.version)}</p>
       {/if}

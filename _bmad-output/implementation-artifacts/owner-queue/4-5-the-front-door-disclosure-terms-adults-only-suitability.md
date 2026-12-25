@@ -1,6 +1,6 @@
 # Owner queue: Story 4.5
 
-Everything Story 4.5 leaves for the owner, in one place. Started by the create step on 25 December 2026. A later step adds to it and marks what is done, with the date.
+Everything Story 4.5 leaves for the owner, in one place. Started by the create step on 25 December 2026. A later step adds to it and marks what is done, with the date. The code review of 25 December 2026 added decisions 8 to 12 and changed nothing else: no act and no test was added or done.
 
 "The story" below is `_bmad-output/implementation-artifacts/4-5-the-front-door-disclosure-terms-adults-only-suitability.md`. The *front door* is what a member passes before their first session. The *documents* are your member terms, privacy notice and suitability statement. This file names no other business and not the owner.
 
@@ -15,6 +15,14 @@ Seven, each taken under the standing instructions of 24 December 2026. Each is i
 5. **Somebody who declines keeps their sign-in** until they ask for deletion (delegated ruling 5), so you hold the address of a person who said no.
 6. **The retention period runs from each acceptance,** not from the deletion (delegated ruling 6). A period that is too short cannot be lengthened for records already made. And if somebody deletes their account after the period has run out, no proof that they accepted is left.
 7. **The story is not split,** though it was marked as large (delegated ruling 7).
+
+Five more, taken by the code review on 25 December 2026. Each is in the story's section "Rulings taken under delegation at the code review". In the first four the build was kept as the development left it.
+
+8. **The sign-in role can append any kind of event, not only the front door's three** (review ruling 1). The architecture gives every role that writes an event the one append function, and the changeset below follows it. The code writes only the three. If you want the database itself to hold the role to them, that is a further changeset to AD-10 and a migration; a line in `deferred-work.md` carries it.
+9. **A member who presses "Continue" on the last sheet and "Not now" in another tab at the same moment is recorded as having attested** (review ruling 2), and sees the stop screen until they reload.
+10. **The Overview shows no "New members" row while the instance has no app address** (review ruling 3). The retention row is always shown.
+11. **A document may hold "DRAFTS" or "OVERDRAFT"** (review ruling 4): only the word DRAFT on its own, or a square bracket, is refused.
+12. **The review was made in one piece,** though the change is over 3,000 lines (review ruling 5).
 
 Three things to know:
 

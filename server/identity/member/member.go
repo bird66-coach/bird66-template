@@ -180,6 +180,10 @@ func New(s store, send Sender, set Settings) (*Service, error) {
 	if set.Now == nil {
 		set.Now = time.Now
 	}
+	// Asked before each new member is made: a door without it would fall at the first stranger.
+	if set.SignUpOpen == nil {
+		return nil, errors.New("member: SignUpOpen is not set")
+	}
 	decoy, err := identity.Digits(6)
 	if err != nil {
 		return nil, err
