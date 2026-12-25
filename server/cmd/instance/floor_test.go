@@ -363,6 +363,7 @@ func everyVariable(t *testing.T) {
 		"INSTANCE_MAIL_PORT": "587", "INSTANCE_MAIL_TLS": config.DefaultMailTLS, "INSTANCE_MAIL_USERNAME": "sender",
 		"INSTANCE_MAIL_PASSWORD": "placeholder-credential", "INSTANCE_MAIL_FROM": "console@example.test",
 		"INSTANCE_APP_ORIGIN": "https://app.example.test", "INSTANCE_CLIENT_IP_HEADER": "X-Real-IP",
+		"INSTANCE_FEDERATION_CLIENT_SECRET": "placeholder-credential",
 	}
 	for _, name := range config.Variables().Instance {
 		if v, ok := values[name]; ok {

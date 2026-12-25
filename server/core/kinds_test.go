@@ -49,6 +49,17 @@ func valueFor(t *testing.T, kind Kind, text string) any {
 	case KindPersona:
 		return Persona{Persona: text, Rationale: "It suits the course."}
 	}
+	switch kind {
+	case KindOIDCClients:
+		// The text stands as a platform's name, on one line, as a company's does below.
+		c := examplePlatform("a")
+		if text = strings.TrimSpace(text); text != "" {
+			c.DisplayName = text
+		}
+		return []OIDCClient{c}
+	case KindFederation:
+		return Federation{Issuer: "https://login.example", ClientID: "mentor"}
+	}
 	if kind == KindProcessorTerms {
 		// The text stands as a company's name, on one line.
 		r := completeTerms(Party{Role: RoleMailRelay, Host: "mail.example"})
@@ -67,6 +78,7 @@ func valueFor(t *testing.T, kind Kind, text string) any {
 var unread = map[Kind]bool{
 	KindBrandImage: true, KindProfile: true, KindModel: true, KindMarkets: true, KindLimits: true, KindOptions: true,
 	KindCrisisResources: true, KindCrisisStatements: true, KindClosures: true,
+	KindFederation: true,
 }
 
 func checkKind(t *testing.T, l *CompiledLexicon, kind Kind, profile Profile, value any, opts ...CheckOption) []Finding {
@@ -87,7 +99,7 @@ func TestTheRuleFollowsTheKind(t *testing.T) {
 		t.Fatalf("the registry holds %d kinds, want at least eight", len(Kinds()))
 	}
 	for _, e := range Kinds() {
-		if e.Kind == KindProcessorTerms {
+		if e.Kind == KindProcessorTerms || e.Kind == KindOIDCClients {
 			// Its texts are other companies' names, which the lists do not read: a claim that
 			// every kind below is refused for passes here.
 			if got := checkKind(t, l, e.Kind, ProfileWellbeing, valueFor(t, e.Kind, say("a page about", "depression", "today."))); len(got) != 0 {

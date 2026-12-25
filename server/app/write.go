@@ -34,7 +34,8 @@ type Author struct{ Kind, ID string }
 
 // Change is one field and its new value. A field takes one of the members: a text field
 // Text, "colours" Colours, an image slot Image, "document_add" Document, "persona" Persona,
-// "processor_terms" Processor, "model" Model, and each list of the Markets and safety tab its own. An empty value
+// "processor_terms" Processor, "model" Model, "oidc_clients" Platform, "federation" Provider,
+// and each list of the Markets and safety tab its own. An empty value
 // clears the field, but for a limit and an option, which are set to another value and never
 // cleared, and for the model, which is changed and never cleared: a revision always names one.
 // For the colours, an image and a list "empty" is a made, empty map or slice: nil is a member
@@ -50,6 +51,8 @@ type Change struct {
 	Persona    *PersonaTexts
 	Processor  *ProcessorChange
 	Model      *core.ModelPin
+	Platform   *PlatformChange
+	Provider   *ProviderChange
 	Markets    []string
 	Resources  []ResourceRow
 	Statements []StatementSet
@@ -58,11 +61,15 @@ type Change struct {
 
 // Saved is a save that passed. Unchanged is one that would have stored what is stored
 // already: RevisionID is then the head's, and empty when there is none. EmptyPages is how
-// many pages of an uploaded PDF held no text and were left out.
+// many pages of an uploaded PDF held no text and were left out. ClientID is the platform a
+// save acted on, and Secret the one made for it, which is kept nowhere and is in no other
+// answer.
 type Saved struct {
 	RevisionID string
 	Unchanged  bool
 	EmptyPages int
+	ClientID   string
+	Secret     string
 }
 
 // Finding is one passage a check refused, the rule that refused it, and that rule stated.
@@ -125,6 +132,8 @@ type values struct {
 	image     core.BrandImage
 	records   []core.ProcessorTerms
 	pin       core.ModelPin
+	platforms []core.OIDCClient
+	provider  core.Federation
 	documents []kept
 	upload    upload
 
@@ -155,6 +164,8 @@ const (
 	takesPersona
 	takesProcessor
 	takesModel
+	takesPlatform
+	takesProvider
 	takesMarkets
 	takesResources
 	takesStatements
@@ -178,8 +189,8 @@ type field struct {
 
 	// shape holds the value to its field's shape and returns how it is laid over the head's.
 	// A fault is a core.ShapeFault of the field, an *Invalid that names a part of it, or one
-	// with its reason alone. An uploaded document has none here: its shape is a file to read
-	// (Writer.open).
+	// with its reason alone. Three fields have none here, since theirs needs what the Writer
+	// holds: an uploaded document (Writer.open), a platform and the provider (hosts.go).
 	shape func(c Change, d desk) (func(v *values), error)
 	// texts are the parts the key shapes read. Nil is the one text the change holds.
 	texts func(c Change) []part
@@ -342,6 +353,8 @@ var ownFields = []field{
 	},
 	documentAdd,
 	documentRemove,
+	platformField,
+	providerField,
 }
 
 func settingValue(v values) any { return v.setting }
@@ -378,6 +391,7 @@ func imageField(slot string) field {
 func (f field) fits(c Change) bool {
 	for m, given := range map[member]bool{
 		takesText: c.Text != "", takesColours: c.Colours != nil, takesImage: c.Image != nil, takesDocument: c.Document != nil, takesPersona: c.Persona != nil, takesProcessor: c.Processor != nil,
+		takesPlatform: c.Platform != nil, takesProvider: c.Provider != nil,
 		takesModel: c.Model != nil, takesMarkets: c.Markets != nil, takesResources: c.Resources != nil, takesStatements: c.Statements != nil, takesClosures: c.Closures != nil,
 	} {
 		if given != (m == f.takes) && !(m == takesText && f.takes == takesText) {
@@ -440,6 +454,7 @@ type Writer struct {
 	pack      func() *core.Pack
 	now       func() time.Time
 	documents *reading
+	hosts     HostSettings
 
 	// window is the context of the model a draft names, in tokens. A test puts a smaller one
 	// in its place.
@@ -487,7 +502,7 @@ func (w *Writer) Save(ctx context.Context, author Author, parent string, change 
 			return Saved{}, ErrBusy
 		case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
 			return Saved{}, err // the caller went away while its file was read: nothing failed
-		case errors.Is(err, ErrStore):
+		case errors.Is(err, ErrStore), errors.Is(err, ErrNoAppOrigin):
 			return Saved{}, err
 		}
 		return Saved{}, failed("shape")
@@ -629,7 +644,7 @@ func (w *Writer) Save(ctx context.Context, author Author, parent string, change 
 	case err != nil:
 		return Saved{}, fmt.Errorf("%w: %w", ErrStore, err)
 	}
-	return Saved{RevisionID: draft.RevisionID, EmptyPages: given.emptyPages}, nil
+	return Saved{RevisionID: draft.RevisionID, EmptyPages: given.emptyPages, ClientID: given.clientID, Secret: given.secret}, nil
 }
 
 // defaultModel is the file a revision gets when its operator has chosen no model.
@@ -638,16 +653,24 @@ func defaultModel() (console.File, error) {
 }
 
 // given is a change whose shape is right: how it is laid over the head's values, the texts
-// that are read for keys, and the pages of an uploaded file that held nothing.
+// that are read for keys, the pages of an uploaded file that held nothing, and the platform
+// acted on with the secret made for it.
 type given struct {
-	lay        func(v *values)
-	parts      []part
-	emptyPages int
+	lay              func(v *values)
+	parts            []part
+	emptyPages       int
+	clientID, secret string
 }
 
 // shape holds a change to its field's shape. An upload's is the file read to its text, which
 // is read for keys with its name, under the field's own.
 func (w *Writer) shape(ctx context.Context, f field, change Change, d desk) (given, error) {
+	switch f.takes {
+	case takesPlatform:
+		return w.platform(*change.Platform)
+	case takesProvider:
+		return w.provider(*change.Provider)
+	}
 	if f.takes != takesDocument {
 		lay, err := f.shape(change, d)
 		return given{lay: lay, parts: f.read(change)}, err
@@ -724,7 +747,8 @@ func (f field) file(value any, path, table string) (console.File, error) {
 // head reads the newest revision, the text values it holds, its profile, its processor terms
 // records and its model. A profile file that is there and does not read is a failure: to go
 // on would be to guess what to check. So is a file of records: to go on would be to drop
-// them. So is a model file: the budget of the knowledge base is read from it.
+// them. So is a model file: the budget of the knowledge base is read from it. So are the
+// platforms and the provider.
 func (w *Writer) head(ctx context.Context) (console.Head, values, error) {
 	var texts []string
 	for _, p := range core.ContentPaths() {
@@ -766,6 +790,12 @@ func (w *Writer) head(ctx context.Context) (console.Head, values, error) {
 	}
 	if v.pin, _, err = core.SnapshotModel(head.Bodies); err != nil {
 		return console.Head{}, values{}, failed("stored model file")
+	}
+	if v.platforms, err = core.SnapshotOIDCClients(head.Bodies); err != nil {
+		return console.Head{}, values{}, failed("stored platforms file")
+	}
+	if v.provider, _, err = core.SnapshotFederation(head.Bodies); err != nil {
+		return console.Head{}, values{}, failed("stored provider file")
 	}
 	return head, v, nil
 }

@@ -66,6 +66,9 @@ const (
 	PathMarkets = "configuration/markets.json"
 	PathOptions = "configuration/options.json"
 
+	PathFederation  = "configuration/federation.json"
+	PathOIDCClients = "configuration/oidc-clients.json"
+
 	PathClosures         = "overlays/jurisdictions.json"
 	PathCrisisResources  = "overlays/resources.json"
 	PathCrisisStatements = "overlays/statements.json"
@@ -80,9 +83,11 @@ var contentPaths = []ContentPath{
 	{Path: PathBusiness, Kind: KindBusiness, Table: TableContent, Checks: []string{CheckLexicon, CheckContrast}, Read: readBusiness},
 	imagePath("branding/logo.jpg", SlotLogo, "image/jpeg"),
 	imagePath("branding/logo.png", SlotLogo, "image/png"),
+	{Path: PathFederation, Kind: KindFederation, Table: TableConfiguration, Field: FieldFederation, Checks: []string{CheckShape}, Read: readFederation},
 	{Path: PathLimits, Kind: KindLimits, Table: TableConfiguration, Field: FieldBreakPrompt, Checks: []string{CheckShape}, Read: readLimits},
 	{Path: PathMarkets, Kind: KindMarkets, Table: TableConfiguration, Field: FieldMarkets, Checks: []string{CheckShape}, Read: readMarkets},
 	{Path: PathModel, Kind: KindModel, Table: TableConfiguration, Field: FieldModel, Checks: []string{CheckShape}, Read: readModel},
+	{Path: PathOIDCClients, Kind: KindOIDCClients, Table: TableConfiguration, Field: FieldOIDCClients, Checks: []string{CheckShape}, Read: readClients},
 	{Path: PathOptions, Kind: KindOptions, Table: TableConfiguration, Field: FieldApprovalWords, Checks: []string{CheckShape}, Read: readOptions},
 	{Path: PathProfile, Kind: KindProfile, Table: TableConfiguration, Field: FieldProfile, Checks: []string{CheckShape}, Read: readProfile},
 	{Path: PathIntendedPurpose, Kind: KindIntendedPurpose, Table: TableContent, Field: FieldPurpose, Checks: []string{CheckLexicon}, Read: readPurpose},
