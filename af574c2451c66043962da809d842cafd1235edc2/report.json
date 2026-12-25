@@ -1,0 +1,73 @@
+{
+  "schema": 1,
+  "commit": "af574c2451c66043962da809d842cafd1235edc2",
+  "build_identity": "543718f593e6056680bfd9059d375c5402fbedb9f730a504734f289239fe1efd",
+  "state": "success",
+  "checks": [
+    {
+      "job": "format",
+      "result": "success"
+    },
+    {
+      "job": "vet",
+      "result": "success"
+    },
+    {
+      "job": "test",
+      "result": "success"
+    },
+    {
+      "job": "seams",
+      "result": "success"
+    },
+    {
+      "job": "denyscan",
+      "result": "success"
+    },
+    {
+      "job": "ios",
+      "result": "success"
+    },
+    {
+      "job": "android",
+      "result": "success"
+    },
+    {
+      "job": "boundary",
+      "result": "success"
+    },
+    {
+      "job": "schema",
+      "result": "success"
+    },
+    {
+      "job": "isolation",
+      "result": "success"
+    },
+    {
+      "job": "pack",
+      "result": "success"
+    },
+    {
+      "job": "floor",
+      "result": "success"
+    },
+    {
+      "job": "protocol",
+      "result": "success"
+    },
+    {
+      "job": "voice",
+      "result": "success"
+    },
+    {
+      "job": "web",
+      "result": "success"
+    },
+    {
+      "job": "deploy",
+      "result": "success"
+    }
+  ],
+  "unlisted": []
+}
