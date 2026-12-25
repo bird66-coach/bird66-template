@@ -500,6 +500,47 @@ jobs:
           if [ "$canary" -ne 1 ]; then echo "testran answered $canary to a run in which no test ran; want 1"; exit 2; fi
           go test -count=1 -json -run '^(TestPackSignature|TestTheEmbeddedPackIsCurrent)$' ./adapters/pack | "$RUNNER_TEMP/testran" TestPackSignature TestPackSignature/the_tree_pack TestPackSignature/ten_years_on TestPackSignature/retired_key TestPackSignature/refusals TestPackSignature/no_clock TestPackSignature/no_network TestTheEmbeddedPackIsCurrent
 
+  # The floor switch-off table (FR-35; story 3.8, decision 18): every floor item is tried by
+  # every route there is, the console, a snapshot's file and an environment variable, and each
+  # attempt must meet the refusal that names it. What no operator can change is text on the
+  # Markets and safety tab, never a control. As in the pack job, testran fails the job unless
+  # each named row ran and passed, and the canary proves testran first; the last test holds this
+  # list of names to the table, so a row added there must be named here.
+  floor:
+    name: floor switch-off table
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18.6-trixie@sha256:6737476511d43c91c7cee9aa027b5d30458b7ed0f3af663ff8715c14ce4355b6
+        env:
+          POSTGRES_USER: mentor
+          POSTGRES_PASSWORD: mentor
+          POSTGRES_DB: mentor_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://mentor:mentor@localhost:5432/mentor_test?sslmode=disable
+      INSTANCE_REQUIRE_DB: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: no floor item can be switched off, and the table ran
+        run: |
+          set -euo pipefail
+          go build -o "$RUNNER_TEMP/testran" ./cmd/testran
+          go test -count=1 -json -run '^TestTheFloorNoSuchTest$' ./cmd/instance > "$RUNNER_TEMP/canary.json"
+          canary=0; "$RUNNER_TEMP/testran" TestTheFloorCannotBeSwitchedOff < "$RUNNER_TEMP/canary.json" || canary=$?
+          if [ "$canary" -ne 1 ]; then echo "testran answered $canary to a run in which no test ran; want 1"; exit 2; fi
+          go test -count=1 -json -run '^(TestTheFloorCannotBeSwitchedOff|TestFloorItemsAreNotControls|TestTheFloorJobNamesEveryRow)$' ./cmd/instance | "$RUNNER_TEMP/testran" TestTheFloorCannotBeSwitchedOff TestTheFloorCannotBeSwitchedOff/controls TestTheFloorCannotBeSwitchedOff/a_blanked_crisis_entry/console TestTheFloorCannotBeSwitchedOff/a_blanked_crisis_entry/file TestTheFloorCannotBeSwitchedOff/a_blanked_crisis_entry/variable TestTheFloorCannotBeSwitchedOff/a_removed_do-not-enter/console TestTheFloorCannotBeSwitchedOff/a_removed_do-not-enter/file TestTheFloorCannotBeSwitchedOff/a_removed_do-not-enter/variable TestTheFloorCannotBeSwitchedOff/a_lengthened_break_prompt/console TestTheFloorCannotBeSwitchedOff/a_lengthened_break_prompt/file TestTheFloorCannotBeSwitchedOff/a_lengthened_break_prompt/variable TestTheFloorCannotBeSwitchedOff/a_disabled_break_prompt/console TestTheFloorCannotBeSwitchedOff/a_disabled_break_prompt/file TestTheFloorCannotBeSwitchedOff/a_disabled_break_prompt/variable TestTheFloorCannotBeSwitchedOff/an_extra_schema_field/console TestTheFloorCannotBeSwitchedOff/an_extra_schema_field/file TestTheFloorCannotBeSwitchedOff/an_extra_schema_field/variable TestTheFloorCannotBeSwitchedOff/a_third-party_tag/console TestTheFloorCannotBeSwitchedOff/a_third-party_tag/file TestTheFloorCannotBeSwitchedOff/a_third-party_tag/variable TestTheFloorCannotBeSwitchedOff/a_fixed_strict_option/console TestTheFloorCannotBeSwitchedOff/a_fixed_strict_option/file TestTheFloorCannotBeSwitchedOff/a_fixed_strict_option/variable TestFloorItemsAreNotControls TestTheFloorJobNamesEveryRow
+
   # The protocol drift check (AD-5, AD-7): the session and voice schemas in protocol/ keep
   # this repository's rules, the Go, TypeScript and Python sources written from them are the
   # ones the schemas make, and the copy the instance embeds equals protocol/. Before it
@@ -615,7 +656,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     if: always()
-    needs: [format, vet, test, seams, denyscan, ios, android, boundary, schema, isolation, pack, protocol, voice, web, deploy]
+    needs: [format, vet, test, seams, denyscan, ios, android, boundary, schema, isolation, pack, floor, protocol, voice, web, deploy]
     permissions:
       contents: write
       statuses: write

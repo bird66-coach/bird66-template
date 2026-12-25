@@ -200,7 +200,7 @@ func TestAnInvalidRecordIsNamedByItsField(t *testing.T) {
 			t.Errorf("%s: %+v, want %s of %q", c.name, *got, c.reason, c.field)
 		}
 	}
-	if n := b.rows(); n != [4]int{} {
+	if n := b.rows(); n != [6]int{} {
 		t.Errorf("the rows are %v, want none", n)
 	}
 
@@ -224,7 +224,7 @@ func TestAnInvalidRecordIsNamedByItsField(t *testing.T) {
 
 func TestAnAgreementIsNotInTheFuture(t *testing.T) {
 	b := newBench(t)
-	b.now = func() time.Time { return time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC) }
+	b.now = time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
 	on := func(day string) Change {
 		r := whole
 		r.DPA = day
@@ -237,7 +237,7 @@ func TestAnAgreementIsNotInTheFuture(t *testing.T) {
 		t.Errorf("the day after tomorrow: %+v", *got)
 	}
 	// Before ten in the morning UTC no place on earth has the next day.
-	b.now = func() time.Time { return time.Date(2026, 12, 25, 9, 59, 0, 0, time.UTC) }
+	b.now = time.Date(2026, 12, 25, 9, 59, 0, 0, time.UTC)
 	refused[*Invalid](b, "tomorrow", on("2026-12-26"))
 }
 
@@ -286,7 +286,7 @@ func (b *bench) servable(id string, change map[string][]byte) (Snapshot, string,
 		b.t.Fatal(err)
 	}
 	maps.Copy(snap.Bodies, change)
-	return servable(snap, "", core.Pack{}, func(p core.Pack, _ core.Overlays) (core.Pack, error) { return p, nil })
+	return servable(snap, "", core.Pack{}, func(p core.Pack, _ map[string][]byte) (core.Pack, error) { return p, nil })
 }
 
 func TestServedAnswersForAParty(t *testing.T) {

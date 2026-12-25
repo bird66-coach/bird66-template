@@ -7,13 +7,15 @@
 // uses on an operator's content, core's CheckKind: the coach prompt under the prompt kind,
 // and each surface's copy table and page title under the scaffold-copy kind. The published
 // snapshot under content/, where there is one, is held to its manifest and each of its files
-// read under its own kind. A source that does not exist yet is in the table too, and every
+// read under its own kind, and its overlay lists and markets are held to the pack in the
+// tree: a pack that refuses a stored list, or no longer covers a served market, stops the
+// update that brings it. A source that does not exist yet is in the table too, and every
 // run says it was not read.
 //
 // It exits 0 when no source holds a listed term or a claim, 1 when one does, and 2 when it
 // could not check: the pack did not load, its lists did not compile, a planted claim was
 // not refused, a file a source names is missing, or a published snapshot does not hold
-// together. A missing file is never "0 read".
+// together, by itself or under the pack. A missing file is never "0 read".
 //
 // # Its proof of running
 //
@@ -323,6 +325,9 @@ func run(c check, out, errOut io.Writer) int {
 				return fail("%s: %v", s.name, err)
 			}
 			report(s, contentDir, findings)
+			if _, err := core.CheckOverlays(p, bodies); err != nil {
+				return fail("%s: under the pack in this tree: %v", s.name, err)
+			}
 			read++
 			fmt.Fprintf(out, "%s: %d %s\n", s.name, len(bodies), s.unit)
 			continue

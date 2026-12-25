@@ -259,7 +259,7 @@ func TestServedHoldsColoursAndProfileTogether(t *testing.T) {
 		if profile != nil {
 			bodies[core.PathProfile] = profile
 		}
-		next, got, err := servable(core.Snapshot{Bodies: bodies}, "", core.Pack{}, func(p core.Pack, _ core.Overlays) (core.Pack, error) { return p, nil })
+		next, got, err := servable(core.Snapshot{Bodies: bodies}, "", core.Pack{}, func(p core.Pack, _ map[string][]byte) (core.Pack, error) { return p, nil })
 		if !errors.Is(err, want) || got != word {
 			t.Errorf("servable: %v, %q; want %v, %q", err, got, want, word)
 		}

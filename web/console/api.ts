@@ -9,6 +9,7 @@ export type Overview = {
   gpu: { configured: boolean };
   sessions: string;
   publishing: { known: boolean; gate: string; page: string; served: string; unserved: string };
+  spend_ceiling: { served: number | null; draft: number | null };
 };
 
 export type Image = 'logo' | 'backdrop';
@@ -40,6 +41,8 @@ export type Knowledge = {
   limits: { file_bytes: number; documents: number };
 };
 
+// label is the row of a list a passage stands in, its number, its language or its country, or
+// the name of a document.
 export type Finding = { field: string; label: string; passage: string; rule: string; statement: string; withheld: boolean };
 
 // What a save comes to when the instance read the value: stored, refused by the checks with
@@ -48,7 +51,46 @@ export type Finding = { field: string; label: string; passage: string; rule: str
 export type Saved =
   | { kind: 'saved'; empty_pages?: number }
   | { kind: 'refused'; findings: Finding[]; more: number }
-  | { kind: 'invalid'; field: string; reason: string; size?: number; room?: number };
+  | { kind: 'invalid'; field: string; reason: string; row?: number; size?: number; room?: number };
+
+export type Service = { name: string; phone: string; text: string; url: string; hours: string; verified_on: string };
+export type ResourceRow = { country: string; language: string; age_bands: string[]; services: Service[] };
+export type StatementSet = {
+  language: string;
+  risk_to_self: string;
+  risk_to_another: string;
+  medical_alcohol: string;
+  medical_sedative: string;
+  beyond_scope: string;
+};
+export type Market = { country: string; covered: boolean; lacks: string; language: string; closed: boolean };
+export type Closed = { code: string; already_closed: boolean; profiles: string[]; citations: string[] };
+export type Bounded = { value: number; least: number; most: number; default: number };
+export type Option = { id: string; field: string; value: string; default: string; words: string[]; reason: string };
+
+// The Markets and safety tab's read: the draft's values beside the pack's rows.
+export type Markets = {
+  revision_id: string;
+  markets: Market[];
+  covered: string[];
+  lacking: Market[];
+  crisis_resources: ResourceRow[];
+  pack_resources: ResourceRow[];
+  crisis_statements: (StatementSet & { needs_key: boolean })[];
+  pack_statements: StatementSet[];
+  closures: Closed[];
+  pack_closures: Closed[];
+  break_prompt_minutes: Bounded;
+  spend_ceiling_usd: Bounded;
+  options: Option[];
+  approval_list: string[];
+  floor: { id: string; reason: string }[];
+  refused: { field: string; detail: string }[];
+  countries: string[];
+  languages: string[];
+  regions: string[];
+  age_bands: string[];
+};
 
 // A processor terms record: what the operator recorded of a party's terms. An empty value is
 // not recorded.
@@ -156,6 +198,8 @@ export const verifyCode = (code: string) => call<unknown>('POST', '/v1/console/e
 export const business = () => call<Business>('GET', '/v1/console/business');
 export const processors = () => call<Processors>('GET', '/v1/console/processors');
 
+export const markets = () => call<Markets>('GET', '/v1/console/markets');
+
 async function save(path: string, body: unknown): Promise<Saved> {
   try {
     return { ...(await call<{ empty_pages?: number }>('POST', path, body)), kind: 'saved' };
@@ -171,6 +215,10 @@ async function save(path: string, body: unknown): Promise<Saved> {
 // stored word, or the colours by role.
 export const saveValue = (parent: string, field: string, value: string | Record<string, string>) =>
   save('/v1/console/business', { parent, field, value });
+
+// saveMarkets saves one field of the Markets and safety tab: a list whole, or a text.
+export const saveMarkets = (parent: string, field: string, value: unknown) =>
+  save('/v1/console/markets', { parent, field, value });
 
 // saveImage saves one image, or with no file removes it.
 export async function saveImage(parent: string, field: Image, file: File | null): Promise<Saved> {

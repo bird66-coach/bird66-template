@@ -139,7 +139,7 @@ func TestARevisionNamesItsModel(t *testing.T) {
 	if got, err := b.try(Change{Field: "name"}); err != nil || !got.Unchanged || got.RevisionID != "" {
 		t.Errorf("clearing a name on an empty instance: %+v, %v", got, err)
 	}
-	if n := b.rows(); n != [4]int{} {
+	if n := b.rows(); n != [6]int{} {
 		t.Errorf("an unchanged save stored %v rows", n)
 	}
 

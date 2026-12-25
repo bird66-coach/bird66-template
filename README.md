@@ -175,7 +175,7 @@ Two things outside the commands' own code still read the environment or the home
 
 A database URL starts with `postgres://` or `postgresql://`, in lower case, and parses as a URL with a host; its query holds no key other than `sslmode`, `connect_timeout` and `application_name`; `sslmode` is one of pgx's six words and `connect_timeout` a whole number; its host is loopback or its `sslmode` is `require`, `verify-ca` or `verify-full`; and its path names one database.
 
-The instance reads these. It also refuses to start while any variable, under any name, holds a `postgres://` or `postgresql://` URL with a user or password in its address or its query.
+The instance reads these. It also refuses to start while any variable, under any name, holds a `postgres://` or `postgresql://` URL with a user or password in its address or its query. And it refuses to start while a variable whose name begins `INSTANCE_` is set and is not in this table or the migrator's.
 
 | Variable | Default | Required | Refused when |
 | --- | --- | --- | --- |

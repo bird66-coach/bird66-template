@@ -119,8 +119,14 @@ func loadPack(loader packLoader, log *slog.Logger) *packState {
 // returns what loadPack compiled.
 func (ps *packState) lexicon() *core.CompiledLexicon { return nil }
 
-// identity is the loaded pack's version and hash, as a revision's checks record them.
-func (ps *packState) identity() (version, hash string) { return ps.pack.Version, ps.pack.Hash }
+// verified is the pack the loader verified, or nil where it refused one. The write path asks
+// it about every overlay, and records its version and hash.
+func (ps *packState) verified() *core.Pack {
+	if ps.err != nil {
+		return nil
+	}
+	return &ps.pack
+}
 
 // plantHooks are three points where a build can add an outbound call: at start, on every
 // request, and on the maintenance loop's tick. A release's hooks do nothing (plant.go); the

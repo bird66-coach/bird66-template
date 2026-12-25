@@ -141,8 +141,11 @@ func TestTheRevisionVocabularyIsHeld(t *testing.T) {
 				return insert(tx, good("third", hashOf("nowhere")))
 			})
 			for _, table := range []string{"content_file", "configuration_file", "processor_terms_file", "overlay_file"} {
-				path := "configuration/a.json" // which every table's own bound takes but the one below
-				if table == "processor_terms_file" {
+				path := "configuration/a.json" // which every table's own bound takes but the two below
+				switch table {
+				case "overlay_file":
+					path = "overlays/a.json"
+				case "processor_terms_file":
 					path = "processor-terms/a.json"
 				}
 				refused(t, tx, "a file of no revision in "+table, table+"_revision_id_fkey", func() error {
@@ -205,6 +208,47 @@ func vocabularyIsHeld(t *testing.T, table, first string, strays []string) {
 		refused(name, table+"_sha256_bound", insert(under+"a.json", sum))
 	}
 	for _, path := range []string{under + "profile.json", under + "a_b/..c", under + strings.Repeat("a", 200-len(under))} {
+		if err := insert(path, hashOf("x")); err != nil {
+			t.Errorf("the path %q was refused: %v", path, err)
+		}
+	}
+}
+
+// TestTheOverlayVocabularyIsHeld tries the two CHECKs of 0009, each by its name.
+func TestTheOverlayVocabularyIsHeld(t *testing.T) {
+	db := dbtest.Open(t)
+	ctx := context.Background()
+	if _, err := Apply(ctx, db); err != nil {
+		t.Fatalf("Apply: %v", err)
+	}
+	id := hashOf("first")
+	if _, err := db.ExecContext(ctx, `INSERT INTO revision (revision_id, author, change_kind, content_hash, status, created_at)
+		VALUES ($1, $2, 'overlay', $1, 'draft', '2026-12-25T00:00:00Z')`, id, testAuthor); err != nil {
+		t.Fatal(err)
+	}
+	insert := func(path, sum string) error {
+		_, err := db.ExecContext(ctx, `INSERT INTO overlay_file (revision_id, path, body, sha256) VALUES ($1, $2, 'x', $3)`, id, path, sum)
+		return err
+	}
+	refused := func(what, constraint string, err error) {
+		t.Helper()
+		var pg *pgconn.PgError
+		if !errors.As(err, &pg) || pg.ConstraintName != constraint {
+			t.Errorf("%s: %v, want a refusal by %s", what, err, constraint)
+		}
+	}
+	const under = "overlays/"
+	for _, path := range []string{
+		"", "branding/business.json", "resources.json", "configuration/a.json", "overlay/a.json", "a/overlays/b.json", "/overlays/a.json",
+		"overlays", under, under + "/a", under + "a/", under + "A.json", under + "a b", under + "..", under + "../a", under + "./a",
+		under + "a\n", under + "é", under + strings.Repeat("a", 192),
+	} {
+		refused("the path "+path, "overlay_file_path_bound", insert(path, hashOf("x")))
+	}
+	for name, sum := range map[string]string{"no hash": "none", "upper case": strings.ToUpper(hashOf("x")), "a short one": hashOf("x")[:63]} {
+		refused(name, "overlay_file_sha256_bound", insert(under+"a.json", sum))
+	}
+	for _, path := range []string{under + "resources.json", under + "a_b/..c", under + strings.Repeat("a", 191)} {
 		if err := insert(path, hashOf("x")); err != nil {
 			t.Errorf("the path %q was refused: %v", path, err)
 		}

@@ -69,6 +69,8 @@ type bench struct {
 	t       *testing.T
 	super   *sql.DB
 	lexicon *core.CompiledLexicon
+	pack    core.Pack // what the loader verified, which the test can change
+	now     time.Time
 }
 
 func newBench(t *testing.T) *bench {
@@ -91,21 +93,21 @@ func newBench(t *testing.T) *bench {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { pools.Close() })
-	b := &bench{t: t, super: super, lexicon: lists(t)}
+	b := &bench{t: t, super: super, lexicon: lists(t), pack: testPack(), now: savedAt}
 	b.Writer = NewWriter(console.New(pools.DB(roles.Console)),
 		func() *core.CompiledLexicon { return b.lexicon },
-		func() (string, string) { return packVersion, packHash },
-		func() time.Time { return savedAt },
+		func() *core.Pack { return &b.pack },
+		func() time.Time { return b.now },
 		DocumentSettings{Extract: extract.Text, Random: cryptorand.Reader})
 	return b
 }
 
-// rows counts the four tables' rows: the revisions, and the files of each file table.
-func (b *bench) rows() (n [4]int) {
+// rows counts the rows: the revisions, the files of each file table, and the events.
+func (b *bench) rows() (n [6]int) {
 	b.t.Helper()
 	if err := b.super.QueryRowContext(context.Background(),
 		`SELECT (SELECT count(*) FROM revision), (SELECT count(*) FROM content_file), (SELECT count(*) FROM configuration_file),
-			(SELECT count(*) FROM processor_terms_file)`).Scan(&n[0], &n[1], &n[2], &n[3]); err != nil {
+			(SELECT count(*) FROM processor_terms_file), (SELECT count(*) FROM overlay_file), (SELECT count(*) FROM event_log)`).Scan(&n[0], &n[1], &n[2], &n[3], &n[4], &n[5]); err != nil {
 		b.t.Fatal(err)
 	}
 	return n
@@ -161,7 +163,8 @@ func (b *bench) paths() []string {
 	b.t.Helper()
 	rows, err := b.super.QueryContext(context.Background(),
 		`SELECT path FROM content_file WHERE revision_id = $1 UNION ALL SELECT path FROM configuration_file WHERE revision_id = $1
-		 UNION ALL SELECT path FROM processor_terms_file WHERE revision_id = $1`, b.read().RevisionID)
+			UNION ALL SELECT path FROM overlay_file WHERE revision_id = $1
+			UNION ALL SELECT path FROM processor_terms_file WHERE revision_id = $1`, b.read().RevisionID)
 	if err != nil {
 		b.t.Fatal(err)
 	}
@@ -269,7 +272,7 @@ func TestSaveWithoutALexiconStoresNothing(t *testing.T) {
 			t.Errorf("%s: %v, want ErrChecksUnavailable", c.Field, err)
 		}
 	}
-	if n := b.rows(); n != [4]int{} {
+	if n := b.rows(); n != [6]int{} {
 		t.Errorf("the rows are %v, want none", n)
 	}
 }
