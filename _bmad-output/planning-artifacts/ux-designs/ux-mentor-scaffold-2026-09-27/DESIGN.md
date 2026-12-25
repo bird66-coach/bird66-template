@@ -115,7 +115,7 @@ components:
   field: { rounded: '{rounded.sm}', padding: '14px 16px', border: '1px solid {colors.border-control}', focus: '{components.focus}', focus-halo: '0 0 0 3px {colors.focus-ring} at 18% (decoration only)' }
   card: { rounded: '{rounded.sm}', bg: '{colors.bg-card}', border: '1px solid {colors.border}', padding: '{spacing.6}' }
   card-elevated: { rounded: '{rounded.sm}', bg: '{colors.bg}', shadow: '0 1px 2px {colors.accent-700} at 4%, 0 8px 24px {colors.accent-700} at 6%' }
-  sheet: { rounded: '12px 12px 0 0', bg: '{colors.neutral-white}', padding: '30px 28px 34px' }
+  sheet: { rounded: '12px 12px 0 0', bg: '{colors.bg}', padding: '30px 28px 34px' }
   pointer-card: { rounded: '{rounded.sm}', bg: '{colors.dark-card}', border: '1px solid {colors.accent-500}' }
   bottom-nav: { icon: '23px, light weight', label: '{typography.nav-label}', active-dark: '{colors.accent-50}', inactive-dark: '{colors.muted-on-dark}', active-light: '{colors.accent-600}', inactive-light: '{colors.neutral-muted}', fill-dark: '{colors.accent-700} at 50%', hairline-dark: '{colors.accent-200} at 22%' }
   console-tab: { typography: '{typography.ui}', active-underline: '2px solid {colors.accent-500}' }

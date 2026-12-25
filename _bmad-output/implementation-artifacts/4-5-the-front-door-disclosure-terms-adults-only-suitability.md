@@ -4,7 +4,7 @@ baseline_commit: 5056d8a
 
 # Story 4.5: The front door: disclosure, terms, adults only, suitability
 
-Status: ready-for-dev
+Status: in-progress
 
 <!-- Created 25 December 2026 by bmad-create-story, in an unattended session, against 5056d8a, which is `main` after Story 4.4's create step (#29). Every cite is against 5056d8a unless it names the archive, which is read at its own `main`, 855e1b3.
 
@@ -474,7 +474,7 @@ You are looking for care from a health professional. This is an AI, and it does 
 
 ### Group A0: the changeset
 
-- [ ] **A0.** Apply `docs/decisions/CHANGESET-front-door-events-and-documents-2026-12-25.md` with its checks, and change its status line as it says. If a write is refused, leave it, add it to the owner-queue file's acts, and stop before Group B: the grants of decision 6 rest on edit 1. The sprint row reads `in-progress`.
+- [x] **A0.** Apply `docs/decisions/CHANGESET-front-door-events-and-documents-2026-12-25.md` with its checks, and change its status line as it says. If a write is refused, leave it, add it to the owner-queue file's acts, and stop before Group B: the grants of decision 6 rest on edit 1. The sprint row reads `in-progress`.
 
 ### Group A: the texts and the rules (AC 1, 2, 6 to 8, 10)
 

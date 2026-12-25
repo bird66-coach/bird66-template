@@ -2,7 +2,9 @@
 
 **Date:** 25 December 2026
 **Prepared by:** the agent, in Story 4.5's create step (`_bmad-output/implementation-artifacts/4-5-the-front-door-disclosure-terms-adults-only-suitability.md`, facts 3, 6 and 9)
-**Status:** APPROVED UNDER DELEGATION (owner's instruction of 24 December 2026), awaiting the owner's ratification. Not yet applied: Story 4.5's development applies it at task A0, with its checks.
+**Status:** APPLIED 25 December 2026, under delegation (owner's instruction of 24 December 2026), awaiting the owner's ratification. Applied by Story 4.5's development at task A0: Edits 1, 2 and 3 in this tree, each by exact match; the spine's memlog line in the archive, commit 7756b27, not pushed; the checks below printed 1, 0, 1, 0, 1, 0 before and 0, 1, 0, 1, 0, 1 after, and `go test ./core` passed.
+
+Before that: APPROVED UNDER DELEGATION (owner's instruction of 24 December 2026), awaiting the owner's ratification. Not yet applied: Story 4.5's development applies it at task A0, with its checks.
 **Authority:** the owner's standing instructions of 24 December 2026 to every unattended session: a changeset a story needs is written by its create step with this status and applied by its development, and the owner ratifies or overturns it afterwards. The edits are to the architecture spine's AD-10 and to the UX contract, `EXPERIENCE.md` and `DESIGN.md`.
 
 This file names no other business and not the owner (D-15; CCR-59).
