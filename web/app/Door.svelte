@@ -238,7 +238,7 @@
   }
 </script>
 
-<svelte:element this={within ? 'section' : 'main'} class="door">
+<svelte:element this={within ? 'section' : 'main'} class={within ? 'door within' : 'door'}>
   {#if step === 'email'}
     <svelte:element this={within ? 'h2' : 'h1'} class="title" bind:this={heading} tabindex="-1">{t.heading}</svelte:element>
     {#if open}
@@ -324,6 +324,10 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
+  }
+  .door.within {
+    width: 100%;
+    padding: var(--space-4) 0 0;
   }
   .title {
     margin: 0;
