@@ -7,6 +7,7 @@
   import MarketsAndSafety from './MarketsAndSafety.svelte';
   import Knowledge from './Knowledge.svelte';
   import Overview from './Overview.svelte';
+  import PersonaAndVoice from './PersonaAndVoice.svelte';
   import Processors from './Processors.svelte';
   import Revisions from './Revisions.svelte';
   import copy from './copy.json';
@@ -132,6 +133,8 @@
     <MarketsAndSafety data={safety} load={readSafety} head={read} {onSignedOut} />
   {:else if tab.id === 'knowledge-base'}
     <Knowledge {read} {onSignedOut} />
+  {:else if tab.id === 'persona-and-voice'}
+    <PersonaAndVoice {read} {onSignedOut} />
   {:else if tab.id === 'vendors-and-processors'}
     <Processors view={terms} unavailable={termsUnavailable} read={readTerms} moved={read} {onSignedOut} />
   {:else if tab.id === 'revisions'}

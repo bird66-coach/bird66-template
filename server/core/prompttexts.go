@@ -23,13 +23,16 @@ package core
 // The practice and the band the list is rendered with. The practice limb's wording is the
 // text; the ids are per-turn data, and PromptBlockTexts renders it for the same id. The
 // band is interpolated verbatim and is one of four plain words the transport accepts, so
-// one stands for all.
+// one stands for all. The persona and the manner are the operator's, checked when they are
+// saved; the two here stand in for them, and what is read is the fixed words round them.
 const (
 	promptTextsPractice = "example-practice"
 	promptTextsBand     = "morning"
+	promptTextsPersona  = "Example persona."
+	promptTextsManner   = "Example manner."
 )
 
-// PromptTexts returns every text the coach prompt can carry: Block A; Block B at each
+// PromptTexts returns every text the coach prompt can carry: Block A; the persona's block; Block B at each
 // dial position, with and without the practice limb; Block C; the three forms of the
 // turn preamble; and the line that stands in for the member's unspoken first turn.
 //
@@ -47,6 +50,7 @@ func PromptTexts() []string {
 	}
 
 	add(methodBlock)
+	add(personaBlock(promptTextsPersona, promptTextsManner))
 	for position := 0; position <= 3; position++ {
 		add(capabilityBlock(position, nil))
 		add(capabilityBlock(position, []string{promptTextsPractice}))

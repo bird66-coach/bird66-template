@@ -46,6 +46,8 @@ const (
 	DocumentAddPath          = "POST /v1/console/knowledge"
 	DocumentRemovePath       = "POST /v1/console/knowledge/remove"
 	DocumentTextPath         = "GET /v1/console/knowledge/{file}"
+	PersonaPath              = "GET /v1/console/persona"
+	PersonaSavePath          = "POST /v1/console/persona"
 	ProcessorsPath           = "GET /v1/console/processors"
 	ProcessorsSavePath       = "POST /v1/console/processors"
 	MarketsPath              = "GET /v1/console/markets"
@@ -93,6 +95,7 @@ var Routes = []struct {
 	{MarketsPath, Operator}, {MarketsSavePath, Operator},
 	{KnowledgePath, Operator}, {DocumentAddPath, Operator}, {DocumentRemovePath, Operator},
 	{DocumentTextPath, Operator},
+	{PersonaPath, Operator}, {PersonaSavePath, Operator},
 	{ProcessorsPath, Operator}, {ProcessorsSavePath, Operator},
 	{RevisionsPath, Operator}, {ExportPath, Operator}, {PublishStatePath, Operator}, {PublishPath, Operator},
 	{GitHubBeginPath, Operator}, {GitHubFinishPath, Operator},
@@ -174,8 +177,8 @@ type door interface {
 	SignOut(id string)
 }
 
-// writePath is the checked write path and what the Business, Knowledge base and Markets and
-// safety tabs read of it, as app's Writer provides them.
+// writePath is the checked write path and what the Business, Knowledge base, Persona and
+// voice, and Markets and safety tabs read of it, as app's Writer provides them.
 type writePath interface {
 	Save(ctx context.Context, author app.Author, parent string, change app.Change) (app.Saved, error)
 	Business(ctx context.Context) (app.Business, error)
@@ -184,6 +187,7 @@ type writePath interface {
 	Safety(ctx context.Context) (app.Safety, error)
 	Knowledge(ctx context.Context) (app.Knowledge, error)
 	DocumentText(ctx context.Context, id string) (text string, found bool, err error)
+	Persona(ctx context.Context) (app.Persona, error)
 }
 
 type group struct{ Settings }
@@ -217,6 +221,8 @@ func Register(mux *http.ServeMux, s Settings) {
 	mux.Handle(DocumentAddPath, g.guard(Operator, http.HandlerFunc(g.addDocument)))
 	mux.Handle(DocumentRemovePath, g.guard(Operator, http.HandlerFunc(g.removeDocument)))
 	mux.Handle(DocumentTextPath, g.guard(Operator, http.HandlerFunc(g.documentText)))
+	mux.Handle(PersonaPath, g.guard(Operator, http.HandlerFunc(g.persona)))
+	mux.Handle(PersonaSavePath, g.guard(Operator, http.HandlerFunc(g.savePersona)))
 	mux.Handle(ProcessorsPath, g.guard(Operator, http.HandlerFunc(g.processors)))
 	mux.Handle(ProcessorsSavePath, g.guard(Operator, http.HandlerFunc(g.saveProcessor)))
 	mux.Handle(RevisionsPath, g.guard(Operator, http.HandlerFunc(g.revisions)))

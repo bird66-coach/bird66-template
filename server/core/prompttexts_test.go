@@ -32,20 +32,27 @@ func TestPromptTextsCoverAssemble(t *testing.T) {
 		for _, practice := range [][]string{nil, {promptTextsPractice}} {
 			for _, band := range []string{"", promptTextsBand} {
 				for _, silence := range []bool{false, true} {
-					for _, conversation := range [][]Exchange{nil, membersFirst, coachFirst} {
+					for i, conversation := range [][]Exchange{nil, membersFirst, coachFirst, nil} {
+						// The last is with a persona, and has a block more.
+						persona, manner, blocks := "", "", 3
+						if i == 3 {
+							persona, manner, blocks = promptTextsPersona, promptTextsManner, 4
+						}
 						in := PromptInput{
+							Persona:        persona,
+							Manner:         manner,
 							DialPosition:   position,
 							TimeOfDay:      band,
 							OpeningSilence: silence,
 							Practice:       practice,
 							Conversation:   conversation,
 						}
-						where := fmt.Sprintf("position %d, %d practices, band %q, silence %v, %d exchanges",
-							position, len(practice), band, silence, len(conversation))
+						where := fmt.Sprintf("position %d, %d practices, band %q, silence %v, %d exchanges, persona %q",
+							position, len(practice), band, silence, len(conversation), persona)
 						p := Assemble(in)
 
-						if len(p.System) != 3 {
-							t.Fatalf("%s: %d system blocks, want 3", where, len(p.System))
+						if len(p.System) != blocks {
+							t.Fatalf("%s: %d system blocks, want %d", where, len(p.System), blocks)
 						}
 						for i, block := range p.System {
 							if block.Text == "" {
@@ -86,7 +93,7 @@ func TestPromptTextsCoverAssemble(t *testing.T) {
 		}
 	}
 	// Three preamble forms and the stand-in line, at least, beside the blocks.
-	if len(listed) < 8 {
-		t.Errorf("PromptTexts lists %d texts: Block A, Block B's renderings, Block C, three preambles and the stand-in line are more than that", len(listed))
+	if len(listed) < 9 {
+		t.Errorf("PromptTexts lists %d texts: Block A, the persona's block, Block B's renderings, Block C, three preambles and the stand-in line are more than that", len(listed))
 	}
 }

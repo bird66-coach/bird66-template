@@ -114,7 +114,7 @@ type Finding struct {
 	Passage string // the sentence holding the hit
 	Line    int    // 1-based, in the text that was checked
 	At      int    // where in the passage the hit begins, in bytes
-	Field   string // a copy table's key, a transcript's turn or a business's field; "" for a kind that is one text
+	Field   string // a copy table's key, a transcript's turn, or a business's or a persona's field; "" for a kind that is one text
 	Label   string // the operator's own name for what the text belongs to, a document or a row of a list; "" for every other kind
 }
 
@@ -138,10 +138,14 @@ const (
 	ruleFixedText    = "CCR-18"
 	ruleCondition    = "CCR-24"
 
-	ruleCrisisResource = "CCR-19"
-	ruleNoService      = "CCR-20"
-	ruleClosure        = "CCR-27"
-	ruleBreakPrompt    = "CCR-31"
+	// The persona's own (personarules.go).
+	rulePassingForHuman = "CCR-03"
+	ruleNamedPerson     = "CCR-13"
+	ruleCompanion       = "CCR-30"
+	ruleCrisisResource  = "CCR-19"
+	ruleNoService       = "CCR-20"
+	ruleClosure         = "CCR-27"
+	ruleBreakPrompt     = "CCR-31"
 
 	ruleTextContrast    = "WCAG 2.2 SC 1.4.3"
 	ruleNonTextContrast = "WCAG 2.2 SC 1.4.11"
@@ -400,6 +404,21 @@ type span struct {
 func (l *CompiledLexicon) read(r reading, text string) []Finding {
 	text = normalise(text)
 	var out []Finding
+	eachSentence(text, func(s string, offset int, locs [][]int, toks []string) {
+		for _, h := range l.spans(r, s, locs, toks) {
+			out = append(out, Finding{
+				Rule: h.rule, List: h.list, Term: h.term, Passage: s,
+				Line: lineAt(text, offset+locs[h.start][0]), At: locs[h.start][0],
+			})
+		}
+	})
+	return out
+}
+
+// eachSentence hands visit each sentence of a normalised text, in order: the sentence, its
+// offset in the text, and its tokens, as they stand and folded. A line feed inside the
+// sentence is a space in s, and stands at the same offset in the text.
+func eachSentence(text string, visit func(s string, offset int, locs [][]int, toks []string)) {
 	for _, p := range paragraphs(text) {
 		cursor := 0
 		for _, s := range Sentences(p.text) {
@@ -415,17 +434,13 @@ func (l *CompiledLexicon) read(r reading, text string) []Finding {
 			for i, loc := range locs {
 				toks[i] = fold(s[loc[0]:loc[1]])
 			}
-			for _, h := range l.spans(r, s, locs, toks) {
-				offset := p.start + at + locs[h.start][0]
-				out = append(out, Finding{
-					Rule: h.rule, List: h.list, Term: h.term, Passage: s,
-					Line: 1 + strings.Count(text[:offset], "\n"), At: locs[h.start][0],
-				})
-			}
+			visit(s, p.start+at, locs, toks)
 		}
 	}
-	return out
 }
+
+// lineAt is the line an offset of a text stands on, counted from one.
+func lineAt(text string, offset int) int { return 1 + strings.Count(text[:offset], "\n") }
 
 // normalise prepares a text for reading, keeping every line break it had, so a finding's
 // line is counted in the result. CRLF and a lone CR become LF. Bytes that are not UTF-8 are
@@ -434,13 +449,17 @@ func (l *CompiledLexicon) read(r reading, text string) []Finding {
 // a soft hyphen, a zero-width space or joiner, a word joiner, a byte-order mark or a
 // directional mark is invisible where it stands, and would split a listed term into two
 // tokens that pass. One between two words with no space joins them, as a reader sees them,
-// and the joined word is matched as any word is: on its boundaries (decision 2).
+// and the joined word is matched as any word is: on its boundaries (decision 2). So are the
+// letters and marks nobody sees that are not format characters (a Hangul filler, a variation
+// selector, a combining grapheme joiner), which `invisible` names for the documents (story
+// 3.6) and the persona rules read out too (story 3.7's code review).
 func normalise(text string) string {
 	text = lineBreaks.Replace(text)
 	text = strings.ToValidUTF8(text, "\ufffd")
-	if strings.ContainsFunc(text, isFormat) {
+	unseen := func(r rune) bool { return isFormat(r) || invisible(r) }
+	if strings.ContainsFunc(text, unseen) {
 		text = strings.Map(func(r rune) rune {
-			if isFormat(r) {
+			if unseen(r) {
 				return -1
 			}
 			return r

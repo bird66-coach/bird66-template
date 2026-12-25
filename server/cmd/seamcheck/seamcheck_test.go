@@ -814,6 +814,8 @@ func TestTheRouteListIsPinned(t *testing.T) {
 		"\tmux.Handle(\"POST /v1/console/knowledge\", h)",
 		"\tmux.Handle(\"POST /v1/console/knowledge/remove\", h)",
 		"\tmux.Handle(\"GET /v1/console/knowledge/{file}\", h)",
+		"\tmux.Handle(\"GET /v1/console/persona\", h)",
+		"\tmux.Handle(\"POST /v1/console/persona\", h)",
 		"\tmux.Handle(\"GET /v1/console/processors\", h)",
 		"\tmux.Handle(\"POST /v1/console/processors\", h)",
 		"\tmux.Handle(\"GET /v1/console/revisions\", h)",

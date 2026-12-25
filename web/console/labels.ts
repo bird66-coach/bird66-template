@@ -13,6 +13,12 @@ export const businessLabels: Record<string, string> = {
 // A passage in a document is shown with the document's name after this.
 export const knowledgeLabels: Record<string, string> = { document: copy['console.knowledge.document'] };
 
+export const personaLabels: Record<string, string> = {
+  persona: copy['console.persona.persona.label'],
+  manner: copy['console.persona.manner.label'],
+  rationale: copy['console.persona.rationale.label'],
+};
+
 export const marketsLabels: Record<string, string> = {
   markets: copy['console.markets.served.heading'],
   crisis_resources: copy['console.markets.resources.heading'],
