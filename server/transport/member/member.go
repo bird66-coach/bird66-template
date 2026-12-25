@@ -1,8 +1,9 @@
 // Package member is the member app's route group, served only on the app's own origin.
 //
-// Every route is registered through guard with its audience: the door (before sign-in) or a
-// signed-in member. No route serves an operator, and a request that carries anything of an
-// operator's sign-in is refused on every route.
+// Every route is registered through guard with its audience: the door (before sign-in), a
+// signed-in member, or a platform that members sign in to. No route serves an operator, and a
+// request that carries anything of an operator's sign-in is refused on every route that reads
+// a sign-in at all.
 //
 // The sign-in token lives in one cookie, which no script reads. It is never in a body, in
 // another header, in a URL or in a log.
@@ -17,7 +18,9 @@ import (
 	"net/http"
 	"strings"
 
+	"mentor.example/server/identity/federation"
 	door "mentor.example/server/identity/member"
+	"mentor.example/server/identity/provider"
 	"mentor.example/server/transport/surface"
 	"mentor.example/server/transport/web"
 )
@@ -36,13 +39,33 @@ const (
 	PasskeySignInFinishPath = "POST /v1/sign-in/passkey/finish"
 	PasskeyBeginPath        = "POST /v1/member/passkey/begin"
 	PasskeyFinishPath       = "POST /v1/member/passkey/finish"
+
+	ContinuePagePath = "GET /continue"
+	WaitingPath      = "GET /v1/continue"
+	ContinuePath     = "POST /v1/continue"
+	CancelPath       = "POST /v1/continue/cancel"
+
+	ReturnPagePath     = "GET /sign-in/return"
+	ProviderBeginPath  = "POST /v1/sign-in/provider/begin"
+	ProviderFinishPath = "POST /v1/sign-in/provider/finish"
+
+	DiscoveryPath = "GET /.well-known/openid-configuration"
+	KeysPath      = "GET /oidc/keys"
+	AuthorizePath = "GET /oidc/authorize"
+	TokenPath     = "POST /oidc/token"
+	UserinfoPath  = "GET /oidc/userinfo"
 )
 
-// The app's cookies: the sign-in token, and the challenge of the browser that asked for a
-// code.
+// ReturnPath is the page the operator's provider sends a person back to.
+const ReturnPath = "/sign-in/return"
+
+// The app's cookies: the sign-in token, the challenge of the browser that asked for a code,
+// the platform's request it is to answer, and its attempt at the operator's provider.
 const (
 	MemberCookie    = "__Host-member"
 	ChallengeCookie = "__Host-sign-in"
+	ContinueCookie  = "__Host-continue"
+	ProviderCookie  = "__Host-provider"
 )
 
 const (
@@ -68,6 +91,9 @@ const (
 	Door Audience = iota + 1
 	// Member is a signed-in member.
 	Member
+	// Platform is a platform that members sign in to, or a browser it sends here. The route
+	// reads no cookie, asks for no origin and takes an Authorization header.
+	Platform
 )
 
 // Routes is every app route with its audience and the most of a body it reads, in
@@ -81,6 +107,10 @@ var Routes = []struct {
 	{CodePath, Door, maxBody}, {VerifyPath, Door, maxBody}, {SignOutPath, Door, maxBody},
 	{PasskeySignInBeginPath, Door, maxBody}, {PasskeySignInFinishPath, Door, maxAnswer},
 	{PasskeyBeginPath, Member, maxBody}, {PasskeyFinishPath, Member, maxAnswer},
+	{ContinuePagePath, Door, maxBody}, {WaitingPath, Door, maxBody}, {ContinuePath, Member, maxBody}, {CancelPath, Door, maxBody},
+	{ReturnPagePath, Door, maxBody}, {ProviderBeginPath, Door, maxBody}, {ProviderFinishPath, Door, maxBody},
+	{DiscoveryPath, Platform, maxBody}, {KeysPath, Platform, maxBody}, {AuthorizePath, Platform, maxBody},
+	{TokenPath, Platform, maxBody}, {UserinfoPath, Platform, maxBody},
 }
 
 // bodyLimit is the most of a body the route of a pattern reads.
@@ -106,6 +136,13 @@ type Settings struct {
 	Door memberDoor
 	Log  *slog.Logger
 
+	// Platforms is the instance as the identity provider of its platforms.
+	Platforms platformDoor
+	// Provider is the operator's own provider, and ProviderName its name in the served
+	// records, or empty when nobody may sign in through it.
+	Provider     providerDoor
+	ProviderName func() string
+
 	// Site is the built web site; nil means web.Static().
 	Site fs.FS
 }
@@ -121,6 +158,7 @@ type memberDoor interface {
 	FinishPasskey(ctx context.Context, se door.Session, ceremony string, answer []byte) error
 	BeginPasskeySignIn(ip string) (json.RawMessage, string, error)
 	FinishPasskeySignIn(ctx context.Context, ceremony string, answer []byte) (string, error)
+	SignInByHost(ctx context.Context, who door.HostIdentity, verified, ip string) (string, error)
 }
 
 type group struct{ Settings }
@@ -142,6 +180,18 @@ func Register(mux *http.ServeMux, s Settings) {
 	mux.Handle(PasskeySignInFinishPath, g.guard(Door, http.HandlerFunc(g.passkeySignInFinish)))
 	mux.Handle(PasskeyBeginPath, g.guard(Member, http.HandlerFunc(g.passkeyBegin)))
 	mux.Handle(PasskeyFinishPath, g.guard(Member, http.HandlerFunc(g.passkeyFinish)))
+	mux.Handle(ContinuePagePath, g.guard(Door, http.HandlerFunc(g.index)))
+	mux.Handle(WaitingPath, g.guard(Door, http.HandlerFunc(g.waiting)))
+	mux.Handle(ContinuePath, g.guard(Member, http.HandlerFunc(g.goOn)))
+	mux.Handle(CancelPath, g.guard(Door, http.HandlerFunc(g.cancel)))
+	mux.Handle(ReturnPagePath, g.guard(Door, http.HandlerFunc(g.index)))
+	mux.Handle(ProviderBeginPath, g.guard(Door, http.HandlerFunc(g.providerBegin)))
+	mux.Handle(ProviderFinishPath, g.guard(Door, http.HandlerFunc(g.providerFinish)))
+	mux.Handle(DiscoveryPath, g.guard(Platform, http.HandlerFunc(g.discovery)))
+	mux.Handle(KeysPath, g.guard(Platform, http.HandlerFunc(g.keys)))
+	mux.Handle(AuthorizePath, g.guard(Platform, http.HandlerFunc(g.authorize)))
+	mux.Handle(TokenPath, g.guard(Platform, http.HandlerFunc(g.token)))
+	mux.Handle(UserinfoPath, g.guard(Platform, http.HandlerFunc(g.userinfo)))
 }
 
 type sessionKey struct{}
@@ -155,6 +205,7 @@ func sessionOf(ctx context.Context) door.Session {
 
 // guard admits a request to its route's audience, or refuses it:
 //   - a request for another host is not found;
+//   - a platform's route asks nothing more here: no cookie of any audience is read on it;
 //   - one carrying an operator's sign-in, an authorization header or the member header is
 //     refused; any other cookie is ignored, since the operator's ordinary website may set
 //     one for its whole domain;
@@ -167,6 +218,10 @@ func (g *group) guard(aud Audience, next http.Handler) http.Handler {
 		surface.Headers(w.Header(), permissions)
 		if !surface.HostMatches(r.Host, g.Host, g.Origin) {
 			http.NotFound(w, r)
+			return
+		}
+		if aud == Platform {
+			next.ServeHTTP(w, r)
 			return
 		}
 		if otherCredential(r) {
@@ -222,7 +277,7 @@ func cookie(r *http.Request, name string) string {
 // errBadBody is a body that does not read as the route's.
 var errBadBody = errors.New("member: the body does not read")
 
-// refusals are the door's errors and errBadBody, each with its answer.
+// refusals are the errors of the three doors and errBadBody, each with its answer.
 var refusals = []struct {
 	err    error
 	status int
@@ -243,9 +298,22 @@ var refusals = []struct {
 	{door.ErrPasskeyFull, http.StatusConflict, "passkey_full"},
 	{door.ErrPasskeyFailed, http.StatusBadRequest, "passkey_failed"},
 	{door.ErrPasskeyRefused, http.StatusUnauthorized, "passkey_refused"},
+	{door.ErrTaken, http.StatusConflict, "provider_taken"},
+	{provider.ErrNotReady, http.StatusServiceUnavailable, "not_ready"},
+	{provider.ErrTooMany, http.StatusTooManyRequests, "too_many_requests"},
+	{provider.ErrGone, http.StatusBadRequest, "continue_gone"},
+	{provider.ErrSignInAgain, http.StatusForbidden, "sign_in_again"},
+	{provider.ErrClosed, http.StatusConflict, "platform_closed"},
+	{provider.ErrNoAddress, http.StatusBadRequest, "bad_request"},
+	{federation.ErrNotReady, http.StatusServiceUnavailable, "not_ready"},
+	{federation.ErrTooMany, http.StatusTooManyRequests, "too_many_requests"},
+	{federation.ErrRefused, http.StatusBadRequest, "provider_refused"},
+	{federation.ErrClosed, http.StatusConflict, "provider_closed"},
+	{federation.ErrUnavailable, http.StatusServiceUnavailable, "provider_unavailable"},
+	{federation.ErrBusy, http.StatusServiceUnavailable, "busy"},
 }
 
-// refuse answers for one of the door's errors, and returns the answer's code.
+// refuse answers for one of the doors' errors, and returns the answer's code.
 func refuse(w http.ResponseWriter, err error) string {
 	status, code := http.StatusServiceUnavailable, "unavailable"
 	for _, r := range refusals {
@@ -267,26 +335,36 @@ func (g *group) index(w http.ResponseWriter, _ *http.Request) {
 	surface.Page(w, g.Site, "app/index.html")
 }
 
-// state says whether the browser is signed in and whether sign-in is open.
-func (g *group) state(w http.ResponseWriter, r *http.Request) {
+// visitor is the sign-in a browser holds, or nil for none, on a route that serves both. A
+// dead one's cookie is cleared. When it cannot tell, it has answered and reports false.
+func (g *group) visitor(w http.ResponseWriter, r *http.Request) (*door.Session, bool) {
 	if err := g.Door.Ready(); err != nil {
 		refuse(w, err)
-		return
+		return nil, false
 	}
-	signedIn := false
-	if token := cookie(r, MemberCookie); token != "" {
-		_, err := g.Door.Check(r.Context(), token)
-		switch {
-		case err == nil:
-			signedIn = true
-		case errors.Is(err, door.ErrSignedOut):
-			surface.ClearCookie(w, MemberCookie)
-		default:
-			refuse(w, err)
-			return
-		}
+	token := cookie(r, MemberCookie)
+	if token == "" {
+		return nil, true
 	}
-	surface.Reply(w, map[string]bool{"signed_in": signedIn, "open": g.Door.Open()})
+	se, err := g.Door.Check(r.Context(), token)
+	switch {
+	case err == nil:
+		return &se, true
+	case errors.Is(err, door.ErrSignedOut):
+		surface.ClearCookie(w, MemberCookie)
+		return nil, true
+	default:
+		refuse(w, err)
+		return nil, false
+	}
+}
+
+// state says whether the browser is signed in, whether sign-in by email is open, and the name
+// of the operator's provider when people may sign in through it.
+func (g *group) state(w http.ResponseWriter, r *http.Request) {
+	if se, ok := g.visitor(w, r); ok {
+		surface.Reply(w, map[string]any{"signed_in": se != nil, "open": g.Door.Open(), "provider": g.ProviderName()})
+	}
 }
 
 // code asks for a code. The answer is the same for every address, but for the random value

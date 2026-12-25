@@ -11,7 +11,6 @@ import (
 	"mentor.example/server/app"
 	"mentor.example/server/config"
 	"mentor.example/server/core"
-	"mentor.example/server/identity/member"
 	"mentor.example/server/identity/operator"
 	"mentor.example/server/infra/extract"
 	"mentor.example/server/infra/mail"
@@ -73,7 +72,7 @@ func newDoor(cfg config.Config, pools *roles.Pools, send operator.Sender) (conso
 //
 // The member surfaces read what the publisher serves, and nothing else sets it: a draft
 // never reaches one.
-func routes(cfg config.Config, door consoleDoor, members *member.Service, store *console.Store, ps *packState,
+func routes(cfg config.Config, door consoleDoor, members *memberSide, store *console.Store, ps *packState,
 	lexicon func() *core.CompiledLexicon, pub publishing, voiceConfigured bool, ready func() error,
 	now func() time.Time, log *slog.Logger) http.Handler {
 	surfaces := http.NewServeMux()
@@ -86,6 +85,7 @@ func routes(cfg config.Config, door consoleDoor, members *member.Service, store 
 	}
 	write, inUse := app.NewWriter(store, lexicon, ps.verified, now,
 		app.DocumentSettings{Extract: extract.Text, Random: rand.Reader}), partiesInUse(cfg)
+	write.ServedAt(app.HostSettings{AppOrigin: cfg.App.Origin, ConsoleOrigin: cfg.Console.Origin, Supplier: config.SupplierHost})
 	mux := http.NewServeMux()
 	transport.Health(mux, ready)
 	consolehttp.Register(mux, consolehttp.Settings{
@@ -96,6 +96,8 @@ func routes(cfg config.Config, door consoleDoor, members *member.Service, store 
 		Processors: func(ctx context.Context) (app.Processors, error) {
 			return write.Processors(ctx, inUse, pub.publisher.Served)
 		},
+		Hosts:  func(ctx context.Context) (app.Hosts, error) { return write.Hosts(ctx, pub.publisher.Served) },
+		SignIn: members.signIn(cfg),
 	})
 	log.Info("console mounted")
 	return split(cfg.Console.Host, cfg.Console.Origin, mux, surfaces)

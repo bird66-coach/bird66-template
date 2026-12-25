@@ -51,9 +51,11 @@ Locally, run the instance with `INSTANCE_CONSOLE_ORIGIN=http://localhost:<port>`
 
 Members sign in on the app's own origin, `INSTANCE_APP_ORIGIN`, which is never the console's host. With it unset no member route is mounted, and the instance logs `member app not configured`. A member gives an email address and gets a six-digit code through the operator's relay. The code works once, for ten minutes, in the browser that asked for it, and five wrong tries spend it. The first sign-in makes the member's row in the instance's own database. A member stays signed in on that browser for thirty days, or until they sign out.
 
-After signing in with a code a member is offered a passkey, and can add up to ten. A passkey signs in with no email. It belongs to the app's exact host, and the console refuses it, as the app refuses the operator's. The instance stores the passkey's identifier and public key; its challenges are held in memory only.
+After signing in with a code, or with the operator's own identity provider, a member is offered a passkey, and can add up to ten. A passkey signs in with no email. It belongs to the app's exact host, and the console refuses it, as the app refuses the operator's. The instance stores the passkey's identifier and public key; its challenges are held in memory only.
 
 Sign-in is open only while the served revision holds a complete record of the mail relay's terms (the console's **Vendors and processors** tab). Until then no code can be asked for, and the page says so. A member who has a passkey can still use it.
+
+The instance can also be the identity provider for other platforms, over OpenID Connect: a platform the operator registers in the console's **Sign-in and hosts** tab sends its members to the app to sign in. And members can sign in with one identity provider the operator already runs. Each works only while the served revision holds complete terms for its host, and the instance calls that provider and the hosts its discovery document names, and no other new host. `docs/setup-guide.md` walks both.
 
 The limits on codes, attempts and new members are kept in memory, and a restart forgets them. They count by address and by the client's internet address, which is never logged or stored. Behind a proxy, set `INSTANCE_CLIENT_IP_HEADER` to the header in which that proxy gives the client's address: without it every visitor counts as one. Set it only to a header the proxy writes itself, since a client can send any header.
 
@@ -213,6 +215,7 @@ The instance reads these. It also refuses to start while any variable, under any
 | `INSTANCE_MAIL_FROM` | none | with the console | it is not one plain address |
 | `INSTANCE_APP_ORIGIN` | none: no member app | no | as `INSTANCE_CONSOLE_ORIGIN`, except that `http://` is also taken for a name under `.localhost`; or its host name is the console's, on any port; or it is the supplier's domain or sits under one; or it is set without `INSTANCE_CONSOLE_ORIGIN`, since codes go out through the console's relay |
 | `INSTANCE_CLIENT_IP_HEADER` | none: the connection's own address | no | it is not a header name of letters, digits and hyphens, at most 64 |
+| `INSTANCE_FEDERATION_CLIENT_SECRET` | none: the instance proves itself to your identity provider with PKCE alone | no | it is longer than 1,024 characters, or holds one that is not printable ASCII |
 | `INSTANCE_GITHUB_REPOSITORY` | none: nothing can be published | with either of the two below | it is not `owner/name` as GitHub writes them. With it set, `api.github.com` joins the outbound allow-list |
 | `INSTANCE_GITHUB_APP_ID` | none: no GitHub App is connected | with the private key | it is not a number, or it is set without the private key |
 | `INSTANCE_GITHUB_APP_PRIVATE_KEY` | none | with the App's id | it is not the PEM text of an RSA private key of at least 2048 bits, or it is set without the id. A value on one line may write its line breaks as `\n` |

@@ -1,3 +1,4 @@
+import './arrival'; // first: it takes a sign-in's code out of the address
 import { mount } from 'svelte';
 import '../theme/tokens.css';
 import '../theme/fonts.css';

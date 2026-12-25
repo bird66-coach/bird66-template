@@ -51,6 +51,8 @@ func cleanCatalogue(t *testing.T, want Matrix) Catalogue {
 		TriggerRow{Table: "revision", Name: "refuse_row", Function: "log_refuse", Enabled: "A", Type: 11, OwnFunction: true},
 		TriggerRow{Table: "revision", Name: "refuse_statement", Function: "log_refuse", Enabled: "A", Type: 34, OwnFunction: true},
 	)
+	c.Triggers = append(c.Triggers,
+		TriggerRow{Table: "sealed_key", Name: "guard", Function: "sealed_key_guard", Enabled: "A", Type: 19, OwnFunction: true})
 	for _, table := range []string{"content_file", "configuration_file", "processor_terms_file", "overlay_file"} {
 		c.Triggers = append(c.Triggers,
 			TriggerRow{Table: table, Name: "refuse_row", Function: "log_refuse", Enabled: "A", Type: 27, OwnFunction: true},
@@ -231,6 +233,7 @@ func TestCompareReportsEachKind(t *testing.T) {
 		{"the revision guard for one column", onTrigger("revision", "guard", func(tr *TriggerRow) { tr.Columns = "8" }), Trigger, "revision.guard"},
 		{"the revision guard on UPDATE alone", onTrigger("revision", "guard", func(tr *TriggerRow) { tr.Type = 19 }), Trigger, "revision.guard"},
 		{"the revision guard calling another function", onTrigger("revision", "guard", func(tr *TriggerRow) { tr.Function = "log_refuse" }), Trigger, "revision.guard"},
+		{"the sealed keys' guard missing", dropTrigger("sealed_key", "guard"), Trigger, "sealed_key.guard"},
 		{"a revision's TRUNCATE refusal missing", dropTrigger("revision", "refuse_statement"), Trigger, "revision.refuse_statement"},
 		{"a file table's refusal missing", dropTrigger("overlay_file", "refuse_row"), Trigger, "overlay_file.refuse_row"},
 		{"a trigger beside a file table's own", func(c *Catalogue, _ Matrix) {

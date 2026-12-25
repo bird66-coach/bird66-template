@@ -41,3 +41,27 @@ func TestTheChainTriggersTakeTheDeclaredKeys(t *testing.T) {
 		}
 	}
 }
+
+var revocationLock = regexp.MustCompile(`pg_advisory_xact_lock\((-?[0-9]+)\)`)
+
+// TestTheRevocationNumberTakesTheDeclaredKey holds next_revocation_seq's one lock to the key
+// lifetime declares, and that key apart from every other.
+func TestTheRevocationNumberTakesTheDeclaredKey(t *testing.T) {
+	body, err := os.ReadFile("sql/0012_identity_provider.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := revocationLock.FindAllStringSubmatch(string(body), -1)
+	if len(got) != 1 || got[0][1] != strconv.FormatInt(lifetime.RevocationSeqKey, 10) {
+		t.Errorf("the migration takes %v; lifetime declares %d", got, lifetime.RevocationSeqKey)
+	}
+	others := []int64{lifetime.InstanceKey, lifetime.MigratorKey}
+	for _, k := range lifetime.ChainKeys {
+		others = append(others, k)
+	}
+	for _, k := range others {
+		if k == lifetime.RevocationSeqKey {
+			t.Errorf("the key %d is another lock's as well", k)
+		}
+	}
+}

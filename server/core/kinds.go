@@ -77,6 +77,8 @@ var kinds = []KindEntry{
 	{Kind: KindKnowledgeDocument, Operator: true, Scope: ScopeOperator, Rules: Rules{Outcome: ruleOutcome}, Check: checkDocument, Canonical: canonicalDocument},
 	{Kind: KindPersona, Operator: true, Scope: ScopeOperator, Rules: Rules{Outcome: ruleOutcome}, Check: checkPersona, Canonical: canonicalPersona},
 	{Kind: KindProcessorTerms, Operator: true, Scope: ScopeOperator, Rules: Rules{Outcome: ruleOutcome}, Check: checkProcessorTerms, Canonical: canonicalProcessorTerms},
+	{Kind: KindOIDCClients, Operator: true, Scope: ScopeOperator, Rules: Rules{Outcome: ruleOutcome}, Check: checkClients, Canonical: canonicalClients},
+	{Kind: KindFederation, Operator: true, Scope: ScopeOperator, Rules: Rules{Outcome: ruleOutcome}, Check: checkFederation, Canonical: canonicalFederation},
 }
 
 // Kinds returns the registry's entries. It returns a copy: a caller that could change the

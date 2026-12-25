@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"mentor.example/server/identity"
 	storemember "mentor.example/server/storage/member"
 )
 
@@ -41,20 +40,20 @@ type signer struct {
 // b64 refuses an encoding with stray trailing bits, so that a token has one form.
 var b64 = base64.RawURLEncoding.Strict()
 
-func newSigner(k storemember.SigningKey) (signer, bool) {
-	if len(k.Seed) != ed25519.SeedSize {
+func newSigner(id string, seed []byte) (signer, bool) {
+	if len(seed) != ed25519.SeedSize {
 		return signer{}, false
 	}
 	return signer{
-		key:    ed25519.NewKeyFromSeed(k.Seed),
-		header: b64.EncodeToString([]byte(`{"alg":"EdDSA","typ":"sign-in+jwt","kid":"` + k.ID + `"}`)),
+		key:    ed25519.NewKeyFromSeed(seed),
+		header: b64.EncodeToString([]byte(`{"alg":"EdDSA","typ":"sign-in+jwt","kid":"` + id + `"}`)),
 	}, true
 }
 
-// token signs a sign-in token for a member with the newest live key: a compact JWS, valid
+// token signs a sign-in token for a member with the newest key: a compact JWS, valid
 // for thirty days from now and never extended.
 func (s *Service) token(ctx context.Context, id storemember.MemberID) (string, error) {
-	keys, err := s.signers(ctx, true)
+	keys, err := s.Keys.Live(ctx, true)
 	if err != nil {
 		return "", err
 	}
@@ -66,8 +65,8 @@ func (s *Service) token(ctx context.Context, id storemember.MemberID) (string, e
 	if err != nil {
 		return "", ErrUnavailable
 	}
-	signed := keys[0].header + "." + b64.EncodeToString(body)
-	return signed + "." + b64.EncodeToString(ed25519.Sign(keys[0].key, []byte(signed))), nil
+	signed := keys[0].Key.header + "." + b64.EncodeToString(body)
+	return signed + "." + b64.EncodeToString(ed25519.Sign(keys[0].Key.key, []byte(signed))), nil
 }
 
 // Check reads a sign-in token and asks for its member's row. It returns ErrSignedOut for a
@@ -81,7 +80,7 @@ func (s *Service) Check(ctx context.Context, token string) (Session, error) {
 	if len(token) > maxToken || len(parts) != 3 {
 		return Session{}, ErrSignedOut
 	}
-	keys, err := s.signers(ctx, false)
+	keys, err := s.Keys.Live(ctx, false)
 	if err != nil {
 		return Session{}, err
 	}
@@ -91,8 +90,8 @@ func (s *Service) Check(ctx context.Context, token string) (Session, error) {
 	}
 	good := false
 	for _, k := range keys {
-		if parts[0] == k.header {
-			good = ed25519.Verify(k.key.Public().(ed25519.PublicKey), []byte(parts[0]+"."+parts[1]), sig)
+		if parts[0] == k.Key.header {
+			good = ed25519.Verify(k.Key.key.Public().(ed25519.PublicKey), []byte(parts[0]+"."+parts[1]), sig)
 			break
 		}
 	}
@@ -125,56 +124,15 @@ func (s *Service) Check(ctx context.Context, token string) (Session, error) {
 	return Session{Member: id, SignedInAt: time.Unix(c.IssuedAt, 0).UTC()}, nil
 }
 
-// signers returns the live keys, the newest first. The store is read until it holds one,
-// and what it held is then kept in memory. With mayMake set and no key there, one is
-// made: that is the instance's first sign-in.
-func (s *Service) signers(ctx context.Context, mayMake bool) ([]signer, error) {
-	if held := s.keys.Load(); held != nil {
-		return *held, nil
+// signInKeys is the sign-in token's kind of key: Ed25519, held as its seed.
+func signInKeys() KeyKind[signer] {
+	return KeyKind[signer]{
+		Purpose: storemember.SignInToken, Overlap: SignInKeyOverlap, Made: "sign-in key created",
+		New: func() ([]byte, error) {
+			seed := make([]byte, ed25519.SeedSize)
+			_, err := rand.Read(seed)
+			return seed, err
+		},
+		Read: newSigner,
 	}
-	s.keysMu.Lock()
-	defer s.keysMu.Unlock()
-	if held := s.keys.Load(); held != nil {
-		return *held, nil
-	}
-	rows, err := s.store.SigningKeys(ctx)
-	if err != nil {
-		return nil, ErrUnavailable
-	}
-	if len(rows) == 0 {
-		if !mayMake {
-			return nil, nil
-		}
-		k, err := newKey(s.settings.Now())
-		if err != nil {
-			return nil, ErrUnavailable
-		}
-		if err := s.store.AddSigningKey(ctx, k); err != nil {
-			return nil, ErrUnavailable
-		}
-		s.settings.Log.Info("sign-in key created")
-		rows = append(rows, k)
-	}
-	var out []signer
-	for _, k := range rows {
-		one, ok := newSigner(k)
-		if !ok {
-			return nil, ErrUnavailable
-		}
-		out = append(out, one)
-	}
-	s.keys.Store(&out)
-	return out, nil
-}
-
-func newKey(now time.Time) (storemember.SigningKey, error) {
-	id, err := identity.NewID()
-	if err != nil {
-		return storemember.SigningKey{}, err
-	}
-	seed := make([]byte, ed25519.SeedSize)
-	if _, err := rand.Read(seed); err != nil {
-		return storemember.SigningKey{}, err
-	}
-	return storemember.SigningKey{ID: id, Seed: seed, CreatedAt: now}, nil
 }

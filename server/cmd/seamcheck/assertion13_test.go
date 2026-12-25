@@ -151,3 +151,37 @@ func TestAMemberIsFoundByLoginInOnePlace(t *testing.T) {
 		}, c.want)
 	}
 }
+
+// TestAMemberIsFoundByHostIdentityInOnePlace holds the other half of the exception to the same
+// bounds: a host's issuer and its identifier for a person, in the host link and nowhere else.
+func TestAMemberIsFoundByHostIdentityInOnePlace(t *testing.T) {
+	const row = `","row":"Record: member turns","columns":[{"name":"member_id","type":"text","not_null":true,"fields":["member identifier"]}]},`
+	tables := strings.Replace(twoTables, `"tables":[`, `"tables":[{"name":"member`+row+`{"name":"host_link`+row, 1)
+	const (
+		store  = "storage/member/member.go"
+		typed  = ", who HostIdentity"
+		lookup = "`SELECT member_id FROM host_link WHERE host_issuer = $1 AND host_member_id = $2`, who.Issuer, who.Subject"
+	)
+	for _, c := range []struct {
+		label, path, params, query string
+		want                       int
+	}{
+		{"the lookup, in storage/member", store, typed, lookup, 0},
+		{"the lookup by plain strings", store, ", issuer, subject string",
+			"`SELECT member_id FROM host_link WHERE host_issuer = $1 AND host_member_id = $2`, issuer, subject", 1},
+		{"the lookup in another storage package", "storage/operator/member.go", typed, lookup, 1},
+		{"the lookup in a package beneath storage/member", "storage/member/other/member.go", typed, lookup, 1},
+		{"a join on the member row", store, typed,
+			"`SELECT m.member_id FROM host_link h JOIN member m ON m.member_id = h.member_id WHERE h.host_issuer = $1`, who.Issuer", 1},
+		{"a second member-linked table after a comma", store, typed,
+			"`SELECT h.member_id FROM host_link h, member_turn t WHERE h.host_issuer = $1`, who.Issuer", 1},
+		{"the member row alone", store, typed, "`SELECT member_id FROM member WHERE login_identifier = $1`, who.Subject", 1},
+		{"the host link by a login identifier", store, ", login LoginIdentifier",
+			"`SELECT member_id FROM host_link WHERE host_member_id = $1`, login", 1},
+		{"a query held in a variable", store, typed + ", q string", "q, who.Issuer", 1},
+	} {
+		expect(t, c.label, checkSeamOne, nameMemberID, map[string]string{
+			scheduleFile: tables, c.path: storeFunc("member", c.params, c.query),
+		}, c.want)
+	}
+}

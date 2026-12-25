@@ -51,6 +51,11 @@ const (
 
 	// ConsentRecordKey is "chaincon" in ASCII.
 	ConsentRecordKey int64 = 0x636861696E636F6E
+
+	// RevocationSeqKey is the transaction lock next_revocation_seq takes, so that no two
+	// revocations get one number: "revocseq" in ASCII. The migration 0012_identity_provider.sql
+	// writes it in decimal; no Go code takes it.
+	RevocationSeqKey int64 = 0x7265766F63736571
 )
 
 // ChainKeys maps each log to its chain trigger's lock key.

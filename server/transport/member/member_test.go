@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"reflect"
 	"strconv"
@@ -16,9 +17,11 @@ import (
 	"testing/fstest"
 	"time"
 
+	"mentor.example/server/identity/federation"
 	door "mentor.example/server/identity/member"
 	"mentor.example/server/identity/member/membertest"
 	"mentor.example/server/identity/passkey/passkeytest"
+	"mentor.example/server/identity/provider"
 	consolehttp "mentor.example/server/transport/console"
 )
 
@@ -41,6 +44,10 @@ type fakeDoor struct {
 	notReady bool
 
 	who door.Session // whose passkey the last call was to add
+
+	provider error // what every call to the operator's provider returns
+	name     string
+	fresh    bool // whether the last begin asked for a new sign-in
 }
 
 func (f *fakeDoor) Ready() error {
@@ -88,6 +95,52 @@ func (f *fakeDoor) FinishPasskeySignIn(context.Context, string, []byte) (string,
 	return live, f.pass
 }
 
+func (f *fakeDoor) SignInByHost(context.Context, door.HostIdentity, string, string) (string, error) {
+	f.reached++
+	return live, f.err
+}
+
+// The same stand-in is the platforms' door and the provider's.
+func (f *fakeDoor) Discovery() []byte { f.reached++; return []byte(`{}`) }
+func (f *fakeDoor) KeySet(*http.Request) (provider.Answer, error) {
+	f.reached++
+	return provider.Answer{Status: 200, Body: []byte(`{}`)}, f.err
+}
+func (f *fakeDoor) Authorize(*http.Request, string) (provider.Begun, error) {
+	f.reached++
+	return provider.Begun{Location: provider.ContinuePath, Browser: "browser-one"}, f.err
+}
+func (f *fakeDoor) Token(*http.Request, url.Values) provider.Answer {
+	f.reached++
+	return provider.Answer{Status: 200, Body: []byte(`{}`)}
+}
+func (f *fakeDoor) Userinfo(*http.Request) provider.Answer {
+	f.reached++
+	return provider.Answer{Status: 200, Body: []byte(`{}`)}
+}
+func (f *fakeDoor) Waiting(context.Context, string, *door.Session) (provider.Waiting, error) {
+	f.reached++
+	return provider.Waiting{}, f.err
+}
+func (f *fakeDoor) Continue(context.Context, string, string, door.Session, bool) (string, error) {
+	f.reached++
+	return "https://members.example.com/return", f.err
+}
+func (f *fakeDoor) Cancel(string, string) (string, error) {
+	f.reached++
+	return "https://members.example.com/return", f.err
+}
+func (f *fakeDoor) AsksNewSignIn(browser string) bool { return browser == "asks again" }
+func (f *fakeDoor) Begin(_ context.Context, _ string, fresh bool) (string, string, error) {
+	f.reached++
+	f.fresh = fresh
+	return "https://login.example.org/authorize", "attempt-one", f.provider
+}
+func (f *fakeDoor) Finish(context.Context, string, string, string) (federation.Person, error) {
+	f.reached++
+	return federation.Person{Issuer: "https://login.example.org", Subject: "person-1"}, f.provider
+}
+
 var site = fstest.MapFS{
 	"app/index.html":      {Data: []byte("<!doctype html><title>App</title>")},
 	"assets/a.js":         {Data: []byte("x")},
@@ -95,8 +148,15 @@ var site = fstest.MapFS{
 }
 
 func serverOver(d memberDoor) *http.ServeMux {
+	f, ok := d.(*fakeDoor)
+	if !ok {
+		f = &fakeDoor{}
+	}
 	mux := http.NewServeMux()
-	Register(mux, Settings{Host: host, Origin: origin, Door: d, Site: site, Log: slog.New(slog.DiscardHandler)})
+	Register(mux, Settings{
+		Host: host, Origin: origin, Door: d, Site: site, Log: slog.New(slog.DiscardHandler),
+		Platforms: f, Provider: f, ProviderName: func() string { return f.name },
+	})
 	return mux
 }
 
@@ -132,6 +192,10 @@ func request(pattern string) *http.Request {
 	if method == http.MethodPost {
 		r.Header.Set("Origin", origin)
 		r.Header.Set("Content-Type", "application/json")
+	}
+	if pattern == TokenPath {
+		r = httptest.NewRequest(method, origin+p, strings.NewReader("grant_type=authorization_code"))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	}
 	if audienceOf(pattern) == Member {
 		r.AddCookie(&http.Cookie{Name: MemberCookie, Value: live})
@@ -187,8 +251,8 @@ func unguarded(src string) []string {
 }
 
 func TestEveryAppRouteIsGuarded(t *testing.T) {
-	if len(Routes) != 11 {
-		t.Fatalf("%d routes, want eleven", len(Routes))
+	if len(Routes) != 23 {
+		t.Fatalf("%d routes, want twenty-three", len(Routes))
 	}
 	if got := unguarded("\tmux.Handle(StatePath, http.HandlerFunc(g.state))\n\tmux.HandleFunc(\"GET /x\", g.state)\n"); len(got) != 2 {
 		t.Fatalf("the scan missed an unguarded registration: %q", got)
@@ -210,10 +274,17 @@ func TestEveryAppRouteIsGuarded(t *testing.T) {
 			t.Errorf("%s listed twice", route.Pattern)
 		}
 		seen[route.Pattern] = true
-		if member := strings.Contains(route.Pattern, " /v1/member/passkey/"); (route.Audience == Member) != member || (route.Audience == Door) == member {
-			t.Errorf("%s has the audience %d; adding a passkey is a member's, and all else the door's", route.Pattern, route.Audience)
+		want := Door
+		switch {
+		case strings.Contains(route.Pattern, " /v1/member/passkey/"), route.Pattern == "POST /v1/continue":
+			want = Member
+		case strings.Contains(route.Pattern, " /oidc/"), strings.Contains(route.Pattern, " /.well-known/"):
+			want = Platform
 		}
-		if takesAnswer := strings.HasSuffix(route.Pattern, "/finish"); (route.Body == 64<<10) != takesAnswer || (route.Body == 4<<10) == takesAnswer {
+		if route.Audience != want {
+			t.Errorf("%s has the audience %d, want %d", route.Pattern, route.Audience, want)
+		}
+		if takesAnswer := strings.HasSuffix(route.Pattern, "/passkey/finish"); (route.Body == 64<<10) != takesAnswer || (route.Body == 4<<10) == takesAnswer {
 			t.Errorf("%s reads %d bytes of a body", route.Pattern, route.Body)
 		}
 	}
@@ -243,6 +314,9 @@ func TestTheAppRefusesAnOperator(t *testing.T) {
 	}
 	for name, add := range forms {
 		for _, route := range Routes {
+			if route.Audience == Platform {
+				continue // it reads no sign-in: TestThePlatformAudience
+			}
 			t.Run(route.Pattern+" with "+name, func(t *testing.T) {
 				mux, d := server()
 				r := request(route.Pattern)
@@ -299,7 +373,7 @@ func TestTheAppAnswersOnlyOnItsHost(t *testing.T) {
 
 func TestPostsNeedTheAppOrigin(t *testing.T) {
 	for _, route := range Routes {
-		if !strings.HasPrefix(route.Pattern, "POST ") {
+		if !strings.HasPrefix(route.Pattern, "POST ") || route.Audience == Platform {
 			continue
 		}
 		for _, c := range []struct {
@@ -397,7 +471,7 @@ func TestEveryAppResponseCarriesItsHeaders(t *testing.T) {
 			carries(t, serve(mux, r), true)
 		})
 	}
-	if want := map[string]int{MemberCookie: 30 * 24 * 60 * 60, ChallengeCookie: 10 * 60}; !reflect.DeepEqual(cookies, want) {
+	if want := map[string]int{MemberCookie: 30 * 24 * 60 * 60, ChallengeCookie: 10 * 60, ContinueCookie: 10 * 60, ProviderCookie: 10 * 60}; !reflect.DeepEqual(cookies, want) {
 		t.Errorf("the cookies set, with their lives in seconds, are %v; want %v", cookies, want)
 	}
 }
@@ -468,15 +542,18 @@ func TestASignedOutTokenClearsItsCookie(t *testing.T) {
 			t.Errorf("the state with %q: %d %s, cleared %v; want %s, %v", token, w.Code, w.Body.String(), cleared(w, MemberCookie), want, clears)
 		}
 	}
-	state("", `{"open":true,"signed_in":false}`, false)
+	state("", `{"open":true,"provider":"","signed_in":false}`, false)
 	if d.checked != 0 {
 		t.Error("a browser with no cookie was checked")
 	}
-	state(live, `{"open":true,"signed_in":true}`, false)
-	state("dead", `{"open":true,"signed_in":false}`, true)
+	state(live, `{"open":true,"provider":"","signed_in":true}`, false)
+	state("dead", `{"open":true,"provider":"","signed_in":false}`, true)
 	// Sign-in that is not open leaves whoever is signed in as they are.
 	d.closed = true
-	state(live, `{"open":false,"signed_in":true}`, false)
+	state(live, `{"open":false,"provider":"","signed_in":true}`, false)
+	// A provider people may sign in through is named, whether email is open or not.
+	d.name = "Oakfield Login"
+	state("", `{"open":false,"provider":"Oakfield Login","signed_in":false}`, false)
 	d.err = door.ErrUnavailable
 	if w := ask(mux, StatePath, live); w.Code != http.StatusServiceUnavailable || errorCode(w) != "unavailable" || w.Header().Get("Set-Cookie") != "" {
 		t.Errorf("the state with the store down: %d %q %v", w.Code, w.Body.String(), w.Header())

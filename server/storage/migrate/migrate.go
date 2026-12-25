@@ -422,7 +422,8 @@ type grantRow struct {
 // grants is every grant on an object in the schema, AD-10's, plus the console's read of
 // the version. Nothing else is granted. The console moves a revision's status and the commit
 // it was published as, and holds UPDATE on those two columns alone: the trigger lets nothing
-// else change, and the privilege says so as well. Each story that first writes a scheduled table
+// else change, and the privilege says so as well. The identity role retires a key, and holds
+// UPDATE on its two retirement columns alone. Each story that first writes a scheduled table
 // adds its role's grants here, and the same entries to the isolation gate's expected
 // matrix, in one change.
 var grants = []grantRow{
@@ -454,6 +455,10 @@ var grants = []grantRow{
 	{roles.Identity, "INSERT", onTable, "member_credential", nil},
 	{roles.Identity, "SELECT", onTable, "sealed_key", nil},
 	{roles.Identity, "INSERT", onTable, "sealed_key", nil},
+	{role: roles.Identity, privilege: "UPDATE", kind: onTable, object: "sealed_key", columns: []string{"retired_at", "retirement_seq"}},
+	{roles.Identity, "EXECUTE", onRoutine, "next_revocation_seq", nil},
+	{roles.Identity, "SELECT", onTable, "host_link", nil},
+	{roles.Identity, "INSERT", onTable, "host_link", nil},
 	{roles.Export, "SELECT", onTable, memberLinkedTables, nil},
 	{roles.Export, "SELECT", onTable, theLogs, nil},
 	{roles.Deletion, "DELETE", onTable, memberLinkedTables, nil},

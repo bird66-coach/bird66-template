@@ -74,7 +74,35 @@ type fakeWriter struct {
 	change  app.Change
 
 	processors app.Processors
+	hosts      app.Hosts
+	saved      app.Saved // added to a save's answer
+	ring       fakeRing
 }
+
+// fakeRing is both purposes' keys.
+type fakeRing struct {
+	state member.KeyState
+	err   error
+	did   []string
+}
+
+type namedRing struct {
+	*fakeRing
+	name    string
+	reached *int
+}
+
+func (r namedRing) State(context.Context) (member.KeyState, error) {
+	*r.reached++
+	return r.state, r.err
+}
+func (r namedRing) act(what string) error {
+	*r.reached++
+	r.did = append(r.did, what+" "+r.name)
+	return r.err
+}
+func (r namedRing) Rotate(context.Context) error { return r.act("rotate") }
+func (r namedRing) Retire(context.Context) error { return r.act("retire") }
 
 func (f *fakeWriter) Save(_ context.Context, author app.Author, parent string, change app.Change) (app.Saved, error) {
 	*f.reached++
@@ -82,7 +110,7 @@ func (f *fakeWriter) Save(_ context.Context, author app.Author, parent string, c
 	if f.err != nil {
 		return app.Saved{}, f.err
 	}
-	return app.Saved{RevisionID: "r2", EmptyPages: f.pages}, nil
+	return app.Saved{RevisionID: "r2", EmptyPages: f.pages, ClientID: f.saved.ClientID, Secret: f.saved.Secret}, nil
 }
 func (f *fakeWriter) Business(context.Context) (app.Business, error) {
 	*f.reached++
@@ -150,6 +178,12 @@ func serverWith(t *testing.T) (*http.ServeMux, *fakeDoor, *fakeWriter) {
 			*f.reached++
 			return f.processors, f.err
 		},
+		Hosts: func(context.Context) (app.Hosts, error) { *f.reached++; return f.hosts, f.err },
+		SignIn: &SignIn{
+			IDToken: namedRing{&f.ring, "id_token", f.reached}, Members: namedRing{&f.ring, "sign_in_token", f.reached},
+			Document:      func() (bool, bool, []string) { return true, true, []string{"tokens.example.net"} },
+			ReturnAddress: "https://app.example.test/sign-in/return", SecretSet: true,
+		},
 	})
 	return mux, d, f
 }
@@ -179,6 +213,10 @@ func request(pattern string) *http.Request {
 			text = `{"parent":"","field":"no_decision_turn","value":"on"}`
 		case ProcessorsSavePath:
 			text = `{"parent":"","field":"processor_terms","value":{"role":"mail_relay","vendor":"","host":"mail.example","record":null}}`
+		case HostsSavePath:
+			text = `{"parent":"","field":"federation","value":{"act":"remove","issuer":"","client_id":""}}`
+		case KeyRotatePath, KeyRetirePath:
+			text = `{"key":"id_token"}`
 		}
 		body = strings.NewReader(text)
 	}
@@ -459,8 +497,8 @@ func unguarded(src string) []string {
 }
 
 func TestEveryRouteIsGuarded(t *testing.T) {
-	if len(Routes) != 33 {
-		t.Fatalf("%d routes, want thirty-three", len(Routes))
+	if len(Routes) != 37 {
+		t.Fatalf("%d routes, want thirty-seven", len(Routes))
 	}
 	// Every registration in the source passes through guard; a plant without it is found.
 	if got := unguarded("\tmux.Handle(StatePath, http.HandlerFunc(g.state))\n\tmux.HandleFunc(\"GET /x\", g.state)\n"); len(got) != 2 {

@@ -47,6 +47,12 @@ type Snapshot struct {
 	// Story 5.3, and then no member may be answered (ErrNoModel).
 	Model    core.ModelPin
 	HasModel bool
+
+	// Platforms are the platforms that sign members in through this instance, and Provider
+	// the operator's own identity provider, the zero value while the snapshot names none.
+	// Neither may serve before its records are complete (Served.PlatformMayServe, MayServe).
+	Platforms []core.OIDCClient
+	Provider  core.Federation
 }
 
 // Served holds the served snapshot in memory. The zero value serves none: the member
@@ -168,10 +174,16 @@ func servable(s core.Snapshot, promptHash string, pack core.Pack, with compose) 
 	if err != nil {
 		return Snapshot{}, wordModelRefused, ErrServedModel
 	}
+	platforms, errPlatforms := core.SnapshotOIDCClients(s.Bodies)
+	provider, _, errProvider := core.SnapshotFederation(s.Bodies)
+	if err := errors.Join(errPlatforms, errProvider); err != nil {
+		return Snapshot{}, wordSnapshotDamaged, fmt.Errorf("app: %w", err)
+	}
 	return Snapshot{
 		RevisionID: s.RevisionID, ContentHash: s.ContentHash, PromptHash: promptHash,
 		Stylesheet: css, Profile: setting, HasProfile: chosen, Pack: composed,
 		Markets: markets, Limits: limits, Options: options,
 		ProcessorTerms: records, Model: pin, HasModel: named,
+		Platforms: platforms, Provider: provider,
 	}, "", nil
 }

@@ -37,6 +37,8 @@ var allowedKeys = map[string]bool{
 	"call":     true,
 	// A pinned model's identifier, one of core's own list.
 	"model": true,
+	// Which key was rotated or retired: one of storage's two words.
+	"purpose": true,
 }
 
 // fixedMessages are the messages the logger writes. Any other message is replaced with
@@ -91,6 +93,14 @@ var fixedMessages = map[string]bool{
 	"sign-in key created":              true,
 	"member passkey added":             true,
 	"member passkey not added":         true,
+	"platform sign-in completed":       true,
+	"platform sign-in refused":         true,
+	"provider sign-in refused":         true,
+	"provider not answering":           true,
+	"identity key created":             true,
+	"signing key rotated":              true,
+	"signing key retired":              true,
+	"outbound hosts":                   true,
 }
 
 // newLogger is the standard library's text handler to w, keeping only the allowed keys and
@@ -152,8 +162,11 @@ func (w logWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// redirectStandardLog points the standard log package at the stderr writer.
+// redirectStandardLog points the standard log package at the stderr writer, and slog's default
+// logger at nothing: the identity provider's library writes to that one, and its lines hold a
+// platform's request. Setting the default turns the standard log too, so it goes first.
 func redirectStandardLog(l *slog.Logger) {
+	slog.SetDefault(slog.New(slog.DiscardHandler))
 	log.SetFlags(0)
 	log.SetOutput(logWriter{l})
 }

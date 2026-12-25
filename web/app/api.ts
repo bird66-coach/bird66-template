@@ -4,7 +4,22 @@
 
 import { create, get, type Options } from '../passkey/passkey';
 
-export type State = { signed_in: boolean; open: boolean };
+// provider is the name of the operator's own provider, empty when nobody may sign in with it.
+export type State = { signed_in: boolean; open: boolean; provider: string };
+
+// Waiting is the platform's request this browser holds, for the member to answer.
+export type Waiting =
+  | { waiting: false }
+  | {
+      waiting: true;
+      request: string;
+      platform: string;
+      open: boolean;
+      signed_in: boolean;
+      again: boolean;
+      asks_email: boolean;
+      has_email: boolean;
+    };
 
 // Refused is an answer that is not a yes, with the instance's word for it. unavailable
 // stands for an instance that did not answer, or not in its own words.
@@ -33,6 +48,25 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
 export const fetchState = () => call<State>('GET', '/v1/member/state');
 export const askCode = (email: string) => call<unknown>('POST', '/v1/sign-in/code', { email });
 export const verifyCode = (code: string) => call<unknown>('POST', '/v1/sign-in/verify', { code });
+
+export const fetchWaiting = () => call<Waiting>('GET', '/v1/continue');
+
+// answer gives the member's yes or no to one request, and goes back to the platform.
+export async function answer(request: string, yes: { shareEmail: boolean } | null): Promise<void> {
+  const to = yes
+    ? await call<{ location: string }>('POST', '/v1/continue', { request, share_email: yes.shareEmail })
+    : await call<{ location: string }>('POST', '/v1/continue/cancel', { request });
+  location.assign(to.location);
+}
+
+// toProvider goes to the operator's provider, and finishProvider ends that sign-in here.
+export async function toProvider(): Promise<void> {
+  const to = await call<{ location: string }>('POST', '/v1/sign-in/provider/begin');
+  location.assign(to.location);
+}
+export const finishProvider = (code: string, state: string) =>
+  call<unknown>('POST', '/v1/sign-in/provider/finish', { code, state });
+
 export const signOut = () => call<unknown>('POST', '/v1/sign-out');
 
 type Begun = { ceremony: string; options: Options };

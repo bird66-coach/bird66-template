@@ -1,0 +1,1 @@
+import{E as e,O as t,Z as n,w as r}from"./disclose-version-DeQx2WDH.js";n();var i=t(`<div class="ground-dark"></div>`);function a(t){var n=i();e(t,n)}var o={"embed.no_root":`the page has no root element`},s=document.getElementById(`root`);if(!s)throw Error(o[`embed.no_root`]);r(a,{target:s});

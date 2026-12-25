@@ -19,6 +19,7 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -64,6 +65,11 @@ type Config struct {
 	// App is the member app's origin, and how the instance learns a client's address. An
 	// empty Origin means no member route is mounted.
 	App AppConfig
+
+	// FederationClientSecret is this instance's secret at the operator's own identity
+	// provider, empty while it proves itself there with PKCE alone. Which provider that is
+	// is a setting of the console, not of the environment.
+	FederationClientSecret string
 
 	// GitHub is the operator's repository and the App the instance publishes with. An empty
 	// Repository means publishing is not set up.
@@ -451,6 +457,13 @@ var variables = []variable{
 		c.App.ClientIPHeader = v
 		return nil
 	}},
+	{name: "INSTANCE_FEDERATION_CLIENT_SECRET", apply: func(c *Config, v string) error {
+		if len(v) > maxClientSecret || strings.ContainsFunc(v, func(r rune) bool { return r < ' ' || r > '~' }) {
+			return ErrInvalid
+		}
+		c.FederationClientSecret = v
+		return nil
+	}},
 	{name: gitHubRepositoryVariable, apply: func(c *Config, v string) error {
 		if v != "" && !repository(v) {
 			return ErrInvalid
@@ -702,6 +715,32 @@ func load(lookup func(string) (string, bool), environ func() []string, suppliers
 	sort.Strings(c.AllowList)
 	return c, nil
 }
+
+// maxClientSecret is the longest secret taken for the operator's identity provider.
+const maxClientSecret = 1024
+
+// OutboundHosts is the configured outbound hosts with the ones the served snapshot adds: the
+// platforms', the identity provider's, and those its document names (AD-4). It is sorted and
+// holds each once. A host of the supplier's is refused, whoever registered it, and then there
+// is no list.
+func OutboundHosts(base, registered []string) ([]string, error) {
+	return outboundHosts(base, registered, supplierDomains)
+}
+
+func outboundHosts(base, registered, suppliers []string) ([]string, error) {
+	var out []string
+	for _, h := range slices.Concat(base, registered) {
+		if h = normaliseHost(h); supplierHost(h, suppliers) {
+			return nil, ErrSupplierHost
+		}
+		out = append(out, h)
+	}
+	slices.Sort(out)
+	return slices.Compact(out), nil
+}
+
+// SupplierHost reports whether a host is one of the supplier's domains or sits under one.
+func SupplierHost(host string) bool { return supplierHost(normaliseHost(host), supplierDomains) }
 
 // supplierHost reports whether a host is one of the supplier's domains or sits under one.
 func supplierHost(host string, suppliers []string) bool {

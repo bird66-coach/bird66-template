@@ -4,7 +4,7 @@ baseline_commit: 1c9638b
 
 # Story 4.4: Host platforms and federation use the instance's identity provider
 
-Status: ready-for-dev
+Status: done
 
 <!-- Created 25 December 2026 by bmad-create-story, in an unattended session, against 1c9638b, which is `main` after Story 4.3's create step (#27). Every cite is against 1c9638b unless it names the archive, which is read at its own `main`, 855e1b3.
 
@@ -48,6 +48,27 @@ The owner's standing instructions of 24 December 2026 say that no session waits 
 **Delegated ruling 5: the operator's own passkeys, sessions and address.** Options: A, leave them out and ask the owner to place them; B, build them here.
 - **Taken: A.** **Why:** the record hands this story five pieces of work on the console's own door (dw:337, dw:344 to dw:347). No criterion of this story asks for any of them, and the story is already large.
 
+## Rulings taken under delegation at the code review — 25 December 2026
+
+The code review met five questions the skill would have put to the owner. Each is taken as the standing instructions say, with its options and their costs. Each is a patch on this story's branch, with a test.
+
+**Review ruling 1: the provider is called before its terms are recorded.** The build read the provider's discovery document as soon as a snapshot named a provider, whether or not the served revision held a complete record for its host. Options: A, leave it: the call carries nothing of a member, and the tab can say that the provider answers before the terms are in; B, no call to the provider until its record is complete.
+- **Taken: B.** **Why:** D-14 and AD-4 make a named processor of a party with a record, and the README says each "works only while the served revision holds complete terms for its host". Where the record is silent the facts of this repository say silence is not permission. **Cost:** the tab says nothing of the provider's state until its terms are published, and the hosts its document adds join the outbound list only then. The issuer's own host is on the list from the moment it is served, as decision 11 has it for a platform's.
+
+**Review ruling 2: a provider that did not answer once.** Decision 9 has the document asked for again after a failure "at most once a minute, when somebody presses the button". The publish loop's own look waited a day after a failure, so one failure at the first serve left the tab saying "did not answer" until a member pressed. Options: A, as the text has it; B, the loop's look asks again too, at most once a minute.
+- **Taken: B.** **Why:** the guide tells the operator to read that state straight after publishing, and nobody may be at the door then. **Cost:** while the provider is down the instance calls it once a minute, and the log says `provider not answering` as often.
+
+**Review ruling 3: a return address with a query in it.** Decision 1 keeps a redirect address "byte for byte as typed", and a query is allowed in one. The library wrote the address again on the way back: the query sorted, a bare key given an `=`, a pair it could not read dropped. Options: A, refuse a query in a redirect address at the save; B, leave it; C, send the member to the address as it is registered, with the answer after it.
+- **Taken: C.** **Why:** A turns away platforms whose return address has a query, and B sends the browser to an address the operator did not register. **Cost:** a platform whose registered query already holds `code`, `state` or `error` gets that name twice, its own first.
+
+**Review ruling 4: the token, user-info and keys addresses while the instance is not ready.** Decision 4's table gives `not_ready` for authorise alone, and the build answered the other three whatever the instance's state, the keys address making the first key if none was there. Options: A, as built; B, each answers 503 while the instance is not ready, and a code is left where it is.
+- **Taken: B.** **Why:** an instance that has lost its lock is not the one that serves, and must not make a key or tell a platform of a member. **Cost:** a platform that calls in that moment is told `temporarily_unavailable` and may try the same code again within its minute.
+
+**Review ruling 5: two sign-ins at the provider begun in one browser.** The browser has one `__Host-provider` cookie. The first tab's return took the second tab's attempt out and failed, and then the second failed too. Options: A, as built: any return ends the attempt under the cookie; B, a return whose `state` is not the attempt's leaves the attempt where it is.
+- **Taken: B.** **Why:** the later tab then works, and a page that sends a visitor to the return address with a made-up `state` can no longer end their sign-in. The `state` is 128 random bits, so leaving the attempt gives nobody a second guess worth having. **Cost:** none found.
+
+Two smaller choices, taken without options because each has one sound answer: an ID token from the provider that names several audiences and no `azp` is refused (OpenID Connect Core, 3.1.3.7); and decision 14's reasons gain `library_fault`, logged as a warning when the library or the store under it falls, so that a fault of this instance's own does not read as a platform's bad request.
+
 ## For the owner's read
 
 **Already settled by the record, so not put.**
@@ -81,12 +102,12 @@ The owner's standing instructions of 24 December 2026 say that no session waits 
 
 ## What the tree holds that the acceptance text assumes
 
-1. **The stories before this one are designed and not built.** At 1c9638b Stories 3.1 to 3.8 and 4.1 to 4.3 are `ready-for-dev`. This story stands on `app.Writer.Save`, its table of fields and its refusals (3.2); the path table, the strict readers and `configuration_file` (3.5); `Served.Current()`, column grants and the loop that serves a snapshot (3.4); `core.Party`, `MayServe` and the parties in use (4.1); `storage/member`, the token, the guard, `surface`, the limiter and the door's screens (4.2); the passkey offer (4.3). **Each of those names is to be read again on the merged tree before Group A** (task P1).
-2. **The tab is a placeholder** (`web/console/tabs.ts:60`), and its words are in `web/console/copy.json:72-75`. The UX contract gives it more than this story's work: embed origins, launch-token keys and setup-agent tokens belong to Stories 9.1, 9.3 and 11.1 (ux:166).
-3. **The three libraries are pinned and not in `go.mod`:** `zitadel/oidc` v3.51.6, `coreos/go-oidc` v3.21.0 and `go-jose` v4.1.5 (spine:292-295). Added in a scratch export, with `golang.org/x/oauth2` v0.36.0, they bring 18 modules in all, 15 of them indirect. The OpenTelemetry interfaces are among them, with no exporter. The build, the dependency scan and all 19 seam assertions pass.
+1. **The stories before this one are designed and not built.** *Corrected 25 December 2026: at 794651b, where development began, all of 3.1 to 3.8 and 4.1 to 4.3 are on `main`, and every name below was found there.* At 1c9638b Stories 3.1 to 3.8 and 4.1 to 4.3 are `ready-for-dev`. This story stands on `app.Writer.Save`, its table of fields and its refusals (3.2); the path table, the strict readers and `configuration_file` (3.5); `Served.Current()`, column grants and the loop that serves a snapshot (3.4); `core.Party`, `MayServe` and the parties in use (4.1); `storage/member`, the token, the guard, `surface`, the limiter and the door's screens (4.2); the passkey offer (4.3). **Each of those names is to be read again on the merged tree before Group A** (task P1).
+2. **The tab is a placeholder** (`web/console/tabs.ts:61` at 794651b), and its words are in `web/console/copy.json:72-75`. The UX contract gives it more than this story's work: embed origins, launch-token keys and setup-agent tokens belong to Stories 9.1, 9.3 and 11.1 (ux:166).
+3. **The three libraries are pinned and not in `go.mod`:** `zitadel/oidc` v3.51.6, `coreos/go-oidc` v3.21.0 and `go-jose` v4.1.5 (spine:292-295). Added in a scratch export, with `golang.org/x/oauth2` v0.36.0, they bring 18 modules in all, 15 of them indirect. The OpenTelemetry interfaces are among them, with no exporter. The build, the dependency scan and all 19 seam assertions pass (20 since Story 5.3).
 4. **`host_link` and `sealed_key` stand bare** (0002:30-35, 0002:205-213). 4.2 brings two CHECKs and SELECT and INSERT for `sealed_key`. `host_link` has no CHECK, no foreign key and no grant, though AD-10 gives the identity role the host link (spine:142). Its first writer brings them (dw:246, dw:260).
-5. **The schedule permits a host link by D-1 alone** (prd:1309; `server/storage/schema/sql/schedule.json:35`). The changeset adds D-11 (dw:242).
-6. **The allow-list is written to the log and enforced nowhere.** `config` builds it once from the environment (`server/config/config.go:583-611`) and `cmd/instance` logs it (`server/cmd/instance/main.go:224`). AD-4 has it made of "configured vendors and named processors" (spine:100), and the platforms are not in the environment. The changeset has the union (dw:162).
+5. **The schedule permits a host link by D-1 alone** (prd:1309; `server/storage/schema/sql/schedule.json`, the `host_link` table). The changeset adds D-11 (dw:242).
+6. **The allow-list is written to the log and enforced nowhere.** `config` builds it once from the environment (`server/config/config.go:680-689` at 794651b) and `cmd/instance` logs it (`server/cmd/instance/main.go:271`). AD-4 has it made of "configured vendors and named processors" (spine:100), and the platforms are not in the environment. The changeset has the union (dw:162).
 7. **The high-water sequence has no maker.** It is the greatest of four columns in four tables (dw:245), and the identity role may read one of them.
 8. **A visit from a platform carries no sign-in cookie.** 4.2's cookies are `SameSite=Strict`, so the browser leaves them off when another site sends it here, and off the redirect that follows. Tried in Chromium: the page's own script then sends both, the one set on the redirect included.
 9. **The app's guard refuses any `Authorization` header and any POST that is not JSON from the app's own origin** (4.2's decision 11). A platform's server sends a form, no origin and often that header.
@@ -419,9 +440,9 @@ docs/setup-guide.md, README.md      the variable; one section
 
 ### Preconditions
 
-- [ ] **P1.** Stories 4.3 and 3.4 are on `main`: `git grep -n 'PasskeyIDs(' -- 'server/storage/member/*.go'` and `git grep -n 'Current() (' -- 'server/app/*.go'` each find a line. If either does not, stop: write `failed: Story 4.3 or 3.4 is not on main` to the result file and change nothing else. Then read on the merged tree every name of fact 1, and record each difference.
-- [ ] **P2.** The newest migration's number; the seam check's patterns and assertions; the console's reason words; which fields the state's answer has.
-- [ ] **P3.** The branch is clean and cut from `main`; both gates exit 0 on that tip; Postgres, Node and Docker as 3.2's P5 to P7 ask. The acceptance text, read again at the heading "Story 4.4".
+- [x] **P1.** Stories 4.3 and 3.4 are on `main`: `git grep -n 'PasskeyIDs(' -- 'server/storage/member/*.go'` and `git grep -n 'Current() (' -- 'server/app/*.go'` each find a line. If either does not, stop: write `failed: Story 4.3 or 3.4 is not on main` to the result file and change nothing else. Then read on the merged tree every name of fact 1, and record each difference.
+- [x] **P2.** The newest migration's number; the seam check's patterns and assertions; the console's reason words; which fields the state's answer has.
+- [x] **P3.** The branch is clean and cut from `main`; both gates exit 0 on that tip; Postgres, Node and Docker as 3.2's P5 to P7 ask. The acceptance text, read again at the heading "Story 4.4".
 
 ### Working rules
 
@@ -429,49 +450,77 @@ docs/setup-guide.md, README.md      the variable; one section
 
 ### Group A0: the changeset
 
-- [ ] **A0.** Apply `docs/decisions/CHANGESET-outbound-list-and-federated-link-2026-12-25.md` with its checks, and change its status line as it says. If a write is refused, leave it, add it to the owner-queue file's acts and carry on: no code depends on it. The sprint row reads `in-progress`.
+- [x] **A0.** Apply `docs/decisions/CHANGESET-outbound-list-and-federated-link-2026-12-25.md` with its checks, and change its status line as it says. If a write is refused, leave it, add it to the owner-queue file's acts and carry on: no code depends on it. The sprint row reads `in-progress`.
 
 ### Group A: the schema, the store and the check (AC 2, AC 4)
 
-- [ ] **A1.** The migration, its pin, the version test's name and the shape list; the grants in the three places; the lock's key in `storage/lifetime` (decisions 7 and 8).
-- [ ] **A2.** Assertion 13 with its test, then the host link and the keys in `storage/member` (decisions 7 and 10).
+- [x] **A1.** The migration, its pin, the version test's name and the shape list; the grants in the three places; the lock's key in `storage/lifetime` (decisions 7 and 8).
+- [x] **A2.** Assertion 13 with its test, then the host link and the keys in `storage/member` (decisions 7 and 10).
 
 ### Group B: what the operator registers (AC 1, AC 3, AC 4)
 
-- [ ] **B1.** The two kinds and paths, the two fields, the secret in the answer (decisions 1 and 2).
-- [ ] **B2.** `config.OutboundHosts` and the variable; the README's table (decisions 9 and 11).
+- [x] **B1.** The two kinds and paths, the two fields, the secret in the answer (decisions 1 and 2).
+- [x] **B2.** `config.OutboundHosts` and the variable; the README's table (decisions 9 and 11).
 
 ### Group C: the provider for platforms (AC 1, AC 2, AC 5)
 
-- [ ] **C1.** `go.mod` with the three libraries at their pins; no change to `THIRD-PARTY-NOTICES.md`, which lists no Go module today; the dependency scan.
-- [ ] **C2.** `identity/provider`, the subject, the key and both rotations (decisions 3, 6 and 7).
-- [ ] **C3.** The platform audience and its five routes; the continue routes; the patterns (decisions 4 and 5).
+- [x] **C1.** `go.mod` with the three libraries at their pins; no change to `THIRD-PARTY-NOTICES.md`, which lists no Go module today; the dependency scan.
+- [x] **C2.** `identity/provider`, the subject, the key and both rotations (decisions 3, 6 and 7).
+- [x] **C3.** The platform audience and its five routes; the continue routes; the patterns (decisions 4 and 5).
 
 ### Group D: federation (AC 4, AC 5)
 
-- [ ] **D1.** `identity/federation` with its client (decision 9).
-- [ ] **D2.** Signing in by host identity; the two routes and the return page (decisions 9 and 10).
-- [ ] **D3.** `cmd/instance`: the wiring, the union, the parties, the log, and the tests of the table that need the whole instance (decisions 11 and 14).
+- [x] **D1.** `identity/federation` with its client (decision 9).
+- [x] **D2.** Signing in by host identity; the two routes and the return page (decisions 9 and 10).
+- [x] **D3.** `cmd/instance`: the wiring, the union, the parties, the log, and the tests of the table that need the whole instance (decisions 11 and 14).
 
 ### Group E: the screens (AC 1 to 4)
 
-- [ ] **E1.** The console's four routes and `SignInAndHosts.svelte` (decisions 12 and 13).
-- [ ] **E2.** The app's screens and copy; both builds and their committed copy (decision 13).
-- [ ] **E3.** The guide: the variable's row; a section "Sign-in for another platform" after 4.2's paragraph "The app's origin": register, record the terms, publish, paste the four addresses; a second one for the provider: the return address, the variable; what a rotation does.
+- [x] **E1.** The console's four routes and `SignInAndHosts.svelte` (decisions 12 and 13).
+- [x] **E2.** The app's screens and copy; both builds and their committed copy (decision 13).
+- [x] **E3.** The guide: the variable's row; a section "Sign-in for another platform" after 4.2's paragraph "The app's origin": register, record the terms, publish, paste the four addresses; a second one for the provider: the return address, the variable; what a rotation does.
 
 ### Group F: proofs
 
-- [ ] **F1.** The mutation table, each row both ways, in a scratch worktree.
-- [ ] **F2.** The whole of 3.2's task G2, the lexicon check and the deploy check.
-- [ ] **F3.** The walk, with 4.2's scratch command and beside it a scratch platform and a scratch provider, each on its own `.localhost` name. In Chromium and in Firefox, record what each showed: the tab with no app origin; a platform added, its secret shown once and gone after a reload; its terms missing, then recorded; from the platform to the app, signed out: the door, a code, the passkey offer, the question, and back, signed in there; the same again while signed in; shared and not shared; cancelled; the page left for ten minutes (the clock moved); an address the platform does not have; a new key, then the old one stopped, for each kind; the provider's button, a first and a second sign-in; an address that is taken; the provider switched off; the back button after the return, with no code left in the address; each screen by keyboard alone, at 200% zoom and in a narrow window.
-- [ ] **F4.** The scans and both gates over the tip and the pushed range.
+- [x] **F1.** The mutation table, each row both ways, in a scratch worktree.
+- [x] **F2.** The whole of 3.2's task G2, the lexicon check and the deploy check.
+- [x] **F3.** The walk, with 4.2's scratch command and beside it a scratch platform and a scratch provider, each on its own `.localhost` name. In Chromium and in Firefox, record what each showed: the tab with no app origin; a platform added, its secret shown once and gone after a reload; its terms missing, then recorded; from the platform to the app, signed out: the door, a code, the passkey offer, the question, and back, signed in there; the same again while signed in; shared and not shared; cancelled; the page left for ten minutes (the clock moved); an address the platform does not have; a new key, then the old one stopped, for each kind; the provider's button, a first and a second sign-in; an address that is taken; the provider switched off; the back button after the return, with no code left in the address; each screen by keyboard alone, at 200% zoom and in a narrow window.
+- [x] **F4.** The scans and both gates over the tip and the pushed range.
 
 ### Group G: the record
 
-- [ ] **G1.** The Dev Agent Record: what P1 found, each decision that changed in the building, the walk, the mutation table's results.
-- [ ] **G2.** `deferred-work.md`: dw:125 for this story's routes; dw:162's union and dw:242 closed; dw:201, dw:223, dw:246 and dw:260 met for `host_link` and the ID-token key; dw:245 met by the function, its marker still 8.5's; dw:337 and dw:344 to dw:347 stay open, without a story until the owner places them. New lines for what "Owed to later stories" gives 4.5, 8.4, 8.5 and 9.3.
-- [ ] **G3.** The owner-queue file: what the walk leaves.
-- [ ] **G4.** Status `review`; the sprint row. An unattended session leaves its pull request open, green and unmerged: the code review merges it.
+- [x] **G1.** The Dev Agent Record: what P1 found, each decision that changed in the building, the walk, the mutation table's results.
+- [x] **G2.** `deferred-work.md`: dw:125 for this story's routes; dw:162's union and dw:242 closed; dw:201, dw:223, dw:246 and dw:260 met for `host_link` and the ID-token key; dw:245 met by the function, its marker still 8.5's; dw:337 and dw:344 to dw:347 stay open, without a story until the owner places them. New lines for what "Owed to later stories" gives 4.5, 8.4, 8.5 and 9.3.
+- [x] **G3.** The owner-queue file: what the walk leaves.
+- [x] **G4.** Status `review`; the sprint row. An unattended session leaves its pull request open, green and unmerged: the code review merges it.
+
+### Review Findings
+
+Code review of 25 December 2026, on Fable 5.2. 48 findings came from the three reviewers (25, 11 and 12), 42 once the repeats were joined; the review's own mutation run added one. Every one was read against the code before it was placed.
+
+- [x] [Review][Decision] The provider is called before its terms are recorded: review ruling 1 [`server/identity/federation/federation.go`, `Look` and `mayCall`]
+- [x] [Review][Decision] One failure leaves the tab saying "did not answer" for a day: review ruling 2 [`server/identity/federation/federation.go`, `Look`]
+- [x] [Review][Decision] A return address with a query is written again on the way back: review ruling 3 [`server/identity/provider/provider.go`, `answerAt`, `asRegistered`]
+- [x] [Review][Decision] Token, user-info and keys answer while the instance is not ready: review ruling 4 [`server/identity/provider/handlers.go`]
+- [x] [Review][Decision] Two sign-ins at the provider begun in one browser both fail: review ruling 5 [`server/identity/federation/federation.go`, `Finish`]
+- [x] [Review][Patch] A reload after the return from the provider loses the platform's request: the page now asks for a waiting request on every load [`web/app/App.svelte`]
+- [x] [Review][Patch] A redirect address withdrawn after the member's yes was still honoured at the exchange and at user-info [`server/identity/provider/store.go`, `stands`]
+- [x] [Review][Patch] An ID token with several audiences and no `azp` was taken [`server/identity/federation/federation.go`, `Finish`]
+- [x] [Review][Patch] A fall of the library was answered and never logged [`server/identity/provider/provider.go`, `answered`]
+- [x] [Review][Patch] No test asked the instance's own routes for the addresses its discovery document gives [`server/cmd/instance/hosts_test.go`, `TestOnlyTheListedEndpointsAnswer`]
+- [x] [Review][Patch] `TestAKeyOfAnotherKindIsNotRead` could not fail for a key of another length or kind: it now reads an RSA key of 1,024 bits and an Ed25519 key [`server/identity/provider/provider_test.go`]
+- [x] [Review][Patch] The owner-queue file's first test named "a reason that names PKCE"; the log's word is `no_pkce`
+- [x] [Review][Defer] The limit on sign-ins begun counts a request before it is read, on an address any page can send a browser to; and the 10,000 places can be filled with public values [`server/identity/provider/provider.go`, `Authorize`] — deferred, the design of decision 4, in `deferred-work.md`
+- [x] [Review][Defer] A new sign-in asked of the provider is taken on trust: its `auth_time` is not read [`server/identity/federation/federation.go`, `Finish`] — deferred
+- [x] [Review][Defer] The document's lock is held while the provider is called [`server/identity/federation/federation.go`, `read`] — deferred
+- [x] [Review][Defer] The log scan does not reach the reason `busy`, and does not plant the provider's own tokens [`server/cmd/instance/hosts_test.go`] — deferred
+- [x] [Review][Defer] `identity/federation`'s tests hold a stand-in for the address rule, and "no proxy" as a field's value [`server/identity/federation/federation_test.go`] — deferred
+- [x] [Review][Defer] A token answer that cannot be read is logged as the provider not answering [`server/identity/federation/federation.go`, `Finish`] — deferred, with the shared count the development left
+- [x] [Review][Defer] The guard on `sealed_key` does not hold a first retirement's number to the sequence, and nothing in the schema holds a purpose to one key that signs [`server/storage/schema/sql/0012_identity_provider.sql`] — deferred to Story 8.5
+- [x] [Review][Defer] No test proves `main.go` hands the publish loop its hook — deferred, as the development recorded
+- [x] [Review][Defer] If sign-in by email closes at the code step the words name the provider, whose button is one step back — deferred, as the development recorded
+
+Dismissed, 22: what the story's own decisions and their costs already state (a code spent by a wrong secret; bare JSON at the first two rows of authorise; `max_age` measured from the request; a platform with no record still sent its refusal; a private address named by the operator's own provider; the subject with no key in it; `provider_taken` saying that an address is a member's; user-info by GET alone; the foreign key with no cascade, which is Story 8.4's), what is harmless (an attempt left on the shelf after a cancelled return; a query for the keys while no key exists; 10,000 live access tokens; the reason word for an over-long query; the guide's section two paragraphs lower than the task said; one copy row, declared), and the names of tests that differ from the table's while the clauses are held.
 
 ## Guards made to fail on purpose — the mutation table
 
@@ -581,12 +630,216 @@ Story 9.4 has the question of the algorithms (spine:418).
 
 ### Agent Model Used
 
+claude-opus-5-6, in an unattended session on 25 December 2026.
+
 ### Debug Log References
+
+- The mutation script and its results, the walk's command, driver, output and pictures are in the session's scratch directory and are not committed. What they showed is below.
 
 ### Completion Notes List
 
+**What exists.** An operator registers platforms, and one provider, in the console's "Sign-in and hosts" tab. A platform's members sign in at the app, are asked whether the platform may have their email address, and go back signed in. Members can also come in through the provider. Both signing keys can be replaced from the same tab. The list of hosts the instance may call follows the served snapshot.
+
+**What the preconditions found.**
+
+- P1: Stories 3.1 to 3.8 and 4.1 to 4.3 are all on `main` at 794651b, from which the branch was cut, so fact 1 was out of date; its names were all found. Facts 1, 2, 3, 5 and 6 are corrected in place.
+- P2: the newest migration was 0011, so this one is **0012**. The seam check has 20 assertions, where this file said 19, and its route list now holds 65 patterns.
+- P3: the branch was clean and both gates exited 0. The acceptance text is unchanged.
+- `main` did not move while the work was done.
+
+**Where the build differs from the text.**
+
+- Decision 13: `hosts.reason.not_an_address` reads "Give an address that starts with https and has no # in it.", because the site test refuses an `https` address in a bundle. The rows for copying a value and for the provider's state on its own were added, and the tab's three placeholder rows went.
+- Decision 8: the guard on `sealed_key` leaves columns other than the retirement alone, which the grants already hold; `next_revocation_seq()` waits at most five seconds for its lock.
+- `identity` may not import `core`, so `cmd/instance` hands the provider its platforms and the subject function.
+- Decision 1: the local `http` rule follows the app origin's scheme, and only the save asks it; the reader of a stored file takes a local `http` address.
+- Decision 3: `max_age` and `prompt=login` are measured from the platform's request. A `max_age` of thirty days or more asks for nothing, since no sign-in here is older. An exchange that fails spends the code. Every refusal at userinfo is 401 `invalid_token`.
+- Decision 3 again, after the validation rounds: the library is handed an allow-list of parameters. One given twice is refused; one sent empty counts as not sent; `id_token_hint` is ignored; `request` and `request_uri` are refused with the protocol's words. A panic in the library (a token whose claims are the word `null` causes one in v3.51.6) is an ordinary refusal.
+- Decision 5: `GET /v1/continue` may answer 503, and a refusal leaves the continue cookie in place.
+- Decision 9: `email_verified` is taken as `true` or `"true"`; `azp` must be this client when it is there; the last good document stands in while the provider does not answer. An answer cut short and a 429 count as no answer. The provider may not name this instance's own hosts.
+- Decision 11: the list is worked out at each question and not stored, so there is no switch to miss.
+- Groups C and D and the console's routes are one commit, since the seam check pins one list of routes.
+- `TestNoSupplierOnTheMemberPath` lists both new identity packages.
+
+**Verified, on this machine.**
+
+- gofmt; vet (with `egressplant` and `live` too); `go test -race -count=1 -p 3` over all 54 packages against Postgres with `INSTANCE_REQUIRE_DB=1` (45 have tests, all passed). The one later change, an empty parameter, was followed by the race tests of `identity/...` and of `cmd/instance` and `transport/...`.
+- The seam check (20 assertions), schema gate (24 tables, 124 columns), isolation gate, protocol, pack, floor, required-checks and lexicon tests; denyscan and the boundary gate over the tree and the commits; the forms scan over each commit; the web check and build, equal to the committed copy.
+- The deploy check: migrated, ready, console served, nothing reached outside, 3 of 3 planted calls caught.
+- `go run ./cmd/lexiconcheck ..` exits 2 on this tree and on `main`, because the pack's lists are unsigned drafts. Its tests pass.
+
+**The mutation table: every row red in the end.** One script, 70 breaks for the 45 rows, each file put back byte for byte.
+
+- **On the first run 14 breaks stayed green:** rows 3 and 5, and twelve of row 45's figures. The tests had read the figures from the code they hold. The tests now state the figures, and all 14 are red.
+- Rows added for the validation's fixes, all red: 46a (the recover removed), 46b (`id_token_hint` passed on), 46c (the raw query passed on), 47 (the console's own host taken as the provider's), 48 (an answer cut short taken as a refusal), 49 (the state of an earlier issuer).
+- All rows were run again after those fixes, and all were red.
+- The empty-parameter test was seen to fail before its fix, and pass after it. The table was not run again after that change.
+
+**The validation rounds: two, the most allowed.**
+
+- **Round one,** three independent agents on the cheaper model, over about 200 items of the finished code. **Outright wrong, 7:** two crashes of the library, at userinfo and at authorise, that a crafted token causes; a bad `max_age` and another `response_type` answered with the wrong word; an old refusal shown again after signing out; a guide sentence; wrong words at the code step. The rest were gaps or imprecise. Fixed, but for one left as it is: the count of the provider's failed calls is shared, so one visitor's failure can turn another's bad token into "does not answer".
+- **Round two,** one agent, over those fixes alone, two findings. One outright wrong: `max_age` sent with no value asked for a new sign-in, and an empty `request` was refused. Fixed in 18c42f0. One imprecise, left: if sign-in by email closes while a member is at the code step, the words name the provider, whose button is one step back, behind "Use another address".
+- **Not re-checked by any independent agent:** the fix in 18c42f0.
+
+**The walk (F3).** Chrome and Firefox 149, both headless, at `localhost` and `app.localhost`, with a scratch platform and a second instance as the provider, each on its own port. The whole walk was repeated in both after round one's fixes.
+
+| Step | What was seen |
+|---|---|
+| The tab with no app origin | The line that says the app needs its address first |
+| A platform added | The secret, 43 characters, shown once with the focus on it; gone after a reload |
+| Its terms | "No complete terms are recorded…", then "Its terms are recorded." |
+| From the platform, signed out | The door, a code, the passkey offer, the question, and back, signed in |
+| The same, signed in | The question at once |
+| Shared; not shared | The platform has the address; it has the identifier alone |
+| Cancelled | Back at the platform with `access_denied` |
+| No PKCE | Back with `invalid_request` |
+| `prompt=login` | The door again, though signed in |
+| Left for eleven minutes, the clock moved | "There is no sign-in to finish here…" |
+| An address the platform does not have | "There is no sign-in to finish here…", and no redirect |
+| Each key replaced, then the old one stopped | Sign-in works throughout; a member signed in under the old key is signed out only at the stop |
+| The provider, first and second time | The same member both times |
+| An address that is taken | "An account here already uses that email address. Sign in with a code sent to it."; it is gone after a sign-in and a sign-out |
+| Cancelled at the provider; a return nobody began | Each in its words |
+| The provider switched off | "does not answer" at the return, and the tab says so. **If its document is already held, the browser is sent to the provider's address and shows its own error page** |
+| The issuer changed; the provider removed | The warning; the button gone |
+| A platform renamed; given a new secret; removed | The new name; the old secret works until the draft is published; no sign-in to finish |
+| Back, after the return | No code in the address |
+| 1100 and 320 pixels wide, and 200% zoom | No sideways scroll, no control under 44 pixels |
+| By keyboard alone | In Chrome, the whole walk once more with every button given the focus and pressed by Enter, to the same results. In Firefox, the address and code forms and the Tab order |
+
+**Not verified.**
+
+- Pressing a button by keyboard in Firefox: its headless driver does not press even a plain one. In the owner-queue file.
+- No real platform and no real provider was used, no Safari and no screen reader. Nothing ran on a deployed instance.
+- No test proves that `main.go` hands the running instance's publish loop the function that follows the served snapshot; the loop's hook and the function are each tested.
+- The iOS, Android and voice image jobs were not run here, since nothing under them changed.
+
+### Code Review Record
+
+**Reviewer.** claude-fable-5-2, in an unattended session on 25 December 2026; the story was developed on claude-opus-5-6. The review was made on the development's own branch and pull request, before anything of this story reached `main`. `main` had not moved when the review began, and moved once while it ran; it was merged in before the last run of the suite.
+
+**The three reviewers** (Blind Hunter, Edge Case Hunter, Acceptance Auditor) ran once, at once, on the reviewer's model. The Acceptance Auditor found no criterion and no delegated ruling broken. **Counts:** 48 findings raised, 42 distinct, and 1 of the review's own; 5 taken as rulings and patched, 7 more patched, 9 deferred, 22 dismissed. No finding was of high severity, and none is left that makes the story unsafe to build on.
+
+**Run by the reviewer, on this machine.**
+
+- Before any patch: gofmt, vet, and `go test -race -count=1 -p 4 ./...` against Postgres with `INSTANCE_REQUIRE_DB=1`: all 45 packages with tests passed.
+- After the patches, and again after `main` was merged in (it had moved by one change, to the deploy check): gofmt, vet, and the same suite, all 45 packages passed; the seam check (20 assertions), the schema gate (24 tables, 124 columns), the protocol check, the boundary gate and denyscan; the web check and build, equal to the committed copy.
+- **The mutation table, by one script over two scratch worktrees, each file put back byte for byte: 111 rows, all red in the end.** 76 are the development's breaks, every one run again on the patched tree (the sample the instruction asks for was not drawn: the whole table ran in under five minutes). 16 are for the review's patches. 19 are for tests the development added with no row. On the first pass 109 were red. `TestAKeyOfAnotherKindIsNotRead` stayed green when the check of the key's length was taken out: it tried only bytes that are no key, and it is mended above. One of the review's own rows was red at a later line than the one it named, because two guards hold the same thing; it was rewritten to take both out, and is red at its line.
+- **The walk, again,** with the development's driver and scratch command on the patched tree, in headless Chrome and Firefox: every line the development recorded was seen again, word for word, but for dates and identifiers. One step was added for the reload patch: back from the provider with a platform's request waiting, the page is at the app's own address and offers a passkey; opened again there, it shows the platform's question in both browsers. In Firefox the one press by keyboard timed out, as the development found; the test for it waits in the owner-queue file.
+
+**Not run by the reviewer:** the deploy check and the iOS, Android and voice jobs, which CI runs and nothing under them changed; a real platform, a real provider, Safari and a screen reader, which wait for the owner.
+
+**Rounds.** One, the three reviewers; no second. **Not re-checked by any independent agent:** the twelve patches above. Each has a test or a walk step, and each new test was seen red against its break.
+
 ### File List
+
+New:
+
+- `server/app/hosts.go`
+- `server/app/hosts_test.go`
+- `server/cmd/instance/hosts_test.go`
+- `server/config/hosts_test.go`
+- `server/core/hosts.go`
+- `server/core/hosts_test.go`
+- `server/identity/federation/federation.go`
+- `server/identity/federation/federation_test.go`
+- `server/identity/member/host.go`
+- `server/identity/member/host_test.go`
+- `server/identity/member/keys.go`
+- `server/identity/provider/handlers.go`
+- `server/identity/provider/provider.go`
+- `server/identity/provider/provider_test.go`
+- `server/identity/provider/store.go`
+- `server/identity/shelf.go`
+- `server/identity/shelf_test.go`
+- `server/storage/member/host_test.go`
+- `server/storage/schema/identity_test.go`
+- `server/storage/schema/sql/0012_identity_provider.sql`
+- `server/transport/console/hosts.go`
+- `server/transport/console/hosts_test.go`
+- `server/transport/member/platform.go`
+- `server/transport/member/platform_test.go`
+- `web/app/Continue.svelte`
+- `web/app/Return.svelte`
+- `web/app/arrival.ts`
+- `web/console/SignInAndHosts.svelte`
+
+Changed:
+
+- `README.md`
+- `_bmad-output/implementation-artifacts/4-4-host-platforms-and-federation-use-the-instances-identity-provider.md`
+- `_bmad-output/implementation-artifacts/deferred-work.md`
+- `_bmad-output/implementation-artifacts/owner-queue/4-4-host-platforms-and-federation-use-the-instances-identity-provider.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/planning-artifacts/architecture/architecture-mentor-scaffold-2026-09-27/ARCHITECTURE-SPINE.md`
+- `docs/decisions/CHANGESET-outbound-list-and-federated-link-2026-12-25.md`
+- `docs/setup-guide.md`
+- `server/app/processors.go`
+- `server/app/served.go`
+- `server/app/write.go`
+- `server/cmd/instance/console.go`
+- `server/cmd/instance/floor_test.go`
+- `server/cmd/instance/logger.go`
+- `server/cmd/instance/main.go`
+- `server/cmd/instance/member.go`
+- `server/cmd/instance/member_test.go`
+- `server/cmd/instance/publish.go`
+- `server/cmd/instance/publish_test.go`
+- `server/cmd/seamcheck/assertion13_test.go`
+- `server/cmd/seamcheck/layout.go`
+- `server/cmd/seamcheck/main.go`
+- `server/cmd/seamcheck/seamcheck_test.go`
+- `server/config/config.go`
+- `server/config/config_test.go`
+- `server/core/kinds.go`
+- `server/core/kinds_test.go`
+- `server/core/manifest.go`
+- `server/go.mod`
+- `server/go.sum`
+- `server/identity/member/member.go`
+- `server/identity/member/membertest/membertest.go`
+- `server/identity/member/token.go`
+- `server/identity/member/token_test.go`
+- `server/storage/isolationgate/compare_test.go`
+- `server/storage/isolationgate/isolationgate.go`
+- `server/storage/isolationgate/read_test.go`
+- `server/storage/lifetime/lifetime.go`
+- `server/storage/member/member.go`
+- `server/storage/member/member_test.go`
+- `server/storage/migrate/migrate.go`
+- `server/storage/migrate/migrate_test.go`
+- `server/storage/schema/lockkeys_test.go`
+- `server/storage/schema/pins_test.go`
+- `server/storage/schema/schema_test.go`
+- `server/storage/schema/sql/schedule.json`
+- `server/storage/schema/version_test.go`
+- `server/transport/console/console.go`
+- `server/transport/console/console_test.go`
+- `server/transport/console/publish_test.go`
+- `server/transport/member/member.go`
+- `server/transport/member/member_test.go`
+- `server/transport/web/static/app/index.html`
+- `server/transport/web/static/console/index.html`
+- `server/transport/web/static/embed/index.html`
+- `server/transport/web/static/licences/bundled.md`
+- `web/app/App.svelte`
+- `web/app/Door.svelte`
+- `web/app/Offer.svelte`
+- `web/app/api.ts`
+- `web/app/copy.json`
+- `web/app/main.ts`
+- `web/app/words.ts`
+- `web/console/Frame.svelte`
+- `web/console/api.ts`
+- `web/console/copy.json`
+- `web/console/tabs.ts`
+- `web/console/unsaved.svelte.ts`
+
+Replaced by the web build: the hashed files under `server/transport/web/static/assets/`.
 
 ### Change Log
 
 - 25 December 2026: created by an unattended session under the owner's standing instructions of 24 December 2026, against 1c9638b. Five rulings listed for the owner's read and each taken under delegation; one changeset, written and not applied; the owner-queue file started. Status ready-for-dev.
+- 25 December 2026: brought up to date against 794651b before development. Fact 1: the stories it stands on are built. Facts 2, 5 and 6: cites moved. Fact 3: 20 seam assertions, not 19. No design changed for it. Other cites are left as written at 1c9638b, to be found by their quoted text.
+- 25 December 2026: developed by an unattended session on Opus 5.6. The changeset applied; migration 0012; tasks P1 to G4 done; two validation rounds; no new ruling. Status review.
+- 25 December 2026: code review by an unattended session on Fable 5.2, on the development's branch. Five rulings taken under delegation at the review; twelve patches, each with a test or a walk step; nine findings deferred; 111 mutation rows red. Status done.

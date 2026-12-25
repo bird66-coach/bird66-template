@@ -7,6 +7,7 @@ import type { Finding, Knowledge, Persona, ProcessorRecord, ResourceRow, Stateme
 // replaced sees what was typed in the new one.
 export type TextField = 'name' | 'tagline' | 'domain' | 'intended_purpose';
 export type ChoiceField = 'profile' | 'course_position';
+export type PlatformTexts = { name: string; addresses: string };
 export type PersonaField = 'persona' | 'manner' | 'rationale';
 
 export const unsaved = $state<{
@@ -18,6 +19,11 @@ export const unsaved = $state<{
   // record being added.
   records: Record<string, Partial<ProcessorRecord>>;
   adding: Partial<ProcessorRecord & { role: string; vendor: string; host: string }>;
+  // The Sign-in and hosts tab: the changes to each platform, by its identifier, the one being
+  // added, and the provider. The addresses are as typed, one on each line.
+  platforms: Record<string, Partial<PlatformTexts>>;
+  platform: Partial<PlatformTexts>;
+  provider: { issuer?: string; client_id?: string };
 }>({
   texts: {},
   choices: {},
@@ -25,6 +31,9 @@ export const unsaved = $state<{
   persona: {},
   records: {},
   adding: {},
+  platforms: {},
+  platform: {},
+  provider: {},
 });
 
 // The stored persona as the instance last gave it. It is held here for the same reason: a save

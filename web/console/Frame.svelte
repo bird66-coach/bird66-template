@@ -1,6 +1,17 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { business, markets, processors, Refused, signOut, type Business as Draft, type Markets, type Processors as Terms } from './api';
+  import {
+    business,
+    hosts,
+    markets,
+    processors,
+    Refused,
+    signOut,
+    type Business as Draft,
+    type Hosts,
+    type Markets,
+    type Processors as Terms,
+  } from './api';
   import { forget } from './connection.svelte';
   import { tabs } from './tabs';
   import Business from './Business.svelte';
@@ -10,6 +21,7 @@
   import PersonaAndVoice from './PersonaAndVoice.svelte';
   import Processors from './Processors.svelte';
   import Revisions from './Revisions.svelte';
+  import SignInAndHosts from './SignInAndHosts.svelte';
   import copy from './copy.json';
 
   // Every word this component shows is a row of copy.json, its own or a tab's.
@@ -81,6 +93,15 @@
     return done;
   }
 
+  // The Sign-in and hosts tab's read, held for the same reason.
+  let doors = $state<Hosts | null>(null);
+  let doorsUnavailable = $state(false);
+  async function readDoors(): Promise<boolean> {
+    const done = await reading(async () => void (doors = await hosts()));
+    doorsUnavailable = !done;
+    return done;
+  }
+
   // The Markets and safety tab's read is held here for the same reason. The tab says why a
   // read failed, so its failure is the tab's to catch.
   let safety = $state<Markets | null>(null);
@@ -137,6 +158,8 @@
     <PersonaAndVoice {read} {onSignedOut} />
   {:else if tab.id === 'vendors-and-processors'}
     <Processors view={terms} unavailable={termsUnavailable} read={readTerms} moved={read} {onSignedOut} />
+  {:else if tab.id === 'sign-in-and-hosts'}
+    <SignInAndHosts view={doors} unavailable={doorsUnavailable} read={readDoors} moved={read} {onSignedOut} />
   {:else if tab.id === 'revisions'}
     <Revisions {onSignedOut} />
   {:else}

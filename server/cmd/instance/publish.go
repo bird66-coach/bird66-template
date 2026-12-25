@@ -47,12 +47,15 @@ func newPublishing(life context.Context, ready func() error, cfg config.Config, 
 // then as often as the publisher says, and sooner after a publish. It looks only while the
 // instance is ready, which is while it holds the lock, the schema is its own and the pack
 // is verified; until then it asks again every retry. It returns when ctx ends, and a look
-// in hand ends with it.
-func publishLoop(ctx context.Context, p *app.Publisher, ready func() error, retry time.Duration) {
+// in hand ends with it. After each look follow, when there is one, looks at what is served.
+func publishLoop(ctx context.Context, p *app.Publisher, ready func() error, retry time.Duration, follow func(context.Context)) {
 	for {
 		wait := retry
 		if ready() == nil {
 			p.Pass(ctx)
+			if follow != nil {
+				follow(ctx)
+			}
 			wait = p.Every()
 		}
 		timer := time.NewTimer(wait)

@@ -273,7 +273,7 @@ func TestTheLoopIsWaitedFor(t *testing.T) {
 	ended := make(chan struct{})
 	go func() {
 		defer close(ended)
-		publishLoop(life, pub.publisher, func() error { return nil }, retry)
+		publishLoop(life, pub.publisher, func() error { return nil }, retry, nil)
 	}()
 	select {
 	case <-ended:

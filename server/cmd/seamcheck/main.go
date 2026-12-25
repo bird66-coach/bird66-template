@@ -323,7 +323,8 @@ func checkSeamOne(t *sourceTree) []failure {
 		//
 		// One exception (AD-9): at sign-in the member's identifier is what is being looked
 		// for. In storage/member alone, a function handed a LoginIdentifier may look in the
-		// member row, and in no other member-linked table.
+		// member row, and one handed a HostIdentity in the host link, and neither in any
+		// other member-linked table.
 		ast.Inspect(f.ast, func(n ast.Node) bool {
 			fn, ok := n.(*ast.FuncDecl)
 			if !ok {
@@ -332,7 +333,7 @@ func checkSeamOne(t *sourceTree) []failure {
 			if !containsSQL(fn) || hasParam(fn, "MemberID") || t.namesOnlyUnlinkedTables(fn, memberLinked) {
 				return true
 			}
-			if path.Dir(f.rel) == lookupPackage && hasParam(fn, "LoginIdentifier") && namesOnlyTheMemberRow(fn, memberLinked) {
+			if path.Dir(f.rel) == lookupPackage && isALookup(fn, memberLinked) {
 				return true
 			}
 			out = append(out, failure{
@@ -406,20 +407,33 @@ func (t *sourceTree) namesOnlyUnlinkedTables(fn *ast.FuncDecl, memberLinked []st
 	return ok && calls > 0
 }
 
-// The one package and the one table of AD-9's exception.
-const (
-	lookupPackage = "storage/member"
-	lookupTable   = "member"
-)
+// The one package of AD-9's exception, and what each type that stands for a person before the
+// member is known may be looked up in.
+const lookupPackage = "storage/member"
 
-// namesOnlyTheMemberRow reports whether every SQL-executing call in fn is given a string
-// literal that names the member row, and none names another member-linked table anywhere in
+var lookupTables = map[string]string{
+	"LoginIdentifier": "member",
+	"HostIdentity":    "host_link",
+}
+
+// isALookup reports whether fn is handed one of those types and names that type's table alone.
+func isALookup(fn *ast.FuncDecl, memberLinked []string) bool {
+	for param, table := range lookupTables {
+		if hasParam(fn, param) && namesOnlyTheTable(fn, table, memberLinked) {
+			return true
+		}
+	}
+	return false
+}
+
+// namesOnlyTheTable reports whether every SQL-executing call in fn is given a string
+// literal that names the table, and none names another member-linked table anywhere in
 // its text: a second table after a comma is one tableRef does not read. A call with no
 // literal to read fails closed.
 //
 // It reads the parameter's type name and not that the statement filters by it, which the
 // store's own test holds.
-func namesOnlyTheMemberRow(fn *ast.FuncDecl, memberLinked []string) bool {
+func namesOnlyTheTable(fn *ast.FuncDecl, table string, memberLinked []string) bool {
 	calls := 0
 	ok := true
 	ast.Inspect(fn, func(n ast.Node) bool {
@@ -442,9 +456,9 @@ func namesOnlyTheMemberRow(fn *ast.FuncDecl, memberLinked []string) bool {
 			if err != nil {
 				continue
 			}
-			named = named || contains(bareTablesNamed(text), lookupTable)
+			named = named || contains(bareTablesNamed(text), table)
 			for _, word := range identifiers.FindAllString(strings.ToLower(text), -1) {
-				if word != lookupTable && contains(memberLinked, word) {
+				if word != table && contains(memberLinked, word) {
 					ok = false
 				}
 			}

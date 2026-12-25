@@ -97,7 +97,7 @@ No arrow may be added without amending AD-1. Every command under `cmd/` is bound
 
 - **Binds:** FR-6, FR-14, FR-45, FR-47, NFR-2; D-14; ruling 1
 - **Prevents:** a client opening a connection to the GPU host, a vendor or the supplier; an outbound host the network trace does not know.
-- **Rule:** clients connect only to the instance's origins (AD-19). Only the Go service calls the GPU host, the model and voice vendors, the mail relay, GitHub and a federated identity provider; the voice service makes no outbound call at runtime. The outbound allow-list is assembled in `config` from the configured vendors and named processors; the network-trace test asserts a full session touches only that list, and the deploy smoke test runs with the supplier's domains blocked. The Modal routing region is set at first deploy to the one nearest the instance's members and cannot be changed afterwards.
+- **Rule:** clients connect only to the instance's origins (AD-19). Only the Go service calls the GPU host, the model and voice vendors, the mail relay, GitHub and a federated identity provider; the voice service makes no outbound call at runtime. The outbound allow-list is assembled in `config` from the configured vendors and named processors: the hosts the environment names, joined with those of the platforms and the identity provider registered in the served snapshot, at start and whenever another snapshot is served; the network-trace test asserts a full session touches only that list, and the deploy smoke test runs with the supplier's domains blocked. The Modal routing region is set at first deploy to the one nearest the instance's members and cannot be changed afterwards.
 
 ### AD-5 — One session WebSocket, one versioned protocol, defined once
 
