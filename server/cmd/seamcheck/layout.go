@@ -924,6 +924,11 @@ var routes = []string{
 	"POST /v1/sign-in/code",
 	"POST /v1/sign-in/verify",
 	"POST /v1/sign-out",
+	// A member's passkeys: used at the door, and added by a signed-in member.
+	"POST /v1/sign-in/passkey/begin",
+	"POST /v1/sign-in/passkey/finish",
+	"POST /v1/member/passkey/begin",
+	"POST /v1/member/passkey/finish",
 	// The served theme's stylesheet, which the member surfaces link.
 	"GET /v1/theme.css",
 }

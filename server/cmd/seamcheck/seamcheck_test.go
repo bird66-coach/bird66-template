@@ -826,10 +826,14 @@ func TestTheRouteListIsPinned(t *testing.T) {
 		"\tmux.Handle(\"POST /v1/sign-in/code\", h)",
 		"\tmux.Handle(\"POST /v1/sign-in/verify\", h)",
 		"\tmux.Handle(\"POST /v1/sign-out\", h)",
+		"\tmux.Handle(\"POST /v1/sign-in/passkey/begin\", h)",
+		"\tmux.Handle(\"POST /v1/sign-in/passkey/finish\", h)",
+		"\tmux.Handle(\"POST /v1/member/passkey/begin\", h)",
+		"\tmux.Handle(\"POST /v1/member/passkey/finish\", h)",
 		"\tmux.HandleFunc(\"GET /v1/theme.css\", nil)",
 	}
-	expect(t, "the forty-three routes, one through a constant", checkRoutes, nameRoutes, transport(listed...), 0)
-	expect(t, "a forty-fourth route", checkRoutes, nameRoutes, transport(append(listed, "\tmux.Handle(\"POST /v1/other\", h)")...), 1)
+	expect(t, "the forty-seven routes, one through a constant", checkRoutes, nameRoutes, transport(listed...), 0)
+	expect(t, "a forty-eighth route", checkRoutes, nameRoutes, transport(append(listed, "\tmux.Handle(\"POST /v1/other\", h)")...), 1)
 	expect(t, "a missing route", checkRoutes, nameRoutes, transport(listed[:len(listed)-1]...), 1)
 	renamed := append([]string{}, listed...)
 	renamed[1] = "\tmux.Handle(\"POST /v1/pointer/hide\", h)"

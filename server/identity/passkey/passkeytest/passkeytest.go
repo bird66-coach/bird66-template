@@ -62,7 +62,11 @@ func (a *Authenticator) flags(attested bool) byte {
 func (a *Authenticator) PublicKey(t testing.TB) []byte {
 	t.Helper()
 	x, y := a.key.PublicKey.X.FillBytes(make([]byte, 32)), a.key.PublicKey.Y.FillBytes(make([]byte, 32))
-	cose, err := cbor.Marshal(map[int]any{1: 2, 3: -7, -1: 1, -2: x, -3: y})
+	mode, err := cbor.CTAP2EncOptions().EncMode() // an authenticator's own form, and one form
+	if err != nil {
+		t.Fatal(err)
+	}
+	cose, err := mode.Marshal(map[int]any{1: 2, 3: -7, -1: 1, -2: x, -3: y})
 	if err != nil {
 		t.Fatal(err)
 	}

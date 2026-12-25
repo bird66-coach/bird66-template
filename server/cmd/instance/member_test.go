@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -28,6 +29,7 @@ import (
 	"mentor.example/server/app"
 	"mentor.example/server/config"
 	"mentor.example/server/core"
+	"mentor.example/server/identity/passkey/passkeytest"
 	"mentor.example/server/storage/console"
 	"mentor.example/server/storage/roles"
 	"mentor.example/server/storage/secret"
@@ -39,6 +41,8 @@ const (
 	appHost   = "app.example.test"
 	appOrigin = "https://app.example.test"
 	relayHost = "smtp.mail.example"
+
+	operatorAddress = "operator@example.test"
 )
 
 // withTheRelay is a snapshot that holds a complete record of the relay's terms.
@@ -54,6 +58,8 @@ type members struct {
 	t      *testing.T
 	super  *sql.DB
 	pools  *roles.Pools
+	cfg    config.Config
+	keys   secret.Secrets
 	served *app.Served
 	h      http.Handler
 	posts  chan post
@@ -65,6 +71,12 @@ type members struct {
 
 func openMembers(t *testing.T, log *slog.Logger) *members {
 	t.Helper()
+	return openDoors(t, log, consoleHost, appHost)
+}
+
+// openDoors is openMembers with each door's host given.
+func openDoors(t *testing.T, log *slog.Logger, consoleAt, appAt string) *members {
+	t.Helper()
 	super, base, prefix, superURL, schema := migrated(t)
 	s := secret.Secrets{Current: newSecret(t)}
 	runMigrator(t, superURL, schema, prefix, s)
@@ -73,10 +85,14 @@ func openMembers(t *testing.T, log *slog.Logger) *members {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { pools.Close() })
-	m := &members{t: t, super: super, pools: pools, posts: make(chan post, 200)}
 	cfg := config.Config{
-		Console: config.ConsoleConfig{Origin: consoleOrigin, Host: consoleHost, Mail: config.MailConfig{Host: relayHost}},
-		App:     config.AppConfig{Origin: appOrigin, Host: appHost, ClientIPHeader: "X-Real-IP"},
+		Console: config.ConsoleConfig{Origin: "https://" + consoleAt, Host: consoleAt, RPID: consoleAt, OperatorEmail: operatorAddress, Mail: config.MailConfig{Host: relayHost}},
+		App:     config.AppConfig{Origin: "https://" + appAt, Host: appAt, RPID: appAt, ClientIPHeader: "X-Real-IP"},
+	}
+	m := &members{t: t, super: super, pools: pools, cfg: cfg, keys: s, posts: make(chan post, 200)}
+	operators, err := newDoor(cfg, pools, m.send)
+	if err != nil {
+		t.Fatal(err)
 	}
 	store, ps := console.New(pools.DB(roles.Console)), loadPack(goodPack(t), slog.New(slog.DiscardHandler))
 	pub := newPublishing(context.Background(), always, cfg, "", store, ps, testLexicon(t), noIdentity, time.Now, log)
@@ -90,7 +106,7 @@ func openMembers(t *testing.T, log *slog.Logger) *members {
 		cancel()
 		service.Close(ended)
 	})
-	m.h = transport.AccessLog(routes(cfg, draftDoor{}, service, store, ps, testLexicon(t), pub, false, m.isReady, time.Now, log), log)
+	m.h = transport.AccessLog(routes(cfg, operators, service, store, ps, testLexicon(t), pub, false, m.isReady, time.Now, log), log)
 	return m
 }
 
@@ -121,24 +137,30 @@ func (m *members) send(ctx context.Context, to, _, body string) error {
 // it is, the configured header says.
 const proxy = "203.0.113.9"
 
-// browser is one browser on the app's host: its cookies and its internet address.
+// browser is one browser on one door's host: its cookies and its internet address.
 type browser struct {
 	m       *members
+	origin  string
 	ip      string
 	cookies map[string]string
 }
 
+// browser is one on the app's host, and console one on the console's.
 func (m *members) browser(ip string) *browser {
-	return &browser{m: m, ip: ip, cookies: map[string]string{}}
+	return &browser{m: m, origin: m.cfg.App.Origin, ip: ip, cookies: map[string]string{}}
+}
+
+func (m *members) console() *browser {
+	return &browser{m: m, origin: m.cfg.Console.Origin, ip: "192.0.2.200", cookies: map[string]string{}}
 }
 
 func (b *browser) do(pattern, body string, change ...func(*http.Request)) *httptest.ResponseRecorder {
 	method, path, _ := strings.Cut(pattern, " ")
-	r := httptest.NewRequest(method, appOrigin+path, strings.NewReader(body))
+	r := httptest.NewRequest(method, b.origin+path, strings.NewReader(body))
 	r.Header.Set("X-Real-IP", b.ip)
 	r.RemoteAddr = proxy + ":4000"
 	if method == http.MethodPost {
-		r.Header.Set("Origin", appOrigin)
+		r.Header.Set("Origin", b.origin)
 		r.Header.Set("Content-Type", "application/json")
 	}
 	for name, v := range b.cookies {
@@ -350,7 +372,7 @@ func TestARunningInstanceMountsTheApp(t *testing.T) {
 	cfg := testConfig(base, s)
 	cfg.Console = config.ConsoleConfig{Origin: consoleOrigin, Host: consoleHost, RPID: consoleHost, OperatorEmail: "operator@example.test",
 		Mail: config.MailConfig{Host: relayHost, Port: 587, TLS: "starttls", From: "mentor@example.test"}}
-	cfg.App = config.AppConfig{Origin: appOrigin, Host: appHost}
+	cfg.App = config.AppConfig{Origin: appOrigin, Host: appHost, RPID: appHost}
 	c := start(t, cfg, prefix, rand.Int63())
 	state := func() string {
 		r, err := http.NewRequest(http.MethodGet, c.base+"/v1/member/state", nil)
@@ -458,6 +480,42 @@ func TestLogScanTheMemberApp(t *testing.T) {
 	if got := strings.Count(out.String(), "reason=bad_request"); got != 2 {
 		t.Errorf("%d lines say bad_request, want 2: a code that is none, and a body that does not read", got)
 	}
+
+	// A passkey is added and used, and refused in every way. What each ceremony held is
+	// kept: its name, its challenge, the passkey's identifier and key, and the member's own.
+	begin := func(b *browser, pattern string) (string, json.RawMessage) {
+		t.Helper()
+		ceremony, options := b.begin(pattern)
+		var o struct {
+			PublicKey struct {
+				Challenge string
+				User      struct{ ID string }
+			}
+		}
+		if err := json.Unmarshal(options, &o); err != nil || o.PublicKey.Challenge == "" {
+			t.Fatalf("the options do not read: %s", options)
+		}
+		secrets = append(secrets, ceremony, o.PublicKey.Challenge, o.PublicKey.User.ID)
+		return ceremony, options
+	}
+	secrets = append(secrets, b.subject())
+	pass := passkeytest.New(t, appHost, appOrigin)
+	for _, raw := range [][]byte{pass.ID, pass.PublicKey(t)} {
+		secrets = append(secrets, base64.RawURLEncoding.EncodeToString(raw), base64.StdEncoding.EncodeToString(raw), hex.EncodeToString(raw))
+	}
+	ceremony, options := begin(b, memberhttp.PasskeyBeginPath)
+	b.want(memberhttp.PasskeyFinishPath, `{"ceremony":"`+ceremony, 400, errorIs("bad_request"))
+	b.want(memberhttp.PasskeyFinishPath, finishing(ceremony, pass.Create(t, options)), 200, added)
+	ceremony, options = begin(b, memberhttp.PasskeyBeginPath)
+	b.want(memberhttp.PasskeyFinishPath, finishing(ceremony, pass.Create(t, options)), 400, errorIs("passkey_failed"))
+	ceremony, options = begin(b, memberhttp.PasskeySignInBeginPath)
+	b.want(memberhttp.PasskeySignInFinishPath, finishing(ceremony, pass.Get(t, options)), 200, signedIn)
+	keep(b)
+	elsewhere := *pass
+	elsewhere.Origin = "https://" + email[:strings.Index(email, "@")] + ".example.test"
+	ceremony, options = begin(b, memberhttp.PasskeySignInBeginPath)
+	b.want(memberhttp.PasskeySignInFinishPath, finishing(ceremony, elsewhere.Get(t, options)), 401, errorIs("passkey_refused"))
+
 	b.want(memberhttp.SignOutPath, `{}`, 204, "")
 	b.cookies[memberhttp.MemberCookie] = token + "A"
 	b.want(memberhttp.StatePath, "", 200, stateIs(true, false))
@@ -516,6 +574,9 @@ func TestLogScanTheMemberApp(t *testing.T) {
 
 	text := strings.ToLower(out.String())
 	for _, line := range []string{`msg="sign-in code sent"`, `msg="member signed in"`, `msg="sign-in key created"`, `msg="member app mounted"`,
+		`msg="member passkey added"`, `msg="member passkey not added" reason=bad_request`, `msg="member passkey not added" reason=passkey_failed`,
+		`route="post /v1/sign-in/passkey/begin" status=200`, `route="post /v1/sign-in/passkey/finish" status=200`,
+		`route="post /v1/member/passkey/begin" status=200`, `route="post /v1/member/passkey/finish" status=200`, "reason=passkey_refused",
 		`route="post /v1/sign-in/verify" status=200`,
 		"reason=sign_in_closed", "reason=not_ready", "reason=bad_address", "reason=bad_request", "reason=code_wrong", "reason=code_spent",
 		"reason=code_gone", "reason=too_many_requests", "reason=busy", "reason=unavailable"} {
@@ -624,7 +685,7 @@ func TestNoSupplierOnTheMemberPath(t *testing.T) {
 		}
 	}
 	read := 0
-	for _, dir := range []string{"identity", "identity/member", "storage/member", "transport/member", "transport/surface"} {
+	for _, dir := range []string{"identity", "identity/member", "identity/passkey", "storage/member", "transport/member", "transport/surface"} {
 		files, err := filepath.Glob(filepath.Join("..", "..", dir, "*.go"))
 		if err != nil {
 			t.Fatal(err)

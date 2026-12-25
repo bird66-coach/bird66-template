@@ -39,6 +39,14 @@ var (
 	ErrStore        = errors.New("member: the store failed")
 )
 
+// The least a passkey's identifier may be and the most its key may be, in bytes, as the
+// table's CHECKs have them. The library that reads a passkey holds the identifier to the
+// most it may be.
+const (
+	MinPasskeyID  = 16
+	MaxPasskeyKey = 1024
+)
+
 // Passkey is one passkey as it is stored: there is no sign count, name or date.
 type Passkey struct {
 	ID             []byte

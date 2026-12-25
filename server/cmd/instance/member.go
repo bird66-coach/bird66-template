@@ -23,7 +23,7 @@ func newMembers(cfg config.Config, pools *roles.Pools, secrets secret.Secrets, s
 		return nil, nil
 	}
 	return member.New(storemember.New(pools.DB(roles.Identity), secrets), send, member.Settings{
-		Origin: cfg.App.Origin, Ready: ready, Log: log, Now: now,
+		Origin: cfg.App.Origin, RPID: cfg.App.RPID, Ready: ready, Log: log, Now: now,
 		Open: func() bool {
 			may, _ := served.MayServe(relayParty(cfg))
 			return may

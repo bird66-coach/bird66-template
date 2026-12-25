@@ -20,6 +20,7 @@ import (
 
 const (
 	origin = "https://app.example.test"
+	host   = "app.example.test"
 	alice  = "alice@example.test"
 	ip     = "192.0.2.1"
 )
@@ -49,7 +50,7 @@ func open(t *testing.T) *world {
 		log:   &bytes.Buffer{}, now: time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC),
 	}
 	s, err := New(w.store, w.sender, Settings{
-		Origin: origin, Ready: func() error { return nil }, Open: func() bool { return true },
+		Origin: origin, RPID: host, Ready: func() error { return nil }, Open: func() bool { return true },
 		Log: slog.New(slog.NewTextHandler(w.log, nil)), Now: w.clock,
 	})
 	if err != nil {

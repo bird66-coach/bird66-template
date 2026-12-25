@@ -3,6 +3,7 @@ package identity
 import (
 	"regexp"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -16,10 +17,22 @@ func TestTheForms(t *testing.T) {
 		if err != nil || !regexp.MustCompile(`^[a-z2-7]{26}$`).MatchString(id) || seen[id] {
 			t.Fatalf("NewID = %q, %v", id, err)
 		}
+		if !IsID(id) {
+			t.Errorf("IsID(%q) is false", id)
+		}
 		seen[id] = true
 		code, err := Digits(6)
 		if err != nil || !regexp.MustCompile(`^[0-9]{6}$`).MatchString(code) {
 			t.Fatalf("Digits = %q, %v", code, err)
+		}
+	}
+}
+
+func TestWhatIsNoIdentifier(t *testing.T) {
+	good := strings.Repeat("a", 26)
+	for _, bad := range []string{"", good[1:], good + "a", good + "\n", "\n" + good, strings.ToUpper(good), good[1:] + "1", good[1:] + "\x00", good[2:] + "é"} {
+		if IsID(bad) {
+			t.Errorf("IsID(%q) is true", bad)
 		}
 	}
 }

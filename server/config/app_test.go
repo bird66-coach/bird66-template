@@ -13,23 +13,23 @@ func TestTheAppOrigin(t *testing.T) {
 	if err != nil || c.App.Enabled() {
 		t.Fatalf("unset: %+v, %v; want no app and no error", c.App, err)
 	}
-	for v, want := range map[string][2]string{
-		"https://App.Example.test/":      {"https://app.example.test", "app.example.test"},
-		"https://app.example.test:443":   {"https://app.example.test", "app.example.test"},
-		"https://app.example.test:8443":  {"https://app.example.test:8443", "app.example.test:8443"},
-		"http://localhost:8080":          {"http://localhost:8080", "localhost:8080"},
-		"http://app.localhost:8080":      {"http://app.localhost:8080", "app.localhost:8080"},
-		"http://one.app.localhost:80":    {"http://one.app.localhost", "one.app.localhost"},
-		"https://app.localhost":          {"https://app.localhost", "app.localhost"},
-		"https://xconsole.example.test":  {"https://xconsole.example.test", "xconsole.example.test"},
-		"https://a.console.example.test": {"https://a.console.example.test", "a.console.example.test"},
+	for v, want := range map[string][3]string{
+		"https://App.Example.test/":      {"https://app.example.test", "app.example.test", "app.example.test"},
+		"https://app.example.test:443":   {"https://app.example.test", "app.example.test", "app.example.test"},
+		"https://app.example.test:8443":  {"https://app.example.test:8443", "app.example.test:8443", "app.example.test"},
+		"http://localhost:8080":          {"http://localhost:8080", "localhost:8080", "localhost"},
+		"http://app.localhost:8080":      {"http://app.localhost:8080", "app.localhost:8080", "app.localhost"},
+		"http://one.app.localhost:80":    {"http://one.app.localhost", "one.app.localhost", "one.app.localhost"},
+		"https://app.localhost":          {"https://app.localhost", "app.localhost", "app.localhost"},
+		"https://xconsole.example.test":  {"https://xconsole.example.test", "xconsole.example.test", "xconsole.example.test"},
+		"https://a.console.example.test": {"https://a.console.example.test", "a.console.example.test", "a.console.example.test"},
 	} {
 		c, err := loadEnv(app(v))
 		if err != nil {
 			t.Errorf("%s refused: %v", v, err)
 			continue
 		}
-		if got := [2]string{c.App.Origin, c.App.Host}; got != want {
+		if got := [3]string{c.App.Origin, c.App.Host, c.App.RPID}; got != want {
 			t.Errorf("%s: got %q, want %q", v, got, want)
 		}
 	}

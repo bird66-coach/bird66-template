@@ -231,6 +231,9 @@ type AppConfig struct {
 	// Host is the origin's host and port, as a request names it.
 	Host string
 
+	// RPID is the origin's host without its port: the relying-party ID of members' passkeys.
+	RPID string
+
 	// ClientIPHeader names the one header in which the host's proxy gives a client's
 	// address. Empty, the connection's own address is used.
 	ClientIPHeader string
@@ -512,7 +515,7 @@ var variables = []variable{
 		if !ok || name == c.Console.RPID {
 			return ErrInvalid
 		}
-		c.App.Origin, c.App.Host = origin, host
+		c.App.Origin, c.App.Host, c.App.RPID = origin, host, name
 		return nil
 	}},
 	{name: "INSTANCE_CLIENT_IP_HEADER", apply: func(c *Config, v string) error {
