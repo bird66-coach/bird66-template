@@ -55,6 +55,8 @@ After signing in with a code a member is offered a passkey, and can add up to te
 
 Sign-in is open only while the served revision holds a complete record of the mail relay's terms (the console's **Vendors and processors** tab). Until then no code can be asked for, and the page says so. A member who has a passkey can still use it.
 
+The instance can also be the identity provider for other platforms, over OpenID Connect: a platform the operator registers in the console's **Sign-in and hosts** tab sends its members to the app to sign in. And members can sign in with one identity provider the operator already runs. Each works only while the served revision holds complete terms for its host, and the instance calls that provider and the hosts its discovery document names, and no other new host. `docs/setup-guide.md` walks both.
+
 The limits on codes, attempts and new members are kept in memory, and a restart forgets them. They count by address and by the client's internet address, which is never logged or stored. Behind a proxy, set `INSTANCE_CLIENT_IP_HEADER` to the header in which that proxy gives the client's address: without it every visitor counts as one. Set it only to a header the proxy writes itself, since a client can send any header.
 
 Locally, run the instance with the console on `http://localhost:<port>` and `INSTANCE_APP_ORIGIN=http://app.localhost:<port>`, the same port, and open both in Chromium or Firefox. A passkey works on `http://app.localhost:<port>` in Chromium. Cookies ignore ports, so `localhost` on another port would share the console's.

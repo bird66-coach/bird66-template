@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount, tick } from 'svelte';
-  import { askCode, Refused, signInWithPasskey, verifyCode } from './api';
+  import { askCode, Refused, signInWithPasskey, toProvider, verifyCode } from './api';
   import copy from './copy.json';
   import { supported } from '../passkey/passkey';
   import { wordsFor } from './words';
@@ -10,7 +10,18 @@
     onCode,
     onPasskey,
     announce,
-  }: { open: boolean; onCode: () => void; onPasskey: () => Promise<void>; announce: boolean } = $props();
+    provider,
+    came = '',
+    within = false,
+  }: {
+    open: boolean;
+    onCode: () => void;
+    onPasskey: () => Promise<void>;
+    announce: boolean;
+    provider: string; // the operator's own provider, by name, or empty
+    came?: string; // what became of a sign-in through it
+    within?: boolean; // the door stands in another page, under its heading
+  } = $props();
 
   const LENGTH = 6;
   const AGAIN_AFTER_MS = 30_000;
@@ -36,6 +47,8 @@
     failed: copy['sign_in.failed'],
     usePasskey: copy['passkey.sign_in'],
     emailClosed: copy['passkey.email_closed'],
+    goProvider: copy['provider.go'],
+    providerEmailClosed: copy['provider.email_closed'],
   };
 
   let step = $state<'email' | 'code'>('email');
@@ -46,6 +59,8 @@
   let problem = $state('');
   let badAddress = $state(false); // the problem is the address itself
   let passkeyProblem = $state('');
+  // svelte-ignore state_referenced_locally
+  let providerProblem = $state(came); // the door is made anew at each return
   let spent = $state(false); // the code can no longer sign in: only a new one is offered
   let mayAskAgain = $state(false);
 
@@ -53,6 +68,7 @@
   let emailField = $state<HTMLInputElement>();
   let againButton = $state<HTMLButtonElement>();
   let passkeyButton = $state<HTMLButtonElement>();
+  let providerButton = $state<HTMLButtonElement>();
   const fields = $state<(HTMLInputElement | undefined)[]>([]);
 
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -64,6 +80,8 @@
   });
 
   const focusDigit = (i: number) => fields[Math.min(i, LENGTH - 1)]?.focus();
+
+  const named = (text: string) => text.replace('{provider}', () => provider);
 
   const digitLabel = (i: number) => t.digit.replace('{n}', String(i + 1));
 
@@ -77,6 +95,7 @@
     busy = true;
     problem = '';
     passkeyProblem = '';
+    providerProblem = '';
     badAddress = false;
     sent = '';
     let asked = false;
@@ -90,7 +109,7 @@
       clearTimeout(timer);
       timer = setTimeout(() => (mayAskAgain = true), AGAIN_AFTER_MS);
     } catch (err) {
-      problem = wordsFor(err);
+      problem = wordsFor(err, provider);
       badAddress = err instanceof Refused && err.code === 'bad_address';
     }
     busy = false;
@@ -136,6 +155,7 @@
     busy = true;
     problem = '';
     passkeyProblem = '';
+    providerProblem = '';
     badAddress = false;
     try {
       await signInWithPasskey();
@@ -147,6 +167,24 @@
     busy = false;
     await tick();
     passkeyButton?.focus();
+  }
+
+  // away goes to the operator's provider. The page is left, so only a refusal comes back here.
+  async function away() {
+    busy = true;
+    problem = '';
+    passkeyProblem = '';
+    providerProblem = '';
+    badAddress = false;
+    try {
+      await toProvider();
+      return;
+    } catch (err) {
+      providerProblem = wordsFor(err, provider);
+    }
+    busy = false;
+    await tick();
+    providerButton?.focus();
   }
 
   function another() {
@@ -200,9 +238,9 @@
   }
 </script>
 
-<main>
+<svelte:element this={within ? 'section' : 'main'} class="door">
   {#if step === 'email'}
-    <h1 bind:this={heading} tabindex="-1">{t.heading}</h1>
+    <svelte:element this={within ? 'h2' : 'h1'} class="title" bind:this={heading} tabindex="-1">{t.heading}</svelte:element>
     {#if open}
       <p>{t.intro}</p>
       <form novalidate onsubmit={send}>
@@ -222,7 +260,7 @@
         <button class="primary" disabled={busy} type="submit">{t.send}</button>
       </form>
     {:else}
-      <p>{supported() ? t.emailClosed : t.closed}</p>
+      <p>{provider ? named(t.providerEmailClosed) : supported() ? t.emailClosed : t.closed}</p>
     {/if}
     {#if supported()}
       <div class="passkey">
@@ -231,8 +269,16 @@
         <p class="problem" role="status">{passkeyProblem}</p>
       </div>
     {/if}
+    {#if provider}
+      <div class="passkey">
+        <button class="secondary" disabled={busy} bind:this={providerButton} onclick={away}>{named(t.goProvider)}</button>
+        <p class="problem" role="status">{providerProblem}</p>
+      </div>
+    {:else if came}
+      <p class="problem" role="status">{came}</p>
+    {/if}
   {:else}
-    <h1>{t.codeHeading}</h1>
+    <svelte:element this={within ? 'h2' : 'h1'} class="title">{t.codeHeading}</svelte:element>
     <p class="sent" role="status">{sent}</p>
     <form novalidate onsubmit={verify}>
       <fieldset disabled={spent} aria-describedby="problem">
@@ -268,10 +314,10 @@
     <button class="text" disabled={busy} onclick={another}>{t.other}</button>
     <p class="note">{t.share}</p>
   {/if}
-</main>
+</svelte:element>
 
 <style>
-  main {
+  .door {
     max-width: 28rem;
     margin: 0 auto;
     padding: var(--space-8) var(--space-4);
@@ -279,7 +325,7 @@
     flex-direction: column;
     gap: var(--space-4);
   }
-  h1 {
+  .title {
     margin: 0;
     font-family: var(--type-h4-font-family);
     font-size: var(--type-h4-font-size);
@@ -287,6 +333,7 @@
     line-height: var(--type-h4-line-height);
     color: var(--fg-1);
     outline: none;
+    overflow-wrap: anywhere;
   }
   p {
     margin: 0;

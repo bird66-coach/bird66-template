@@ -4,13 +4,16 @@
   import copy from './copy.json';
   import { wordsFor } from './words';
 
-  let { onDone, onSignedOut }: { onDone: () => void; onSignedOut: () => void } = $props();
+  // hasEmail is whether the sign-in was by an emailed code: a member who came by the
+  // operator's provider has no address here, and the passkey is under none.
+  let { onDone, onSignedOut, hasEmail }: { onDone: () => void; onSignedOut: () => void; hasEmail: boolean } = $props();
 
   // Every word this component shows is a row of copy.json.
   const t = {
     heading: copy['passkey.heading'],
     explain: copy['passkey.explain'],
     kept: copy['passkey.kept'],
+    keptNoEmail: copy['passkey.kept_no_email'],
     ownDevice: copy['passkey.own_device'],
     add: copy['passkey.add'],
     notNow: copy['passkey.not_now'],
@@ -63,7 +66,7 @@
   {:else}
     <h1 bind:this={heading} tabindex="-1">{t.heading}</h1>
     <p>{t.explain}</p>
-    <p>{t.kept}</p>
+    <p>{hasEmail ? t.kept : t.keptNoEmail}</p>
     <p>{t.ownDevice}</p>
     <p class="problem" role="status">{problem}</p>
     {#if !over}

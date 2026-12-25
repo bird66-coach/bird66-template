@@ -50,8 +50,9 @@ export type Finding = { field: string; label: string; passage: string; rule: str
 // what they found, or not of the field's shape, with the field and the reason word. A save
 // that is unchanged stored nothing, since the draft holds the same already. An upload that is
 // stored says how many pages held no text; one there is no room for, its size and the room.
+// A new platform and a new secret are answered with the secret, once.
 export type Saved =
-  | { kind: 'saved'; unchanged: boolean; empty_pages?: number }
+  | { kind: 'saved'; unchanged: boolean; empty_pages?: number; client_id?: string; secret?: string }
   | { kind: 'refused'; findings: Finding[]; more: number }
   | { kind: 'invalid'; field: string; reason: string; row?: number; size?: number; room?: number };
 
@@ -144,6 +145,31 @@ export type Processors = {
   limits: { records: number; name: number; terms_version: number };
 };
 
+// A host that members' data can reach through a platform or the provider.
+export type PartyHost = { host: string; draft: MayServe; served: MayServe };
+export type Platform = { client_id: string; name: string; addresses: string[]; served: boolean; hosts: PartyHost[] };
+export type KeyName = 'id_token' | 'sign_in_token';
+
+// The Sign-in and hosts tab's read. app_origin is empty where there is no app, and then the
+// rest is empty too. document is about the provider that is served.
+export type Hosts = {
+  revision_id: string;
+  app_origin: string;
+  platforms: Platform[];
+  provider: {
+    issuer: string;
+    client_id: string;
+    served: boolean;
+    host: PartyHost;
+    document: { asked: boolean; answered: boolean; hosts: string[] };
+  } | null;
+  give: { discovery: string; authorize: string; token: string; userinfo: string };
+  return_address: string;
+  secret_set: boolean;
+  keys: { key: KeyName; since: string; until: string }[];
+  limits: { platforms: number; addresses: number };
+};
+
 export type Revision = {
   revision_id: string;
   author: string;
@@ -210,7 +236,7 @@ export const markets = () => call<Markets>('GET', '/v1/console/markets');
 
 async function save(path: string, body: unknown): Promise<Saved> {
   try {
-    return { ...(await call<{ unchanged: boolean; empty_pages?: number }>('POST', path, body)), kind: 'saved' };
+    return { ...(await call<{ unchanged: boolean }>('POST', path, body)), kind: 'saved' };
   } catch (err) {
     if (err instanceof Refused && (err.code === 'refused' || err.code === 'invalid')) {
       return { ...(err.body as object), kind: err.code } as Saved;
@@ -277,6 +303,30 @@ export const saveProcessor = (
   party: { role: string; vendor: string; host: string },
   record: ProcessorRecord | null,
 ) => save('/v1/console/processors', { parent, field: 'processor_terms', value: { ...party, record } });
+
+export const hosts = () => call<Hosts>('GET', '/v1/console/hosts');
+
+// savePlatform does one act on one platform of the draft.
+export const savePlatform = (
+  parent: string,
+  act: 'add' | 'change' | 'new_secret' | 'remove',
+  client_id: string,
+  name = '',
+  addresses: string[] = [],
+) => save('/v1/console/hosts', { parent, field: 'oidc_clients', value: { act, client_id, name, addresses } });
+
+// saveProvider sets the operator's own identity provider, or with null takes it away.
+export const saveProvider = (parent: string, to: { issuer: string; client_id: string } | null) =>
+  save('/v1/console/hosts', {
+    parent,
+    field: 'federation',
+    value: { act: to ? 'set' : 'remove', issuer: to?.issuer ?? '', client_id: to?.client_id ?? '' },
+  });
+
+// turnKey makes a new key, or stops accepting the one before it. It takes effect at once.
+export const turnKey = (act: 'rotate' | 'retire', key: KeyName) =>
+  call<unknown>('POST', '/v1/console/keys/' + act, { key });
+
 export const standing = () => call<Standing>('GET', '/v1/console/publish');
 export const revisions = () => call<{ revisions: Revision[]; older: number }>('GET', '/v1/console/revisions');
 export const exportPath = '/v1/console/revisions/export';

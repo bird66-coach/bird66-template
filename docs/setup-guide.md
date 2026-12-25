@@ -165,7 +165,7 @@ Its variables:
 
 The instance does not start while a variable whose name begins `INSTANCE_` is set and is not one it reads: its log names the variable, and you remove it or correct its spelling. This also happens when you go back to an older version after setting a variable that only the newer one reads.
 
-`INSTANCE_MAIL_PORT` and `INSTANCE_MAIL_TLS` are not set: they keep their defaults, `587` and `starttls`. Set them on the instance if your relay uses implicit TLS on another port. The three `INSTANCE_GITHUB_` variables come later, in "Connect GitHub". Every other variable the instance reads keeps its default; the README's "Configuration" lists them.
+`INSTANCE_MAIL_PORT` and `INSTANCE_MAIL_TLS` are not set: they keep their defaults, `587` and `starttls`. Set them on the instance if your relay uses implicit TLS on another port. The three `INSTANCE_GITHUB_` variables come later, in "Connect GitHub". `INSTANCE_FEDERATION_CLIENT_SECRET` comes later too, in "Sign-in with your own identity provider". Every other variable the instance reads keeps its default; the README's "Configuration" lists them.
 
 ### Connect the repository and deploy
 
@@ -278,6 +278,41 @@ A push made by a member of your repository who has no linked Railway account is 
 **The app's origin.** The member app has an origin of its own, for the app alone, and never the console's host: the instance does not start when the two host names are the same. Add a second domain to the instance's service, serving port 8080 like the first (networking/domains/working-with-domains), then set `INSTANCE_APP_ORIGIN` to it, `https://app.<your domain>`, and apply. Members' codes go out through the mail relay you gave for the console. The app says that sign-in by email is not open until you have recorded the relay's terms under **Vendors and processors** in the console and a published revision that holds them is served. Choose the app's address before members use it: a sign-in belongs to one origin, so moving the app to another signs everybody out.
 
 **Members' passkeys.** After signing in with a code a member can add a passkey, and sign in with it from then on. A member's passkey belongs to the app's exact address, as yours belongs to the console's. If you move the app to another address, no passkey your members have works there: they sign in with a code and add a new one. The old ones still count towards the ten a member can have, and nobody can take one off in the app, so a member who has ten goes on with codes.
+
+## Sign-in for another platform
+
+A course platform or a community that can sign its people in through an OpenID Connect provider can use this instance as that provider. Its members come to your app, sign in there, say yes once, and go back signed in to the platform. The app's origin must be set first.
+
+1. In the platform's sign-in settings, find the return address it gives. It may call it a redirect or callback address. It starts with `https`.
+2. In the console, open **Sign-in and hosts**. Under **Platforms that sign members in through this instance**, give the name members will see and the return address, one on each line if there are several, exactly as the platform gives them. Press **save draft and make a secret**.
+3. Copy the client secret now. It is shown once, and the instance keeps only its hash. If you lose it, make a new one on the same tab: the old one works until the draft is published and passes.
+4. Open **Vendors and processors** and record the terms of each host the platform's return addresses name, in every market you serve. Until complete terms are published, the platform can sign nobody in, and the tab says which host is missing them.
+5. Publish, and wait until the revision passes and is served.
+6. Give the platform the client identifier, the client secret and the four addresses the tab lists: discovery, authorization, token and user information. Many platforms need only the discovery address and read the others from it.
+7. Sign in through the platform once yourself, as a member would.
+
+The platform must send PKCE with the method S256. One that cannot is refused. It receives an identifier for the member that is its own, so that two platforms cannot match their members by it, and the member's email address only when the platform asks for it and the member leaves that ticked.
+
+**The signing keys.** The same tab has the key that signs what platforms receive, and the key that keeps members signed in. **Make a new key** takes effect at once, with no draft. The old key is still accepted for a day for platforms and for thirty days for members, so nobody has to do anything. **Stop accepting the old key now** is for a key that somebody may have seen. For the members' key it signs out everybody who signed in before the new key was made.
+
+## Sign-in with your own identity provider
+
+If you already run an identity provider that speaks OpenID Connect, your members can sign in to the app with it, beside the emailed code.
+
+1. In the console, open **Sign-in and hosts** and copy the return address under **Your own identity provider**.
+2. At the provider, register an application of the web kind with that return address. It gives you a client identifier and, usually, a client secret.
+3. If it gave you a secret, set `INSTANCE_FEDERATION_CLIENT_SECRET` to it on the instance and apply:
+
+   | Variable | Value | What it is |
+   |---|---|---|
+   | `INSTANCE_FEDERATION_CLIENT_SECRET` | yours: the client secret your identity provider gives you | What proves the instance to your provider. The console says whether it is set and never shows it. Without it the provider is asked with PKCE alone. |
+
+4. On the same tab, give the issuer, which is the provider's address exactly as its discovery document gives it, and the client identifier, and save the draft.
+5. Open **Vendors and processors** and record the terms of the provider's host, in every market you serve.
+6. Publish, and wait until the revision passes and is served. The tab then says whether the provider answered, and which other hosts its discovery document has the instance call.
+7. Sign in to the app with it once yourself.
+
+An account is matched by the provider's own identifier for the person and never by email address. Somebody who already signs in here with a code cannot move to the provider: when it gives the same address as verified, the app refuses and says to sign in with a code. When it gives no verified address, the instance cannot tell, and that person gets a second account. A new issuer is a new provider: members who came through the old one get a new account. If you remove the provider, a member who has no passkey and only ever came through it cannot come back to that account.
 
 ## Connect GitHub
 

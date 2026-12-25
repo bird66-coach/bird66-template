@@ -1,62 +1,103 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { fetchState, type State } from './api';
+  import { fetchState, fetchWaiting, type State, type Waiting } from './api';
+  import { arrival } from './arrival';
+  import Continue from './Continue.svelte';
   import Door from './Door.svelte';
   import Home from './Home.svelte';
   import Offer from './Offer.svelte';
+  import Return from './Return.svelte';
   import copy from './copy.json';
   import { supported } from '../passkey/passkey';
+  import { wordsFor } from './words';
 
   // Every word this component shows is a row of copy.json.
   const t = { loading: copy['app.loading'], unreachable: copy['app.unreachable'] };
 
-  let current = $state<State | null>(null);
-  let unreachable = $state(false);
-  let left = $state(false); // whoever is here has just signed out
-  let offering = $state(false); // a code has just signed them in, and a passkey is offered
+  // A platform sends its members to this address, and then the page is about that alone.
+  const continuing = location.pathname === '/continue';
 
-  async function refresh() {
+  let current = $state<State | null>(null);
+  let waiting = $state<Waiting>({ waiting: false });
+  let unreachable = $state(false);
+  let returning = $state(arrival !== null); // back from the operator's provider
+  let came = $state(''); // what became of that sign-in, when it was refused
+  let left = $state(false); // whoever is here has just signed out
+  let offering = $state<'' | 'email' | 'provider'>(''); // how they have just signed in, while a passkey is offered
+
+  // refresh asks who is here, and, when a sign-in may have a platform's request to answer,
+  // for that.
+  async function refresh(ask = continuing) {
     try {
+      const held: Waiting = ask ? await fetchWaiting() : { waiting: false };
       current = await fetchState();
+      waiting = held;
       unreachable = false;
     } catch {
       unreachable = true;
     }
   }
+  const signedIn = () => refresh(true);
 
-  // signedInByCode offers a passkey first. Only this page remembers it: a reload goes on.
-  function signedInByCode() {
-    offering = supported();
-    if (!offering) void refresh();
+  // offer offers a passkey first, after a code and after the operator's provider. Only this
+  // page remembers it: a reload goes on.
+  async function offer(by: 'email' | 'provider') {
+    returning = false;
+    if (supported()) offering = by;
+    else await signedIn();
   }
 
-  // offered goes on to the signed-in view, once the instance has said who is here: the door
-  // does not show in between.
+  // offered goes on, once the instance has said who is here: the door does not show in
+  // between.
   async function offered() {
-    await refresh();
-    offering = false;
+    await signedIn();
+    offering = '';
+  }
+
+  // refused goes on to the door, with the platform's request if one still waits.
+  async function refused(err: unknown) {
+    await refresh(true);
+    came = wordsFor(err, current?.provider);
+    returning = false;
   }
 
   function signedOut() {
     left = true;
-    offering = false;
+    offering = '';
     void refresh();
   }
 
-  onMount(refresh);
+  onMount(() => {
+    if (!returning) void refresh();
+    // A page the browser kept while another one was open is as it was left: ask again.
+    const back = (event: PageTransitionEvent) => event.persisted && location.reload();
+    addEventListener('pageshow', back);
+    return () => removeEventListener('pageshow', back);
+  });
 </script>
 
 <div class="ground-light app">
-  {#if unreachable}
+  {#if returning && arrival}
+    <Return {arrival} onDone={() => offer('provider')} onRefused={refused} />
+  {:else if offering}
+    <Offer onDone={offered} onSignedOut={signedOut} hasEmail={offering === 'email'} />
+  {:else if unreachable}
     <p class="notice" role="status">{t.unreachable}</p>
   {:else if current === null}
     <p class="notice" role="status">{t.loading}</p>
-  {:else if offering}
-    <Offer onDone={offered} onSignedOut={signedOut} />
+  {:else if continuing || waiting.waiting}
+    <Continue {current} {waiting} {came} onCode={() => offer('email')} onSignedIn={signedIn} />
   {:else if current.signed_in}
     <Home onSignedOut={signedOut} />
   {:else}
-    <Door open={current.open} onCode={signedInByCode} onPasskey={refresh} announce={left} />
+    <Door
+      open={current.open}
+      provider={current.provider}
+      {came}
+      onCode={() => offer('email')}
+      onPasskey={signedIn}
+      announce={left || came !== ''}
+    />
   {/if}
 </div>
 

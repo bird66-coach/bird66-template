@@ -15,11 +15,23 @@ const words: Record<string, string> = {
   passkey_failed: copy['passkey.not_added'],
   passkey_stale: copy['passkey.stale'],
   passkey_full: copy['passkey.full'],
+  continue_gone: copy['continue.none'],
+  provider_refused: copy['provider.refused'],
+  provider_closed: copy['provider.refused'],
+  provider_taken: copy['provider.taken'],
   not_ready: copy['app.unreachable'],
   unavailable: copy['app.unreachable'],
 };
 
-// wordsFor is what the page says of a call that failed.
-export function wordsFor(err: unknown): string {
+// wordsFor is what the page says of a call that failed. provider is the name of the operator's
+// own provider, when people may sign in with it.
+export function wordsFor(err: unknown, provider = ''): string {
+  const code = err instanceof Refused ? err.code : '';
+  if (code === 'provider_unavailable') {
+    return provider ? copy['provider.unavailable'].replace('{provider}', () => provider) : copy['provider.refused'];
+  }
+  if (code === 'sign_in_closed' && provider) {
+    return copy['provider.email_closed'].replace('{provider}', () => provider);
+  }
   return (err instanceof Refused && words[err.code]) || copy['sign_in.failed'];
 }
