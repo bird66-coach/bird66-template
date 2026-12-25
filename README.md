@@ -51,11 +51,13 @@ Locally, run the instance with `INSTANCE_CONSOLE_ORIGIN=http://localhost:<port>`
 
 Members sign in on the app's own origin, `INSTANCE_APP_ORIGIN`, which is never the console's host. With it unset no member route is mounted, and the instance logs `member app not configured`. A member gives an email address and gets a six-digit code through the operator's relay. The code works once, for ten minutes, in the browser that asked for it, and five wrong tries spend it. The first sign-in makes the member's row in the instance's own database. A member stays signed in on that browser for thirty days, or until they sign out.
 
-Sign-in is open only while the served revision holds a complete record of the mail relay's terms (the console's **Vendors and processors** tab). Until then the page says that sign-in is not open here yet.
+After signing in with a code a member is offered a passkey, and can add up to ten. A passkey signs in with no email. It belongs to the app's exact host, and the console refuses it, as the app refuses the operator's. The instance stores the passkey's identifier and public key; its challenges are held in memory only.
+
+Sign-in is open only while the served revision holds a complete record of the mail relay's terms (the console's **Vendors and processors** tab). Until then no code can be asked for, and the page says so. A member who has a passkey can still use it.
 
 The limits on codes, attempts and new members are kept in memory, and a restart forgets them. They count by address and by the client's internet address, which is never logged or stored. Behind a proxy, set `INSTANCE_CLIENT_IP_HEADER` to the header in which that proxy gives the client's address: without it every visitor counts as one. Set it only to a header the proxy writes itself, since a client can send any header.
 
-Locally, run the instance with the console on `http://localhost:<port>` and `INSTANCE_APP_ORIGIN=http://app.localhost:<port>`, the same port, and open both in Chromium or Firefox. Cookies ignore ports, so `localhost` on another port would share the console's.
+Locally, run the instance with the console on `http://localhost:<port>` and `INSTANCE_APP_ORIGIN=http://app.localhost:<port>`, the same port, and open both in Chromium or Firefox. A passkey works on `http://app.localhost:<port>` in Chromium. Cookies ignore ports, so `localhost` on another port would share the console's.
 
 ## Test
 

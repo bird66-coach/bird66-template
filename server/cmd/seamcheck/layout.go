@@ -926,6 +926,11 @@ var routes = []string{
 	"POST /v1/sign-in/code",
 	"POST /v1/sign-in/verify",
 	"POST /v1/sign-out",
+	// A member's passkeys: used at the door, and added by a signed-in member.
+	"POST /v1/sign-in/passkey/begin",
+	"POST /v1/sign-in/passkey/finish",
+	"POST /v1/member/passkey/begin",
+	"POST /v1/member/passkey/finish",
 	// The served theme's stylesheet, which the member surfaces link.
 	"GET /v1/theme.css",
 }
@@ -1034,8 +1039,22 @@ func checkRoutes(t *sourceTree) []failure {
 func checkNoStoreConstruction(t *sourceTree) []failure {
 	var out []failure
 	for _, f := range t.files {
+		if f.isTest() {
+			continue
+		}
+		// The software passkey is for tests alone, in every tree: what is under cmd is what
+		// becomes the binary, and storage is read here for this alone.
+		for _, imp := range f.imports() {
+			if rel, ok := t.modulePackage(imp); ok && rel == "identity/passkey/passkeytest" {
+				out = append(out, failure{
+					assertion: nameStores,
+					pos:       f.pos(f.ast),
+					detail:    fmt.Sprintf("%s imports the software passkey, which is for tests alone", f.rel),
+				})
+			}
+		}
 		n := graphNode(node(f.rel))
-		if f.isTest() || n == "storage" {
+		if n == "storage" {
 			continue
 		}
 		names := importNames(f)

@@ -210,7 +210,7 @@ func memberToken(t *testing.T) string {
 	t.Helper()
 	mails := make(chan string, 1)
 	members, err := member.New(membertest.New(), func(_ context.Context, _, _, body string) error { mails <- body; return nil }, member.Settings{
-		Origin: "https://app.example.test", Ready: func() error { return nil }, Open: func() bool { return true }, Log: slog.New(slog.DiscardHandler),
+		Origin: "https://app.example.test", RPID: "app.example.test", Ready: func() error { return nil }, Open: func() bool { return true }, Log: slog.New(slog.DiscardHandler),
 	})
 	if err != nil {
 		t.Fatal(err)

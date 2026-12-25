@@ -450,6 +450,8 @@ var grants = []grantRow{
 	{roles.Identity, "INSERT", onTable, "operator_credential", nil},
 	{roles.Identity, "SELECT", onTable, "member", nil},
 	{roles.Identity, "INSERT", onTable, "member", nil},
+	{roles.Identity, "SELECT", onTable, "member_credential", nil},
+	{roles.Identity, "INSERT", onTable, "member_credential", nil},
 	{roles.Identity, "SELECT", onTable, "sealed_key", nil},
 	{roles.Identity, "INSERT", onTable, "sealed_key", nil},
 	{roles.Export, "SELECT", onTable, memberLinkedTables, nil},

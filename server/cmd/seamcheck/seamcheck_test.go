@@ -828,10 +828,14 @@ func TestTheRouteListIsPinned(t *testing.T) {
 		"\tmux.Handle(\"POST /v1/sign-in/code\", h)",
 		"\tmux.Handle(\"POST /v1/sign-in/verify\", h)",
 		"\tmux.Handle(\"POST /v1/sign-out\", h)",
+		"\tmux.Handle(\"POST /v1/sign-in/passkey/begin\", h)",
+		"\tmux.Handle(\"POST /v1/sign-in/passkey/finish\", h)",
+		"\tmux.Handle(\"POST /v1/member/passkey/begin\", h)",
+		"\tmux.Handle(\"POST /v1/member/passkey/finish\", h)",
 		"\tmux.HandleFunc(\"GET /v1/theme.css\", nil)",
 	}
-	expect(t, "the forty-three routes, one through a constant", checkRoutes, nameRoutes, transport(listed...), 0)
-	expect(t, "a forty-fourth route", checkRoutes, nameRoutes, transport(append(listed, "\tmux.Handle(\"POST /v1/other\", h)")...), 1)
+	expect(t, "the forty-seven routes, one through a constant", checkRoutes, nameRoutes, transport(listed...), 0)
+	expect(t, "a forty-eighth route", checkRoutes, nameRoutes, transport(append(listed, "\tmux.Handle(\"POST /v1/other\", h)")...), 1)
 	expect(t, "a missing route", checkRoutes, nameRoutes, transport(listed[:len(listed)-1]...), 1)
 	renamed := append([]string{}, listed...)
 	renamed[1] = "\tmux.Handle(\"POST /v1/pointer/hide\", h)"
@@ -863,6 +867,15 @@ func TestNoPackageOutsideCmdConstructsAStore(t *testing.T) {
 		"app/planted.go": "package app\n\nimport st \"" + scratchModule + "/storage/schema\"\n\nvar _ = st.OpenPool()\n"}), 1)
 	expect(t, "app imports the test-database helper", checkNoStoreConstruction, nameStores, withFiles(clean, map[string]string{
 		"app/planted.go": "package app\n\nimport _ \"" + scratchModule + "/storage/dbtest\"\n"}), 1)
+	expect(t, "a door imports the software passkey", checkNoStoreConstruction, nameStores, withFiles(clean, map[string]string{
+		"identity/member/planted.go": "package member\n\nimport _ \"" + scratchModule + "/identity/passkey/passkeytest\"\n"}), 1)
+	expect(t, "a door's test imports the software passkey", checkNoStoreConstruction, nameStores, withFiles(clean, map[string]string{
+		"identity/member/planted_test.go": "package member\n\nimport _ \"" + scratchModule + "/identity/passkey/passkeytest\"\n"}), 0)
+	// The trees the store limb skips are read for this one import: cmd is the binary.
+	expect(t, "a command imports the software passkey", checkNoStoreConstruction, nameStores, withFiles(clean, map[string]string{
+		"cmd/instance/planted.go": "package main\n\nimport _ \"" + scratchModule + "/identity/passkey/passkeytest\"\n"}), 1)
+	expect(t, "a store imports the software passkey", checkNoStoreConstruction, nameStores, withFiles(clean, map[string]string{
+		"storage/member/planted.go": "package member\n\nimport _ \"" + scratchModule + "/identity/passkey/passkeytest\"\n"}), 1)
 
 	// The store-literal limb: a store is built only by its package's constructor, even in cmd.
 	withStore := withFiles(clean, map[string]string{

@@ -1,11 +1,11 @@
-// Package member is the members' door: the six-digit code sent to an email address, and the
-// signed token that keeps a member signed in.
+// Package member is the members' door: the six-digit code sent to an email address, the
+// passkey a member may add after it, and the signed token that keeps a member signed in.
 //
 // Codes, challenges and every count live in this process's memory and nowhere else, so a
-// restart forgets them. The member row and the key that signs the token are the only
-// records written, through the identity role's store. No answer says whether an address has
-// a member, and no log line carries an address, an internet address, a code, a token or a
-// member.
+// restart forgets them. The member row, its passkeys and the key that signs the token are
+// the only records written, through the identity role's store. No answer says whether an
+// address has a member, and no log line carries an address, an internet address, a code, a
+// passkey, a token or a member.
 package member
 
 import (
@@ -20,7 +20,10 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/go-webauthn/webauthn/webauthn"
+
 	"mentor.example/server/identity"
+	"mentor.example/server/identity/passkey"
 	storemember "mentor.example/server/storage/member"
 )
 
@@ -82,9 +85,13 @@ type Settings struct {
 	// Origin is the app's origin: the token's issuer and its audience.
 	Origin string
 
+	// RPID is that origin's host without its port: the relying-party ID of a member's
+	// passkeys, which work on this one host.
+	RPID string
+
 	// Ready is the instance's readiness, and Open whether the mail relay may serve members
-	// (AD-16). Both are asked at every request that signs in, so a record withdrawn stops
-	// sign-in at once.
+	// (AD-16). Both are asked at every request that signs in by code, so a record withdrawn
+	// stops that at once. A passkey needs no relay, and asks Ready alone.
 	Ready func() error
 	Open  func() bool
 
@@ -94,13 +101,17 @@ type Settings struct {
 	Now func() time.Time
 }
 
-// store is the identity role's store over the member row and the sign-in keys.
+// store is the identity role's store over the member row, its passkeys and the sign-in keys.
 type store interface {
 	ByLogin(ctx context.Context, login storemember.LoginIdentifier) (storemember.MemberID, error)
 	Create(ctx context.Context, id storemember.MemberID, login storemember.LoginIdentifier, pseudonym storemember.Pseudonym, at time.Time) error
 	Exists(ctx context.Context, id storemember.MemberID) (bool, error)
 	SigningKeys(ctx context.Context) ([]storemember.SigningKey, error)
 	AddSigningKey(ctx context.Context, k storemember.SigningKey) error
+	LoginIdentifierOf(ctx context.Context, id storemember.MemberID) (storemember.LoginIdentifier, error)
+	PasskeyIDs(ctx context.Context, id storemember.MemberID) ([][]byte, error)
+	Passkey(ctx context.Context, id storemember.MemberID, credentialID []byte) (storemember.Passkey, error)
+	AddPasskey(ctx context.Context, id storemember.MemberID, p storemember.Passkey) error
 }
 
 // Sender sends one plain-text message to one address.
@@ -113,6 +124,11 @@ type Service struct {
 	settings Settings
 
 	sendsByAddress, sendsByIP, attemptsByIP, signUpsByIP *identity.Limiter
+	passkeysByMember, passkeySignInsByIP                 *identity.Limiter
+
+	party          *passkey.Party
+	registrations  *passkey.Ceremonies[storemember.MemberID]
+	passkeySignIns *passkey.Ceremonies[struct{}]
 
 	// decoy is what an attempt on a challenge with no code is compared with, so that the
 	// comparison is made either way. It is never accepted.
@@ -157,18 +173,31 @@ func New(s store, send Sender, set Settings) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
+	party, err := passkey.NewParty(passkey.Settings{
+		Host: set.RPID, Origin: set.Origin, Name: set.RPID, Algorithms: webauthn.CredentialParametersRecommendedL3(),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("member: %w", err)
+	}
 	d := &Service{
 		store: s, send: send, settings: set, decoy: decoy,
 		sendsByAddress: identity.NewLimiter(sendsByAddress...),
 		sendsByIP:      identity.NewLimiter(sendsByIP),
 		attemptsByIP:   identity.NewLimiter(attemptsByIP),
 		signUpsByIP:    identity.NewLimiter(signUpsByIP),
-		challenges:     map[string]*challenge{},
-		relay:          make(chan struct{}, SendsAtOnce),
-		closed:         make(chan struct{}),
-		stopped:        make(chan struct{}),
-		pause:          pause,
-		digits:         identity.Digits,
+
+		passkeysByMember:   identity.NewLimiter(passkeysByMember),
+		passkeySignInsByIP: identity.NewLimiter(passkeySignInsByIP),
+		party:              party,
+		registrations:      passkey.NewCeremonies[storemember.MemberID](MaxRegistrations, set.Now),
+		passkeySignIns:     passkey.NewCeremonies[struct{}](MaxPasskeySignIns, set.Now),
+
+		challenges: map[string]*challenge{},
+		relay:      make(chan struct{}, SendsAtOnce),
+		closed:     make(chan struct{}),
+		stopped:    make(chan struct{}),
+		pause:      pause,
+		digits:     identity.Digits,
 	}
 	d.lastSend.Store(int64(time.Second)) // until a mail has gone
 	return d, nil
@@ -182,7 +211,7 @@ func (s *Service) Ready() error {
 	return nil
 }
 
-// Open reports whether members may sign in: whether the relay's record is served.
+// Open reports whether members may sign in by code: whether the relay's record is served.
 func (s *Service) Open() bool { return s.settings.Open() }
 
 func (s *Service) admit() error {
@@ -422,6 +451,12 @@ func (s *Service) signIn(ctx context.Context, login storemember.LoginIdentifier,
 	if err != nil {
 		return "", ErrUnavailable
 	}
+	return s.signedIn(ctx, id)
+}
+
+// signedIn returns a token for a member who has shown who they are, by code or by passkey:
+// the token does not say which.
+func (s *Service) signedIn(ctx context.Context, id storemember.MemberID) (string, error) {
 	token, err := s.token(ctx, id)
 	if err != nil {
 		return "", err

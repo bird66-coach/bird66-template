@@ -3,24 +3,20 @@ package operator
 import (
 	"bytes"
 	"context"
-	"crypto/ecdsa"
-	"crypto/elliptic"
-	"crypto/rand"
-	"crypto/sha256"
-	"encoding/base64"
-	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"os"
+	"reflect"
 	"regexp"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/fxamacker/cbor/v2"
+	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
 
+	"mentor.example/server/identity/passkey/passkeytest"
 	storeop "mentor.example/server/storage/operator"
 )
 
@@ -38,6 +34,7 @@ type memStore struct {
 	creds        []storeop.Credential
 	beforeCreate func()
 	fail         error
+	failOfAll    error // what Credentials alone returns
 }
 
 func (m *memStore) Operator(context.Context) (storeop.Operator, error) {
@@ -73,7 +70,7 @@ func (m *memStore) Credentials(_ context.Context, id string) ([]storeop.Credenti
 			out = append(out, c)
 		}
 	}
-	return out, nil
+	return out, m.failOfAll
 }
 
 func (m *memStore) Credential(_ context.Context, id []byte) (storeop.Credential, error) {
@@ -166,136 +163,8 @@ func (d *door) ticket(t *testing.T) string {
 	return tk
 }
 
-// authenticator is a software passkey: one ES256 key, discoverable, user-verified.
-type authenticator struct {
-	key        *ecdsa.PrivateKey
-	id         []byte
-	userHandle []byte
-	count      uint32
-	rpID       string
-	origin     string
-	backup     bool
-}
-
-func newAuthenticator(t *testing.T) *authenticator {
-	t.Helper()
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	id := make([]byte, 16)
-	rand.Read(id)
-	return &authenticator{key: key, id: id, rpID: testRPID, origin: testOrigin, backup: true}
-}
-
-var b64 = base64.RawURLEncoding
-
-func (a *authenticator) flags(attested bool) byte {
-	f := byte(0x01 | 0x04) // user present, user verified
-	if a.backup {
-		f |= 0x08 | 0x10 // backup eligible, backed up
-	}
-	if attested {
-		f |= 0x40
-	}
-	return f
-}
-
-func (a *authenticator) authData(attested bool, t *testing.T) []byte {
-	rp := sha256.Sum256([]byte(a.rpID))
-	out := append([]byte{}, rp[:]...)
-	out = append(out, a.flags(attested))
-	out = binary.BigEndian.AppendUint32(out, a.count)
-	if attested {
-		out = append(out, make([]byte, 16)...) // AAGUID
-		out = binary.BigEndian.AppendUint16(out, uint16(len(a.id)))
-		out = append(out, a.id...)
-		x, y := a.key.PublicKey.X.FillBytes(make([]byte, 32)), a.key.PublicKey.Y.FillBytes(make([]byte, 32))
-		cose, err := cbor.Marshal(map[int]any{1: 2, 3: -7, -1: 1, -2: x, -3: y})
-		if err != nil {
-			t.Fatal(err)
-		}
-		out = append(out, cose...)
-	}
-	return out
-}
-
-func clientData(t *testing.T, kind string, challenge, origin string) []byte {
-	b, err := json.Marshal(map[string]any{"type": kind, "challenge": challenge, "origin": origin, "crossOrigin": false})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return b
-}
-
-// options reads the challenge, and for a registration the user handle, from begin's options.
-func options(t *testing.T, raw json.RawMessage) (challenge string, userID []byte) {
-	t.Helper()
-	var o struct {
-		PublicKey struct {
-			Challenge string `json:"challenge"`
-			User      struct {
-				ID string `json:"id"`
-			} `json:"user"`
-		} `json:"publicKey"`
-	}
-	if err := json.Unmarshal(raw, &o); err != nil {
-		t.Fatal(err)
-	}
-	if o.PublicKey.User.ID != "" {
-		var err error
-		if userID, err = b64.DecodeString(o.PublicKey.User.ID); err != nil {
-			t.Fatal(err)
-		}
-	}
-	return o.PublicKey.Challenge, userID
-}
-
-func (a *authenticator) create(t *testing.T, raw json.RawMessage) []byte {
-	t.Helper()
-	challenge, userID := options(t, raw)
-	a.userHandle = userID
-	att, err := cbor.Marshal(map[string]any{"fmt": "none", "attStmt": map[string]any{}, "authData": a.authData(true, t)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	body, _ := json.Marshal(map[string]any{
-		"id": b64.EncodeToString(a.id), "rawId": b64.EncodeToString(a.id), "type": "public-key",
-		"response": map[string]any{
-			"clientDataJSON":    b64.EncodeToString(clientData(t, "webauthn.create", challenge, a.origin)),
-			"attestationObject": b64.EncodeToString(att),
-		},
-		"clientExtensionResults": map[string]any{},
-	})
-	return body
-}
-
-func (a *authenticator) get(t *testing.T, raw json.RawMessage) []byte {
-	t.Helper()
-	challenge, _ := options(t, raw)
-	auth := a.authData(false, t)
-	cd := clientData(t, "webauthn.get", challenge, a.origin)
-	h := sha256.Sum256(cd)
-	digest := sha256.Sum256(append(append([]byte{}, auth...), h[:]...))
-	sig, err := ecdsa.SignASN1(rand.Reader, a.key, digest[:])
-	if err != nil {
-		t.Fatal(err)
-	}
-	body, _ := json.Marshal(map[string]any{
-		"id": b64.EncodeToString(a.id), "rawId": b64.EncodeToString(a.id), "type": "public-key",
-		"response": map[string]any{
-			"clientDataJSON":    b64.EncodeToString(cd),
-			"authenticatorData": b64.EncodeToString(auth),
-			"signature":         b64.EncodeToString(sig),
-			"userHandle":        b64.EncodeToString(a.userHandle),
-		},
-		"clientExtensionResults": map[string]any{},
-	})
-	return body
-}
-
 // enrol registers a's passkey through the code path and returns the session.
-func (d *door) enrol(t *testing.T, a *authenticator) string {
+func (d *door) enrol(t *testing.T, a *passkeytest.Authenticator) string {
 	t.Helper()
 	ctx := context.Background()
 	tk := d.ticket(t)
@@ -303,20 +172,20 @@ func (d *door) enrol(t *testing.T, a *authenticator) string {
 	if err != nil {
 		t.Fatalf("BeginRegistration: %v", err)
 	}
-	sess, err := d.FinishRegistration(ctx, tk, cer, a.create(t, opts))
+	sess, err := d.FinishRegistration(ctx, tk, cer, a.Create(t, opts))
 	if err != nil {
 		t.Fatalf("FinishRegistration: %v", err)
 	}
 	return sess
 }
 
-func (d *door) signIn(t *testing.T, a *authenticator) (string, error) {
+func (d *door) signIn(t *testing.T, a *passkeytest.Authenticator) (string, error) {
 	t.Helper()
 	opts, cer, err := d.BeginSignIn()
 	if err != nil {
 		t.Fatalf("BeginSignIn: %v", err)
 	}
-	return d.FinishSignIn(context.Background(), cer, a.get(t, opts))
+	return d.FinishSignIn(context.Background(), cer, a.Get(t, opts))
 }
 
 func TestEnrolmentAndSignIn(t *testing.T) {
@@ -325,7 +194,7 @@ func TestEnrolmentAndSignIn(t *testing.T) {
 	if st, err := d.State(ctx); err != nil || st.Enrolled {
 		t.Fatalf("State before enrolment = %+v, %v", st, err)
 	}
-	a := newAuthenticator(t)
+	a := passkeytest.New(t, testRPID, testOrigin)
 	sess := d.enrol(t, a)
 	if op, ok := d.Session(sess); !ok || op != d.store.op.ID {
 		t.Fatalf("the registration's session = %q, %v", op, ok)
@@ -333,13 +202,13 @@ func TestEnrolmentAndSignIn(t *testing.T) {
 	if d.store.op.LoginIdentifier != testEmail || d.store.op.Role != Role {
 		t.Fatalf("the operator row is %+v", *d.store.op)
 	}
-	if len(d.store.creds) != 1 || !d.store.creds[0].BackupEligible || !bytes.Equal(d.store.creds[0].ID, a.id) {
+	if len(d.store.creds) != 1 || !d.store.creds[0].BackupEligible || !bytes.Equal(d.store.creds[0].ID, a.ID) {
 		t.Fatalf("the stored credentials are %+v", d.store.creds)
 	}
 	if st, _ := d.State(ctx); !st.Enrolled {
 		t.Fatal("State after enrolment is not enrolled")
 	}
-	a.count = 1
+	a.Count = 1
 	signed, err := d.signIn(t, a)
 	if err != nil {
 		t.Fatalf("sign-in: %v", err)
@@ -348,7 +217,7 @@ func TestEnrolmentAndSignIn(t *testing.T) {
 		t.Fatalf("the sign-in's session = %q, %v", op, ok)
 	}
 	// A second device enrols through the code path and keeps the same operator row.
-	b := newAuthenticator(t)
+	b := passkeytest.New(t, testRPID, testOrigin)
 	d.clock.Advance(SendInterval)
 	d.enrol(t, b)
 	if len(d.store.creds) != 2 {
@@ -356,6 +225,27 @@ func TestEnrolmentAndSignIn(t *testing.T) {
 	}
 	if _, err := d.signIn(t, b); err != nil {
 		t.Fatalf("sign-in with the second passkey: %v", err)
+	}
+}
+
+// TestTheConsoleOffersTheLibrarysAlgorithms: the member's door has a list of its own, and
+// the console's stays as it was.
+func TestTheConsoleOffersTheLibrarysAlgorithms(t *testing.T) {
+	d := newDoor(t)
+	raw, _, err := d.BeginRegistration(context.Background(), d.ticket(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var options struct {
+		PublicKey struct {
+			Parameters []protocol.CredentialParameter `json:"pubKeyCredParams"`
+		} `json:"publicKey"`
+	}
+	if err := json.Unmarshal(raw, &options); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := options.PublicKey.Parameters, webauthn.CredentialParametersDefault(); len(got) < 4 || !reflect.DeepEqual(got, want) {
+		t.Errorf("the console offers %v, want the library's %v", got, want)
 	}
 }
 
@@ -533,40 +423,40 @@ func TestTheCeremonyRefusals(t *testing.T) {
 	ctx := context.Background()
 	t.Run("a wrong origin", func(t *testing.T) {
 		d := newDoor(t)
-		a := newAuthenticator(t)
-		a.origin = "https://app.example.test"
+		a := passkeytest.New(t, testRPID, testOrigin)
+		a.Origin = "https://app.example.test"
 		tk := d.ticket(t)
 		opts, cer, _ := d.BeginRegistration(ctx, tk)
-		if _, err := d.FinishRegistration(ctx, tk, cer, a.create(t, opts)); !errors.Is(err, ErrCeremony) {
+		if _, err := d.FinishRegistration(ctx, tk, cer, a.Create(t, opts)); !errors.Is(err, ErrCeremony) {
 			t.Fatalf("a registration from another origin: %v", err)
 		}
 	})
 	t.Run("a wrong relying party", func(t *testing.T) {
 		d := newDoor(t)
-		a := newAuthenticator(t)
-		a.rpID = "app.example.test"
+		a := passkeytest.New(t, testRPID, testOrigin)
+		a.RPID = "app.example.test"
 		tk := d.ticket(t)
 		opts, cer, _ := d.BeginRegistration(ctx, tk)
-		if _, err := d.FinishRegistration(ctx, tk, cer, a.create(t, opts)); !errors.Is(err, ErrCeremony) {
+		if _, err := d.FinishRegistration(ctx, tk, cer, a.Create(t, opts)); !errors.Is(err, ErrCeremony) {
 			t.Fatalf("a registration for another relying party: %v", err)
 		}
 	})
 	t.Run("an expired challenge", func(t *testing.T) {
 		d := newDoor(t)
-		a := newAuthenticator(t)
+		a := passkeytest.New(t, testRPID, testOrigin)
 		d.enrol(t, a)
 		opts, cer, _ := d.BeginSignIn()
 		d.clock.Advance(CeremonyLifetime)
-		if _, err := d.FinishSignIn(ctx, cer, a.get(t, opts)); !errors.Is(err, ErrCeremony) {
+		if _, err := d.FinishSignIn(ctx, cer, a.Get(t, opts)); !errors.Is(err, ErrCeremony) {
 			t.Fatalf("a sign-in after the ceremony expired: %v", err)
 		}
 	})
 	t.Run("a replayed challenge", func(t *testing.T) {
 		d := newDoor(t)
-		a := newAuthenticator(t)
+		a := passkeytest.New(t, testRPID, testOrigin)
 		d.enrol(t, a)
 		opts, cer, _ := d.BeginSignIn()
-		body := a.get(t, opts)
+		body := a.Get(t, opts)
 		if _, err := d.FinishSignIn(ctx, cer, body); err != nil {
 			t.Fatal(err)
 		}
@@ -576,22 +466,22 @@ func TestTheCeremonyRefusals(t *testing.T) {
 	})
 	t.Run("an unknown credential", func(t *testing.T) {
 		d := newDoor(t)
-		a := newAuthenticator(t)
+		a := passkeytest.New(t, testRPID, testOrigin)
 		d.enrol(t, a)
-		stranger := newAuthenticator(t)
-		stranger.userHandle = a.userHandle
+		stranger := passkeytest.New(t, testRPID, testOrigin)
+		stranger.UserHandle = a.UserHandle
 		if _, err := d.signIn(t, stranger); !errors.Is(err, ErrUnknownCredential) {
 			t.Fatalf("an unregistered passkey: %v", err)
 		}
 	})
 	t.Run("a clone warning", func(t *testing.T) {
 		d := newDoor(t)
-		a := newAuthenticator(t)
-		a.count = 7
+		a := passkeytest.New(t, testRPID, testOrigin)
+		a.Count = 7
 		d.enrol(t, a)
 		// No sign count is stored, so a counter that goes back to 0 signs in, as a synced
 		// passkey does; the refusal of a flagged credential is checked on its own.
-		a.count = 0
+		a.Count = 0
 		if _, err := d.signIn(t, a); err != nil {
 			t.Fatalf("a counter of 0: %v", err)
 		}
@@ -612,7 +502,7 @@ func TestTheCeremonyRefusals(t *testing.T) {
 	})
 	t.Run("a registration that lost the race for the operator row", func(t *testing.T) {
 		d := newDoor(t)
-		a := newAuthenticator(t)
+		a := passkeytest.New(t, testRPID, testOrigin)
 		tk := d.ticket(t)
 		opts, cer, err := d.BeginRegistration(ctx, tk)
 		if err != nil {
@@ -626,7 +516,7 @@ func TestTheCeremonyRefusals(t *testing.T) {
 				d.store.op = &storeop.Operator{ID: "op-other", LoginIdentifier: testEmail, Role: Role}
 			}
 		}
-		if _, err := d.FinishRegistration(ctx, tk, cer, a.create(t, opts)); !errors.Is(err, ErrCeremony) {
+		if _, err := d.FinishRegistration(ctx, tk, cer, a.Create(t, opts)); !errors.Is(err, ErrCeremony) {
 			t.Fatalf("a registration under another row's identifier: %v, want ErrCeremony", err)
 		}
 		if len(d.store.creds) != 0 {
@@ -638,13 +528,19 @@ func TestTheCeremonyRefusals(t *testing.T) {
 	})
 	t.Run("a store failure at sign-in is not an unknown credential", func(t *testing.T) {
 		d := newDoor(t)
-		a := newAuthenticator(t)
+		a := passkeytest.New(t, testRPID, testOrigin)
 		d.enrol(t, a)
 		d.store.mu.Lock()
 		d.store.fail = storeop.ErrStore
 		d.store.mu.Unlock()
 		if _, err := d.signIn(t, a); !errors.Is(err, ErrStore) {
 			t.Fatalf("a sign-in with the store down: %v, want ErrStore", err)
+		}
+		d.store.mu.Lock()
+		d.store.fail, d.store.failOfAll = nil, storeop.ErrStore
+		d.store.mu.Unlock()
+		if _, err := d.signIn(t, a); !errors.Is(err, ErrStore) {
+			t.Fatalf("a sign-in with the operator's passkeys unread: %v, want ErrStore", err)
 		}
 	})
 	t.Run("the ceremonies are bounded", func(t *testing.T) {
@@ -675,7 +571,7 @@ func TestTheCeremonyRefusals(t *testing.T) {
 
 func TestSessionsExpire(t *testing.T) {
 	d := newDoor(t)
-	a := newAuthenticator(t)
+	a := passkeytest.New(t, testRPID, testOrigin)
 	sess := d.enrol(t, a)
 	d.clock.Advance(SessionLifetime - time.Second)
 	if _, ok := d.Session(sess); !ok {

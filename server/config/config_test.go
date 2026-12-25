@@ -653,6 +653,8 @@ func TestTheConsoleGroup(t *testing.T) {
 			"https://console.example.test/console", "https://console.example.test?x", "https://console.example.test#x",
 			"https://u@console.example.test", "https://console.example.test:0", "https://consolé.example.test", "console.example.test",
 			"https://console.example.test:", "https://console.example.test:0443", "https://console.example.test.",
+			// No relying-party ID: one label, a last label that is a number, a label too long.
+			"https://intranet", "https://console.host.1", "https://console.host.08", "https://" + strings.Repeat("a", 64) + ".example.test",
 		} {
 			_, err := loadEnv(console(map[string]string{"INSTANCE_CONSOLE_ORIGIN": v}))
 			refused(t, v, err, ErrInvalid, "INSTANCE_CONSOLE_ORIGIN")

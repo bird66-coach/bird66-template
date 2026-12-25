@@ -194,6 +194,9 @@ type AppConfig struct {
 	// Host is the origin's host and port, as a request names it.
 	Host string
 
+	// RPID is the origin's host without its port: the relying-party ID of members' passkeys.
+	RPID string
+
 	// ClientIPHeader names the one header in which the host's proxy gives a client's
 	// address. Empty, the connection's own address is used.
 	ClientIPHeader string
@@ -438,7 +441,7 @@ var variables = []variable{
 		if !ok || name == c.Console.RPID {
 			return ErrInvalid
 		}
-		c.App.Origin, c.App.Host = origin, host
+		c.App.Origin, c.App.Host, c.App.RPID = origin, host, name
 		return nil
 	}},
 	{name: "INSTANCE_CLIENT_IP_HEADER", apply: func(c *Config, v string) error {
@@ -975,8 +978,8 @@ func ascii(s string) bool {
 }
 
 // surfaceOrigin reads the origin of the console or the app: https, or http to a name local
-// admits, with a host name that is not an IP address (a WebAuthn relying-party ID cannot be
-// one) and has no trailing dot, an optional port, and nothing after the host but one
+// admits, with a host name that can be a WebAuthn relying-party ID (which an IP address
+// cannot) and has no trailing dot, an optional port, and nothing after the host but one
 // optional slash. It returns the origin and the host as a browser sends them, the scheme's
 // default port dropped from both, and the host's name alone, which is the relying-party ID.
 func surfaceOrigin(v string, local func(name string) bool) (origin, host, rpid string, ok bool) {
@@ -992,7 +995,7 @@ func surfaceOrigin(v string, local func(name string) bool) (origin, host, rpid s
 		return "", "", "", false
 	}
 	name = strings.ToLower(name)
-	if !hostName.MatchString(name) {
+	if !hostName.MatchString(name) || !relyingParty(name) {
 		return "", "", "", false
 	}
 	defaultPort := "443"
@@ -1019,6 +1022,28 @@ func surfaceOrigin(v string, local func(name string) bool) (origin, host, rpid s
 		}
 	}
 	return u.Scheme + "://" + host, host, name, true
+}
+
+// relyingParty reports whether a host name can be a WebAuthn relying-party ID: a domain, or
+// localhost. The doors' library refuses any other at startup, and names no variable.
+func relyingParty(name string) bool {
+	labels := strings.Split(name, ".")
+	for _, l := range labels {
+		if len(l) > 63 {
+			return false
+		}
+	}
+	return len(name) <= 253 && !numericLabel(labels[len(labels)-1]) && (len(labels) > 1 || name == "localhost")
+}
+
+// numericLabel is a label that is a number as the library reads one: digits alone, however
+// many, or what Go reads as an integer in any base.
+func numericLabel(l string) bool {
+	if strings.Trim(l, "0123456789") == "" {
+		return true
+	}
+	_, err := strconv.ParseUint(l, 0, 64)
+	return err == nil
 }
 
 // headerName is an HTTP header's name.

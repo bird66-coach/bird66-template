@@ -51,13 +51,13 @@ func newRelay(cfg config.Config) (*mail.Relay, error) {
 	})
 }
 
-// newDoor builds the operator's door, or returns nil when there is no relay, and so no
-// console.
-func newDoor(cfg config.Config, pools *roles.Pools, relay *mail.Relay) (consoleDoor, error) {
-	if relay == nil {
+// newDoor builds the operator's door, whose code goes out by send, or returns nil when no
+// console is configured.
+func newDoor(cfg config.Config, pools *roles.Pools, send operator.Sender) (consoleDoor, error) {
+	if !cfg.Console.Enabled() {
 		return nil, nil
 	}
-	door, err := operator.New(storeop.New(pools.DB(roles.Identity)), relay.Send, operator.Settings{
+	door, err := operator.New(storeop.New(pools.DB(roles.Identity)), send, operator.Settings{
 		RPID: cfg.Console.RPID, Origin: cfg.Console.Origin, OperatorEmail: cfg.Console.OperatorEmail,
 	})
 	if err != nil {

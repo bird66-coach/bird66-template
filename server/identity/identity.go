@@ -6,6 +6,7 @@ import (
 	"encoding/base32"
 	"fmt"
 	"math/big"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -23,6 +24,11 @@ func NewID() (string, error) {
 	}
 	return encoding.EncodeToString(b), nil
 }
+
+// IsID reports whether s has the form NewID gives. It says nothing of whose it is.
+func IsID(s string) bool { return idForm.MatchString(s) }
+
+var idForm = regexp.MustCompile(`^[a-z2-7]{26}$`)
 
 // Digits is n uniformly random decimal digits.
 func Digits(n int) (string, error) {

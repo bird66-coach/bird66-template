@@ -257,8 +257,9 @@ func TestTheChainHoldsOnlyTablesAndKeys(t *testing.T) {
 	// contype 'n' keeps this true on Postgres 18, which records NOT NULL as constraints.
 	// Every text column of a log carries one bound; revision, content_file, configuration_file,
 	// overlay_file and processor_terms_file carry the vocabulary of their first writer, and so do
-	// member and sealed_key; nothing else carries a CHECK. The foreign keys are
-	// the five that tie a revision to its parent and each file to its revision.
+	// member, member_credential and sealed_key; nothing else carries a CHECK. The foreign keys
+	// are the five that tie a revision to its parent and each file to its revision, and the one
+	// that ties a passkey to its member.
 	var bounds []string
 	for _, b := range []string{
 		"consent_record_chain_hash", "consent_record_consent_kind", "consent_record_consent_pseudonym",
@@ -276,6 +277,7 @@ func TestTheChainHoldsOnlyTablesAndKeys(t *testing.T) {
 	}
 	for _, b := range []string{
 		"configuration_file_path", "configuration_file_sha256", "content_file_path", "content_file_sha256",
+		"member_credential_credential_id", "member_credential_public_key",
 		"member_login_identifier", "member_member_id", "member_pseudonym",
 		"overlay_file_path", "overlay_file_sha256",
 		"processor_terms_file_path", "processor_terms_file_sha256",
@@ -286,8 +288,8 @@ func TestTheChainHoldsOnlyTablesAndKeys(t *testing.T) {
 		bounds = append(bounds, b+"_bound c")
 	}
 	for _, k := range []string{
-		"configuration_file_revision_id", "content_file_revision_id", "overlay_file_revision_id",
-		"processor_terms_file_revision_id", "revision_parent_id",
+		"configuration_file_revision_id", "content_file_revision_id", "member_credential_member_id",
+		"overlay_file_revision_id", "processor_terms_file_revision_id", "revision_parent_id",
 	} {
 		bounds = append(bounds, k+"_fkey f")
 	}

@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -17,6 +18,7 @@ import (
 
 	door "mentor.example/server/identity/member"
 	"mentor.example/server/identity/member/membertest"
+	"mentor.example/server/identity/passkey/passkeytest"
 	consolehttp "mentor.example/server/transport/console"
 )
 
@@ -34,8 +36,11 @@ type fakeDoor struct {
 	reached  int
 	checked  int
 	err      error
+	pass     error // what every passkey call returns
 	closed   bool
 	notReady bool
+
+	who door.Session // whose passkey the last call was to add
 }
 
 func (f *fakeDoor) Ready() error {
@@ -64,6 +69,24 @@ func (f *fakeDoor) Check(_ context.Context, token string) (door.Session, error) 
 	}
 	return door.Session{Member: "m0001", SignedInAt: time.Unix(1, 0)}, nil
 }
+func (f *fakeDoor) BeginPasskey(_ context.Context, se door.Session) (json.RawMessage, string, error) {
+	f.reached++
+	f.who = se
+	return json.RawMessage(`{"publicKey":{"of":"adding"}}`), "ceremony-one", f.pass
+}
+func (f *fakeDoor) FinishPasskey(_ context.Context, se door.Session, ceremony string, answer []byte) error {
+	f.reached++
+	f.who = se
+	return f.pass
+}
+func (f *fakeDoor) BeginPasskeySignIn(string) (json.RawMessage, string, error) {
+	f.reached++
+	return json.RawMessage(`{"publicKey":{"of":"signing in"}}`), "ceremony-two", f.pass
+}
+func (f *fakeDoor) FinishPasskeySignIn(context.Context, string, []byte) (string, error) {
+	f.reached++
+	return live, f.pass
+}
 
 var site = fstest.MapFS{
 	"app/index.html":      {Data: []byte("<!doctype html><title>App</title>")},
@@ -82,8 +105,18 @@ func server() (*http.ServeMux, *fakeDoor) {
 	return serverOver(d), d
 }
 
+// audienceOf is the audience of a listed route, or none.
+func audienceOf(pattern string) Audience {
+	for _, r := range Routes {
+		if r.Pattern == pattern {
+			return r.Audience
+		}
+	}
+	return 0
+}
+
 // request builds a well-formed request for a route: on the app's host, with its origin and
-// a JSON body for a POST.
+// a JSON body for a POST, and a live sign-in for a route that serves a member.
 func request(pattern string) *http.Request {
 	method, p, _ := strings.Cut(pattern, " ")
 	p = strings.ReplaceAll(p, "{$}", "")
@@ -99,6 +132,9 @@ func request(pattern string) *http.Request {
 	if method == http.MethodPost {
 		r.Header.Set("Origin", origin)
 		r.Header.Set("Content-Type", "application/json")
+	}
+	if audienceOf(pattern) == Member {
+		r.AddCookie(&http.Cookie{Name: MemberCookie, Value: live})
 	}
 	return r
 }
@@ -132,8 +168,8 @@ func cleared(w *httptest.ResponseRecorder, name string) bool {
 	return c != nil && c.Value == "" && c.MaxAge < 0
 }
 
-// memberRoute is a route of the test's own with the member audience, which none of the
-// app's has yet. It says whom the guard let in.
+// memberRoute is a route of the test's own with the member audience. It says whom the guard
+// let in.
 func memberRoute(d memberDoor, got *door.Session) http.Handler {
 	g := &group{Settings{Host: host, Origin: origin, Door: d, Log: slog.New(slog.DiscardHandler)}}
 	return g.guard(Member, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { *got = sessionOf(r.Context()) }))
@@ -151,8 +187,8 @@ func unguarded(src string) []string {
 }
 
 func TestEveryAppRouteIsGuarded(t *testing.T) {
-	if len(Routes) != 7 {
-		t.Fatalf("%d routes, want seven", len(Routes))
+	if len(Routes) != 11 {
+		t.Fatalf("%d routes, want eleven", len(Routes))
 	}
 	if got := unguarded("\tmux.Handle(StatePath, http.HandlerFunc(g.state))\n\tmux.HandleFunc(\"GET /x\", g.state)\n"); len(got) != 2 {
 		t.Fatalf("the scan missed an unguarded registration: %q", got)
@@ -174,8 +210,11 @@ func TestEveryAppRouteIsGuarded(t *testing.T) {
 			t.Errorf("%s listed twice", route.Pattern)
 		}
 		seen[route.Pattern] = true
-		if route.Audience != Door {
-			t.Errorf("%s has the audience %d; Story 4.3's are the first of the member's", route.Pattern, route.Audience)
+		if member := strings.Contains(route.Pattern, " /v1/member/passkey/"); (route.Audience == Member) != member || (route.Audience == Door) == member {
+			t.Errorf("%s has the audience %d; adding a passkey is a member's, and all else the door's", route.Pattern, route.Audience)
+		}
+		if takesAnswer := strings.HasSuffix(route.Pattern, "/finish"); (route.Body == 64<<10) != takesAnswer || (route.Body == 4<<10) == takesAnswer {
+			t.Errorf("%s reads %d bytes of a body", route.Pattern, route.Body)
 		}
 	}
 	if n := strings.Count(string(src), "mux.Handle("); n != len(Routes) {
@@ -286,17 +325,21 @@ func TestPostsNeedTheAppOrigin(t *testing.T) {
 				}
 			})
 		}
-		if route.Pattern == SignOutPath {
+		if route.Pattern == SignOutPath || strings.HasSuffix(route.Pattern, "/begin") {
 			continue // it reads no body
+		}
+		asked := 0
+		if route.Audience == Member {
+			asked = 1 // the guard asks whether the instance is ready
 		}
 		for name, body := range map[string]string{
 			"no JSON":  "email=alice",
-			"too long": `{"email":"alice@example.test","code":"123456","x":"` + strings.Repeat("x", int(maxBody)) + `"}`,
+			"too long": `{"email":"alice@example.test","code":"123456","x":"` + strings.Repeat("x", int(route.Body)) + `"}`,
 		} {
 			mux, d := server()
 			r := request(route.Pattern)
 			r.Body = io.NopCloser(strings.NewReader(body))
-			if w := serve(mux, r); w.Code != http.StatusBadRequest || errorCode(w) != "bad_request" || d.reached != 0 {
+			if w := serve(mux, r); w.Code != http.StatusBadRequest || errorCode(w) != "bad_request" || d.reached != asked {
 				t.Errorf("%s with a body that is %s: %d %q", route.Pattern, name, w.Code, w.Body.String())
 			}
 		}
@@ -310,7 +353,7 @@ func TestEveryAppResponseCarriesItsHeaders(t *testing.T) {
 		"Referrer-Policy":              "no-referrer",
 		"Cross-Origin-Opener-Policy":   "same-origin",
 		"Cross-Origin-Resource-Policy": "same-origin",
-		"Permissions-Policy":           "camera=(), microphone=(), geolocation=()",
+		"Permissions-Policy":           "publickey-credentials-create=(self), publickey-credentials-get=(self), camera=(), microphone=(), geolocation=()",
 	}
 	cookies := map[string]int{}
 	carries := func(t *testing.T, w *httptest.ResponseRecorder, api bool) {
@@ -448,7 +491,7 @@ func real(t *testing.T) (h http.Handler, m *membertest.Store, codes chan string,
 		codes <- strings.TrimSuffix(strings.Fields(body)[4], ".")
 		return nil
 	}, door.Settings{
-		Origin: origin, Ready: func() error { return *ready }, Open: func() bool { return true }, Log: slog.New(slog.DiscardHandler),
+		Origin: origin, RPID: host, Ready: func() error { return *ready }, Open: func() bool { return true }, Log: slog.New(slog.DiscardHandler),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -460,6 +503,7 @@ func real(t *testing.T) (h http.Handler, m *membertest.Store, codes chan string,
 func post(pattern, body string, cookies ...*http.Cookie) *http.Request {
 	r := request(pattern)
 	r.Body = io.NopCloser(strings.NewReader(body))
+	r.Header.Del("Cookie") // the caller says which there are
 	for _, c := range cookies {
 		r.AddCookie(&http.Cookie{Name: c.Name, Value: c.Value})
 	}
@@ -528,7 +572,15 @@ func TestNoTokenLeavesButInItsCookie(t *testing.T) {
 		t.Fatalf("the state after signing in: %d %s", state.Code, state.Body.String())
 	}
 	answers = append(answers, state, serve(h, post(SignOutPath, `{}`, member)), serve(h, post(VerifyPath, `{"code":"`+code+`"}`, challenge)))
-	parts := strings.Split(member.Value, ".")
+	pass := passkeytest.New(t, host, origin)
+	added := addPasskey(t, h, pass, member)
+	usingBegin, using := usePasskey(t, h, pass)
+	again := set(using, MemberCookie)
+	if using.Code != http.StatusOK || again == nil || again.Value == "" {
+		t.Fatalf("the passkey did not sign in: %d %s", using.Code, using.Body.String())
+	}
+	answers = append(append(answers, added...), usingBegin, using)
+	parts := append(strings.Split(member.Value, "."), append(strings.Split(again.Value, "."), again.Value)...)
 	for i, w := range answers {
 		for _, secret := range append([]string{member.Value, challenge.Value, code}, parts...) {
 			if strings.Contains(w.Body.String(), secret) {
@@ -543,8 +595,170 @@ func TestNoTokenLeavesButInItsCookie(t *testing.T) {
 		if w.Header().Get("Location") != "" {
 			t.Errorf("answer %d sends the browser elsewhere", i)
 		}
-		if c := set(w, MemberCookie); c != nil && c.Value != "" && i != 1 {
+		if c := set(w, MemberCookie); c != nil && c.Value != "" && i != 1 && w != using {
 			t.Errorf("answer %d sets the token again", i)
+		}
+	}
+}
+
+// begun reads a begin's answer.
+func begun(t *testing.T, w *httptest.ResponseRecorder) (ceremony string, options json.RawMessage) {
+	t.Helper()
+	var body struct {
+		Ceremony string          `json:"ceremony"`
+		Options  json.RawMessage `json:"options"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil || w.Code != http.StatusOK || body.Ceremony == "" || len(body.Options) == 0 {
+		t.Fatalf("a begin answered %d %s", w.Code, w.Body.String())
+	}
+	return body.Ceremony, body.Options
+}
+
+func finishing(ceremony string, credential []byte) string {
+	return `{"ceremony":"` + ceremony + `","credential":` + string(credential) + `}`
+}
+
+// addPasskey adds a passkey for whoever the cookie signs in, and returns both answers.
+func addPasskey(t *testing.T, h http.Handler, a *passkeytest.Authenticator, member *http.Cookie) []*httptest.ResponseRecorder {
+	t.Helper()
+	first := serve(h, post(PasskeyBeginPath, `{}`, member))
+	ceremony, options := begun(t, first)
+	second := serve(h, post(PasskeyFinishPath, finishing(ceremony, a.Create(t, options)), member))
+	if second.Code != http.StatusOK || second.Body.String() != "{\"status\":\"added\"}\n" {
+		t.Fatalf("adding a passkey: %d %s", second.Code, second.Body.String())
+	}
+	return []*httptest.ResponseRecorder{first, second}
+}
+
+// usePasskey signs in with a passkey, and returns both answers.
+func usePasskey(t *testing.T, h http.Handler, a *passkeytest.Authenticator) (first, second *httptest.ResponseRecorder) {
+	t.Helper()
+	first = serve(h, post(PasskeySignInBeginPath, `{}`))
+	ceremony, options := begun(t, first)
+	return first, serve(h, post(PasskeySignInFinishPath, finishing(ceremony, a.Get(t, options))))
+}
+
+func TestThePasskeyRoutes(t *testing.T) {
+	all := []string{PasskeyBeginPath, PasskeyFinishPath, PasskeySignInBeginPath, PasskeySignInFinishPath}
+
+	// Each of the door's errors has its answer, on every route, and only a sign-in that is
+	// over takes the cookie with it.
+	for _, c := range []struct {
+		err    error
+		status int
+		code   string
+	}{
+		{door.ErrPasskeyStale, 403, "passkey_stale"}, {door.ErrPasskeyFull, 409, "passkey_full"},
+		{door.ErrPasskeyFailed, 400, "passkey_failed"}, {door.ErrPasskeyRefused, 401, "passkey_refused"},
+		{door.ErrTooMany, 429, "too_many_requests"}, {door.ErrBusy, 503, "busy"},
+		{door.ErrUnavailable, 503, "unavailable"}, {errPlanted, 503, "unavailable"}, {door.ErrSignedOut, 401, "signed_out"},
+	} {
+		for _, path := range all {
+			mux, d := server()
+			d.pass = c.err
+			w := serve(mux, request(path))
+			if w.Code != c.status || errorCode(w) != c.code {
+				t.Errorf("%s for %v: %d %q, want %d %s", path, c.err, w.Code, w.Body.String(), c.status, c.code)
+			}
+			if gone := cleared(w, MemberCookie); gone != (c.err == door.ErrSignedOut && audienceOf(path) == Member) || (!gone && w.Header().Get("Set-Cookie") != "") {
+				t.Errorf("%s for %v sets %q", path, c.err, w.Header().Values("Set-Cookie"))
+			}
+		}
+	}
+	for _, path := range all {
+		mux, d := server()
+		d.notReady = true
+		if w := serve(mux, request(path)); audienceOf(path) == Member && (w.Code != 503 || errorCode(w) != "not_ready") {
+			t.Errorf("%s before the instance is ready: %d %s", path, w.Code, w.Body.String())
+		}
+	}
+
+	// Adding is a signed-in member's, and is done for whom the token names. Signing in
+	// needs no token.
+	for _, path := range all {
+		mux, d := server()
+		signedOut := serve(mux, post(path, `{}`))
+		if member := audienceOf(path) == Member; member && (signedOut.Code != 401 || errorCode(signedOut) != "signed_out" || !cleared(signedOut, MemberCookie) || d.who.Member != "") {
+			t.Errorf("%s with no sign-in: %d %s", path, signedOut.Code, signedOut.Body.String())
+		} else if !member && signedOut.Code != 200 {
+			t.Errorf("%s with no sign-in: %d %s", path, signedOut.Code, signedOut.Body.String())
+		}
+		w := serve(mux, request(path))
+		if w.Code != 200 || (audienceOf(path) == Member && d.who.Member != "m0001") {
+			t.Errorf("%s: %d %s, for %+v", path, w.Code, w.Body.String(), d.who)
+		}
+		if strings.HasSuffix(path, "/begin") && len(w.Header().Values("Set-Cookie")) != 0 {
+			t.Errorf("%s sets %q", path, w.Header().Values("Set-Cookie"))
+		}
+	}
+
+	// A passkey's answer is longer than any other body, and has a bound of its own.
+	const frame = len(`{"credential":""}`)
+	for _, path := range []string{PasskeyFinishPath, PasskeySignInFinishPath, VerifyPath, CodePath} {
+		mux, _ := server()
+		small := path == VerifyPath || path == CodePath // 4.2's routes keep their 4 KiB
+		for _, c := range []struct {
+			size int
+			ok   bool
+		}{{5 << 10, !small}, {6 << 10, !small}, {64<<10 - frame, !small}, {64<<10 - frame + 1, false}} {
+			// The body is the frame and the credential: at 64 KiB it is read, and one byte
+			// over it is not.
+			r := request(path)
+			r.Body = io.NopCloser(strings.NewReader(`{"credential":"` + strings.Repeat("x", c.size) + `"}`))
+			if w := serve(mux, r); (w.Code == 200) != c.ok || (!c.ok && errorCode(w) != "bad_request") {
+				t.Errorf("%s with %d bytes: %d %s", path, c.size, w.Code, w.Body.String())
+			}
+		}
+	}
+
+	// The whole way, over the real door.
+	h, m, codes, ready := real(t)
+	member, _, _, _ := signIn(t, h, codes)
+	pass := passkeytest.New(t, host, origin)
+	addPasskey(t, h, pass, member)
+	if _, w := usePasskey(t, h, pass); w.Code != 200 || w.Body.String() != "{\"status\":\"signed_in\"}\n" || set(w, MemberCookie) == nil {
+		t.Errorf("signing in with the passkey: %d %s %v", w.Code, w.Body.String(), w.Header())
+	} else if c := set(w, MemberCookie); !c.HttpOnly || !c.Secure || c.SameSite != http.SameSiteStrictMode || c.Path != "/" || c.MaxAge != int(door.TokenLifetime.Seconds()) {
+		t.Errorf("the cookie is %+v", c)
+	}
+	// Whatever is wrong with a passkey, the answer is one and the same.
+	var refused []string
+	unknown := passkeytest.New(t, host, origin)
+	unknown.UserHandle = pass.UserHandle
+	nobody := passkeytest.New(t, host, origin)
+	nobody.UserHandle = []byte(strings.Repeat("a", 26))
+	elsewhere := *pass
+	elsewhere.Origin = "https://elsewhere.example.test"
+	for _, a := range []*passkeytest.Authenticator{unknown, nobody, &elsewhere} {
+		_, w := usePasskey(t, h, a)
+		refused = append(refused, strconv.Itoa(w.Code)+w.Body.String())
+	}
+	refused = append(refused, func() string {
+		w := serve(h, post(PasskeySignInFinishPath, `{"ceremony":"none","credential":{}}`))
+		return strconv.Itoa(w.Code) + w.Body.String()
+	}())
+	for i, got := range refused {
+		if got != "401{\"error\":\"passkey_refused\"}\n" {
+			t.Errorf("refusal %d is %s", i, got)
+		}
+	}
+	// A body that is not the route's is refused before the door is asked.
+	for path, cookies := range map[string][]*http.Cookie{PasskeyFinishPath: {member}, PasskeySignInFinishPath: nil} {
+		if w := serve(h, post(path, `{`, cookies...)); w.Code != 400 || errorCode(w) != "bad_request" {
+			t.Errorf("%s with half a body: %d %s", path, w.Code, w.Body.String())
+		}
+	}
+	// The member's row is gone between a begin and its finish: signed out, on every page.
+	first := serve(h, post(PasskeyBeginPath, `{}`, member))
+	ceremony, options := begun(t, first)
+	m.Set(func(s *membertest.Store) { clear(s.Rows) })
+	if w := serve(h, post(PasskeyFinishPath, finishing(ceremony, passkeytest.New(t, host, origin).Create(t, options)), member)); w.Code != 401 || errorCode(w) != "signed_out" || !cleared(w, MemberCookie) {
+		t.Errorf("adding for a member who is gone: %d %s %v", w.Code, w.Body.String(), w.Header())
+	}
+	*ready = errPlanted
+	for _, path := range all {
+		if w := serve(h, post(path, `{"ceremony":"x","credential":{}}`, member)); w.Code != 503 || errorCode(w) != "not_ready" || w.Header().Get("Set-Cookie") != "" {
+			t.Errorf("%s before the instance is ready: %d %s", path, w.Code, w.Body.String())
 		}
 	}
 }

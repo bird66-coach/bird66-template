@@ -1,5 +1,5 @@
-// Package member is the identity role's typed store over the member row and the keys that
-// sign the sign-in token. The operator's own records are another package's
+// Package member is the identity role's typed store over the member row, its passkeys and the
+// keys that sign the sign-in token. The operator's own records are another package's
 // (storage/operator), on the same pool, so that neither door holds the other's statements.
 //
 // It holds the one statement that finds a member without a MemberID (AD-9): ByLogin, which
@@ -33,9 +33,26 @@ type LoginIdentifier string
 // The store's errors. A driver error is wrapped with its SQLSTATE and never its message,
 // which quotes the failing row, address included.
 var (
-	ErrNoMember = errors.New("member: no such member")
-	ErrStore    = errors.New("member: the store failed")
+	ErrNoMember     = errors.New("member: no such member")
+	ErrNoPasskey    = errors.New("member: no such passkey for that member")
+	ErrPasskeyTaken = errors.New("member: the passkey's identifier is taken")
+	ErrStore        = errors.New("member: the store failed")
 )
+
+// The least a passkey's identifier may be and the most its key may be, in bytes, as the
+// table's CHECKs have them. The library that reads a passkey holds the identifier to the
+// most it may be.
+const (
+	MinPasskeyID  = 16
+	MaxPasskeyKey = 1024
+)
+
+// Passkey is one passkey as it is stored: there is no sign count, name or date.
+type Passkey struct {
+	ID             []byte
+	PublicKey      []byte
+	BackupEligible bool
+}
 
 // SigningKey is one live key that signs the sign-in token.
 type SigningKey struct {
@@ -48,7 +65,7 @@ type SigningKey struct {
 // column does not open.
 const signingKeyAAD = "sealed_key.private_key_sealed"
 
-// Store is the identity role's store over the member row and the sign-in keys.
+// Store is the identity role's store over the member row, its passkeys and the sign-in keys.
 type Store struct {
 	db      *sql.DB
 	secrets secret.Secrets
@@ -89,6 +106,79 @@ func (s *Store) Exists(ctx context.Context, id MemberID) (bool, error) {
 		return false, storeErr(err)
 	}
 	return there, nil
+}
+
+// LoginIdentifierOf returns a member's address, empty for a member who has none, or
+// ErrNoMember.
+func (s *Store) LoginIdentifierOf(ctx context.Context, id MemberID) (LoginIdentifier, error) {
+	var login sql.NullString
+	err := s.db.QueryRowContext(ctx, `SELECT login_identifier FROM member WHERE member_id = $1`, string(id)).Scan(&login)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNoMember
+	}
+	if err != nil {
+		return "", storeErr(err)
+	}
+	return LoginIdentifier(login.String), nil
+}
+
+// PasskeyIDs returns the identifiers of a member's passkeys.
+func (s *Store) PasskeyIDs(ctx context.Context, id MemberID) ([][]byte, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT credential_id FROM member_credential WHERE member_id = $1 ORDER BY credential_id`, string(id))
+	if err != nil {
+		return nil, storeErr(err)
+	}
+	defer rows.Close()
+	var out [][]byte
+	for rows.Next() {
+		var one []byte
+		if err := rows.Scan(&one); err != nil {
+			return nil, storeErr(err)
+		}
+		out = append(out, one)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, storeErr(err)
+	}
+	return out, nil
+}
+
+// Passkey returns one passkey of a member by its identifier, or ErrNoPasskey: another
+// member's is not found.
+func (s *Store) Passkey(ctx context.Context, id MemberID, credentialID []byte) (Passkey, error) {
+	p := Passkey{ID: credentialID}
+	err := s.db.QueryRowContext(ctx,
+		`SELECT public_key, backup_eligible FROM member_credential WHERE member_id = $1 AND credential_id = $2`,
+		string(id), credentialID).Scan(&p.PublicKey, &p.BackupEligible)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Passkey{}, ErrNoPasskey
+	}
+	if err != nil {
+		return Passkey{}, storeErr(err)
+	}
+	return p, nil
+}
+
+// AddPasskey writes a member's passkey. It returns ErrPasskeyTaken when any member has the
+// identifier already, and ErrNoMember when the member's row is not there: an insert that
+// meets the row's deletion waits for it.
+func (s *Store) AddPasskey(ctx context.Context, id MemberID, p Passkey) error {
+	_, err := s.db.ExecContext(ctx,
+		`INSERT INTO member_credential (credential_id, member_id, public_key, backup_eligible) VALUES ($1, $2, $3, $4)`,
+		p.ID, string(id), p.PublicKey, p.BackupEligible)
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) {
+		switch pg.Code {
+		case "23505":
+			return ErrPasskeyTaken
+		case "23503":
+			return ErrNoMember
+		}
+	}
+	if err != nil {
+		return storeErr(err)
+	}
+	return nil
 }
 
 // SigningKeys returns every sign-in key that is not retired, the newest first.

@@ -1,10 +1,16 @@
 <script lang="ts">
   import { onDestroy, onMount, tick } from 'svelte';
-  import { askCode, Refused, verifyCode } from './api';
+  import { askCode, Refused, signInWithPasskey, verifyCode } from './api';
   import copy from './copy.json';
+  import { supported } from '../passkey/passkey';
   import { wordsFor } from './words';
 
-  let { open, onSignedIn, announce }: { open: boolean; onSignedIn: () => void; announce: boolean } = $props();
+  let {
+    open,
+    onCode,
+    onPasskey,
+    announce,
+  }: { open: boolean; onCode: () => void; onPasskey: () => Promise<void>; announce: boolean } = $props();
 
   const LENGTH = 6;
   const AGAIN_AFTER_MS = 30_000;
@@ -26,6 +32,10 @@
     again: copy['sign_in.again'],
     other: copy['sign_in.other'],
     incomplete: copy['sign_in.code_wrong'],
+    havePasskey: copy['passkey.have'],
+    failed: copy['sign_in.failed'],
+    usePasskey: copy['passkey.sign_in'],
+    emailClosed: copy['passkey.email_closed'],
   };
 
   let step = $state<'email' | 'code'>('email');
@@ -35,12 +45,14 @@
   let sent = $state('');
   let problem = $state('');
   let badAddress = $state(false); // the problem is the address itself
+  let passkeyProblem = $state('');
   let spent = $state(false); // the code can no longer sign in: only a new one is offered
   let mayAskAgain = $state(false);
 
   let heading = $state<HTMLHeadingElement>();
   let emailField = $state<HTMLInputElement>();
   let againButton = $state<HTMLButtonElement>();
+  let passkeyButton = $state<HTMLButtonElement>();
   const fields = $state<(HTMLInputElement | undefined)[]>([]);
 
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -64,6 +76,7 @@
     event?.preventDefault();
     busy = true;
     problem = '';
+    passkeyProblem = '';
     badAddress = false;
     sent = '';
     let asked = false;
@@ -104,7 +117,7 @@
     busy = true;
     try {
       await verifyCode(digits.join(''));
-      onSignedIn();
+      onCode();
       return;
     } catch (err) {
       problem = wordsFor(err);
@@ -117,6 +130,23 @@
     busy = false;
     await tick();
     toNext();
+  }
+
+  async function passkey() {
+    busy = true;
+    problem = '';
+    passkeyProblem = '';
+    badAddress = false;
+    try {
+      await signInWithPasskey();
+      await onPasskey();
+      passkeyProblem = t.failed; // still here: the browser did not keep the sign-in
+    } catch (err) {
+      passkeyProblem = wordsFor(err);
+    }
+    busy = false;
+    await tick();
+    passkeyButton?.focus();
   }
 
   function another() {
@@ -192,7 +222,14 @@
         <button class="primary" disabled={busy} type="submit">{t.send}</button>
       </form>
     {:else}
-      <p>{t.closed}</p>
+      <p>{supported() ? t.emailClosed : t.closed}</p>
+    {/if}
+    {#if supported()}
+      <div class="passkey">
+        {#if open}<p>{t.havePasskey}</p>{/if}
+        <button class="secondary" disabled={busy} bind:this={passkeyButton} onclick={passkey}>{t.usePasskey}</button>
+        <p class="problem" role="status">{passkeyProblem}</p>
+      </div>
     {/if}
   {:else}
     <h1>{t.codeHeading}</h1>
@@ -328,6 +365,27 @@
   }
   .primary:hover {
     background: var(--btn-primary-hover);
+  }
+  .passkey {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .secondary {
+    width: 100%;
+    min-height: var(--space-touch-min);
+    padding: var(--space-3) var(--space-6);
+    border: 1px solid var(--border-control);
+    border-radius: var(--radius-full);
+    background: var(--bg);
+    color: var(--link);
+    font-family: var(--type-ui-font-family);
+    font-size: var(--type-ui-font-size);
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .secondary:hover {
+    color: var(--link-hover);
   }
   .text {
     align-self: flex-start;

@@ -89,6 +89,8 @@ var fixedMessages = map[string]bool{
 	"member signed in":                 true,
 	"sign-in refused":                  true,
 	"sign-in key created":              true,
+	"member passkey added":             true,
+	"member passkey not added":         true,
 }
 
 // newLogger is the standard library's text handler to w, keeping only the allowed keys and

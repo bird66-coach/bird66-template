@@ -10,6 +10,7 @@ package member
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"log/slog"
@@ -30,6 +31,11 @@ const (
 	CodePath     = "POST /v1/sign-in/code"
 	VerifyPath   = "POST /v1/sign-in/verify"
 	SignOutPath  = "POST /v1/sign-out"
+
+	PasskeySignInBeginPath  = "POST /v1/sign-in/passkey/begin"
+	PasskeySignInFinishPath = "POST /v1/sign-in/passkey/finish"
+	PasskeyBeginPath        = "POST /v1/member/passkey/begin"
+	PasskeyFinishPath       = "POST /v1/member/passkey/finish"
 )
 
 // The app's cookies: the sign-in token, and the challenge of the browser that asked for a
@@ -40,13 +46,18 @@ const (
 )
 
 const (
-	maxBody int64 = 4 << 10
+	// maxBody is the most of a request's body a route reads, and maxAnswer the most one reads
+	// that takes a passkey's answer: a registration can carry an identifier of 1,023 bytes
+	// three times.
+	maxBody   int64 = 4 << 10
+	maxAnswer int64 = 64 << 10
 
 	// consoleCookies begins the name of every cookie the console sets.
 	consoleCookies = "__Host-console-"
 
-	// permissions is every app response's Permissions-Policy.
-	permissions = "camera=(), microphone=(), geolocation=()"
+	// permissions is every app response's Permissions-Policy: passkeys on the app's own
+	// origin, and no camera, microphone or place.
+	permissions = "publickey-credentials-create=(self), publickey-credentials-get=(self), camera=(), microphone=(), geolocation=()"
 )
 
 // Audience is who a route serves.
@@ -59,14 +70,27 @@ const (
 	Member
 )
 
-// Routes is every app route with its audience, in registration order. None has the member
-// audience yet: the first are Story 4.3's.
+// Routes is every app route with its audience and the most of a body it reads, in
+// registration order.
 var Routes = []struct {
 	Pattern  string
 	Audience Audience
+	Body     int64
 }{
-	{IndexPath, Door}, {AssetsPath, Door}, {LicencesPath, Door}, {StatePath, Door},
-	{CodePath, Door}, {VerifyPath, Door}, {SignOutPath, Door},
+	{IndexPath, Door, maxBody}, {AssetsPath, Door, maxBody}, {LicencesPath, Door, maxBody}, {StatePath, Door, maxBody},
+	{CodePath, Door, maxBody}, {VerifyPath, Door, maxBody}, {SignOutPath, Door, maxBody},
+	{PasskeySignInBeginPath, Door, maxBody}, {PasskeySignInFinishPath, Door, maxAnswer},
+	{PasskeyBeginPath, Member, maxBody}, {PasskeyFinishPath, Member, maxAnswer},
+}
+
+// bodyLimit is the most of a body the route of a pattern reads.
+func bodyLimit(pattern string) int64 {
+	for _, r := range Routes {
+		if r.Pattern == pattern {
+			return r.Body
+		}
+	}
+	return maxBody
 }
 
 // Settings are what the composition root gives the route group.
@@ -93,6 +117,10 @@ type memberDoor interface {
 	AskCode(ctx context.Context, email, ip, previous string) (string, error)
 	VerifyCode(ctx context.Context, held, code, ip string) (string, error)
 	Check(ctx context.Context, token string) (door.Session, error)
+	BeginPasskey(ctx context.Context, se door.Session) (json.RawMessage, string, error)
+	FinishPasskey(ctx context.Context, se door.Session, ceremony string, answer []byte) error
+	BeginPasskeySignIn(ip string) (json.RawMessage, string, error)
+	FinishPasskeySignIn(ctx context.Context, ceremony string, answer []byte) (string, error)
 }
 
 type group struct{ Settings }
@@ -110,6 +138,10 @@ func Register(mux *http.ServeMux, s Settings) {
 	mux.Handle(CodePath, g.guard(Door, http.HandlerFunc(g.code)))
 	mux.Handle(VerifyPath, g.guard(Door, http.HandlerFunc(g.verify)))
 	mux.Handle(SignOutPath, g.guard(Door, http.HandlerFunc(g.signOut)))
+	mux.Handle(PasskeySignInBeginPath, g.guard(Door, http.HandlerFunc(g.passkeySignInBegin)))
+	mux.Handle(PasskeySignInFinishPath, g.guard(Door, http.HandlerFunc(g.passkeySignInFinish)))
+	mux.Handle(PasskeyBeginPath, g.guard(Member, http.HandlerFunc(g.passkeyBegin)))
+	mux.Handle(PasskeyFinishPath, g.guard(Member, http.HandlerFunc(g.passkeyFinish)))
 }
 
 type sessionKey struct{}
@@ -141,7 +173,7 @@ func (g *group) guard(aud Audience, next http.Handler) http.Handler {
 			surface.Refuse(w, http.StatusForbidden, "wrong_audience")
 			return
 		}
-		if !surface.AdmitPost(w, r, g.Origin, maxBody) {
+		if !surface.AdmitPost(w, r, g.Origin, bodyLimit(r.Pattern)) {
 			return
 		}
 		if aud == Member {
@@ -207,6 +239,10 @@ var refusals = []struct {
 	{door.ErrCodeSpent, http.StatusBadRequest, "code_spent"},
 	{door.ErrCodeGone, http.StatusBadRequest, "code_gone"},
 	{door.ErrSignedOut, http.StatusUnauthorized, "signed_out"},
+	{door.ErrPasskeyStale, http.StatusForbidden, "passkey_stale"},
+	{door.ErrPasskeyFull, http.StatusConflict, "passkey_full"},
+	{door.ErrPasskeyFailed, http.StatusBadRequest, "passkey_failed"},
+	{door.ErrPasskeyRefused, http.StatusUnauthorized, "passkey_refused"},
 }
 
 // refuse answers for one of the door's errors, and returns the answer's code.
@@ -288,6 +324,70 @@ func (g *group) verify(w http.ResponseWriter, r *http.Request) {
 	surface.ClearCookie(w, ChallengeCookie)
 	surface.SetCookie(w, MemberCookie, token, door.TokenLifetime)
 	surface.Reply(w, map[string]string{"status": "signed_in"})
+}
+
+// answer is what the browser sends to end a passkey ceremony.
+type answer struct {
+	Ceremony   string          `json:"ceremony"`
+	Credential json.RawMessage `json:"credential"`
+}
+
+// passkeySignInBegin gives the options of a sign-in by passkey, which name nobody.
+func (g *group) passkeySignInBegin(w http.ResponseWriter, r *http.Request) {
+	options, ceremony, err := g.Door.BeginPasskeySignIn(surface.ClientIP(r, g.ClientIPHeader))
+	if err != nil {
+		g.refuseSignIn(w, err)
+		return
+	}
+	surface.Reply(w, map[string]any{"ceremony": ceremony, "options": options})
+}
+
+func (g *group) passkeySignInFinish(w http.ResponseWriter, r *http.Request) {
+	var body answer
+	if !surface.Decode(r, &body) {
+		g.refuseSignIn(w, errBadBody)
+		return
+	}
+	token, err := g.Door.FinishPasskeySignIn(r.Context(), body.Ceremony, body.Credential)
+	if err != nil {
+		g.refuseSignIn(w, err)
+		return
+	}
+	surface.SetCookie(w, MemberCookie, token, door.TokenLifetime)
+	surface.Reply(w, map[string]string{"status": "signed_in"})
+}
+
+// refusePasskey is refuse with its log line, which carries the answer's code alone, for a
+// passkey that was not added.
+func (g *group) refusePasskey(w http.ResponseWriter, err error) {
+	if errors.Is(err, door.ErrSignedOut) {
+		surface.ClearCookie(w, MemberCookie)
+	}
+	g.Log.Info("member passkey not added", "reason", refuse(w, err))
+}
+
+// passkeyBegin gives the options of a new passkey. They hold the member's address and
+// identifier, and go to the member's own browser and to no log.
+func (g *group) passkeyBegin(w http.ResponseWriter, r *http.Request) {
+	options, ceremony, err := g.Door.BeginPasskey(r.Context(), sessionOf(r.Context()))
+	if err != nil {
+		g.refusePasskey(w, err)
+		return
+	}
+	surface.Reply(w, map[string]any{"ceremony": ceremony, "options": options})
+}
+
+func (g *group) passkeyFinish(w http.ResponseWriter, r *http.Request) {
+	var body answer
+	if !surface.Decode(r, &body) {
+		g.refusePasskey(w, errBadBody)
+		return
+	}
+	if err := g.Door.FinishPasskey(r.Context(), sessionOf(r.Context()), body.Ceremony, body.Credential); err != nil {
+		g.refusePasskey(w, err)
+		return
+	}
+	surface.Reply(w, map[string]string{"status": "added"})
 }
 
 // signOut clears the cookie and asks nothing, so that a member can leave a shared computer

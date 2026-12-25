@@ -243,7 +243,7 @@ func run(ctx context.Context, cfg config.Config, log *slog.Logger, ln net.Listen
 	if err != nil {
 		return refuse(err)
 	}
-	door, err := newDoor(cfg, pools, relay)
+	door, err := newDoor(cfg, pools, relay.Send)
 	if err != nil {
 		return refuse(err)
 	}
