@@ -4,6 +4,9 @@ import (
 	"context"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -17,7 +20,7 @@ func recordingVendor(t *testing.T) (*vendor, func() []http.Header) {
 	var mu sync.Mutex
 	var headers []http.Header
 	v := newVendorFunc(t, func(w http.ResponseWriter, _ map[string]any) {
-		writeMessage(w, "a reply.", "end_turn")
+		writeMessage(w, "a reply.")
 	})
 	inner := v.server.Config.Handler
 	v.server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -48,7 +51,9 @@ func callOnce(t *testing.T, cfg Config) {
 	}
 }
 
-// (i) A base URL and a key planted in the environment do not move or change a call.
+// (i) Every variable the SDK's default client reads at v1.75.0, planted at once, does not
+// move or change a call. A second call reads the profile and the federation settings, which
+// the default client asks only when it finds no key.
 func TestTheSDKTakesNoAddressOrKeyFromTheEnvironment(t *testing.T) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -56,17 +61,41 @@ func TestTheSDKTakesNoAddressOrKeyFromTheEnvironment(t *testing.T) {
 	}
 	closed := "http://" + ln.Addr().String()
 	ln.Close()
-	t.Setenv("ANTHROPIC_BASE_URL", closed)
-	t.Setenv("ANTHROPIC_API_KEY", "planted-environment-credential")
+	const plant = "planted-environment-value"
+	dir := t.TempDir()
+	token := filepath.Join(dir, "token")
+	if err := os.WriteFile(token, []byte(plant), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for name, value := range map[string]string{
+		"ANTHROPIC_BASE_URL": closed, "ANTHROPIC_API_KEY": plant, "ANTHROPIC_AUTH_TOKEN": plant,
+		"ANTHROPIC_PROFILE": plant, "ANTHROPIC_CONFIG_DIR": dir, "XDG_CONFIG_HOME": dir, "APPDATA": dir,
+		"ANTHROPIC_WEBHOOK_SIGNING_KEY": plant, "ANTHROPIC_CUSTOM_HEADERS": "X-Planted: " + plant,
+		"ANTHROPIC_ORGANIZATION_ID": plant, "ANTHROPIC_WORKSPACE_ID": plant, "ANTHROPIC_FEDERATION_RULE_ID": plant,
+		"ANTHROPIC_SERVICE_ACCOUNT_ID": plant, "ANTHROPIC_SCOPE": plant,
+		"ANTHROPIC_IDENTITY_TOKEN": plant, "ANTHROPIC_IDENTITY_TOKEN_FILE": token,
+	} {
+		t.Setenv(name, value)
+	}
 
 	v, headers := recordingVendor(t)
 	callOnce(t, v.config())
+	t.Setenv("ANTHROPIC_API_KEY", "")
+	t.Setenv("ANTHROPIC_AUTH_TOKEN", "")
+	callOnce(t, v.config())
 	h := headers()
-	if len(h) == 0 {
-		t.Fatal("the configured server was not called")
+	if len(h) != 2 {
+		t.Fatalf("the configured server was called %d times, want twice", len(h))
 	}
-	if got := h[len(h)-1].Get("X-Api-Key"); got != "test-credential" {
-		t.Errorf("the call carried key %q, not the configured one", got)
+	for _, sent := range h {
+		if got := sent.Get("X-Api-Key"); got != "test-credential" {
+			t.Errorf("the call carried key %q, not the configured one", got)
+		}
+		for name, values := range sent {
+			if strings.Contains(strings.Join(values, " "), plant) {
+				t.Errorf("the call carried a planted value in %s", name)
+			}
+		}
 	}
 }
 
@@ -91,7 +120,7 @@ func TestTheSDKTakesNoHeaderFromTheEnvironment(t *testing.T) {
 }
 
 func TestTheModelTransportIgnoresProxyVariables(t *testing.T) {
-	a, err := New(Config{Vendor: "anthropic", APIKey: "test-credential", DefaultModel: testModel})
+	a, err := New(Config{Vendor: "anthropic", APIKey: "test-credential"})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -102,8 +131,8 @@ func TestTheModelTransportIgnoresProxyVariables(t *testing.T) {
 	if tr.Proxy != nil {
 		t.Error("the model adapter's transport routes through a proxy variable")
 	}
-	if tr.ResponseHeaderTimeout != 10*time.Minute {
-		t.Errorf("ResponseHeaderTimeout = %v, want ten minutes", tr.ResponseHeaderTimeout)
+	if tr.ResponseHeaderTimeout != 60*time.Second {
+		t.Errorf("ResponseHeaderTimeout = %v, want sixty seconds", tr.ResponseHeaderTimeout)
 	}
 }
 

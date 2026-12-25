@@ -86,9 +86,6 @@ func TestTheDefaults(t *testing.T) {
 		Model: ModelConfig{
 			Vendor:                   "anthropic",
 			APIKey:                   "placeholder-credential",
-			CoachModel:               "claude-opus-5-5",
-			EscalationModel:          "claude-opus-5-5",
-			ClassifierModel:          "claude-haiku-4-5",
 			ClassifierTimeoutSeconds: 12,
 		},
 		Voice:     VoiceConfig{Voice: "stock", TimeoutSeconds: 30},
@@ -100,24 +97,6 @@ func TestTheDefaults(t *testing.T) {
 	}
 	if got := c.Model.BaseURL(); got != "https://api.anthropic.com" {
 		t.Fatalf("BaseURL() = %q", got)
-	}
-}
-
-func TestTheForbiddenModelIsRefusedInEverySlot(t *testing.T) {
-	models := []string{
-		"claude-fable-5", "CLAUDE-FABLE-5", "  fable-5  ", "claude-fable-5-20260901",
-		"claude-fable-5-latest", "Claude-Fable-5-Preview", "anthropic/claude-fable-5",
-	}
-	for _, slot := range []string{"INSTANCE_MODEL_COACH", "INSTANCE_MODEL_ESCALATION", "INSTANCE_MODEL_CLASSIFIER"} {
-		for _, m := range models {
-			_, err := loadEnv(with(map[string]string{slot: m}))
-			refused(t, slot+"="+m, err, ErrForbiddenModel, slot)
-		}
-	}
-	for _, m := range []string{"claude-opus-5-5", "claude-haiku-4-5"} {
-		if IsForbiddenCoachModel(m) {
-			t.Errorf("permitted model %q was refused", m)
-		}
 	}
 }
 
@@ -170,7 +149,6 @@ var echoes = []struct{ name, value string }{
 	{"INSTANCE_LOG_LEVEL", "ECHO-0003"},
 	{"INSTANCE_VENDOR", "ECHO-0004"},
 	{"INSTANCE_VENDOR_ENDPOINT", "ftp://ECHO-0005.example.test"},
-	{"INSTANCE_MODEL_COACH", "claude-fable-5-ECHO-0006"},
 	{"INSTANCE_CLASSIFIER_TIMEOUT_SECONDS", "ECHO-0007"},
 	{"INSTANCE_TTS_ENDPOINT", "https://h.test/ECHO-0008?"},
 	{"INSTANCE_TTS_VOICE", "../ECHO-0009"},
@@ -733,16 +711,5 @@ func TestVariablesNamesTheTables(t *testing.T) {
 	n.Instance[0] = "CHANGED"
 	if Variables().Instance[0] == "CHANGED" {
 		t.Error("Variables() shares its slices with the table")
-	}
-}
-
-func TestTheCoachModelsWindow(t *testing.T) {
-	if tokens, known := (ModelConfig{CoachModel: DefaultCoachModel}).CoachWindow(); tokens != 1_000_000 || !known {
-		t.Errorf("the default model's window is %d, known %v; want a million, known", tokens, known)
-	}
-	for _, model := range []string{"claude-next", "", DefaultCoachModel + "-x"} {
-		if tokens, known := (ModelConfig{CoachModel: model}).CoachWindow(); tokens != 200_000 || known {
-			t.Errorf("%q has a window of %d, known %v; want the smallest, not known", model, tokens, known)
-		}
 	}
 }

@@ -27,6 +27,9 @@ func valueFor(t *testing.T, kind Kind, text string) any {
 	case KindProfile:
 		// Closed words and no text: the same setting whatever text is asked for.
 		return ProfileSetting{Profile: ProfileWellbeing, CoursePosition: PositionHidden}
+	case KindModel:
+		// Two identifiers and no text.
+		return DefaultModelPin()
 	// The six kinds of the Markets and safety tab. The lists do not read them, so each is one
 	// value whatever text is asked for: unread below holds them.
 	case KindMarkets:
@@ -60,7 +63,7 @@ func valueFor(t *testing.T, kind Kind, text string) any {
 // places, and the operator's crisis additions, which are held to their form and to the
 // crisis rules. A kind added later is read until it is named here.
 var unread = map[Kind]bool{
-	KindBrandImage: true, KindProfile: true, KindMarkets: true, KindLimits: true, KindOptions: true,
+	KindBrandImage: true, KindProfile: true, KindModel: true, KindMarkets: true, KindLimits: true, KindOptions: true,
 	KindCrisisResources: true, KindCrisisStatements: true, KindClosures: true,
 }
 

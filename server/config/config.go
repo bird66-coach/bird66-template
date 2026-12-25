@@ -29,7 +29,6 @@ import (
 var (
 	ErrMissing            = errors.New("config: a required variable is unset")
 	ErrInvalid            = errors.New("config: a variable holds a value it may not")
-	ErrForbiddenModel     = errors.New("config: the model is forbidden")
 	ErrSupplierHost       = errors.New("config: a host is the supplier's")
 	ErrDependencyVariable = errors.New("config: a variable a dependency would read is set")
 	ErrCredentialURL      = errors.New("config: a variable holds a database URL with credentials")
@@ -130,16 +129,6 @@ type ModelConfig struct {
 	// APIKey is the vendor credential.
 	APIKey string
 
-	// CoachModel is the coach turn's model.
-	CoachModel string
-
-	// EscalationModel is the flagged turn's model. It is configured separately from the
-	// coach's: setting one does not move the other.
-	EscalationModel string
-
-	// ClassifierModel is the safety classifier's model.
-	ClassifierModel string
-
 	// ClassifierTimeoutSeconds bounds one classifier attempt, so a classifier that stops
 	// answering ends in the withhold path rather than a long wait.
 	ClassifierTimeoutSeconds int
@@ -166,39 +155,13 @@ type VoiceConfig struct {
 	TimeoutSeconds int
 }
 
-// The model defaults. A model is pinned to an identifier that names one model version: the
-// vendor's dated identifier where one is published, and otherwise the one identifier it
-// publishes. The escalation takes the coach's model, so a flagged turn does not fall back
-// to an older one.
-const (
-	DefaultCoachModel      = "claude-opus-5-5"
-	DefaultEscalationModel = "claude-opus-5-5"
-	DefaultClassifierModel = "claude-haiku-4-5"
-
-	// DefaultClassifierTimeoutSeconds bounds one classifier attempt. The classifier sits in
-	// front of the coach call on every turn, so one that has not answered in twelve seconds
-	// is not coming, and the honest response is the withhold path.
-	DefaultClassifierTimeoutSeconds = 12
-)
-
-// windows is the size of each known coach model's context, in tokens, from the vendor's own
-// page of models (read on 25 December 2026).
-var windows = map[string]int{
-	DefaultCoachModel: 1_000_000,
-}
-
-// unknownWindow is what a model this build does not know is taken to have: the smallest
-// window on that page.
-const unknownWindow = 200_000
-
-// CoachWindow is the size of the configured coach model's context, in tokens, and whether
-// this build knows the model.
-func (m ModelConfig) CoachWindow() (tokens int, known bool) {
-	if tokens, known = windows[m.CoachModel]; known {
-		return tokens, true
-	}
-	return unknownWindow, false
-}
+// DefaultClassifierTimeoutSeconds bounds one classifier attempt. The classifier sits in front
+// of the coach call on every turn, so one that has not answered in twelve seconds is not
+// coming, and the honest response is the withhold path.
+//
+// No model is named here. A model is part of a revision, and which one may be chosen is
+// core's list (core.CheckModelPin).
+const DefaultClassifierTimeoutSeconds = 12
 
 // ConsoleConfig is the operator's console.
 type ConsoleConfig struct {
@@ -322,31 +285,6 @@ var dependencyVariables = []string{
 	"PGREQUIREAUTH",
 }
 
-// ForbiddenCoachModelFragments are substrings that may never appear in a configured model
-// identifier.
-//
-// The model they name is not offered under zero data retention, and every model call
-// requires zero data retention. They are fragments matched as substrings, not identifiers
-// matched for equality: a dated identifier or a vendor alias is not equal to any fixed
-// string, and the rule is about the model.
-//
-// The model adapter keeps its own copy of this rule and refuses the model again when it is
-// built and before each call. Nothing ties the two copies together: change both.
-var ForbiddenCoachModelFragments = []string{
-	"fable-5",
-}
-
-// IsForbiddenCoachModel reports whether a model identifier names a forbidden model.
-func IsForbiddenCoachModel(model string) bool {
-	normalised := strings.ToLower(strings.TrimSpace(model))
-	for _, fragment := range ForbiddenCoachModelFragments {
-		if strings.Contains(normalised, fragment) {
-			return true
-		}
-	}
-	return false
-}
-
 // variable is one row of the variables table.
 type variable struct {
 	name     string
@@ -406,18 +344,6 @@ var variables = []variable{
 	{name: "INSTANCE_VENDOR_API_KEY", required: true, apply: func(c *Config, v string) error {
 		c.Model.APIKey = v
 		return nil
-	}},
-	{name: "INSTANCE_MODEL_COACH", fallback: DefaultCoachModel, apply: func(c *Config, v string) error {
-		c.Model.CoachModel = v
-		return permittedModel(v)
-	}},
-	{name: "INSTANCE_MODEL_ESCALATION", fallback: DefaultEscalationModel, apply: func(c *Config, v string) error {
-		c.Model.EscalationModel = v
-		return permittedModel(v)
-	}},
-	{name: "INSTANCE_MODEL_CLASSIFIER", fallback: DefaultClassifierModel, apply: func(c *Config, v string) error {
-		c.Model.ClassifierModel = v
-		return permittedModel(v)
 	}},
 	{name: "INSTANCE_CLASSIFIER_TIMEOUT_SECONDS", fallback: strconv.Itoa(DefaultClassifierTimeoutSeconds), apply: func(c *Config, v string) error {
 		n, ok := seconds(v)
@@ -921,13 +847,6 @@ func oneDatabase(v string) bool {
 func hasUser(v string) bool {
 	u, err := url.Parse(v)
 	return err == nil && u.User != nil && u.User.Username() != ""
-}
-
-func permittedModel(model string) error {
-	if IsForbiddenCoachModel(model) {
-		return ErrForbiddenModel
-	}
-	return nil
 }
 
 // normaliseHost lower-cases a host and removes one trailing dot.
