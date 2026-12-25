@@ -34,12 +34,13 @@ type Author struct{ Kind, ID string }
 
 // Change is one field and its new value. A field takes one of the members: a text field
 // Text, "colours" Colours, an image slot Image, "document_add" Document, "persona" Persona,
-// "processor_terms" Processor, and each list of the Markets and safety tab its own. An empty value clears the
-// field, but for a limit and an option, which are set to another value and never cleared. For
-// the colours, an image and a list "empty" is a made, empty map or slice: nil is a member not
-// handed in. A document is taken out by its identifier, in the Text of "document_remove". The
-// persona holds its three texts together, and its reason is never empty. The processor terms
-// are many records, and a change is of one.
+// "processor_terms" Processor, "model" Model, and each list of the Markets and safety tab its own. An empty value
+// clears the field, but for a limit and an option, which are set to another value and never
+// cleared, and for the model, which is changed and never cleared: a revision always names one.
+// For the colours, an image and a list "empty" is a made, empty map or slice: nil is a member
+// not handed in. A document is taken out by its identifier, in the Text of "document_remove".
+// The persona holds its three texts together, and its reason is never empty. The processor
+// terms are many records, and a change is of one.
 type Change struct {
 	Field      string
 	Text       string
@@ -48,6 +49,7 @@ type Change struct {
 	Document   *Document
 	Persona    *PersonaTexts
 	Processor  *ProcessorChange
+	Model      *core.ModelPin
 	Markets    []string
 	Resources  []ResourceRow
 	Statements []StatementSet
@@ -112,9 +114,9 @@ const (
 const maxFindings = 12
 
 // values is what a change is laid over: the head's texts, its profile and its processor
-// terms records, and the image a save hands in; for a save of a document, the documents the
+// terms records, the model it names, and the image a save hands in; for a save of a document, the documents the
 // head holds and the one that is added or removed. setting is the zero value while no
-// profile is chosen.
+// profile is chosen, and pin while the revision names no model.
 type values struct {
 	business  core.Business
 	purpose   string
@@ -122,6 +124,7 @@ type values struct {
 	persona   core.Persona
 	image     core.BrandImage
 	records   []core.ProcessorTerms
+	pin       core.ModelPin
 	documents []kept
 	upload    upload
 
@@ -151,6 +154,7 @@ const (
 	takesDocument
 	takesPersona
 	takesProcessor
+	takesModel
 	takesMarkets
 	takesResources
 	takesStatements
@@ -326,6 +330,16 @@ var ownFields = []field{
 			return v.records
 		},
 	},
+	{
+		name: core.FieldModel, kind: core.KindModel, takes: takesModel, checks: []string{core.CheckShape},
+		shape: func(c Change, _ desk) (func(*values), error) {
+			if fault := core.CheckModelPin(c.Model.Vendor, c.Model.Model); fault != "" {
+				return nil, fault
+			}
+			return func(v *values) { v.pin = *c.Model }, nil
+		},
+		value: func(v values) any { return v.pin },
+	},
 	documentAdd,
 	documentRemove,
 }
@@ -364,7 +378,7 @@ func imageField(slot string) field {
 func (f field) fits(c Change) bool {
 	for m, given := range map[member]bool{
 		takesText: c.Text != "", takesColours: c.Colours != nil, takesImage: c.Image != nil, takesDocument: c.Document != nil, takesPersona: c.Persona != nil, takesProcessor: c.Processor != nil,
-		takesMarkets: c.Markets != nil, takesResources: c.Resources != nil, takesStatements: c.Statements != nil, takesClosures: c.Closures != nil,
+		takesModel: c.Model != nil, takesMarkets: c.Markets != nil, takesResources: c.Resources != nil, takesStatements: c.Statements != nil, takesClosures: c.Closures != nil,
 	} {
 		if given != (m == f.takes) && !(m == takesText && f.takes == takesText) {
 			return false
@@ -426,6 +440,10 @@ type Writer struct {
 	pack      func() *core.Pack
 	now       func() time.Time
 	documents *reading
+
+	// window is the context of the model a draft names, in tokens. A test puts a smaller one
+	// in its place.
+	window func(core.ModelPin) int
 }
 
 // NewWriter returns the write path over the console role's store. lexicon returns the lists
@@ -437,7 +455,7 @@ func NewWriter(store *console.Store, lexicon func() *core.CompiledLexicon, pack 
 	if documents.Extract == nil || documents.Random == nil {
 		panic("app: NewWriter was given no extractor or no randomness")
 	}
-	return &Writer{store: store, lexicon: lexicon, pack: pack, now: now, documents: &reading{DocumentSettings: documents}}
+	return &Writer{store: store, lexicon: lexicon, pack: pack, now: now, documents: &reading{DocumentSettings: documents}, window: windowOf}
 }
 
 // Save checks one field's new value and stores a draft revision that holds it: the whole of
@@ -469,6 +487,8 @@ func (w *Writer) Save(ctx context.Context, author Author, parent string, change 
 			return Saved{}, ErrBusy
 		case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
 			return Saved{}, err // the caller went away while its file was read: nothing failed
+		case errors.Is(err, ErrStore):
+			return Saved{}, err
 		}
 		return Saved{}, failed("shape")
 	}
@@ -576,6 +596,23 @@ func (w *Writer) Save(ctx context.Context, author Author, parent string, change 
 		return Saved{RevisionID: head.RevisionID, Unchanged: true}, nil
 	}
 
+	// A revision always names its model, so that a later release with another default moves
+	// no instance. The default joins here, after the test for an unchanged save, and the hash
+	// is made again.
+	if !slices.ContainsFunc(files, func(have core.SnapshotFile) bool { return have.Path == core.PathModel }) {
+		written, err := defaultModel()
+		if err != nil {
+			return Saved{}, failed("default model")
+		}
+		draft.Written = append(draft.Written, written)
+		files = append(files, written.SnapshotFile)
+		if draft.ContentHash, err = core.ContentHash(files); err != nil {
+			return Saved{}, failed("content hash")
+		}
+		// Its one check ran in the making of it, and the record says so.
+		ran = append(ran, core.Passed(core.KindModel, core.CheckShape)...)
+	}
+
 	if draft.RevisionID, err = core.RevisionID(head.RevisionID, files); err != nil {
 		return Saved{}, failed("manifest")
 	}
@@ -593,6 +630,11 @@ func (w *Writer) Save(ctx context.Context, author Author, parent string, change 
 		return Saved{}, fmt.Errorf("%w: %w", ErrStore, err)
 	}
 	return Saved{RevisionID: draft.RevisionID, EmptyPages: given.emptyPages}, nil
+}
+
+// defaultModel is the file a revision gets when its operator has chosen no model.
+func defaultModel() (console.File, error) {
+	return field{kind: core.KindModel}.file(core.DefaultModelPin(), core.PathModel, core.TableConfiguration)
 }
 
 // given is a change whose shape is right: how it is laid over the head's values, the texts
@@ -679,9 +721,10 @@ func (f field) file(value any, path, table string) (console.File, error) {
 	return console.File{SnapshotFile: core.SnapshotFile{Path: path, SHA256: core.HashOf(body)}, Table: table, Body: body}, nil
 }
 
-// head reads the newest revision, the text values it holds, its profile and its processor
-// terms records. A profile file that is there and does not read is a failure: to go on would
-// be to guess what to check. So is a file of records: to go on would be to drop them.
+// head reads the newest revision, the text values it holds, its profile, its processor terms
+// records and its model. A profile file that is there and does not read is a failure: to go
+// on would be to guess what to check. So is a file of records: to go on would be to drop
+// them. So is a model file: the budget of the knowledge base is read from it.
 func (w *Writer) head(ctx context.Context) (console.Head, values, error) {
 	var texts []string
 	for _, p := range core.ContentPaths() {
@@ -720,6 +763,9 @@ func (w *Writer) head(ctx context.Context) (console.Head, values, error) {
 	v.lists(head.Bodies)
 	if v.records, err = core.SnapshotProcessorTerms(head.Bodies); err != nil {
 		return console.Head{}, values{}, failed("stored processor terms file")
+	}
+	if v.pin, _, err = core.SnapshotModel(head.Bodies); err != nil {
+		return console.Head{}, values{}, failed("stored model file")
 	}
 	return head, v, nil
 }

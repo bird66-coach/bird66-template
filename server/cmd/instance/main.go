@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"mentor.example/server/adapters/pack"
+	"mentor.example/server/app"
 	"mentor.example/server/config"
 	"mentor.example/server/core"
 	"mentor.example/server/storage/console"
@@ -72,8 +73,9 @@ type options struct {
 	step     func(string)
 	looped   func() // a test's own: called when the publishing loop has returned
 	pack     packLoader
-	identity string // the build identity as the linker set it: empty, or 64 characters
-	gitHub   string // GitHub's API address; empty is GitHub's own
+	identity string                            // the build identity as the linker set it: empty, or 64 characters
+	gitHub   string                            // GitHub's API address; empty is GitHub's own
+	fuller   func(vendor, model string) string // the list of models' own when nil
 }
 
 // packLoader loads and verifies the supplier pack. It is the pack seam's method set; cmd
@@ -163,7 +165,8 @@ func run(ctx context.Context, cfg config.Config, log *slog.Logger, ln net.Listen
 		return err
 	}
 
-	built, err := wire(cfg)
+	served := &app.Served{}
+	built, err := wire(cfg, served)
 	if err != nil {
 		ln.Close()
 		log.Error("adapters refused", "error", err)
@@ -248,9 +251,12 @@ func run(ctx context.Context, cfg config.Config, log *slog.Logger, ln net.Listen
 	loop, stopLoop := context.WithCancel(ctx)
 	defer stopLoop()
 
-	pub := newPublishing(loop, ready, cfg, opts.gitHub, store, ps, ps.lexicon, identity, time.Now, log)
+	pub := newPublishing(loop, ready, cfg, opts.gitHub, store, ps, served, ps.lexicon, identity, time.Now, log)
+	if opts.fuller != nil {
+		pub.publisher.Fuller = opts.fuller
+	}
 	// With no relay there is no app either, and Send is then never called.
-	members, err := newMembers(cfg, pools, secrets, relay.Send, pub.publisher.Served, ready, time.Now, log)
+	members, err := newMembers(cfg, pools, secrets, relay.Send, served, ready, time.Now, log)
 	if err != nil {
 		return refuse(err)
 	}
@@ -280,14 +286,14 @@ func run(ctx context.Context, cfg config.Config, log *slog.Logger, ln net.Listen
 		}
 	}()
 
-	served := make(chan error, 1)
-	go func() { served <- srv.Serve(ln) }()
+	serving := make(chan error, 1)
+	go func() { serving <- srv.Serve(ln) }()
 	hooks.Start(ctx)
 
 	var stopErr error
 	select {
 	case <-ctx.Done():
-	case err := <-served:
+	case err := <-serving:
 		stopErr = err
 		log.Error("serving failed", "error", err)
 	}

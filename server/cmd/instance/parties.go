@@ -28,6 +28,16 @@ func partiesInUse(cfg config.Config) []core.Party {
 	return parties
 }
 
+// modelParty is the model vendor among the parties in use, which there always is.
+func modelParty(cfg config.Config) core.Party {
+	for _, p := range partiesInUse(cfg) {
+		if p.Role == core.RoleModelVendor {
+			return p
+		}
+	}
+	return core.Party{}
+}
+
 // relayParty is the mail relay, which carries the operator's codes and the members'.
 func relayParty(cfg config.Config) core.Party {
 	return core.Party{Role: core.RoleMailRelay, Host: cfg.Console.Mail.Host}

@@ -67,6 +67,7 @@ var kinds = []KindEntry{
 	{Kind: KindBusiness, Operator: true, Scope: ScopeOperator, Rules: Rules{Outcome: ruleOutcome}, Check: checkBusiness, Canonical: canonicalBusiness},
 	{Kind: KindBrandImage, Operator: true, Scope: ScopeOperator, Rules: Rules{Outcome: ruleOutcome}, Check: checkBrandImage, Canonical: canonicalBrandImage},
 	{Kind: KindProfile, Operator: true, Scope: ScopeOperator, Rules: Rules{Outcome: ruleOutcome}, Check: checkProfile, Canonical: canonicalProfile},
+	{Kind: KindModel, Operator: true, Scope: ScopeOperator, Rules: Rules{Outcome: ruleOutcome}, Check: checkModel, Canonical: canonicalModel},
 	{Kind: KindMarkets, Operator: true, Scope: ScopeOperator, Rules: Rules{Outcome: ruleOutcome}, Check: checkMarkets, Canonical: canonicalMarkets},
 	{Kind: KindLimits, Operator: true, Scope: ScopeOperator, Rules: Rules{Outcome: ruleOutcome}, Check: checkLimits, Canonical: canonicalLimits},
 	{Kind: KindOptions, Operator: true, Scope: ScopeOperator, Rules: Rules{Outcome: ruleOutcome}, Check: checkOptions, Canonical: canonicalOptions},

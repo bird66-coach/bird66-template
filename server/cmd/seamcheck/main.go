@@ -779,7 +779,9 @@ const (
 //	10      18 (the time-of-day band)
 //
 // 19 is new: the instance and the migrator read the environment only through config.
-const registeredAssertions = 19
+// 20 is new (Story 5.3): a model request is built in core alone, the bare model port is held
+// by its adapter and the way in for members, and nothing calls the vendor's batch interface.
+const registeredAssertions = 20
 
 // assertions is THE registry: the one list main, TestTheRealTreePasses and -list all read.
 //
@@ -811,6 +813,7 @@ var assertions = []assertion{
 	{namePrompt, checkPromptHalfCannotBeConfiguredOff},
 	{nameTimeBand, checkTimeBandCannotReachStatementSelection},
 	{nameEnvironment, checkEnvironmentOnlyThroughConfig},
+	{nameModelCalls, checkModelCalls},
 }
 
 // allSourceAssertions runs every registered assertion over the tree and concatenates

@@ -18,6 +18,10 @@ var (
 	// ErrServedProcessorTerms is returned for a file of processor terms records that does not
 	// read.
 	ErrServedProcessorTerms = errors.New("app: the processor terms records are not a whole list")
+
+	// ErrServedModel is returned for a model file that does not read, or that names a model
+	// this release has no row for.
+	ErrServedModel = errors.New("app: the model is not one this release accepts")
 )
 
 // Snapshot is what the instance serves its members: one published revision whose commit
@@ -38,6 +42,11 @@ type Snapshot struct {
 	// ProcessorTerms is the snapshot's processor terms records, none while it holds no file
 	// of them.
 	ProcessorTerms []core.ProcessorTerms
+
+	// Model is the model the snapshot names. HasModel is false for one published before
+	// Story 5.3, and then no member may be answered (ErrNoModel).
+	Model    core.ModelPin
+	HasModel bool
 }
 
 // Served holds the served snapshot in memory. The zero value serves none: the member
@@ -68,6 +77,13 @@ func (s *Served) Stylesheet() string {
 func (s *Served) Profile() (core.ProfileSetting, bool) {
 	snap, _ := s.Current()
 	return snap.Profile, snap.HasProfile
+}
+
+// Model is the model the served snapshot names. False means that nothing is served or that
+// what is names none: the default is not assumed.
+func (s *Served) Model() (core.ModelPin, bool) {
+	snap, _ := s.Current()
+	return snap.Model, snap.HasModel
 }
 
 // MayServe says whether a party may serve members, and when it may not, what is missing. It
@@ -115,7 +131,7 @@ func overlayWord(err error) string {
 }
 
 // servable makes what is served from a verified snapshot, or says in one word why it may
-// not be. The colours, the profile and the processor terms records are read again here,
+// not be. The colours, the profile, the processor terms and the model are read again here,
 // whatever passed when the snapshot was published: the release serving it may not be the one
 // that checked it. An incomplete record is no reason to refuse a snapshot: MayServe answers
 // for each party.
@@ -148,10 +164,14 @@ func servable(s core.Snapshot, promptHash string, pack core.Pack, with compose) 
 	if err != nil {
 		return Snapshot{}, wordTermsRefused, ErrServedProcessorTerms
 	}
+	pin, named, err := core.SnapshotModel(s.Bodies)
+	if err != nil {
+		return Snapshot{}, wordModelRefused, ErrServedModel
+	}
 	return Snapshot{
 		RevisionID: s.RevisionID, ContentHash: s.ContentHash, PromptHash: promptHash,
 		Stylesheet: css, Profile: setting, HasProfile: chosen, Pack: composed,
 		Markets: markets, Limits: limits, Options: options,
-		ProcessorTerms: records,
+		ProcessorTerms: records, Model: pin, HasModel: named,
 	}, "", nil
 }

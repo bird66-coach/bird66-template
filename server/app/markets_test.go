@@ -144,7 +144,8 @@ func TestMarketsAreSaved(t *testing.T) {
 	if got := b.fileAt("configuration/markets.json"); got != "{\n  \"markets\": [\n    \"US\"\n  ]\n}\n" {
 		t.Errorf("the markets are stored as %q", got)
 	}
-	if kind, checks := b.lastRow(); kind != "configuration" || !slices.Equal(checks, []string{"shape", "coverage"}) {
+	// The first save brings the default model, and its check is recorded with the field's.
+	if kind, checks := b.lastRow(); kind != "configuration" || !slices.Equal(checks, []string{"shape", "coverage", "shape"}) {
 		t.Errorf("the revision is a %s change with the checks %v", kind, checks)
 	}
 	uncoveredBy(b, "Australia with no service", "AU", markets("US", "AU"))
@@ -228,7 +229,7 @@ func TestTheOverlaysAreSaved(t *testing.T) {
 	if got := b.fileAt("overlays/resources.json"); got != want {
 		t.Errorf("the services are stored as\n%s\nwant\n%s", got, want)
 	}
-	if kind, checks := b.lastRow(); kind != "overlay" || !slices.Equal(checks, []string{"shape", "key_shapes", "compose", "coverage"}) {
+	if kind, checks := b.lastRow(); kind != "overlay" || !slices.Equal(checks, []string{"shape", "key_shapes", "compose", "coverage", "shape"}) { // the default model's, at the first save
 		t.Errorf("the services' revision is a %s change with the checks %v", kind, checks)
 	}
 	b.save(sets(frenchSet()))
@@ -384,7 +385,11 @@ func TestAnOptionChangeIsAnEvent(t *testing.T) {
 		if err := b.super.QueryRow(`SELECT count(*) FROM event_log WHERE event_type = 'option_change' AND version = $1`, id).Scan(&n); err != nil || n != 1 || b.options() != want {
 			t.Errorf("%s: %d events name the revision, %v, of %d; want 1 of %d", c.Field, n, err, b.options(), want)
 		}
-		if kind, checks := b.lastRow(); kind != "configuration" || !slices.Equal(checks, []string{"shape"}) {
+		own := []string{"shape"}
+		if want == 1 {
+			own = append(own, "shape") // the first save brings the default model, whose check is recorded
+		}
+		if kind, checks := b.lastRow(); kind != "configuration" || !slices.Equal(checks, own) {
 			t.Errorf("%s is a %s change with the checks %v", c.Field, kind, checks)
 		}
 	}
@@ -486,7 +491,8 @@ func TestApprovalWordsArePermittedByTheOption(t *testing.T) {
 	b.save(Change{Field: "tagline", Text: "A clear method."})
 	b.save(Change{Field: "intended_purpose", Text: "A place to practise."})
 	b.save(Change{Field: "approval_words", Text: "refused"})
-	if kind, checks := b.lastRow(); kind != "configuration" || !slices.Equal(checks, []string{"shape", "lexicon", "contrast", "shape", "lexicon"}) {
+	// The whole draft is checked again, the model file among the rest.
+	if kind, checks := b.lastRow(); kind != "configuration" || !slices.Equal(checks, []string{"shape", "lexicon", "contrast", "shape", "shape", "lexicon"}) {
 		t.Errorf("back to refused is a %s change with the checks %v", kind, checks)
 	}
 }
